@@ -96,7 +96,6 @@ html[data-bf="on"] .ajl-planes .ap-incluye { gap: 8px; }
 html[data-bf="on"] .rs-plan, html[data-bf="on"] .rs-dur { position: relative; }
 html[data-bf="on"] .rs-planes, html[data-bf="on"] .rs-duraciones { padding-top: 14px; }
 html[data-bf="on"] .rs-plan header { padding-right: 100px; flex-wrap: wrap; }
-html[data-bf="on"] .rs-dur .rs-badge { margin-right: 96px; }
 
 /* Ajustes de espacio para que la estrella no tape el título */
 @media (min-width: 641px) { html[data-bf="on"] .ajl-planes .ap-hl { padding-inline: 8rem; } }
