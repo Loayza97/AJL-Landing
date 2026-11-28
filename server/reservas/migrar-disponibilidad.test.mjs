@@ -40,7 +40,7 @@ const limites = (ev) => [Date.parse(ev.start.date ? inicioUtcMin(ev.start.date, 
 
 // Un calendario en memoria: lo que la web lee (listarEventos), lo que lee la
 // migración (listarParaMigrar) y los borrados. Nunca toca Google.
-function calendario(crudos, { falla = () => false } = {}) {
+function calendario(crudos, { falla = () => false, cambiado = () => false, despuesIncompleto = false } = {}) {
   const vivos = new Map(crudos.map((e) => [e.id, e]));
   const borrados = [];
   const enRango = (d, h2) => [...vivos.values()].filter((e) => {
@@ -53,8 +53,10 @@ function calendario(crudos, { falla = () => false } = {}) {
     google: {
       listarEventos: async (d, h2) => enRango(d, h2).map(normalizarEvento),
       listarParaMigrar: async (d, h2) => enRango(d, h2).map(eventoParaMigrar),
+      listarDespues: async (d) => ({ eventos: enRango(d, '9999-12-31T00:00:00Z').map(eventoParaMigrar), completo: !despuesIncompleto }),
       eliminarEvento: async (id, opciones) => {
         if (falla(id)) throw new Error('Google events.delete 500');
+        if (cambiado(id)) return 'cambiado';
         borrados.push({ id, opciones });
         return vivos.delete(id) ? 'borrado' : 'ya-borrado';
       },
@@ -225,7 +227,8 @@ test('401 sin sesión, 403 sin admin, 405 si no es POST, 400 sin «aplicar» o s
 });
 
 test('503 si no se puede leer Google', async () => {
-  const d = deps(calendario([]), { google: { listarParaMigrar: async () => { throw new Error('Google 500'); } } });
+  const d = deps(calendario([]), { google: { listarParaMigrar: async () => { throw new Error('Google 500'); },
+    listarDespues: async () => ({ eventos: [], completo: true }) } });
   assert.equal((await migrar(d, { aplicar: false })).status, 503);
 });
 
@@ -248,7 +251,8 @@ test('con aplicar: false no escribe nada ni borra nada', async () => {
 });
 
 test('con aplicar: true guarda, apaga las palabras clave, borra los convertidos y no se deshace', async () => {
-  const cal = calendario([dia('Nico solo virtual', '2026-12-03'), conHora('bloqueo', '2026-12-08', h(9, 30), h(20)), dia('Nico viene', '2026-12-12')]);
+  const cal = calendario([dia('Nico solo virtual', '2026-12-03', undefined, { etag: '"e1"' }), conHora('bloqueo', '2026-12-08', h(9, 30), h(20)),
+    dia('Nico viene', '2026-12-12')]);
   const d = deps(cal);
   const { status, body } = await aplicar(d);
   assert.equal(status, 200);
@@ -256,7 +260,7 @@ test('con aplicar: true guarda, apaga las palabras clave, borra los convertidos 
   assert.equal(body.quedan, 0);
   assert.deepEqual(body.fallidos, []);
   assert.equal(body.mensaje, 'Guardado. Ya está en la web.');
-  assert.deepEqual(cal.borrados.map((b) => b.opciones), [{ avisar: false }, { avisar: false }]);
+  assert.deepEqual(cal.borrados.map((b) => b.opciones), [{ avisar: false, etag: '"e1"' }, { avisar: false, etag: null }]);
   assert.deepEqual([...cal.vivos.values()].map((e) => e.summary), ['Nico viene']);
   const config = await cargarConfig(d.db, { desde: HOY, hasta: HASTA });
   assert.equal(resolverDia(config, HOY).palabrasClave, false);
@@ -472,9 +476,10 @@ test('R5: las horas son idénticas antes y después en todo el rango, con evento
 
   // Se borró solo lo convertido; lo demás sigue en Google.
   const quedan = [...cal.vivos.values()].map((e) => e.summary).sort();
-  // «Nico solo virtual» con hora (21-dic), el «bloqueo» corto (15-dic), el aviso del panel y el que empezó antes de hoy.
+  // «Nico solo virtual» con hora (21-dic), el «bloqueo» corto (15-dic) y el del domingo 13 (sin consultorio),
+  // el aviso del panel y el que empezó antes de hoy.
   assert.deepEqual(quedan, ['Jussara viene', 'Nico solo virtual', 'Nico viene', 'Paola no viene', 'Pago Dev Coach',
-    'bloqueo', 'bloqueo nico', 'bloqueo tarde', 'vacas paolo'].sort());
+    'bloqueo', 'bloqueo', 'bloqueo nico', 'bloqueo tarde', 'vacas paolo'].sort());
   const config = await cargarConfig(d.db, { desde: HOY, hasta: HASTA });
   // Lo que ya había en el panel se conserva o se mezcla.
   assert.equal(resolverDia(config, '2026-12-07').almuerzo, null);
@@ -487,4 +492,112 @@ test('R5: las horas son idénticas antes y después en todo el rango, con evento
   assert.equal(r2.status, 200);
   assert.equal(r2.body.lote, null);
   mismasHoras(antes, await horasDeTodo(d));
+});
+
+// ─── Ronda de revisión 1 ───
+
+test('muchos bloqueos que no se pueden convertir: las fechas de después igual se pasan (sin tope de vueltas)', async () => {
+  // 52 martes con un bloqueo de 9:30 que no tapa a Paola (abre a las 8 por el panel), y al final un feriado.
+  const martes = Array.from({ length: 52 }, (_, i) => sumarDias('2026-12-01', 7 * i));
+  const crudos = [...martes.map((f) => conHora('bloqueo', f, h(9, 30), h(20))), dia('Feriado', '2027-12-25'), dia('Paola no viene', '2027-12-24')];
+  const cal = calendario(crudos);
+  const d = deps(cal);
+  for (let i = 0; i < martes.length; i += 40) {
+    await guardarCambios(d.db, { cambios: martes.slice(i, i + 40).map((f) => ({ tipo: 'dia-nutri', fecha: f, nutricionistaId: 'paola',
+      tramos: [[480, 600]], modalidad: 'video' })), por: 'romi@ejemplo.pe', ahora: AHORA });
+  }
+  const antes = await horasDeTodo(d);
+  const { body } = await lista(d);
+  assert.deepEqual(body.problemas, []);
+  const feriado = body.eventos.find((e) => e.titulo === 'Feriado');
+  assert.deepEqual(feriado.cambios, [{ tipo: 'dia-equipo', fecha: '2027-12-25', cerrado: true }]);
+  assert.equal(body.eventos.filter((e) => e.titulo === 'bloqueo' && e.accion === 'convertir').length, 0);
+  let r = await migrar(d, { aplicar: true, huella: body.huella });
+  while (r.body.quedan) r = await aplicar(d);
+  mismasHoras(antes, await horasDeTodo(d));
+});
+
+test('un «bloqueo» con hora en un día sin consultorio (domingo, o cerrado en el panel) no se convierte', async () => {
+  const db = d1DePrueba();
+  await guardarCambios(db, { cambios: [{ tipo: 'dia-equipo', fecha: '2026-12-25', cerrado: true }], por: ADMIN, ahora: AHORA });
+  const plan = await planDe([conHora('bloqueo', '2026-12-06', h(10), h(11)), conHora('bloqueo', '2026-12-13', h(0), h(23, 30)),
+    conHora('bloqueo navidad', '2026-12-25', h(15), h(16))], db);
+  for (const it of plan.eventos) {
+    assert.equal(it.accion, 'sin-efecto', it.horas);
+    assert.equal(it.borrar, false);
+    assert.match(it.motivo, /el consultorio no abre: no se toca/);
+  }
+  assert.deepEqual(plan.cambios, []);
+});
+
+test('«bloqueo» va como palabra entera', async () => {
+  const plan = await planDe([conHora('bloqueos de agenda', '2026-12-08', h(8), h(21)), conHora('Bloqueo: reunión', '2026-12-09', h(8), h(21))]);
+  assert.equal(itemDe(plan, 'bloqueos de agenda'), undefined);
+  assert.equal(itemDe(plan, 'Bloqueo: reunión').accion, 'convertir');
+});
+
+test('un evento con palabras clave que se repite en Google frena la migración', async () => {
+  const semanal = Array.from({ length: 10 }, (_, i) => dia('Paola no viene', sumarDias('2026-12-07', 7 * i), undefined,
+    { id: `serie_${i}`, recurringEventId: 'serie' }));
+  const cal = calendario([...semanal, dia('Nico viene', '2026-12-12', undefined, { recurringEventId: 'otra' })]);
+  const d = deps(cal);
+  const { body } = await lista(d);
+  assert.equal(body.eventos.filter((e) => e.accion === 'no-se-puede').length, 10);
+  assert.match(body.problemas[0], /Se repite en Google/);
+  // «Nico viene» que se repite no importa: no tiene efecto.
+  assert.equal(body.eventos.find((e) => e.titulo === 'Nico viene').accion, 'sin-efecto');
+  const r = await migrar(d, { aplicar: true, huella: body.huella });
+  assert.equal(r.status, 422);
+  assert.equal(await conteo(d.db, 'disp_lotes'), 0);
+});
+
+test('un evento con palabras clave después de los 400 días frena la migración; sin palabras clave, no', async () => {
+  const lejos = sumarDias(HASTA, 30);
+  const cal = calendario([dia('Feriado', lejos), dia('Cumpleaños de la oficina', lejos), conHora('Pago Dev Coach', lejos, h(10), h(11))]);
+  const d = deps(cal);
+  const { body } = await lista(d);
+  assert.equal(body.problemas.length, 1);
+  assert.match(body.problemas[0], /«Feriado».*Está después del/);
+  assert.equal((await migrar(d, { aplicar: true, huella: body.huella })).status, 422);
+});
+
+test('si no se pudo revisar todo después de los 400 días, frena', async () => {
+  const d = deps(calendario([dia('Nico solo virtual', '2026-12-03')], { despuesIncompleto: true }));
+  const { body } = await lista(d);
+  assert.match(body.problemas[0], /No se pudo revisar todo el calendario después del/);
+});
+
+test('otra corrida: un evento con palabras clave puesto después de la migración ya no cuenta y no se convierte', async () => {
+  const cal = calendario([dia('Nico solo virtual', '2026-12-03')]);
+  const d = deps(cal);
+  assert.equal((await aplicar(d)).status, 200);
+  cal.agregar(dia('Paola no viene', '2026-12-07'));
+  const antes = await horasDeTodo(d);
+  const { body } = await lista(d);
+  const it = body.eventos.find((e) => e.titulo === 'Paola no viene');
+  assert.deepEqual([it.accion, it.borrar, it.cambios], ['sin-efecto', false, []]);
+  assert.match(it.motivo, /La web ya no lee las palabras clave desde el lun 30-nov/);
+  const r = await migrar(d, { aplicar: true, huella: body.huella });
+  assert.deepEqual([r.status, r.body.lote, r.body.borrados], [200, null, []]);
+  mismasHoras(antes, await horasDeTodo(d));
+});
+
+test('solo se listan los cambios que escriben algo: un feriado en un día ya cerrado no cambia nada', async () => {
+  const db = d1DePrueba();
+  await guardarCambios(db, { cambios: [{ tipo: 'dia-equipo', fecha: '2026-12-25', cerrado: true }], por: ADMIN, ahora: AHORA });
+  const plan = await planDe([dia('Feriado', '2026-12-25')], db);
+  const it = itemDe(plan, 'Feriado');
+  assert.deepEqual([it.accion, it.borrar, it.cambios], ['convertir', true, []]);
+  assert.match(it.motivo, /El panel ya dice lo mismo/);
+  assert.deepEqual(plan.cambios, []);
+});
+
+test('un evento que cambió en Google después de la lista no se borra (If-Match)', async () => {
+  const crudos = [dia('Nico solo virtual', '2026-12-03', undefined, { etag: '"e1"' })];
+  const cal = calendario(crudos, { cambiado: () => true });
+  const r = await aplicar(deps(cal));
+  assert.equal(r.status, 200);
+  assert.equal(r.body.quedan, 1);
+  assert.match(r.body.fallidos[0].error, /Alguien lo cambió en Google/);
+  assert.equal(cal.vivos.size, 1);
 });

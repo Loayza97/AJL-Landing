@@ -383,6 +383,38 @@ test('eliminarEvento sin aviso: sendUpdates=none, y dice si lo borró, si ya est
   assert.match(f.llamadas.at(-1).url, /sendUpdates=all/);
 });
 
+test('eliminarEvento con etag manda If-Match; 412 es «cambiado» y no se borra', async () => {
+  const f = fetchFalso([
+    ['oauth2.googleapis.com/token', { access_token: 'AT', expires_in: 3600 }],
+    ['/events/uno', {}, 200],
+    ['/events/otro', { error: {} }, 412],
+  ]);
+  const g = crearGoogle(env, f);
+  assert.equal(await g.eliminarEvento('uno', { avisar: false, etag: '"abc"' }), 'borrado');
+  assert.equal(f.llamadas[1].init.headers['If-Match'], '"abc"');
+  assert.equal(await g.eliminarEvento('otro', { avisar: false, etag: '"abc"' }), 'cambiado');
+  await g.eliminarEvento('uno', { avisar: false });
+  assert.equal(f.llamadas.at(-1).init.headers['If-Match'], undefined);
+  // Sin etag, un 412 sigue siendo un error.
+  assert.ok(await g.eliminarEvento('otro', { avisar: false }).then(() => false, () => true));
+});
+
+test('listarDespues: series enteras (sin singleEvents), sin fin y a lo sumo maxPaginas páginas', async () => {
+  const f = fetchFalso([
+    ['oauth2.googleapis.com/token', { access_token: 'AT', expires_in: 3600 }],
+    ['/events', (url) => ({ items: [{ id: `p${f.llamadas.length}`, summary: 'Feriado', start: { date: '2028-01-10' }, end: { date: '2028-01-11' },
+      recurrence: ['RRULE:FREQ=YEARLY'] }], nextPageToken: 'mas' })],
+  ]);
+  const g = crearGoogle(env, f);
+  const r = await g.listarDespues('2028-01-05T05:00:00Z', { maxPaginas: 2 });
+  assert.equal(r.completo, false);
+  assert.equal(r.eventos.length, 2);
+  assert.equal(r.eventos[0].repite, true);
+  assert.match(f.llamadas[1].url, /singleEvents=false/);
+  assert.doesNotMatch(f.llamadas[1].url, /timeMax/);
+  assert.equal(f.llamadas.length, 3);
+});
+
 test('crearAviso con `hasta` ya pasado no manda nada a Google', async () => {
   const f = fetchFalso([['oauth2.googleapis.com/token', { access_token: 'AT', expires_in: 3600 }], ['/events?', {}]]);
   const g = crearGoogle(env, f, () => 5000);

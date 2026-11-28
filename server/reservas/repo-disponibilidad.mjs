@@ -3,7 +3,6 @@
 import {
   validarCambio, planear, configResoluble, claveBase, esCambioDeDia, claveVersion, filaDeVersion,
 } from './cambios-disponibilidad.mjs';
-import { esLoteDeMigracion } from './migrar-disponibilidad.mjs';
 
 const leerJson = (texto) => (texto == null ? null : JSON.parse(texto));
 
@@ -50,6 +49,9 @@ export async function cargarConfig(db, { desde, hasta }) {
 // disp_lote_filas, nunca en `anulado_lote`, que una fila revivida pierde.
 
 export const LOTE_SIEMBRA = 'siembra-2026-11';
+// El lote de la migración de los eventos de Google se llama «migracion-<fecha>-…» y no se deshace.
+export const PREFIJO_LOTE_MIGRACION = 'migracion';
+export const esLoteDeMigracion = (lote) => typeof lote === 'string' && lote.startsWith(`${PREFIJO_LOTE_MIGRACION}-`);
 const TABLA = { semana: 'disp_semana', ajustes: 'disp_ajustes', dias: 'disp_dia' };
 const LEER = { semana: filaSemana, ajustes: filaAjuste, dias: filaDia };
 const json = (v) => (v == null ? null : JSON.stringify(v));

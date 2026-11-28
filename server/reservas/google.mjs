@@ -47,6 +47,10 @@ export function eventoParaMigrar(ev) {
     invitados: Array.isArray(ev.attendees) ? ev.attendees.length : 0,
     reservaId: ev.extendedProperties?.private?.ajl_reserva_id ?? null,
     actualizado: ev.updated ?? null,
+    etag: ev.etag ?? null,
+    // Una fecha de un evento que se repite (singleEvents) o la serie entera (sin singleEvents).
+    serie: ev.recurringEventId ?? null,
+    repite: Array.isArray(ev.recurrence) && ev.recurrence.length > 0,
   };
 }
 
@@ -123,6 +127,28 @@ export function crearGoogle(env, fetchImpl = fetch, reloj = Date.now) {
 
   // Para la migración de los eventos: sin caché (la lista que se aprueba es la de ahora).
   const listarParaMigrar = (desdeUtc, hastaUtc) => listar(desdeUtc, hastaUtc, eventoParaMigrar);
+
+  // Lo que hay desde `desdeUtc` en adelante, sin fin: los eventos sueltos y las series
+  // enteras (sin singleEvents, así una serie sin fin es un solo evento). A lo sumo
+  // `maxPaginas` páginas: si quedan más, completo es false.
+  //   -> { eventos, completo }
+  async function listarDespues(desdeUtc, { maxPaginas = 3 } = {}) {
+    const eventos = [];
+    let pageToken;
+    for (let pagina = 0; pagina < maxPaginas; pagina += 1) {
+      const q = new URLSearchParams({ timeMin: desdeUtc, singleEvents: 'false', maxResults: '2500' });
+      if (pageToken) q.set('pageToken', pageToken);
+      const r = await fetchImpl(`${API}/calendars/${calendario}/events?${q}`, {
+        headers: { Authorization: `Bearer ${await token()}` },
+      });
+      if (!r.ok) throw new Error(`Google events.list ${r.status}: ${await r.text()}`);
+      const d = await r.json();
+      eventos.push(...(d.items || []).filter((ev) => ev.status !== 'cancelled').map(eventoParaMigrar));
+      pageToken = d.nextPageToken;
+      if (!pageToken) return { eventos, completo: true };
+    }
+    return { eventos, completo: false };
+  }
 
   // Eventos modificados desde `desdeIso`, incluidos los borrados (con updatedMin
   // Google siempre los devuelve). Sin caché: lo usa la sincronización.
@@ -246,13 +272,16 @@ export function crearGoogle(env, fetchImpl = fetch, reloj = Date.now) {
 
   // Cancelar desde el panel: Google avisa al paciente. Si ya no existe, no hay nada que borrar.
   // Los avisos de disponibilidad no tienen invitados y se borran con { avisar: false }.
-  //   -> 'borrado' | 'ya-borrado' (410: se había borrado antes) | 'no-existe' (404: nunca existió)
-  async function eliminarEvento(eventId, { avisar = true } = {}) {
+  // Con `etag` (la migración), solo si el evento sigue como se leyó: si alguien lo
+  // cambió desde entonces, Google responde 412 y no se borra ('cambiado').
+  //   -> 'borrado' | 'ya-borrado' (410: se había borrado antes) | 'no-existe' (404: nunca existió) | 'cambiado'
+  async function eliminarEvento(eventId, { avisar = true, etag = null } = {}) {
     const r = await fetchImpl(`${API}/calendars/${calendario}/events/${encodeURIComponent(eventId)}?sendUpdates=${avisar ? 'all' : 'none'}`, {
       method: 'DELETE',
-      headers: { Authorization: `Bearer ${await token()}` },
+      headers: { Authorization: `Bearer ${await token()}`, ...(etag ? { 'If-Match': etag } : {}) },
       ...(avisar ? {} : { signal: AbortSignal.timeout(TIMEOUT_AVISO_MS) }),
     });
+    if (etag && r.status === 412) return 'cambiado';
     if (!r.ok && r.status !== 404 && r.status !== 410) throw new Error(`Google events.delete ${r.status}: ${await r.text()}`);
     eventosCacheados.clear();
     return r.ok ? 'borrado' : r.status === 410 ? 'ya-borrado' : 'no-existe';
@@ -321,5 +350,5 @@ export function crearGoogle(env, fetchImpl = fetch, reloj = Date.now) {
     return { id: eventId };
   }
 
-  return { listarEventos, listarParaMigrar, listarCambios, crearEvento, actualizarEvento, eliminarEvento, crearAviso, leerAviso, actualizarAviso };
+  return { listarEventos, listarParaMigrar, listarDespues, listarCambios, crearEvento, actualizarEvento, eliminarEvento, crearAviso, leerAviso, actualizarAviso };
 }
