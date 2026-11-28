@@ -23,15 +23,45 @@ test('enSegundoPlano sin contexto (tests u otros runtimes): no lanza, deja corre
 
 // ─── DISPONIBILIDAD_CALENDARIO: quién puede escribir los avisos del panel (R34) ───
 
+const pedido = (url) => ({ request: new Request(url) });
+const PROD = 'https://www.ajlnutricion.com/api/equipo/disponibilidad?mes=2026-12';
+
 for (const [nombre, armar] of [['makeReservasDeps', makeReservasDeps], ['makeEquipoDeps', makeEquipoDeps]]) {
   test(`${nombre}: calendarioAvisos solo con DISPONIBILIDAD_CALENDARIO = "1"`, () => {
-    assert.equal(armar({ ...env, DISPONIBILIDAD_CALENDARIO: '1' }).calendarioAvisos, true);
+    assert.equal(armar({ ...env, DISPONIBILIDAD_CALENDARIO: '1' }, pedido(PROD)).calendarioAvisos, true);
     for (const valor of [undefined, null, '', '0', 'true', 'si', ' 1', '1 ', 1, true]) {
-      assert.equal(armar({ ...env, DISPONIBILIDAD_CALENDARIO: valor }).calendarioAvisos, false, JSON.stringify(valor));
+      assert.equal(armar({ ...env, DISPONIBILIDAD_CALENDARIO: valor }, pedido(PROD)).calendarioAvisos, false, JSON.stringify(valor));
     }
-    assert.equal(armar(env).calendarioAvisos, false);
+    assert.equal(armar(env, pedido(PROD)).calendarioAvisos, false);
+  });
+
+  // R37: `wrangler pages dev` lee las [vars] de producción; en local la variable está prendida.
+  test(`${nombre}: con la variable, solo escribe un pedido que llegó a www.ajlnutricion.com o ajlnutricion.com`, () => {
+    const con = { ...env, DISPONIBILIDAD_CALENDARIO: '1' };
+    for (const url of [PROD, 'https://ajlnutricion.com/api/reservas/salud-agenda', 'https://www.ajlnutricion.com/api/reservas/salud-agenda']) {
+      assert.equal(armar(con, pedido(url)).calendarioAvisos, true, url);
+    }
+    for (const url of ['http://localhost:8788/api/equipo/disponibilidad', 'http://127.0.0.1:8788/api/equipo/disponibilidad/guardar',
+      'https://ajl-nutricion.pages.dev/api/equipo/disponibilidad', 'https://preview.ajl-nutricion.pages.dev/api/equipo/disponibilidad/migrar',
+      'https://abc123.ajl-nutricion.pages.dev/api/reservas/salud-agenda', 'https://www.ajlnutricion.com.evil.example/api/x',
+      'https://evil.example/www.ajlnutricion.com', 'https://otro.ajlnutricion.com/api/x']) {
+      assert.equal(armar(con, pedido(url)).calendarioAvisos, false, url);
+    }
+    // Sin pedido (scripts, pruebas, sin contexto): nunca.
+    assert.equal(armar(con).calendarioAvisos, false);
+    assert.equal(armar(con, {}).calendarioAvisos, false);
+    assert.equal(armar(con, { request: { url: 'no es una url' } }).calendarioAvisos, false);
   });
 }
+
+// Cada ruta que puede escribir en el calendario le pasa el contexto (con el pedido) a las dependencias.
+test('rutas que escriben en el calendario pasan ctx (con el pedido) a sus dependencias', () => {
+  for (const ruta of ['equipo/disponibilidad.js', 'equipo/disponibilidad/guardar.js', 'equipo/disponibilidad/deshacer.js',
+    'equipo/disponibilidad/migrar.js', 'reservas/salud-agenda.js']) {
+    const js = readFileSync(new URL(`../../functions/api/${ruta}`, import.meta.url), 'utf8');
+    assert.match(js, /make(Equipo|Reservas)Deps\(ctx\.env, ctx\)/, ruta);
+  }
+});
 
 test('wrangler.toml: DISPONIBILIDAD_CALENDARIO = "1" solo en las [vars] de producción', () => {
   const toml = readFileSync(new URL('../../wrangler.toml', import.meta.url), 'utf8');
