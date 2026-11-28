@@ -24,27 +24,36 @@ export function resumenDia({ fecha, dia, nutricionistas, eventos, reservas, ahor
   const delDia = reservas.filter((r) => r.fecha_lima === fecha);
   const agendadoMin = sumaMin(delDia);
 
-  // Lo que el motor podría vender hoy mismo a esa nutri, sin mirar los topes, en
-  // pasos de 30 min. Solo en lo presencial pesa el consultorio único.
-  const libresDe = (id, suyo) => PASO_MIN * horasLibres({
+  // Las horas de 30 min que el motor podría vender hoy mismo a esa nutri, sin
+  // mirar los topes. Solo en lo presencial pesa el consultorio único. En un día
+  // pasado no se calculan (el motor no da horas antes de hoy): libresMin es 0.
+  const horasDe = (id, suyo) => horasLibres({
     fecha, dia, nutricionistas, eventos, reservas: delDia, ahora, filtroNutricionista: id,
     modalidad: suyo.modalidad === 'presencial' ? 'presencial' : 'video',
     duracionMin: PASO_MIN, pasoMin: PASO_MIN, margenMin: MARGEN_MIN, sinTope: true,
     desdeDias: 0, hastaDias: HASTA_DIAS_RESUMEN,
-  }).length;
+  });
+  const horas = new Map(nutricionistas.filter((n) => dia.nutris[n.id])
+    .map(({ id }) => [id, horasDe(id, dia.nutris[id])]));
 
   const nutris = nutricionistas.filter((n) => dia.nutris[n.id]).map(({ id }) => {
     const suyo = dia.nutris[id];
     return {
       id, tramos: suyo.tramos, modalidad: suyo.modalidad, cambio: suyo.cambio,
       agendadoMin: sumaMin(delDia.filter((r) => r.nutricionista_id === id)),
-      libresMin: libresDe(id, suyo),
+      libresMin: PASO_MIN * horas.get(id).length,
     };
   });
   // Quien ya pasó su tope aporta 0: no le resta a las demás.
-  const porNutri = nutris.reduce(
+  const aporte = (lista) => lista.reduce(
     (s, n) => s + Math.max(0, Math.min(dia.topeNutriMin - n.agendadoMin, n.libresMin)), 0,
   );
+  // Las «solo presencial» se turnan un único consultorio: juntas no venden más que
+  // las horas distintas en que alguna de ellas está libre.
+  const soloPresencial = nutris.filter((n) => n.modalidad === 'presencial');
+  const delConsultorio = new Set(soloPresencial.flatMap((n) => horas.get(n.id).map((h) => h.inicio)));
+  const porNutri = aporte(nutris.filter((n) => n.modalidad !== 'presencial'))
+    + Math.min(aporte(soloPresencial), PASO_MIN * delConsultorio.size);
 
   // Las palabras clave de día completo (mientras se lean) que cierran el día o
   // sacan a alguien, evento por evento y con las reglas del motor. Un cierre vale

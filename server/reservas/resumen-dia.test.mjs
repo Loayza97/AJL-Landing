@@ -112,6 +112,46 @@ test('solo presencial: los libres respetan el consultorio único; los demás se 
   assert.equal(porId(r, 'jussara').libresMin, 240);
 });
 
+// Sábado 5 con solo estas nutris (la que no se nombra no viene).
+const sabadoCon = (nutris) => ['nico', 'paola', 'jussara']
+  .map((id) => (nutris[id] ? diaNutri('2026-12-05', id, [nutris[id].tramo], nutris[id].modalidad) : diaNutri('2026-12-05', id, [], null)));
+const pres = (desde, hasta) => ({ tramo: [hhmm(desde), hhmm(hasta)], modalidad: 'presencial' });
+const libres = (r) => r.nutris.map((x) => x.libresMin);
+
+test('dos solo presenciales a la misma hora comparten el consultorio: quedan 240, no 480', () => {
+  const r = resumen('2026-12-05', { dias: sabadoCon({ nico: pres(9, 13), paola: pres(9, 13) }) });
+  assert.deepStrictEqual([r.quedanMin, libres(r)], [240, [240, 240]]);
+});
+
+test('tres solo presenciales de 9 a 11: quedan 120, no 360', () => {
+  const r = resumen('2026-12-05', { dias: sabadoCon({ nico: pres(9, 11), paola: pres(9, 11), jussara: pres(9, 11) }) });
+  assert.deepStrictEqual([r.quedanMin, libres(r)], [120, [120, 120, 120]]);
+});
+
+test('solo presenciales que se cruzan a medias: cuenta la unión de sus horas', () => {
+  const r = resumen('2026-12-05', { dias: sabadoCon({ nico: pres(9, 11), paola: pres(10, 12) }) });
+  assert.equal(r.quedanMin, 180);
+});
+
+test('una solo presencial y una que atiende por video a la misma hora suman las dos', () => {
+  for (const modalidad of ['ambas', 'video']) {
+    const dias = sabadoCon({ nico: pres(9, 11), paola: { tramo: [hhmm(9), hhmm(11)], modalidad } });
+    assert.equal(resumen('2026-12-05', { dias }).quedanMin, 240);
+  }
+});
+
+test('dos solo presenciales y una por video: el consultorio una vez, más la de video', () => {
+  const dias = sabadoCon({ nico: pres(9, 11), paola: pres(9, 11), jussara: { tramo: [hhmm(9), hhmm(11)], modalidad: 'video' } });
+  assert.equal(resumen('2026-12-05', { dias }).quedanMin, 240);
+});
+
+test('con poco cupo, las solo presenciales aportan lo que les queda de tope, no la unión', () => {
+  const dias = [...sabadoCon({ nico: pres(9, 13), paola: pres(9, 13) }), diaEquipo('2026-12-05', { tope_equipo_min: 2000 })];
+  // A cada una le quedan 30 de sus 300 (citas por video a otra hora).
+  const reservas = ['nico', 'paola'].map((id) => cita(id, '2026-12-05', hhmm(14), 270));
+  assert.equal(resumen('2026-12-05', { dias, reservas }).quedanMin, 60);
+});
+
 test('solo video: se cuenta por video, sin recortar al consultorio', () => {
   const dias = [diaNutri('2026-12-05', 'paola', [[480, 720]], 'video')];
   assert.equal(porId(resumen('2026-12-05', { dias }), 'paola').libresMin, 240);
