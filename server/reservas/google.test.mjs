@@ -1,6 +1,6 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { crearGoogle, normalizarEvento, cambioDeEvento, _limpiarCachesGoogle } from './google.mjs';
+import { crearGoogle, normalizarEvento, cambioDeEvento, eventoParaMigrar, _limpiarCachesGoogle } from './google.mjs';
 
 const env = { GOOGLE_CLIENT_ID: 'c', GOOGLE_CLIENT_SECRET: 's', GOOGLE_REFRESH_TOKEN: 'r', GOOGLE_CALENDAR_ID: 'cal@group.calendar.google.com' };
 beforeEach(() => _limpiarCachesGoogle());
@@ -59,6 +59,28 @@ test('listarEventos pide token, pagina, descarta cancelados y cachea 60 s', asyn
   assert.equal(f.llamadas[1].init.headers.Authorization, 'Bearer AT');
   await g.listarEventos('2026-10-06T05:00:00Z', '2026-10-13T05:00:00Z');
   assert.equal(f.llamadas.length, 3);
+});
+
+test('listarParaMigrar trae id, invitados, cita y edición, pagina y no usa la caché', async () => {
+  const f = fetchFalso([
+    ['oauth2.googleapis.com/token', { access_token: 'AT', expires_in: 3600 }],
+    ['/events', (url) => (String(url).includes('pageToken=p2')
+      ? { items: [{ id: 'b', summary: 'B', start: { date: '2026-10-07' }, end: { date: '2026-10-08' }, attendees: [{ email: 'x@y.pe' }] }] }
+      : { items: [{ id: 'a', summary: 'A', updated: '2026-10-01T00:00:00.000Z', start: { date: '2026-10-07' }, end: { date: '2026-10-08' } },
+        { id: 'c', status: 'cancelled' }], nextPageToken: 'p2' })],
+  ]);
+  const g = crearGoogle(env, f, () => 1000);
+  const eventos = await g.listarParaMigrar('2026-10-06T05:00:00Z', '2026-10-13T05:00:00Z');
+  assert.deepEqual(eventos.map(({ id, titulo, invitados, actualizado }) => ({ id, titulo, invitados, actualizado })), [
+    { id: 'a', titulo: 'A', invitados: 0, actualizado: '2026-10-01T00:00:00.000Z' },
+    { id: 'b', titulo: 'B', invitados: 1, actualizado: null },
+  ]);
+  await g.listarParaMigrar('2026-10-06T05:00:00Z', '2026-10-13T05:00:00Z');
+  assert.equal(f.llamadas.length, 5);
+  const cita = eventoParaMigrar({ id: 'r', start: { dateTime: '2026-10-06T15:00:00-05:00' }, end: { dateTime: '2026-10-06T16:00:00-05:00' },
+    extendedProperties: { private: { ajl_reserva_id: 'r1' } } });
+  assert.equal(cita.reservaId, 'r1');
+  assert.equal(cita.propio, true);
 });
 
 test('crearEvento por video pide Meet, invita al paciente y marca la reserva', async () => {

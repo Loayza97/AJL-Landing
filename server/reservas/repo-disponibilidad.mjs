@@ -3,6 +3,7 @@
 import {
   validarCambio, planear, configResoluble, claveBase, esCambioDeDia, claveVersion, filaDeVersion,
 } from './cambios-disponibilidad.mjs';
+import { esLoteDeMigracion } from './migrar-disponibilidad.mjs';
 
 const leerJson = (texto) => (texto == null ? null : JSON.parse(texto));
 
@@ -126,7 +127,8 @@ const enlace = (db, lote, tabla, id, rol) => db.prepare(
   'INSERT INTO disp_lote_filas (lote, tabla, fila_id, rol) VALUES (?, ?, ?, ?)',
 ).bind(lote, tabla, id, rol);
 
-const nuevoLote = (en) => `${en}-${crypto.randomUUID().slice(0, 8)}`;
+// `prefijo` solo lo usa la migración de los eventos de Google («migracion-<fecha>»).
+const nuevoLote = (en, prefijo) => `${prefijo ?? en}-${crypto.randomUUID().slice(0, 8)}`;
 const RANGO_VACIO = { desde: '9999-12-31', hasta: '0000-01-01' };
 
 // Escribe un lote en una sola transacción.
@@ -140,8 +142,9 @@ const RANGO_VACIO = { desde: '9999-12-31', hasta: '0000-01-01' };
 //     (claveVersion: «semana|<alcance>|<nutri>|<dia>|<valeDesde>», «ajuste|<clave>|<valeDesde>»)
 //     con la id de la fila activa que el panel vio, o null / ausente si no había.
 //     Si ya no es esa: 'cambiado' (nadie pisa sin ver la versión que otro guardó).
+//   prefijoLote: el nombre del lote en vez de la hora (la migración: «migracion-<fecha>»).
 //   -> { ok: true, lote } | { ok: true, lote: null } (nada que cambiar) | { ok: false, motivo: 'cambiado' }
-export async function guardarCambios(db, { cambios, base = {}, por, ahora }) {
+export async function guardarCambios(db, { cambios, base = {}, por, ahora, prefijoLote = null }) {
   if (!Array.isArray(cambios) || !cambios.length) throw new Error('guardarCambios: no hay cambios');
   if (!por) throw new Error('guardarCambios: falta quién guarda');
   for (const c of cambios) {
@@ -168,7 +171,7 @@ export async function guardarCambios(db, { cambios, base = {}, por, ahora }) {
   if (roto) throw new Error(`guardarCambios: la disponibilidad ${roto}`);
 
   const en = ahora.toISOString();
-  const lote = nuevoLote(en);
+  const lote = nuevoLote(en, prefijoLote);
   const sentencias = [
     // Lo leído sigue igual dentro de la transacción: el mismo día y las mismas filas a anular.
     ...fechas.map((fecha) => {
@@ -225,9 +228,12 @@ const POSTERIOR = `EXISTS (SELECT 1 FROM disp_lotes l
 //     sus días o puso otra fila donde había una que este anuló. No se toca nada:
 //     primero se deshace el más reciente.
 //   'no-existe': el lote no existe, ya se deshizo o es la siembra.
-//   -> { ok: true } | { ok: false, motivo: 'reemplazado' | 'no-existe' }
+//   'migracion': es el de la migración de los eventos de Google (R32): esos eventos ya
+//     se borraron y, sin sus cambios, la web volvería a vender esos días.
+//   -> { ok: true } | { ok: false, motivo: 'reemplazado' | 'no-existe' | 'migracion' }
 export async function deshacerLote(db, { lote, por, ahora }) {
   if (!lote || lote === LOTE_SIEMBRA) return { ok: false, motivo: 'no-existe' };
+  if (esLoteDeMigracion(lote)) return { ok: false, motivo: 'migracion' };
   const cabeza = await db.prepare('SELECT * FROM disp_lotes WHERE lote = ?1').bind(lote).first();
   if (!cabeza || cabeza.deshecho_en) return { ok: false, motivo: 'no-existe' };
   const filas = await filasDeLotes(db, [lote]);

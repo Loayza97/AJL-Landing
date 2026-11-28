@@ -4,6 +4,7 @@
 // POST /api/equipo/disponibilidad/guardar          { cambios, base } -> lote y citas fuera (409 si cambió el día)
 // POST /api/equipo/disponibilidad/deshacer         { lote }
 // GET  /api/equipo/disponibilidad/historial?antes=&limite=
+// POST /api/equipo/disponibilidad/migrar           { aplicar, huella } -> la migración de los eventos de Google (solo admin)
 // Todos piden la sesión del panel (deps.acceso), como «Editar cita». La cookie
 // de sesión es SameSite=Strict y las escrituras son POST con JSON: otro sitio no
 // puede mandarlas con la sesión de alguien.
@@ -18,10 +19,13 @@ import {
   validarCambio, planear, frasesDe, avisosDe, baseDe, esCambioDeDia, fraseDeLote, fechaConMes, horaTexto,
   claveDeFila, VALE_MIN, CLAVES_AJUSTE,
 } from '../reservas/cambios-disponibilidad.mjs';
-import { guardarCambios, deshacerLote, historial, ultimoCambio } from '../reservas/repo-disponibilidad.mjs';
+import { guardarCambios, deshacerLote, historial, ultimoCambio, cargarConfig } from '../reservas/repo-disponibilidad.mjs';
+import {
+  planMigracion, huellaDe, ajusteApagar, sePuedeBorrar, DIAS_MIGRACION, MAX_BORRADOS_POR_CORRIDA, PREFIJO_LOTE,
+} from '../reservas/migrar-disponibilidad.mjs';
 import { programarAvisos, hayAvisosPendientes } from '../reservas/avisos-disponibilidad.mjs';
 import { avisosPalabrasClave } from '../reservas/aviso-palabras-clave.mjs';
-import { fechaLima, sumarDias, diaSemana, diasEntre, inicioUtcMin } from '../reservas/tiempo.mjs';
+import { fechaLima, sumarDias, diaSemana, diasEntre, inicioUtcMin, inicioUtc } from '../reservas/tiempo.mjs';
 import { HASTA_DIAS } from '../reservas/constantes.mjs';
 
 // Un guardado tiene a lo sumo esta cantidad de cambios: «del sáb 5 al…» de unos
@@ -47,6 +51,8 @@ const MSJ_GUARDAR = 'No pudimos guardar el cambio. Intenta en un momento.';
 const MSJ_CAMBIADO = 'Alguien acaba de cambiar este día. Vuelve a abrirlo.';
 const MSJ_REEMPLAZADO = 'Este cambio ya no se puede deshacer: después se guardó otro sobre el mismo día. Deshaz primero el más reciente.';
 const MSJ_NO_EXISTE = 'Ese cambio ya no está: ya se deshizo o no existe.';
+const MSJ_MIGRACION = 'La migración de los eventos de Google no se puede deshacer: esos eventos ya se borraron de Google '
+  + 'y, sin estos cambios, la web volvería a vender esos días. Cambia cada día desde el panel.';
 
 const porInicio = (a, b) => Date.parse(a.inicio_utc) - Date.parse(b.inicio_utc);
 const fechas = (desde, hasta) => Array.from({ length: diasEntre(desde, hasta) + 1 }, (_, i) => sumarDias(desde, i));
@@ -329,6 +335,7 @@ export async function handleDeshacer(request, env, deps) {
       programarAvisos(deps);
       return json(200, { ok: true });
     }
+    if (res.motivo === 'migracion') return bad(409, MSJ_MIGRACION);
     return res.motivo === 'reemplazado' ? bad(409, MSJ_REEMPLAZADO) : bad(404, MSJ_NO_EXISTE);
   } catch (e) {
     console.error('disponibilidad/deshacer', e);
@@ -373,4 +380,123 @@ export async function handleHistorial(request, env, deps) {
     console.error('disponibilidad/historial', e);
     return bad(503, MSJ_LEER);
   }
+}
+
+// ─── Migración de los eventos de Google (spec 2026-11-27, «Puesta en marcha», R31 y R32) ───
+//
+// Una sola vez, solo un súper usuario. Mira de hoy a hoy + 400 días.
+//   { aplicar: false }          -> la lista para aprobar y su `huella`. No escribe nada.
+//   { aplicar: true, huella }   -> si la lista sigue siendo esa: guarda los cambios y apaga
+//     las palabras clave (un solo lote, «migracion-<fecha>»), y recién entonces borra de
+//     Google los eventos convertidos, de a MAX_BORRADOS_POR_CORRIDA. Si quedan o alguno
+//     falla, se vuelve a pedir la lista y a aplicarla: lo ya guardado no se repite.
+// En ningún momento la web vende un día que hoy está bloqueado: con las palabras clave
+// apagadas, un evento sin borrar ya no cuenta, y los cambios ya están guardados.
+const MSJ_LISTA_CAMBIO = 'La lista cambió desde que la revisaste (alguien tocó el calendario o el panel). '
+  + 'Vuelve a pedirla con «aplicar: false», revísala y aplica esa.';
+const MSJ_HUELLA = 'Falta la huella de la lista que aprobaste: primero pídela con «aplicar: false».';
+
+async function soloAdmin(request, env, deps) {
+  const { acceso, respuesta } = await entrar(request, env, deps, 'POST');
+  if (!acceso) return { respuesta };
+  if (!acceso.admin) return { respuesta: bad(403, 'La migración es solo para súper usuarios.') };
+  return { acceso };
+}
+
+async function leerPlan(deps) {
+  const desde = fechaLima(deps.ahora());
+  const hasta = sumarDias(desde, DIAS_MIGRACION);
+  const [eventos, config] = await Promise.all([
+    deps.google.listarParaMigrar(inicioUtc(desde, 0), inicioUtc(sumarDias(hasta, 1), 0)),
+    cargarConfig(deps.db, { desde, hasta }),
+  ]);
+  const plan = planMigracion({ eventos, config, nutricionistas: deps.nutricionistas, desde, hasta });
+  return { plan, config, huella: await huellaDe(plan) };
+}
+
+const borrables = (plan) => plan.eventos.filter((it) => it.borrar && sePuedeBorrar(it.ev, plan.desde));
+
+function vistaDelPlan(plan, huella) {
+  const aBorrar = borrables(plan).length;
+  return {
+    desde: plan.desde, hasta: plan.hasta, huella,
+    eventos: plan.eventos.map(({ eventoId, titulo, todoElDia, desde, hasta, horas, fechas, cambios, seVuelve, accion, borrar, motivo }) => ({
+      eventoId, titulo, todoElDia, desde, hasta, horas: horas ?? null, fechas, cambios, seVuelve, accion, borrar, motivo,
+    })),
+    cambios: plan.cambios.length, apagarPalabrasClave: plan.apagar, frases: plan.frases, problemas: plan.problemas,
+    aBorrar,
+    corridas: Math.max(1, Math.ceil(aBorrar / MAX_BORRADOS_POR_CORRIDA)),
+  };
+}
+
+export async function handleMigrar(request, env, deps) {
+  const { acceso, respuesta } = await soloAdmin(request, env, deps);
+  if (!acceso) return respuesta;
+  const { aplicar, huella: aprobada } = await readJson(request);
+  if (typeof aplicar !== 'boolean') return bad(400, 'Falta «aplicar»: false para ver la lista, true para aplicarla.');
+  if (aplicar && (typeof aprobada !== 'string' || !/^[0-9a-f]{64}$/.test(aprobada))) return bad(400, MSJ_HUELLA);
+
+  let leido;
+  try {
+    leido = await leerPlan(deps);
+  } catch (e) {
+    console.error('disponibilidad/migrar', e);
+    return bad(503, 'No pudimos leer el calendario o la disponibilidad. Intenta en un momento.');
+  }
+  const { plan, config, huella } = leido;
+  if (!aplicar) return json(200, { ok: true, aplicado: false, ...vistaDelPlan(plan, huella) });
+
+  if (huella !== aprobada) return bad(409, MSJ_LISTA_CAMBIO);
+  if (plan.problemas.length) {
+    return json(422, { ok: false, error: 'Hay eventos que no se pueden pasar al panel sin cambiar lo que se vende. Nada se guardó ni se borró.',
+      problemas: plan.problemas });
+  }
+
+  // 1. Cambios y palabras clave apagadas, en un solo lote: o todo o nada.
+  let lote = null;
+  const cambios = plan.apagar ? [...plan.cambios, ajusteApagar(plan.desde)] : plan.cambios;
+  if (cambios.length) {
+    const fechas = [...new Set(plan.cambios.map((c) => c.fecha))];
+    const base = { ...baseDe(config.dias, fechas) };
+    if (plan.apagar) {
+      base[`ajuste|palabras_clave|${plan.desde}`] = config.ajustes
+        .find((a) => a.clave === 'palabras_clave' && a.vale_desde === plan.desde)?.id ?? null;
+    }
+    try {
+      const res = await guardarCambios(deps.db, { cambios, base, por: acceso.email, ahora: deps.ahora(),
+        prefijoLote: `${PREFIJO_LOTE}-${plan.desde}` });
+      if (!res.ok) return bad(409, MSJ_LISTA_CAMBIO);
+      lote = res.lote;
+    } catch (e) {
+      console.error('disponibilidad/migrar/guardar', e);
+      return bad(503, 'No pudimos guardar los cambios. No se borró nada de Google. Intenta en un momento.');
+    }
+  }
+
+  // 2. Recién ahora, los eventos convertidos, de a pocos. Un fallo no deshace lo guardado:
+  // ese evento ya no cuenta y se reintenta en la próxima corrida.
+  const pendientes = borrables(plan);
+  const borrados = [];
+  const fallidos = [];
+  for (const it of pendientes.slice(0, MAX_BORRADOS_POR_CORRIDA)) {
+    try {
+      const r = await deps.google.eliminarEvento(it.eventoId, { avisar: false });
+      borrados.push({ eventoId: it.eventoId, titulo: it.titulo, resultado: r });
+    } catch (e) {
+      console.error('disponibilidad/migrar/borrar', it.eventoId, e);
+      fallidos.push({ eventoId: it.eventoId, titulo: it.titulo, error: 'Google no dejó borrarlo. Se reintenta en la próxima corrida.' });
+      // Dos fallos son Google caído: se para y se reintenta después.
+      if (fallidos.length >= 2) break;
+    }
+  }
+  if (lote) programarAvisos(deps);
+  const quedan = pendientes.length - borrados.length;
+  return json(200, {
+    ok: true, aplicado: true, lote, apagadasAhora: plan.apagar,
+    guardados: plan.cambios.length, borrados, fallidos, quedan,
+    mensaje: quedan
+      ? `Guardado. Quedan ${quedan} eventos por borrar de Google: la web ya vende lo mismo con o sin ellos. `
+        + 'Vuelve a pedir la lista y aplícala otra vez para terminar.'
+      : 'Guardado. Ya está en la web.',
+  });
 }
