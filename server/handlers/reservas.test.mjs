@@ -256,7 +256,7 @@ test('reubicar: una cita de 30 min se valida como de 30 (cabe antes de otra que 
   await handlePagar(post('/api/reservas/pagar', { ...datos, token: ap.token }), env, d);
   await d.db.prepare("UPDATE reservas SET estado = 'pagada_sin_hora', duracion_min = 30, fin_utc = '2026-10-06T15:30:00Z' WHERE token = ?1").bind(ap.token).run();
   await repo.crearRetencion(d.db, { id: 'otro', token: 'tok2', producto: 'basico', duracion_meses: 1, monto_centimos: 25000, peso_tope: 1, duracion_min: 30,
-    nutricionista_id: 'nico', inicio_utc: '2026-10-06T17:30:00Z', fecha_lima: '2026-10-06', modalidad: 'presencial', tope: 300, ahora: d.ahora() });
+    nutricionista_id: 'nico', inicio_utc: '2026-10-06T17:30:00Z', fecha_lima: '2026-10-06', modalidad: 'presencial', tope: 300, topeNutri: 240, ahora: d.ahora() });
   const res = await handleReubicar(post('/api/reservas/reubicar', { token: ap.token, modalidad: 'presencial', inicio: '2026-10-06T17:00:00Z', nutricionista: 'nico' }), env, d);
   assert.equal(res.status, 200);
   const r = await repo.reservaPorToken(d.db, ap.token);
@@ -708,4 +708,100 @@ test('la revisión diferida que falla no rompe el aviso: queda registrada en el 
   assert.equal((await handleWebhookMp(avisoFirmado('subscription_authorized_payment', 'a1'), env, d)).status, 200);
   d.mp.obtenerCobroSuscripcion = async () => { throw new Error('MP caído'); };
   await Promise.all(programadas); // no lanza
+});
+
+// ─── Disponibilidad desde D1 (Tarea 5) ───────────────────────────────────────
+const lunes30 = new Date('2026-11-30T15:00:00Z'); // lunes 30-nov-2026, 10:00 en Lima
+let serieDia = 0;
+// Un cambio de un día en disp_dia, como lo guardaría el panel.
+const cambioDia = (db, { fecha, alcance = 'nutri', nutricionista_id = null, tramos = null, modalidad = null, sin_tope = 0, tope_equipo_min = null, cerrado = 0 }) => db.prepare(
+  `INSERT INTO disp_dia (id, fecha, alcance, nutricionista_id, tramos, modalidad, sin_tope, tope_equipo_min, cerrado, lote, creado_por, creado_en)
+   VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'l', 'romi@x.pe', 'x')`,
+).bind(`p-${++serieDia}`, fecha, alcance, nutricionista_id, tramos && JSON.stringify(tramos), modalidad, sin_tope, tope_equipo_min, cerrado).run();
+const horasDe = async (d, q) => {
+  const r = await handleHoras(get(`/api/reservas/horas?producto=constancia&duracion=3&${q}`), env, d);
+  return { status: r.status, cuerpo: await r.json() };
+};
+
+test('horas: un cambio de un día en D1 cambia /horas', async () => {
+  const d = deps({ ahora: () => lunes30 });
+  const q = (modalidad) => `desde=2026-12-05&modalidad=${modalidad}&nutricionista=paola`;
+  assert.ok((await horasDe(d, q('presencial'))).cuerpo.dias[0].horas.length > 0);
+  await cambioDia(d.db, { fecha: '2026-12-05', nutricionista_id: 'paola', tramos: [[600, 960]], modalidad: 'video' });
+  assert.deepEqual((await horasDe(d, q('presencial'))).cuerpo.dias[0].horas, []);
+  assert.deepEqual((await horasDe(d, q('video'))).cuerpo.dias[0].horas.map((h) => h.hora), ['10:00', '11:00', '12:00', '14:00', '15:00']);
+});
+
+test('horas: un cambio en el último día pedido también cuenta (la configuración se lee para todo el rango)', async () => {
+  const d = deps({ ahora: () => lunes30 });
+  await cambioDia(d.db, { fecha: '2026-12-05', nutricionista_id: 'paola', tramos: [[600, 960]], modalidad: 'video' });
+  const { cuerpo } = await horasDe(d, 'desde=2026-12-01&dias=5&modalidad=presencial&nutricionista=paola');
+  assert.deepEqual(cuerpo.dias.map((x) => x.fecha), ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05']);
+  assert.deepEqual(cuerpo.dias[4].horas, []);
+  const sinCambio = await horasDe(deps({ ahora: () => lunes30 }), 'desde=2026-12-01&dias=5&modalidad=presencial&nutricionista=paola');
+  assert.ok(sinCambio.cuerpo.dias[4].horas.length > 0);
+});
+
+test('horas: sin configuración responde 503, no «sin horas»', async () => {
+  const d = deps({ ahora: () => lunes30 });
+  await d.db.prepare('DELETE FROM disp_ajustes').run();
+  const { status, cuerpo } = await horasDe(d, 'desde=2026-12-05&modalidad=video');
+  assert.equal(status, 503);
+  assert.equal(cuerpo.error, 'No pudimos consultar la agenda. Intenta en un momento.');
+});
+
+test('horas: con la semana del consultorio a medias responde 503', async () => {
+  const d = deps({ ahora: () => lunes30 });
+  await d.db.prepare("DELETE FROM disp_semana WHERE alcance = 'consultorio' AND dia = 3").run();
+  assert.equal((await horasDe(d, 'desde=2026-12-07&modalidad=video')).status, 503);
+});
+
+test('apartar: sin configuración 503 y no aparta nada', async () => {
+  const d = deps();
+  await d.db.prepare('DELETE FROM disp_ajustes').run();
+  assert.equal((await apartar(d)).status, 503);
+  assert.equal((await d.db.prepare('SELECT COUNT(*) AS n FROM reservas').first()).n, 0);
+});
+
+test('apartar: el tope del equipo de ese día sale de D1, también en la base', async () => {
+  const d = deps();
+  // Con tope de 60 ese día y una hora ya apartada, el motor no ofrece otra…
+  await cambioDia(d.db, { fecha: '2026-10-06', alcance: 'equipo', tope_equipo_min: 60 });
+  assert.equal((await apartar(d)).status, 200);
+  assert.equal((await apartar(d, { inicio: '2026-10-06T19:00:00Z', modalidad: 'video' })).status, 409);
+  // …y con sin tope ese día, la base deja apartar más de la cuenta.
+  const e = deps();
+  await cambioDia(e.db, { fecha: '2026-10-06', alcance: 'equipo', sin_tope: 1 });
+  for (const [i, h] of ['15', '16', '17', '19', '20', '21', '22'].entries()) {
+    const r = await handleApartar(post('/api/reservas/apartar', { producto: 'constancia', duracion: 3, modalidad: 'video', inicio: `2026-10-06T${h}:00:00Z` },
+      { 'CF-Connecting-IP': `10.0.0.${i}` }), env, e);
+    assert.equal(r.status, 200, h);
+  }
+  assert.equal((await e.db.prepare("SELECT SUM(duracion_min) AS m FROM reservas WHERE fecha_lima = '2026-10-06'").first()).m, 420);
+});
+
+test('reubicar: sin configuración 503 y la reserva sigue sin hora', async () => {
+  const d = deps();
+  const ap = await (await apartar(d, { inicio: '2026-10-06T15:00:00Z' })).json();
+  await handlePagar(post('/api/reservas/pagar', { ...datos, token: ap.token }), env, d);
+  await d.db.prepare("UPDATE reservas SET estado = 'pagada_sin_hora' WHERE token = ?1").bind(ap.token).run();
+  await d.db.prepare('DELETE FROM disp_ajustes').run();
+  const res = await handleReubicar(post('/api/reservas/reubicar', { token: ap.token, modalidad: 'presencial', inicio: '2026-10-06T17:00:00Z' }), env, d);
+  assert.equal(res.status, 503);
+  assert.equal((await repo.reservaPorToken(d.db, ap.token)).estado, 'pagada_sin_hora');
+});
+
+test('reubicar en un día sin tope de D1: la base acepta la quinta hora de la nutri que el motor ofrece', async () => {
+  const d = deps();
+  const ap = await (await apartar(d, { inicio: '2026-10-07T15:00:00Z' })).json();
+  await handlePagar(post('/api/reservas/pagar', { ...datos, token: ap.token }), env, d);
+  await d.db.prepare("UPDATE reservas SET estado = 'pagada_sin_hora' WHERE token = ?1").bind(ap.token).run();
+  for (const h of [16, 17, 19, 20]) {
+    await repo.crearRetencion(d.db, { id: `n${h}`, token: `tn${h}`, producto: 'constancia', duracion_meses: 3, monto_centimos: 108000, peso_tope: 1,
+      nutricionista_id: 'nico', inicio_utc: `2026-10-06T${h}:00:00Z`, fecha_lima: '2026-10-06', modalidad: 'video', tope: 9999, topeNutri: 9999, ahora: t0 });
+  }
+  await cambioDia(d.db, { fecha: '2026-10-06', alcance: 'equipo', sin_tope: 1 });
+  const res = await handleReubicar(post('/api/reservas/reubicar', { token: ap.token, modalidad: 'video', inicio: '2026-10-06T21:00:00Z', nutricionista: 'nico' }), env, d);
+  assert.equal(res.status, 200);
+  assert.equal((await repo.reservaPorToken(d.db, ap.token)).estado, 'confirmada');
 });

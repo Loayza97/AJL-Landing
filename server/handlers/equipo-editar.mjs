@@ -8,7 +8,7 @@ import { horasLibres } from '../reservas/disponibilidad.mjs';
 import { fechaLima, etiquetaLima } from '../reservas/tiempo.mjs';
 import { correoCambioModalidad } from '../reservas/correos.mjs';
 import { contacto } from '../../src/data/contacto.js';
-import { contexto } from './reservas.mjs';
+import { contexto, diaDe } from './reservas.mjs';
 import { textoCambios, sincronizarEventoEditado, borrarEventoCancelado } from '../reservas/editar.mjs';
 import { avisarEquipo } from '../reservas/aviso-equipo.mjs';
 
@@ -27,7 +27,7 @@ const editable = (r) => r && r.estado === 'confirmada';
 async function horasPara(deps, r, { fecha, modalidad, nutricionista }) {
   const ctx = await contexto(deps, fecha, 1);
   const dur = r.duracion_min ?? 60;
-  return horasLibres({ fecha, modalidad, nutricionistas: deps.nutricionistas, eventos: ctx.eventos,
+  return horasLibres({ fecha, modalidad, nutricionistas: deps.nutricionistas, eventos: ctx.eventos, dia: diaDe(ctx, fecha),
     reservas: ctx.reservas.filter((x) => x.id !== r.id), ahora: deps.ahora(), filtroNutricionista: nutricionista,
     desdeDias: 0, hastaDias: HASTA_DIAS, duracionMin: dur, pasoMin: dur, sinTope: true });
 }

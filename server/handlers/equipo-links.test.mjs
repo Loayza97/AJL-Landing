@@ -25,7 +25,7 @@ async function sembrar(d) {
   await crear('usado', '2026-10-10T14:00:00Z');
   await agenda.agendarConLink(d.db, { link: 'usado', reservaId: 'r-lucia', token: 'tl', tipoId: 'c30v', cliente: lucia, clienteId: 'c-lucia',
     hora: { inicio: '2026-10-14T15:00:00Z', fin: '2026-10-14T15:30:00Z', nutricionista_id: 'nico', modalidad: 'video', fecha_lima: '2026-10-14', duracion_min: 30 },
-    pacienteNuevo: true, condicionesVersion: 'v', ahora: new Date('2026-10-10T15:00:00Z') });
+    pacienteNuevo: true, condicionesVersion: 'v', tope: 360, topeNutri: 240, ahora: new Date('2026-10-10T15:00:00Z') });
 }
 
 test('sin acceso: 401 en todo y no se lee nada', async () => {
@@ -93,7 +93,7 @@ test('buscar sin tildes ni mayúsculas: «maria» halla «María», «ramirez» 
   const maria = { ...lucia, nombre: 'María RAMÍREZ NÚÑEZ', nombres: 'María', apellido_paterno: 'RAMÍREZ', apellido_materno: 'NÚÑEZ', dni: '01234567', email: 'maria@x.pe' };
   await agenda.agendarConLink(d.db, { link: 'usado2', reservaId: 'r-maria', token: 'tm', tipoId: 'c30v', cliente: maria, clienteId: 'c-maria',
     hora: { inicio: '2026-10-15T15:00:00Z', fin: '2026-10-15T15:30:00Z', nutricionista_id: 'nico', modalidad: 'video', fecha_lima: '2026-10-15', duracion_min: 30 },
-    pacienteNuevo: true, condicionesVersion: 'v', ahora: new Date('2026-10-11T15:00:00Z') });
+    pacienteNuevo: true, condicionesVersion: 'v', tope: 360, topeNutri: 240, ahora: new Date('2026-10-11T15:00:00Z') });
   for (const q of ['maria', 'ramirez', 'nunez', 'MARÍA', 'Ramírez Núñez']) {
     const links = await (await handleLinks(get(`/api/equipo/links?q=${encodeURIComponent(q)}`), env, d)).json();
     assert.deepEqual(links.filas.map((f) => f.id), ['usado2'], `links ${q}`);
@@ -188,7 +188,7 @@ test('agendados: una cita recién agendada sale en próximas · 30 días con las
   const koc = { ...lucia, nombre: 'prueba koc lopez', nombres: 'prueba', apellido_paterno: 'koc', apellido_materno: 'lopez' };
   assert.deepEqual(await agenda.agendarConLink(d.db, { link: 'L', reservaId: 'R', token: 'tk', tipoId: 'c30v', cliente: koc, clienteId: 'C',
     hora: { inicio: '2026-10-14T16:30:00Z', fin: '2026-10-14T17:00:00Z', nutricionista_id: 'nico', modalidad: 'video', fecha_lima: '2026-10-14', duracion_min: 30 },
-    pacienteNuevo: true, condicionesVersion: 'v', ahora: new Date('2026-10-14T03:01:56.041Z') }), { ok: true });
+    pacienteNuevo: true, condicionesVersion: 'v', tope: 360, topeNutri: 240, ahora: new Date('2026-10-14T03:01:56.041Z') }), { ok: true });
   const links = await (await handleLinks(get('/api/equipo/links?periodo=30&estado=todos&pagina=1'), env, d)).json();
   assert.deepEqual(links.filas.map((f) => [f.estado, f.paciente, f.cita]), [['agendado', 'koc lopez, prueba', 'miércoles, 14 de octubre, 11:30 a. m.']]);
   const ags = await (await handleAgendados(get('/api/equipo/agendados?periodo=30&tramo=proximas&pagina=1'), env, d)).json();
@@ -204,7 +204,7 @@ test('agendados: salen en el orden en que se agendaron, la última primero', asy
     assert.deepEqual(await agenda.agendarConLink(d.db, { link: id, reservaId: `R${id}`, token: `tk${id}`, tipoId: 'c30v',
       cliente: { ...lucia, dni: `7000000${id.length}` }, clienteId: `C${id}`,
       hora: { inicio, fin: inicio.replace(':00:00', ':30:00'), nutricionista_id: 'nico', modalidad: 'video', fecha_lima: inicio.slice(0, 10), duracion_min: 30 },
-      pacienteNuevo: true, condicionesVersion: 'v', ahora: new Date(usado) }), { ok: true });
+      pacienteNuevo: true, condicionesVersion: 'v', tope: 360, topeNutri: 240, ahora: new Date(usado) }), { ok: true });
   };
   await agendar('A', '2026-10-16T15:00:00Z', '2026-10-14T02:00:00Z');
   await agendar('BB', '2026-10-20T15:00:00Z', '2026-10-14T03:00:00Z');
@@ -283,7 +283,7 @@ test('links viejos sin plan ni cita: agendados y CSV muestran «—», la lista 
   await agenda.crearLink(d.db, { id: 'old', tokenHash: 'h-old', tipo: 'c30v', creadoPor: 'romi@x.pe', ahora: new Date('2026-10-10T14:00:00Z') });
   await agenda.agendarConLink(d.db, { link: 'old', reservaId: 'r-old', token: 'to', tipoId: 'c30v', cliente: lucia, clienteId: 'c-old',
     hora: { inicio: '2026-10-14T15:00:00Z', fin: '2026-10-14T15:30:00Z', nutricionista_id: 'nico', modalidad: 'video', fecha_lima: '2026-10-14', duracion_min: 30 },
-    pacienteNuevo: true, condicionesVersion: 'v', ahora: new Date('2026-10-10T15:00:00Z') });
+    pacienteNuevo: true, condicionesVersion: 'v', tope: 360, topeNutri: 240, ahora: new Date('2026-10-10T15:00:00Z') });
   const f = (await (await handleAgendados(get('/api/equipo/agendados'), env, d)).json()).filas[0];
   assert.deepEqual([f.plan, f.cita], ['—', '—']);
   const l = (await (await handleLinks(get('/api/equipo/links'), env, d)).json()).filas[0];

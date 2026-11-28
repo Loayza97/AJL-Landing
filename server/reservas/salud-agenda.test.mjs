@@ -95,3 +95,25 @@ test('endpoint: pide POST y el token; con Google caído responde 200 y avisa', a
   assert.match(d.error, /invalid_grant/);
   assert.equal(b.correos.length, 1);
 });
+
+test('endpoint: configuración de disponibilidad vacía avisa que la agenda está caída', async () => {
+  const llamar = (deps) => handleSaludAgenda(new Request('https://x.test/api/reservas/salud-agenda',
+    { method: 'POST', headers: { Authorization: 'Bearer tok' } }), env, deps);
+  const a = armar();
+  await a.deps.db.prepare('DELETE FROM disp_ajustes').run();
+  const d = await (await llamar(a.deps)).json();
+  assert.equal(d.ok, false);
+  assert.match(d.error, /configuración de disponibilidad vacía/);
+  assert.equal(a.correos.length, 1);
+  assert.equal(a.correos[0].subject, 'La agenda web está caída');
+});
+
+test('endpoint: falta el horario del consultorio de un día de la semana que viene: avisa aunque hoy esté bien', async () => {
+  const llamar = (deps) => handleSaludAgenda(new Request('https://x.test/api/reservas/salud-agenda',
+    { method: 'POST', headers: { Authorization: 'Bearer tok' } }), env, deps);
+  const a = armar(); // viernes 13-nov-2026, 23:00 en Lima: el miércoles que viene es el 18
+  await a.deps.db.prepare("DELETE FROM disp_semana WHERE alcance = 'consultorio' AND dia = 3").run();
+  const d = await (await llamar(a.deps)).json();
+  assert.equal(d.ok, false);
+  assert.match(d.error, /falta el horario del consultorio para el 2026-11-18/);
+});

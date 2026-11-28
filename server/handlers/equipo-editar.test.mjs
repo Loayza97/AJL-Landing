@@ -27,7 +27,7 @@ let n = 0;
 async function cita(db, o = {}) {
   const id = o.id ?? `c${++n}`;
   await repo.crearRetencion(db, { id, token: o.token ?? `t${id}`, producto: 'constancia', duracion_meses: 3, monto_centimos: 108000, peso_tope: 1,
-    nutricionista_id: 'jussara', inicio_utc: '2026-10-06T15:00:00Z', fecha_lima: '2026-10-06', modalidad: 'presencial', tope: 300, ahora: t0, ...o });
+    nutricionista_id: 'jussara', inicio_utc: '2026-10-06T15:00:00Z', fecha_lima: '2026-10-06', modalidad: 'presencial', tope: 300, topeNutri: 240, ahora: t0, ...o });
   await repo.guardarDatosYPagar(db, { reserva: await repo.reservaPorId(db, id), cliente, condicionesVersion: 'v', novedades: false, ahora: t0 });
   await db.prepare("UPDATE reservas SET estado = 'confirmada', retencion_hasta = NULL, google_event_id = 'ev1' WHERE id = ?1").bind(id).run();
   return id;
@@ -230,4 +230,23 @@ test('editar la modalidad: el paciente recibe «Tu cita ahora es virtual» con l
   const otra = (await (await handleEditarHoras(get(`/api/equipo/editar-horas?id=${id}&nutricionista=jussara&fecha=2026-10-06&modalidad=video`), env, d)).json()).horas[0].inicio;
   await handleEditar(post({ id, inicio: otra, modalidad: 'video', nutricionista: 'jussara' }), env, d);
   assert.equal(correos.filter((c) => c.to === 'a@x.pe').length, 0);
+});
+
+test('sin configuración de disponibilidad: editar-horas y editar dan 503 y la cita no se mueve', async () => {
+  const d = deps();
+  const id = await cita(d.db);
+  await d.db.prepare('DELETE FROM disp_ajustes').run();
+  assert.equal((await handleEditarHoras(get(q(id)), env, d)).status, 503);
+  const res = await handleEditar(post({ id, inicio: '2026-10-06T16:00:00Z', modalidad: 'presencial', nutricionista: 'jussara' }), env, d);
+  assert.equal(res.status, 503);
+  assert.equal((await repo.reservaPorId(d.db, id)).inicio_utc, '2026-10-06T15:00:00Z');
+});
+
+test('editar-horas respeta los cambios de un día de D1: Jussara «no viene» ese día, no hay horas', async () => {
+  const d = deps();
+  const id = await cita(d.db);
+  assert.ok((await (await handleEditarHoras(get(q(id)), env, d)).json()).horas.length > 0);
+  await d.db.prepare(`INSERT INTO disp_dia (id, fecha, alcance, nutricionista_id, tramos, lote, creado_por, creado_en)
+    VALUES ('nv', '2026-10-06', 'nutri', 'jussara', '[]', 'l', 'romi@x.pe', 'x')`).run();
+  assert.deepEqual((await (await handleEditarHoras(get(q(id)), env, d)).json()).horas, []);
 });

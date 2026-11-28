@@ -3,7 +3,9 @@
 // vez, así que todo es idempotente y solo el que confirma en la base crea el
 // evento y manda los correos.
 import * as repo from './repo.mjs';
-import { horasLibres, topeMinutosDia } from './disponibilidad.mjs';
+import { horasLibres } from './disponibilidad.mjs';
+import { resolverDia } from './config-disponibilidad.mjs';
+import { cargarConfig } from './repo-disponibilidad.mjs';
 import { cotizar } from './catalogo.mjs';
 import { etiquetaLima, finDeReserva, inicioUtc, sumarDias } from './tiempo.mjs';
 import { correoConfirmacion, correoEquipoConfirmada, correoSinHora, correoEquipoAlerta } from './correos.mjs';
@@ -100,13 +102,24 @@ export async function confirmarConPago(deps, env, reserva, pago) {
     return { estado: 'monto_invalido' };
   }
 
+  // La disponibilidad de ese día (D1), leída solo para esa fecha. Si no se puede leer, el pago
+  // no se pierde ni se rechaza: la hora todavía apartada se confirma (para ella la base no mira
+  // los topes) y la vencida queda «pagada sin hora», como cuando Google no responde abajo.
+  let dia = null;
+  try {
+    dia = resolverDia(await cargarConfig(deps.db, { desde: r.fecha_lima, hasta: r.fecha_lima }), r.fecha_lima);
+  } catch (e) {
+    console.error('confirmar: configuración de disponibilidad', e);
+  }
+
   if (r.estado === 'expirada') {
     // Pagó tarde: solo se revive si la hora sigue libre de verdad.
     try {
+      if (!dia) throw new Error('sin configuración de disponibilidad');
       const eventos = await deps.google.listarEventos(inicioUtc(r.fecha_lima, 0), inicioUtc(sumarDias(r.fecha_lima, 1), 0));
       const reservas = await repo.reservasActivasEntre(deps.db, r.fecha_lima, sumarDias(r.fecha_lima, 1), deps.ahora());
       const sigue = horasLibres({ fecha: r.fecha_lima, modalidad: r.modalidad, nutricionistas: deps.nutricionistas,
-        eventos, reservas, ahora: deps.ahora(), filtroNutricionista: r.nutricionista_id, desdeDias: 0,
+        eventos, reservas, ahora: deps.ahora(), dia, filtroNutricionista: r.nutricionista_id, desdeDias: 0,
         // Con la duración real de la cita; paso de 30 porque una cita corta puede empezar a y media.
         duracionMin: r.duracion_min ?? 60, pasoMin: 30 })
         .some((h) => h.inicio === r.inicio_utc);
@@ -117,7 +130,10 @@ export async function confirmarConPago(deps, env, reserva, pago) {
     }
   }
 
-  const res = await repo.confirmarReserva(deps.db, { id: r.id, fecha_lima: r.fecha_lima, tope: topeMinutosDia(r.fecha_lima), ahora: deps.ahora() });
+  // Sin configuración, tope 0: si la retención venció entre la lectura y la confirmación (la
+  // confirmación la vence primero), no entra y queda «pagada sin hora» en vez de pasar el tope.
+  const res = await repo.confirmarReserva(deps.db, { id: r.id, fecha_lima: r.fecha_lima,
+    tope: dia?.topeEquipoMin ?? 0, topeNutri: dia?.topeNutriMin ?? 0, ahora: deps.ahora() });
   if (!res.ok) {
     if (res.motivo === 'ya_confirmada') return { estado: 'confirmada' };
     return sinHora(deps, env, r);

@@ -1,18 +1,28 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { calcularFoto, escenarioFoto, RUTA_FOTO } from '../../scripts/foto-horas.mjs';
+import { calcularFoto, escenarioFoto, diasDeLaSiembra, RUTA_FOTO } from '../../scripts/foto-horas.mjs';
 
+// La foto es lo que vendía el motor de antes, con las constantes del código.
 const foto = JSON.parse(readFileSync(RUTA_FOTO, 'utf8'));
+// El motor de hoy lee la disponibilidad de la siembra SQL de D1 (migración 0023).
+const diaDe = await diasDeLaSiembra();
 
-test('la foto coincide con el motor', () => {
-  assert.deepStrictEqual(calcularFoto(), foto);
+// Prueba de oro del spec (2026-11-27, «Puesta en marcha»): con la siembra, la
+// web vende exactamente las mismas horas que antes.
+test('prueba de oro: con la siembra de D1 el motor vende lo mismo que la foto', () => {
+  assert.equal(Object.keys(foto).length, 42 * 2 * 5 * 2);
+  assert.deepStrictEqual(calcularFoto({ ...escenarioFoto(), diaDe }), foto);
+});
+
+test('la foto no se puede calcular sin la disponibilidad de cada día', () => {
+  assert.throws(() => calcularFoto(escenarioFoto()), /falta diaDe/);
 });
 
 // Lo que sigue comprueba que el escenario hace actuar cada tope y cada ausencia.
 // Se compara la foto con el mismo escenario sin reservas o sin eventos.
-const sinReservas = calcularFoto({ ...escenarioFoto(), reservas: [] });
-const sinEventos = calcularFoto({ ...escenarioFoto(), eventos: [] });
+const sinReservas = calcularFoto({ ...escenarioFoto(), reservas: [], diaDe });
+const sinEventos = calcularFoto({ ...escenarioFoto(), eventos: [], diaDe });
 
 const horas = (f, fecha, modalidad, filtro, dur) => f[`${fecha}|${modalidad}|${filtro}|${dur}`].map((h) => h.hora);
 const delDia = (f, fecha, parte = () => true) => Object.entries(f)

@@ -22,7 +22,7 @@ const cliente = { nombre: 'Ana Pérez', nombres: 'Ana', apellido_paterno: 'Pére
 // Cita confirmada de Jussara el martes 6 a las 10:00 (Lima), con ficha de paciente.
 async function sembrar(db, { eventId = 'ev1', modalidad = 'video', meet = 'https://meet.google.com/viejo' } = {}) {
   await repo.crearRetencion(db, { id: 'e', token: 'te', producto: 'constancia', duracion_meses: 3, monto_centimos: 108000, peso_tope: 1,
-    nutricionista_id: 'jussara', inicio_utc: '2026-10-06T15:00:00Z', fecha_lima: '2026-10-06', modalidad, tope: 300, ahora: t0 });
+    nutricionista_id: 'jussara', inicio_utc: '2026-10-06T15:00:00Z', fecha_lima: '2026-10-06', modalidad, tope: 300, topeNutri: 240, ahora: t0 });
   await repo.guardarDatosYPagar(db, { reserva: await repo.reservaPorToken(db, 'te'), cliente, condicionesVersion: 'v', novedades: false, ahora: t0 });
   await db.prepare("UPDATE reservas SET estado = 'confirmada', retencion_hasta = NULL, google_event_id = ?1, meet_url = ?2 WHERE id = 'e'").bind(eventId, meet).run();
 }

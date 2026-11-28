@@ -9,8 +9,10 @@
 // POST /api/reservas/resumen-diario  correo diario al equipo con quienes no pagaron (cron)
 import { json, readJson, siteUrl, clientIp } from '../http.mjs';
 import { randomToken } from '../tokens.mjs';
-import { inicioUtc, sumarDias, fechaLima, etiquetaLima, finDeReserva } from '../reservas/tiempo.mjs';
-import { horasLibres, topeMinutosDia } from '../reservas/disponibilidad.mjs';
+import { inicioUtc, sumarDias, fechaLima, etiquetaLima, finDeReserva, diasEntre } from '../reservas/tiempo.mjs';
+import { horasLibres } from '../reservas/disponibilidad.mjs';
+import { resolverDia } from '../reservas/config-disponibilidad.mjs';
+import { cargarConfig } from '../reservas/repo-disponibilidad.mjs';
 import { cotizar, cotizarConOferta } from '../reservas/catalogo.mjs';
 import { tipoDeReserva } from '../agenda/tipos.mjs';
 import { correoResumenNoPagadas } from '../reservas/correos.mjs';
@@ -46,15 +48,41 @@ async function huellaDe(request, fecha) {
   return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+// Lo que hace falta para calcular horas de `dias` fechas desde `desde`: eventos
+// de Google, reservas activas y la configuración de disponibilidad de D1 para
+// esas mismas fechas. Si algo no se puede leer, lanza: quien llama responde 503
+// (nunca «sin horas» ni valores por defecto).
 export async function contexto(deps, desde, dias) {
-  const eventos = await deps.google.listarEventos(inicioUtc(desde, 0), inicioUtc(sumarDias(desde, dias), 0));
-  const reservas = await repo.reservasActivasEntre(deps.db, desde, sumarDias(desde, dias), deps.ahora());
-  return { eventos, reservas };
+  const hasta = sumarDias(desde, dias - 1);
+  const [eventos, reservas, config] = await Promise.all([
+    deps.google.listarEventos(inicioUtc(desde, 0), inicioUtc(sumarDias(desde, dias), 0)),
+    repo.reservasActivasEntre(deps.db, desde, sumarDias(desde, dias), deps.ahora()),
+    cargarConfig(deps.db, { desde, hasta }),
+  ]);
+  return { eventos, reservas, config, desde, hasta };
 }
 
+// La disponibilidad de una fecha del contexto. cargarConfig solo trae los
+// cambios de un día del rango pedido: fuera de él se ignorarían sin aviso, así
+// que una fecha de afuera es un error.
+export function diaDe(ctx, fecha) {
+  if (!(fecha >= ctx.desde && fecha <= ctx.hasta)) {
+    throw new Error(`disponibilidad: el ${fecha} está fuera del rango leído (${ctx.desde} a ${ctx.hasta})`);
+  }
+  return resolverDia(ctx.config, fecha);
+}
+
+// Los topes de ese día para las sentencias que escriben (repo.mjs, agenda/repo.mjs).
+export const topesDe = (dia) => ({ tope: dia.topeEquipoMin, topeNutri: dia.topeNutriMin });
+
 export function libresDelDia(deps, ctx, { fecha, modalidad, filtro, duracionMin = 60, pasoMin = 60 }) {
+  const ahora = deps.ahora();
+  // Fuera de la ventana de venta no se vende nada: ni hace falta resolver el día.
+  const distancia = diasEntre(fechaLima(ahora), fecha);
+  if (distancia < DESDE_DIAS || distancia > HASTA_DIAS) return [];
   return horasLibres({ fecha, modalidad, nutricionistas: deps.nutricionistas, eventos: ctx.eventos, reservas: ctx.reservas,
-    ahora: deps.ahora(), filtroNutricionista: filtro || null, desdeDias: DESDE_DIAS, hastaDias: HASTA_DIAS, duracionMin, pasoMin, margenMin: MARGEN_MIN });
+    ahora, dia: diaDe(ctx, fecha), filtroNutricionista: filtro || null, desdeDias: DESDE_DIAS, hastaDias: HASTA_DIAS,
+    duracionMin, pasoMin, margenMin: MARGEN_MIN });
 }
 
 // Datos de la cita para el .ics y para el enlace de Google Calendar.
@@ -155,7 +183,7 @@ export async function handleApartar(request, env, deps) {
     const res = await repo.crearRetencion(deps.db, {
       id: crypto.randomUUID(), token, producto: d.producto, duracion_meses: precio.duracion_meses, monto_centimos: precio.monto_centimos,
       peso_tope: precio.peso, nutricionista_id: hora.nutricionista_id, inicio_utc: hora.inicio, fecha_lima: fecha, modalidad: d.modalidad,
-      tope: topeMinutosDia(fecha), ahora, forma_pago: forma,
+      ...topesDe(diaDe(ctx, fecha)), ahora, forma_pago: forma,
       huella: await huellaDe(request, fechaLima(ahora)), maxRetenciones: MAX_RETENCIONES,
       // Versión del botón de la portada que vio (prueba A/B); cualquier otra cosa se descarta.
       variante: ['hero_a', 'hero_b'].includes(d.variante) ? d.variante.slice(-1) : null,
@@ -385,7 +413,7 @@ export async function handleReubicar(request, env, deps) {
       duracionMin: r.duracion_min ?? 60 }).find((h) => h.inicio === d.inicio);
     if (!hora) return bad(409, MSJ_OCUPADA, { motivo: 'ocupada' });
     const res = await repo.reubicar(deps.db, { id: r.id, nutricionista_id: hora.nutricionista_id, inicio_utc: hora.inicio, fecha_lima: fecha,
-      modalidad: d.modalidad, tope: topeMinutosDia(fecha), ahora: deps.ahora() });
+      modalidad: d.modalidad, ...topesDe(diaDe(ctx, fecha)), ahora: deps.ahora() });
     if (!res.ok) return bad(409, res.motivo === 'tope' ? MSJ_TOPE : MSJ_OCUPADA, { motivo: res.motivo });
     const actual = await repo.reservaPorToken(deps.db, r.token);
     await finalizarConfirmacion(deps, env, actual);
@@ -452,13 +480,23 @@ export async function handleSincronizarCalendario(request, env, deps) {
   return json(200, { ok: true, ...res });
 }
 
+// Lo que revisa la salud de la agenda: lo mismo que la página de reservas (Google, reservas
+// y configuración de D1) y la disponibilidad de los próximos 7 días, para que una semana
+// tipo a medias (un día sin horario del consultorio) avise aunque hoy esté bien.
+export const DIAS_SALUD = 7;
+export async function probarAgenda(deps) {
+  const hoy = fechaLima(deps.ahora());
+  const ctx = await contexto(deps, hoy, DIAS_SALUD);
+  for (let i = 0; i < DIAS_SALUD; i++) diaDe(ctx, sumarDias(hoy, i));
+}
+
 // Lo llama el cron cada 15 min (workers/resumen-cron): prueba lo mismo que la página de
-// reservas (Google + D1) para hoy y avisa si la agenda se cae. Mismo token que el resumen.
+// reservas (Google + D1) y avisa si la agenda se cae. Mismo token que el resumen.
 export async function handleSaludAgenda(request, env, deps) {
   if (request.method !== 'POST') return bad(405, 'Método no permitido');
   if (!env.RESUMEN_TOKEN) return bad(503, 'Revisión sin configurar');
   if (!(await mismoToken(request.headers.get('Authorization') || '', `Bearer ${env.RESUMEN_TOKEN}`))) return bad(401, 'No autorizado');
-  const r = await revisarAgenda(deps, env, () => contexto(deps, fechaLima(deps.ahora()), 1), { esperar: deps.esperar });
+  const r = await revisarAgenda(deps, env, () => probarAgenda(deps), { esperar: deps.esperar });
   // 200 aunque la agenda esté caída: el aviso ya salió por correo; el cron solo marca error si esto no responde.
   return json(200, r);
 }

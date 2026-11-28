@@ -13,7 +13,7 @@ import { finalizarAgenda, remitente } from '../agenda/finalizar.mjs';
 import * as repo from '../reservas/repo.mjs';
 import { sumarDias, fechaLima, etiquetaLima, sumarMinutos } from '../reservas/tiempo.mjs';
 import { correoEquipoAlerta } from '../reservas/correos.mjs';
-import { contexto, libresDelDia, eventoDe } from './reservas.mjs';
+import { contexto, libresDelDia, eventoDe, diaDe, topesDe } from './reservas.mjs';
 import { MAX_DIAS_CONSULTA } from '../reservas/constantes.mjs';
 import { enlaceGoogleCalendar } from '../reservas/ics.mjs';
 import { validarDatos, hoyEnLima, revisarDocumento } from '../../src/data/validar-datos.js';
@@ -147,7 +147,7 @@ export async function handleAgendaConfirmar(request, env, deps) {
       link: l.id, reservaId, token, tipoId: l.tipo, cliente, clienteId,
       hora: { inicio: hora.inicio, fin: sumarMinutos(hora.inicio, tipo.duracion_min), nutricionista_id: hora.nutricionista_id,
         modalidad: d.modalidad, fecha_lima: fecha, duracion_min: tipo.duracion_min },
-      pacienteNuevo: !previo, condicionesVersion: cliente ? CONDICIONES_VERSION : null, ahora,
+      pacienteNuevo: !previo, condicionesVersion: cliente ? CONDICIONES_VERSION : null, ahora, ...topesDe(diaDe(ctx, fecha)),
     });
     if (!res.ok && res.motivo === 'link') return bad(410, MSJ_NO_VIGENTE, { motivo: 'link' });
     if (!res.ok) return bad(409, res.motivo === 'tope' ? MSJ_TOPE : MSJ_OCUPADA, { motivo: res.motivo });
