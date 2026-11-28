@@ -1,7 +1,7 @@
 // Acceso a D1 de la disponibilidad (migración 0023). Nada se borra: las filas
 // anuladas no cuentan.
 import {
-  validarCambio, planear, configResoluble, claveBase, esCambioDeDia,
+  validarCambio, planear, configResoluble, claveBase, esCambioDeDia, claveVersion, filaDeVersion,
 } from './cambios-disponibilidad.mjs';
 
 const leerJson = (texto) => (texto == null ? null : JSON.parse(texto));
@@ -100,6 +100,18 @@ function condicionDia(fecha, esperadas) {
   return { condicion: partes.join(' AND '), params };
 }
 
+// La versión activa con esa clave es la que vio el panel (o no hay ninguna si vio null).
+function condicionVersion(clave, id) {
+  if (clave.startsWith('semana|')) {
+    const [, alcance, nutri, dia, vale] = clave.split('|');
+    return [`COALESCE((SELECT id FROM disp_semana WHERE alcance = ? AND COALESCE(nutricionista_id, '') = ? AND dia = ?
+      AND vale_desde = ? AND anulado_en IS NULL), '') = ?`, [alcance, nutri, Number(dia), vale, id ?? '']];
+  }
+  const [, claveAjuste, vale] = clave.split('|');
+  return [`COALESCE((SELECT id FROM disp_ajustes WHERE clave = ? AND vale_desde = ? AND anulado_en IS NULL), '') = ?`,
+    [claveAjuste, vale, id ?? '']];
+}
+
 const lista = (pares) => pares.map(([clave, id]) => `${clave}=${id}`).sort().join(',');
 
 const enlace = (db, lote, tabla, id, rol) => db.prepare(
@@ -116,6 +128,10 @@ const RANGO_VACIO = { desde: '9999-12-31', hasta: '0000-01-01' };
 //     fecha que toca el lote, como las mandó el GET del mes. Una clave que falta
 //     es null. Si en una de esas fechas las filas activas ya no son esas (alguien
 //     guardó o deshizo algo en ese día), no se escribe nada: 'cambiado'.
+//     Además, una clave por cada versión de la semana o ajuste que toca el lote
+//     (claveVersion: «semana|<alcance>|<nutri>|<dia>|<valeDesde>», «ajuste|<clave>|<valeDesde>»)
+//     con la id de la fila activa que el panel vio, o null / ausente si no había.
+//     Si ya no es esa: 'cambiado' (nadie pisa sin ver la versión que otro guardó).
 //   -> { ok: true, lote } | { ok: true, lote: null } (nada que cambiar) | { ok: false, motivo: 'cambiado' }
 export async function guardarCambios(db, { cambios, base = {}, por, ahora }) {
   if (!Array.isArray(cambios) || !cambios.length) throw new Error('guardarCambios: no hay cambios');
@@ -134,6 +150,10 @@ export async function guardarCambios(db, { cambios, base = {}, por, ahora }) {
     if (lista(leidas) !== lista(esperadasDe(fecha).map((e) => [e.clave, e.id]))) return { ok: false, motivo: 'cambiado' };
   }
 
+  const versiones = [...new Set(cambios.map(claveVersion).filter(Boolean))];
+  const vista = (clave) => base?.[clave] ?? null;
+  if (versiones.some((clave) => (filaDeVersion(config, clave)?.id ?? null) !== vista(clave))) return { ok: false, motivo: 'cambiado' };
+
   const plan = planear(config, cambios, { nuevoId: () => crypto.randomUUID() });
   if (!plan.anular.length && !plan.crear.length) return { ok: true, lote: null };
   const roto = configResoluble(plan.config);
@@ -147,6 +167,7 @@ export async function guardarCambios(db, { cambios, base = {}, por, ahora }) {
       const { condicion, params } = condicionDia(fecha, esperadasDe(fecha));
       return guarda(db, condicion, params);
     }),
+    ...versiones.map((clave) => guarda(db, ...condicionVersion(clave, vista(clave)))),
     ...plan.anular.map(({ tabla, id }) => guarda(db, activa(tabla), [id])),
     ...plan.anular.map(({ tabla, id }) => db.prepare(
       `UPDATE ${TABLA[tabla]} SET anulado_por = ?, anulado_en = ?, anulado_lote = ? WHERE id = ? AND anulado_en IS NULL`,

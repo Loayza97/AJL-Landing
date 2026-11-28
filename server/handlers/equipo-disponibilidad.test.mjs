@@ -126,6 +126,33 @@ test('400 con un cambio inválido, con el texto de validarCambio', async () => {
   assert.equal((await handleGuardar(post('/guardar', { cambios: [PAOLA], base: { [`${SAB}|nutri|paola`]: 3 } }), env, d)).status, 400);
 });
 
+test('400 y no 500 con tipos raros en cualquier campo, en simular y en guardar', async () => {
+  const d = deps();
+  const raro = { toString: 1, valueOf: 1 };
+  const casos = [
+    { ...PAOLA, fecha: raro }, { ...PAOLA, nutricionistaId: raro }, { ...PAOLA, modalidad: raro }, { ...PAOLA, tramos: [[raro, raro]] },
+    { tipo: raro }, raro, null, 5,
+    { tipo: 'dia-equipo', fecha: SAB, topeEquipoMin: raro }, { tipo: 'dia-equipo', fecha: SAB, consultorio: [raro, raro] },
+    { tipo: 'semana-nutri', nutricionistaId: 'nico', dia: raro, valeDesde: '2026-12-11', tramos: [], modalidad: null },
+    { tipo: 'semana-nutri', nutricionistaId: 'nico', dia: 5, valeDesde: raro, tramos: [], modalidad: null },
+    { tipo: 'semana-nutri', nutricionistaId: 'nico', dia: 5, valeDesde: '2026-12-11', tramos: [[660, 1080]], modalidad: 'video', cadaDosSemanas: raro },
+    { tipo: 'ajuste', clave: raro, valor: 300, valeDesde: '2026-12-07' },
+    { tipo: 'ajuste', clave: 'almuerzo', valor: [raro, raro], valeDesde: '2026-12-07' },
+  ];
+  for (const c of casos) {
+    for (const [handler, ruta] of [[handleSimular, '/simular'], [handleGuardar, '/guardar']]) {
+      const r = await leer(await handler(post(ruta, { cambios: [c], base: {} }), env, d));
+      assert.equal(r.status, 400, `${ruta} ${JSON.stringify(c)}`);
+      assert.equal(typeof r.body.error, 'string');
+    }
+  }
+  // Un base con valores raros tampoco tumba guardar.
+  for (const base of [raro, { [`${SAB}|nutri|paola`]: raro }, { toString: 'x' }, 'x']) {
+    assert.equal((await handleGuardar(post('/guardar', { cambios: [PAOLA], base }), env, d)).status, 400, JSON.stringify(base));
+  }
+  assert.equal((await handleDeshacer(post('/deshacer', { lote: raro }), env, d)).status, 400);
+});
+
 // ─── El mes ───
 
 test('GET mes de diciembre: 35 días del 2026-11-30 al 2027-01-03; el sáb 5 trae quedanMin 60', async () => {
@@ -166,12 +193,18 @@ test('GET mes: seVendeDesde, la semana tipo y los ajustes vigentes y programados
 
   const { semana } = body;
   assert.deepStrictEqual(semana.porNutri.nico.filter((s) => s.dia === 5), [
-    { id: 's-nico-5', dia: 5, valeDesde: '2026-01-01', vigente: true, tramos: [[660, 1200]], modalidad: 'video', cadaDosSemanas: null },
-    { id: semana.porNutri.nico.find((s) => s.valeDesde === '2026-12-11').id, dia: 5, valeDesde: '2026-12-11', vigente: false,
-      tramos: [[660, 1080]], modalidad: 'video', cadaDosSemanas: null },
+    { id: 's-nico-5', claveBase: 'semana|nutri|nico|5|2026-01-01', dia: 5, valeDesde: '2026-01-01', vigente: true, tramos: [[660, 1200]],
+      modalidad: 'video', cadaDosSemanas: null },
+    { id: semana.porNutri.nico.find((s) => s.valeDesde === '2026-12-11').id, claveBase: 'semana|nutri|nico|5|2026-12-11', dia: 5,
+      valeDesde: '2026-12-11', vigente: false, tramos: [[660, 1080]], modalidad: 'video', cadaDosSemanas: null },
   ]);
   assert.deepStrictEqual(semana.porNutri.nico.find((s) => s.dia === 6),
-    { id: 's-nico-6', dia: 6, valeDesde: '2026-01-01', vigente: true, tramos: [[540, 1080]], modalidad: 'ambas', cadaDosSemanas: '2026-11-07' });
+    { id: 's-nico-6', claveBase: 'semana|nutri|nico|6|2026-01-01', dia: 6, valeDesde: '2026-01-01', vigente: true, tramos: [[540, 1080]],
+      modalidad: 'ambas', cadaDosSemanas: '2026-11-07' });
+  assert.deepStrictEqual(semana.consultorio[1], { id: 's-consultorio-1', claveBase: 'semana|consultorio||1|2026-01-01', dia: 1,
+    valeDesde: '2026-01-01', vigente: true, tramos: [[600, 1200]] });
+  assert.deepStrictEqual(semana.ajustes[0], { id: 's-tope_equipo_semana', claveBase: 'ajuste|tope_equipo_semana|2026-01-01',
+    clave: 'tope_equipo_semana', valor: 360, valeDesde: '2026-01-01', vigente: true });
   assert.deepStrictEqual(Object.keys(semana.porNutri), ['nico', 'paola', 'jussara', 'paolo']);
   assert.deepStrictEqual(semana.porNutri.paola.map((s) => s.dia), [1, 3, 5, 6]);
   assert.deepStrictEqual(semana.consultorio.map((s) => [s.dia, s.valeDesde, s.vigente, s.tramos]), [
@@ -304,6 +337,30 @@ test('409 con base vieja', async () => {
   // Con la base nueva, sí.
   const nueva = await baseDelMes(d, [SAB]);
   assert.equal((await handleGuardar(post('/guardar', { cambios: [nico], base: nueva }), env, d)).status, 200);
+});
+
+test('semana tipo con la pantalla vieja: 409; con la base del mes, guarda', async () => {
+  const d = deps();
+  const viernes = { tipo: 'semana-nutri', nutricionistaId: 'nico', dia: 5, valeDesde: '2026-12-11', tramos: [[660, 1080]],
+    modalidad: 'video', cadaDosSemanas: null };
+  // Romi abre el mes antes de que Irene guarde.
+  const vieja = (await mes(d)).body.semana;
+  const irene = deps({ db: d.db, acceso: dentro('irene@ejemplo.pe') });
+  assert.equal((await handleGuardar(post('/guardar', { cambios: [viernes], base: {} }), env, irene)).status, 200);
+  // Con la pantalla vieja, la clave de esa versión no existía: no hay base para ella.
+  const deVieja = Object.fromEntries(vieja.porNutri.nico.map((v) => [v.claveBase, v.id]));
+  assert.equal(deVieja['semana|nutri|nico|5|2026-12-11'], undefined);
+  const r = await leer(await handleGuardar(post('/guardar', { cambios: [{ ...viernes, tramos: [[600, 720]] }], base: deVieja }), env, d));
+  assert.deepStrictEqual(r, { status: 409, body: { ok: false, error: 'Alguien acaba de cambiar este día. Vuelve a abrirlo.' } });
+  // Con el mes recargado, la versión de Irene trae su clave y se reemplaza.
+  const nueva = (await mes(d)).body.semana.porNutri.nico.find((v) => v.valeDesde === '2026-12-11');
+  const ok = await leer(await handleGuardar(post('/guardar', { cambios: [{ ...viernes, tramos: [[600, 720]] }],
+    base: { [nueva.claveBase]: nueva.id } }), env, d));
+  assert.equal(ok.status, 200);
+  // Las claves de la semana y de los ajustes pasan la validación de base; una mal escrita no.
+  assert.equal((await handleGuardar(post('/guardar', { cambios: [viernes], base: { 'semana|nutri|nico|9|2026-12-11': null } }), env, d)).status, 400);
+  assert.equal((await handleGuardar(post('/guardar', { cambios: [{ tipo: 'ajuste', clave: 'almuerzo', valor: null, valeDesde: '2026-12-07' }],
+    base: { 'ajuste|almuerzo|2026-12-07': null } }), env, d)).status, 200);
 });
 
 test('semana tipo: fuera son las citas futuras desde «vale desde», no las de antes', async () => {

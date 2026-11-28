@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { d1DePrueba } from './d1-prueba.mjs';
 import { cargarConfig, guardarCambios, deshacerLote, historial } from './repo-disponibilidad.mjs';
-import { aplicarCambios } from './cambios-disponibilidad.mjs';
+import { aplicarCambios, baseDeVersiones } from './cambios-disponibilidad.mjs';
 import { resolverDia } from './config-disponibilidad.mjs';
 
 // La base de prueba trae la siembra de la migración 0023.
@@ -130,8 +130,12 @@ const contarFilas = async (db) => {
 // La base que el panel recibe con el mes (R7): las filas activas de esas fechas.
 const baseActual = async (db, ...fechas) => Object.fromEntries((await Promise.all(fechas.map((f) => activasDia(db, f))))
   .flat().map((f) => [`${f.fecha}|${f.alcance}|${f.nutricionista_id ?? ''}`, f.id]));
+// Con la base de los días y de las versiones de la semana y los ajustes que tocan, como la arma el panel.
 const guardar = async (db, cambios, { por = 'irene@ejemplo.pe', ahora = AHORA(), base } = {}) => guardarCambios(db, {
-  cambios, por, ahora, base: base ?? await baseActual(db, ...new Set(cambios.map((c) => c.fecha).filter(Boolean))),
+  cambios, por, ahora, base: base ?? {
+    ...await baseActual(db, ...new Set(cambios.map((c) => c.fecha).filter(Boolean))),
+    ...baseDeVersiones(await cargarConfig(db, { desde: '9999-12-31', hasta: '0000-01-01' }), cambios),
+  },
 });
 
 test('guardar un día anula el anterior del mismo día y nutri', async () => {
@@ -210,6 +214,51 @@ test('la comprobación de base va dentro de la transacción', async () => {
     { ok: false, motivo: 'cambiado' });
   const semana = await db.prepare("SELECT tramos FROM disp_semana WHERE nutricionista_id = 'nico' AND dia = 5 AND anulado_en IS NULL ORDER BY vale_desde").all();
   assert.deepStrictEqual(semana.results.map((f) => f.tramos), ['[[660,1200]]', '[[600,720]]']);
+});
+
+test('semana y ajustes: con la base vieja no se pisa la versión que otro guardó', async () => {
+  const db = d1DePrueba();
+  const viernes = { tipo: 'semana-nutri', nutricionistaId: 'nico', dia: 5, valeDesde: '2026-12-11', tramos: [[660, 1080]], modalidad: 'video' };
+  const clave = 'semana|nutri|nico|5|2026-12-11';
+  // Irene guarda los viernes de Nico desde el 11-dic.
+  const irene = await guardar(db, [viernes]);
+  assert.equal(irene.ok, true);
+  const deIrene = (await db.prepare("SELECT id FROM disp_semana WHERE vale_desde = '2026-12-11' AND anulado_en IS NULL").first()).id;
+  // Romi, con la pantalla de antes (esa versión no existía: clave ausente o null), choca.
+  for (const base of [{}, { [clave]: null }]) {
+    assert.deepStrictEqual(await guardarCambios(db, { cambios: [{ ...viernes, tramos: [[600, 720]] }], base, por: 'romi@ejemplo.pe', ahora: AHORA(2) }),
+      { ok: false, motivo: 'cambiado' });
+  }
+  assert.equal((await db.prepare("SELECT id FROM disp_semana WHERE vale_desde = '2026-12-11' AND anulado_en IS NULL").first()).id, deIrene);
+  // Con la base fresca, sí reemplaza.
+  assert.equal((await guardarCambios(db, { cambios: [{ ...viernes, tramos: [[600, 720]] }], base: { [clave]: deIrene },
+    por: 'romi@ejemplo.pe', ahora: AHORA(3) })).ok, true);
+  // Una id que no es la activa también es 'cambiado'.
+  assert.deepStrictEqual(await guardarCambios(db, { cambios: [viernes], base: { [clave]: deIrene }, por: 'irene@ejemplo.pe', ahora: AHORA(4) }),
+    { ok: false, motivo: 'cambiado' });
+
+  // Lo mismo con un ajuste: el de la siembra tiene id 's-tope_nutri_semana'.
+  const tope = { tipo: 'ajuste', clave: 'tope_nutri_semana', valor: 300, valeDesde: '2026-01-01' };
+  assert.deepStrictEqual(await guardarCambios(db, { cambios: [tope], base: {}, por: 'romi@ejemplo.pe', ahora: AHORA(5) }),
+    { ok: false, motivo: 'cambiado' });
+  assert.equal((await guardarCambios(db, { cambios: [tope], base: { 'ajuste|tope_nutri_semana|2026-01-01': 's-tope_nutri_semana' },
+    por: 'romi@ejemplo.pe', ahora: AHORA(6) })).ok, true);
+});
+
+test('semana y ajustes: lo que otro guarda entre la lectura y la escritura también es cambiado', async () => {
+  const db = d1DePrueba();
+  const tope = { tipo: 'ajuste', clave: 'tope_nutri_semana', valor: 300, valeDesde: '2026-01-01' };
+  const base = { 'ajuste|tope_nutri_semana|2026-01-01': 's-tope_nutri_semana' };
+  const intruso = () => guardar(db, [{ ...tope, valor: 270 }], { por: 'romi@ejemplo.pe' });
+  assert.deepStrictEqual(await guardarCambios(conIntruso(db, intruso), { cambios: [tope], base, por: 'irene@ejemplo.pe', ahora: AHORA(1) }),
+    { ok: false, motivo: 'cambiado' });
+  const activos = await db.prepare("SELECT valor FROM disp_ajustes WHERE clave = 'tope_nutri_semana' AND anulado_en IS NULL").all();
+  assert.deepStrictEqual(activos.results.map((f) => f.valor), ['270']);
+
+  const lunes = { tipo: 'semana-consultorio', dia: 1, valeDesde: '2026-01-01', tramos: [[540, 1200]] };
+  const otro = () => guardar(db, [{ ...lunes, tramos: [[600, 1140]] }], { por: 'romi@ejemplo.pe' });
+  assert.deepStrictEqual(await guardarCambios(conIntruso(db, otro), { cambios: [lunes], base: { 'semana|consultorio||1|2026-01-01': 's-consultorio-1' },
+    por: 'irene@ejemplo.pe', ahora: AHORA(1) }), { ok: false, motivo: 'cambiado' });
 });
 
 test('deshacer revive lo anulado', async () => {

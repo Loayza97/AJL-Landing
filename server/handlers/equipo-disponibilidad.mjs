@@ -16,7 +16,7 @@ import { resumenDia } from '../reservas/resumen-dia.mjs';
 import { horasLibres, reservaCabe } from '../reservas/disponibilidad.mjs';
 import {
   validarCambio, planear, frasesDe, avisosDe, baseDe, esCambioDeDia, fraseDeLote, fechaConMes, horaTexto,
-  VALE_MIN, CLAVES_AJUSTE,
+  claveDeFila, VALE_MIN, CLAVES_AJUSTE,
 } from '../reservas/cambios-disponibilidad.mjs';
 import { guardarCambios, deshacerLote, historial, ultimoCambio } from '../reservas/repo-disponibilidad.mjs';
 import { fechaLima, sumarDias, diaSemana, diasEntre, inicioUtcMin } from '../reservas/tiempo.mjs';
@@ -32,7 +32,12 @@ const HISTORIAL_LIMITE = 50;
 const HISTORIAL_MAX = 100;
 
 const MES = /^\d{4}-(0[1-9]|1[0-2])$/;
-const CLAVE_BASE = /^\d{4}-\d{2}-\d{2}\|(nutri|equipo)\|[a-z0-9_-]*$/;
+// Claves de `base`: un día («2026-12-05|nutri|paola», «2026-12-05|equipo|»), una
+// versión de la semana («semana|nutri|nico|5|2026-12-11», «semana|consultorio||1|2026-12-07»)
+// o de un ajuste («ajuste|tope_nutri_semana|2026-12-07»).
+const FECHA = '\\d{4}-\\d{2}-\\d{2}';
+const CLAVE_BASE = new RegExp(`^(${FECHA}\\|(nutri|equipo)\\|[a-z0-9_-]*|semana\\|(nutri\\|[a-z0-9_-]+|consultorio\\|)\\|[0-6]\\|${FECHA}`
+  + `|ajuste\\|[a-z_]+\\|${FECHA})$`);
 const bad = (status, error) => json(status, { ok: false, error });
 const sinAcceso = () => bad(401, 'Necesitas entrar con un correo autorizado del equipo.');
 const MSJ_LEER = 'No pudimos leer la disponibilidad. Intenta en un momento.';
@@ -110,12 +115,12 @@ function semanaDe(config, nutricionistas, hoy) {
     && s.dia === dia && (s.nutricionista_id ?? null) === nutri), hoy));
   return {
     consultorio: deSemana('consultorio', null).map(({ fila: f, vigente }) => ({
-      id: f.id, dia: f.dia, valeDesde: f.vale_desde, vigente, tramos: f.tramos,
+      id: f.id, claveBase: claveDeFila('semana', f), dia: f.dia, valeDesde: f.vale_desde, vigente, tramos: f.tramos,
     })),
     ajustes: CLAVES_AJUSTE.flatMap((clave) => versiones(config.ajustes.filter((a) => a.clave === clave), hoy))
-      .map(({ fila: f, vigente }) => ({ id: f.id, clave: f.clave, valor: f.valor, valeDesde: f.vale_desde, vigente })),
+      .map(({ fila: f, vigente }) => ({ id: f.id, claveBase: claveDeFila('ajustes', f), clave: f.clave, valor: f.valor, valeDesde: f.vale_desde, vigente })),
     porNutri: Object.fromEntries(nutricionistas.map((n) => [n.id, deSemana('nutri', n.id).map(({ fila: f, vigente }) => ({
-      id: f.id, dia: f.dia, valeDesde: f.vale_desde, vigente, tramos: f.tramos, modalidad: f.modalidad,
+      id: f.id, claveBase: claveDeFila('semana', f), dia: f.dia, valeDesde: f.vale_desde, vigente, tramos: f.tramos, modalidad: f.modalidad,
       cadaDosSemanas: f.cada_dos_semanas ?? null,
     }))])),
   };
@@ -171,7 +176,17 @@ export async function handleDisponibilidad(request, env, deps) {
 // ─── Simular y guardar ───
 
 // Los cambios del cuerpo, validados para la API: el texto del primer problema o null.
+// Nada del cuerpo puede hacerla fallar: si algo raro se cuela, es un 400.
 function errorDeCambios(cambios, deps) {
+  try {
+    return primerError(cambios, deps);
+  } catch (e) {
+    console.error('disponibilidad/validar', e);
+    return 'No entiendo este cambio.';
+  }
+}
+
+function primerError(cambios, deps) {
   if (!Array.isArray(cambios) || !cambios.length) return 'No hay cambios que guardar.';
   if (cambios.length > MAX_CAMBIOS) return `Son demasiados cambios a la vez (más de ${MAX_CAMBIOS}). Guárdalos por partes.`;
   const hoy = fechaLima(deps.ahora());
@@ -260,8 +275,11 @@ export async function handleSimular(request, env, deps) {
 const baseValida = (base) => base && typeof base === 'object' && !Array.isArray(base)
   && Object.entries(base).every(([k, v]) => CLAVE_BASE.test(k) && (v === null || typeof v === 'string'));
 
-// base: lo que el GET del mes dio en `dias[].base` para CADA fecha que tocan los
-// cambios de un día, juntos en un objeto. Si una fecha cambió desde entonces, 409.
+// base, todo junto en un objeto:
+//   - lo que el GET del mes dio en `dias[].base` para CADA fecha que tocan los cambios de un día;
+//   - por cada cambio de la semana o de un ajuste, su clave (claveVersion) con la id de la
+//     versión que se ve en `semana` (su `claveBase`), o nada/null si esa versión no existía.
+// Si algo cambió desde entonces, 409.
 export async function handleGuardar(request, env, deps) {
   const { acceso, respuesta } = await entrar(request, env, deps, 'POST');
   if (!acceso) return respuesta;
