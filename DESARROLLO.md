@@ -73,7 +73,7 @@ Cuándo vende horas la web se cambia en el panel, pestaña **«Disponibilidad»*
 
 En este orden. Cada push, despliegue o comando `--remote` pide su permiso (ver «Flujo de trabajo»).
 
-La versión de prueba usa el Google Calendar real, con una base distinta. Por eso solo producción escribe en el calendario desde la pestaña: variable `DISPONIBILIDAD_CALENDARIO = "1"`, declarada solo en `[vars]` de `wrangler.toml` (nunca en `[env.preview.vars]`; con cualquier otro valor está apagada). En la prueba se puede guardar y deshacer en cualquier fecha: no se crea, cambia ni borra ningún evento de aviso (no se pueden ver ahí; se comprueban en producción) y la migración de eventos solo deja pedir la lista (`aplicar: false`). Las reservas de prueba siguen creando citas reales (ver «Cuidados»).
+La versión de prueba usa el Google Calendar real, con una base distinta. Por eso solo producción escribe en el calendario desde la pestaña: variable `DISPONIBILIDAD_CALENDARIO = "1"`, declarada solo en `[vars]` de `wrangler.toml` (nunca en `[env.preview.vars]`; con cualquier otro valor está apagada). Ojo en local: `wrangler pages dev` lee `[vars]` (las de producción), así que para correrlo hay que poner `DISPONIBILIDAD_CALENDARIO=0` en `.dev.vars`. En la prueba se puede guardar y deshacer en cualquier fecha: no se crea, cambia ni borra ningún evento de aviso (no se pueden ver ahí; se comprueban en producción) y la migración de eventos solo deja pedir la lista (`aplicar: false`). Las reservas de prueba siguen creando citas reales (ver «Cuidados»).
 
 - [ ] **1. Comparar la siembra de `0023` con lo que venda `main` ese día.** Es una copia del 28-nov-2026 (`main` en `625195b`); desde entonces pudieron cambiar horarios, topes o fechas sin tope.
   `git fetch origin && git log -p 625195b..origin/main -- src/data/nutricionistas.js server/reservas/constantes.mjs server/reservas/disponibilidad.mjs server/reservas/repo.mjs server/agenda/repo.mjs db/d1`
@@ -83,33 +83,40 @@ La versión de prueba usa el Google Calendar real, con una base distinta. Por es
   - `npx wrangler d1 migrations apply ajl-reservas-preview --remote --env preview`
   - `npm run smoke -- https://reservas-pago.ajl-landing.pages.dev` y comprobar que `/reservar/` muestra horas (el smoke no consulta horas).
   - El equipo prueba los dos casos de éxito del spec y «Deshacer».
-- [ ] **3. Producción, con el OK de Alejandro o de Joaquín.**
+- [ ] **3. Comprobar a mano la API de Google en un calendario de prueba** (no el de citas), porque las pruebas usan un Google falso:
+  - insertar un evento con el `id` de uno ya borrado responde 409;
+  - borrar un evento ya borrado responde 410;
+  - borrar con la cabecera `If-Match` se respeta: con un `etag` viejo responde 412 y no borra;
+  - listar con `singleEvents=false`, `timeMin` a más de 400 días y sin `timeMax` devuelve las series que empezaron antes de esa fecha y siguen después.
+- [ ] **4. Producción, con el OK de Alejandro o de Joaquín.**
   - Revisar qué más se publica: `git log --oneline origin/main..origin/reservas-pago` y «Pendiente de publicar» del CHANGELOG.
   - `npx wrangler d1 migrations apply ajl-reservas --remote`, **antes** del merge (sin las tablas, la web no vende ninguna hora).
   - Merge a `main` y push.
   - Esperar a que el despliegue salga activo: `npx wrangler pages deployment list --project-name ajl-landing --environment production`
   - `npm run smoke -- https://www.ajlnutricion.com` y comprobar que `/reservar/` muestra horas.
   - Comprobar los avisos del calendario: guardar un cambio de un día en una fecha lejana, ver el evento «(panel)» en Google, tocar «Deshacer» y ver que desaparece. Si no aparece, revisar que `DISPONIBILIDAD_CALENDARIO` esté en el despliegue.
-- [ ] **4. Confirmar que el Worker `ajl-resumen-cron` desplegado llama a `salud-agenda` cada 15 min.** De eso depende el reintento de los avisos del calendario (fuera de eso, solo se reintenta al guardar o abrir el mes). En Cloudflare → Workers y Pages → `ajl-resumen-cron`: disparador `*/15 * * * *` y variable `SALUD_URL`. Para verlo correr: `npx wrangler tail --config workers/resumen-cron/wrangler.toml`. Si no coincide con `workers/resumen-cron/`, volver a desplegarlo: `npx wrangler deploy --config workers/resumen-cron/wrangler.toml`
-- [ ] **5. Comprobar a mano la API de Google en un calendario de prueba** (no el de citas), porque las pruebas usan un Google falso:
-  - insertar un evento con el `id` de uno ya borrado responde 409;
-  - borrar un evento ya borrado responde 410;
-  - borrar con la cabecera `If-Match` se respeta: con un `etag` viejo responde 412 y no borra;
-  - listar con `singleEvents=false`, `timeMin` a más de 400 días y sin `timeMax` devuelve las series que empezaron antes de esa fecha y siguen después.
+- [ ] **5. Confirmar que el Worker `ajl-resumen-cron` desplegado llama a `salud-agenda` cada 15 min.** De eso depende el reintento de los avisos del calendario (fuera de eso, solo se reintenta al guardar o abrir el mes). En Cloudflare → Workers y Pages → `ajl-resumen-cron`: disparador `*/15 * * * *` y variable `SALUD_URL`. Para verlo correr: `npx wrangler tail --config workers/resumen-cron/wrangler.toml`. Si no coincide con `workers/resumen-cron/`, volver a desplegarlo: `npx wrangler deploy --config workers/resumen-cron/wrangler.toml`
 - [ ] **6. Migrar los eventos de Google, en producción.** La corre un súper usuario (`EQUIPO_ADMINS`), con la sesión abierta en `https://www.ajlnutricion.com/panel/`, desde la consola del navegador. Antes, anotar el resultado del paso 7.
 
+  Primero, **pedir la lista** (solo lee):
+
   ```js
-  const url = '/api/equipo/disponibilidad/migrar';
-  const pedir = (cuerpo) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) }).then((r) => r.json());
-  const lista = await pedir({ aplicar: false });
+  var pedirMigracion = (cuerpo) => fetch('/api/equipo/disponibilidad/migrar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) }).then((r) => r.json());
+  var lista = await pedirMigracion({ aplicar: false });
   console.table(lista.eventos.map((e) => ({ titulo: e.titulo, desde: e.desde, hasta: e.hasta, horas: e.horas, accion: e.accion, borrar: e.borrar, seVuelve: e.seVuelve.join(' / '), motivo: e.motivo })));
   console.log(lista.frases, lista.problemas, lista.aBorrar, lista.corridas);
-  // Solo después del OK de Alejandro a ESTA lista:
-  const res = await pedir({ aplicar: true, huella: lista.huella });
-  console.log(res); // si res.quedan > 0: repetir los dos pasos (lista y huella nuevas)
+  console.log('huella de esta lista:', lista.huella);
   ```
 
-  - Antes tiene que estar publicada la variable `DISPONIBILIDAD_CALENDARIO = "1"` de producción (va con el merge del paso 3): sin ella, `aplicar: true` se rechaza sin guardar ni borrar nada.
+  **Mostrar la lista a Alejandro.** Aplicar solo con su OK a **esa** lista: borra eventos reales de Google y no se puede deshacer. Con el OK, copiar la huella de la lista aprobada, pegarla entre las comillas y recién entonces **aplicar**:
+
+  ```js
+  var huellaAprobada = ''; // pegar aquí la huella de la lista que Alejandro aprobó; vacía, no se aplica nada
+  var res = await pedirMigracion({ aplicar: true, huella: huellaAprobada });
+  console.log(res); // si res.quedan > 0: pedir otra lista, mostrarla y aplicar con su huella nueva
+  ```
+
+  - Antes tiene que estar publicada la variable `DISPONIBILIDAD_CALENDARIO = "1"` de producción (va con el merge del paso 4): sin ella, `aplicar: true` se rechaza sin guardar ni borrar nada.
   - `aplicar: false` solo lee. Comprobar que termina: la cuenta tiene un límite de CPU por llamada en Workers. Si responde 1102 o 503, volver a llamar; correrlo justo antes de aplicar.
   - Guardar la lista aprobada (`copy(JSON.stringify(lista, null, 2))` la deja en el portapapeles): hace falta si hay que volver atrás.
   - Revisar la lista con Alejandro. Ojo con los eventos de día completo que solo nombran a una nutri (por ejemplo, un cumpleaños): hoy la sacan ese día, así que se convierten en «no viene» **y se borran de Google**.
@@ -152,6 +159,7 @@ El repo es **público**: nada secreto en el código ni en `wrangler.toml`.
 
 - **La versión de prueba usa el Google Calendar real.** Una reserva de prueba crea una cita de verdad: borrarla después.
 - Mercado Pago de prueba también cobra de verdad si se paga.
+- En local, `wrangler pages dev` lee las `[vars]` de producción: poner `DISPONIBILIDAD_CALENDARIO=0` en `.dev.vars` para que la pestaña «Disponibilidad» no escriba en el calendario.
 - Lo que hace el código de medición (píxel, conversiones, cookies) y lo que dice `public/privacidad/` tienen que coincidir. Si cambia uno, cambia el otro.
 - Las condiciones del servicio están en `src/pages/condiciones.astro` y en el resumen `src/data/condiciones.js`. Si cambia el texto, subir `CONDICIONES_VERSION`.
 - Correo del negocio para herramientas: `ajlnutricion@gmail.com`.
