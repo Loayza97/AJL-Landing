@@ -15,7 +15,7 @@ import {
 import { celdaMes } from '../../server/reservas/vista-disponibilidad.mjs';
 import { alAbrirDia, alCerrarDia, cerrarDia, recargarMes, reiniciarHistorial, disp } from './panel-disponibilidad.js';
 import { abrirEditarPorId } from './panel-reservas.js';
-import { guardar, deshacer, simular, pasarAVideo } from './panel-disp-api.js';
+import { guardar, deshacer, simular, pasarAVideo, pasandoAVideo } from './panel-disp-api.js';
 import { crearVistaPrevia, pintarVista, pintarFuera, franjaGuardado, ultimoCambio, boton, tituloFuera } from './panel-disp-borrador.js';
 import { el } from './panel-disp-mes.js';
 import * as partes from './panel-disp-cajon-partes.js';
@@ -40,8 +40,7 @@ const nuevo = () => ({
   ediciones: new Map(), abiertas: new Set(), equipo: {}, editandoEquipo: null, agregando: false,
   cierre: null, guardando: false, deshaciendo: false, sucio: false,
   mensaje: null, guardado: null, salir: null,
-  confirmandoVideo: null, pasandoVideo: null, abriendoCita: false, mensajesCita: {},
-  vistaMostrada: null, // la clave de la última vista previa que se llevó a la vista
+  confirmandoVideo: null, abriendoCita: false, mensajesCita: {},
   incierto: false, // el último guardado se cortó sin respuesta: puede haberse guardado
 });
 let st = nuevo();
@@ -142,11 +141,46 @@ function pintar(foco) {
 let pieEl = null;
 function pie() {
   const g = boton('Guardar', 'dp-b1', guardarBorrador, { foco: 'guardar' });
-  const d = boton('Descartar', 'dp-b2', () => { limpiarBorrador(); st.mensaje = null; pintar('descartar'); }, { foco: 'descartar' });
-  pieEl = el('div', 'dp-pie', g, d);
+  const d = boton('Descartar', 'dp-b2', descartar, { foco: 'descartar' });
+  const resumen = el('div', 'dp-pie-resumen');
+  pieEl = el('div', 'dp-pie', resumen, el('div', 'dp-pie-acc', g, d));
   pieEl.guardar = g;
   pieEl.descartar = d;
+  pieEl.resumen = resumen;
   return pieEl;
+}
+
+async function descartar() {
+  const incierto = st.incierto;
+  limpiarBorrador();
+  st.mensaje = null;
+  st.incierto = false;
+  pintar('descartar');
+  // Tras un guardado sin respuesta, lo leído puede estar viejo: se vuelve a leer para que el
+  // próximo guardado no dé un 409 falso.
+  if (incierto) await recargarMes();
+}
+
+// Junto al pie fijo, lo que dice la vista previa en una línea (sin mover el cajón): quien va a
+// tocar «Guardar» ve si quedan citas fuera; «Ver» lleva a la vista previa o a la caja roja.
+function pintarResumen(falta, cambios) {
+  const { v } = vista;
+  const nodo = pieEl.resumen;
+  let texto = null;
+  let clase = 'dp-pie-t';
+  if (falta) { texto = falta; clase += ' dp-pie-t--rojo'; }
+  else if (!cambios.length) texto = null;
+  else if (v.estado === 'cargando') texto = 'Calculando cómo queda…';
+  else if (v.estado === 'invalido' || v.estado === 'error') { texto = v.error; clase += ' dp-pie-t--rojo'; }
+  else if (v.estado === 'listo') {
+    texto = v.fuera.length ? `${tituloFuera(v.fuera.length)}.` : 'Ninguna cita queda fuera.';
+    if (v.fuera.length) clase += ' dp-pie-t--rojo';
+  }
+  if (!texto) { nodo.replaceChildren(); nodo.hidden = true; return; }
+  nodo.hidden = false;
+  const ver = boton('Ver', 'dp-txt', () => (fueraEl.hidden ? vistaEl : fueraEl).scrollIntoView({ block: 'nearest', behavior: 'smooth' }),
+    { foco: 'ver-vista', 'aria-label': 'Ver la vista previa' });
+  nodo.replaceChildren(el('span', clase, texto), falta ? null : ver);
 }
 
 // Lo que cambia con cada tecla o respuesta, sin repintar el editor (no se pierde el foco).
@@ -161,13 +195,9 @@ function pintarPrevia() {
   pintarFuera(fueraEl, !falta && v.estado === 'listo' ? v.fuera : [], { titulo: tituloFuera(v.fuera.length), ...act.fuera() });
   // Cuando llega una vista previa nueva (o falta algo), se lleva a la vista dentro del cajón:
   // nadie debería tocar «Guardar» sin haberla visto.
-  const clave = falta ? `falta|${falta}` : ['listo', 'error', 'invalido'].includes(v.estado) ? v.clave : null;
-  if (clave && clave !== st.vistaMostrada) {
-    st.vistaMostrada = clave;
-    (fueraEl.hidden ? vistaEl : fueraEl).scrollIntoView({ block: 'nearest' });
-  }
   if (!pieEl) return;
   const cambios = cambiosActuales();
+  pintarResumen(falta, cambios);
   const lista = !falta && vista.lista(cambios);
   pieEl.guardar.disabled = !cambios.length || st.guardando || !lista;
   pieEl.guardar.textContent = st.guardando ? 'Guardando…' : textoGuardar(lista ? v.fuera.length : 0);
@@ -245,11 +275,11 @@ const act = {
   // Opciones de la caja roja (citas fuera): abrir, WhatsApp y pasar a video.
   fuera: () => ({
     confirmando: st.confirmandoVideo,
-    pasando: st.pasandoVideo,
+    pasando: pasandoAVideo,
     mensajes: st.mensajesCita,
     alAbrir: abrirCita,
     alPedirVideo: (f) => { st.confirmandoVideo = f.reservaId; st.mensajesCita = {}; pintar(`video-si-${f.reservaId}`); },
-    alCancelarVideo: () => { if (st.pasandoVideo) return; const id = st.confirmandoVideo; st.confirmandoVideo = null; pintar(`video-${id}`); },
+    alCancelarVideo: () => { if (pasandoAVideo(st.confirmandoVideo)) return; const id = st.confirmandoVideo; st.confirmandoVideo = null; pintar(`video-${id}`); },
     alConfirmarVideo: confirmarVideo,
   }),
 };
@@ -282,12 +312,12 @@ async function refrescarTrasCita() {
 // «Pasar a video» va contra la disponibilidad guardada (el borrador todavía no está en la web).
 async function confirmarVideo(f) {
   // Un solo envío aunque se toque dos veces: cada envío le manda correo y aviso al paciente.
-  if (st.pasandoVideo) return;
+  if (pasandoAVideo(f.reservaId)) return;
   const mio = st;
-  st.pasandoVideo = f.reservaId;
+  const envio = pasarAVideo(f); // marca la cita en vuelo antes de esperar (panel-disp-api.js)
   pintar(`video-si-${f.reservaId}`);
-  const r = await pasarAVideo(f);
-  mio.pasandoVideo = null;
+  const r = await envio;
+  if (r.enVuelo) return;
   if (st !== mio) { await recargarMes(); return; } // se cambió de día mientras tanto
   st.confirmandoVideo = null;
   if (!r.ok) {

@@ -198,6 +198,9 @@ function subtitulo(dia) {
 export function abrirDia(fecha, { recarga = false } = {}) {
   const dia = diaDe(fecha);
   if (!dia || dia.sinDatos) return false;
+  // Volver a tocar el día que ya está abierto no lo rehace: el borrador, un guardado o un
+  // «Pasar a video» en curso siguen tal cual. Solo se lleva el foco al cajón.
+  if (!recarga && disp.abierto === fecha && !$('#dp-cajon').hidden) { $('#dp-cajon-t').focus(); return true; }
   if (!recarga && disp.abierto && disp.abierto !== fecha && ganchos.cerrar?.(() => abrirDia(fecha)) === false) return false;
   const nuevo = disp.abierto !== fecha;
   disp.abierto = fecha;

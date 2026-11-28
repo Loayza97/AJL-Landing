@@ -304,8 +304,8 @@ button.dp-c--bq:hover { background: repeating-linear-gradient(45deg, var(--gold-
 .dp-check span { white-space: nowrap; }
 .dp-check small { font-size: .75rem; font-weight: 500; }
 .dp-check:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 6px; }
-/* La vista previa y la caja roja, al aparecer, se llevan a la vista sin quedar bajo el pie fijo. */
-.dp-vista-caja, .dp-fuera { scroll-margin-bottom: 96px; scroll-margin-top: 12px; }
+/* «Ver» del pie lleva a la vista previa o a la caja roja sin dejarlas bajo el pie fijo. */
+.dp-vista-caja, .dp-fuera { scroll-margin-bottom: 140px; scroll-margin-top: 12px; }
 .dp-chip { font-size: .75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--chip-bg); color: var(--chip-t); }
 .dp-ed .dp-grupo button { padding: 4px 6px; font-size: .75rem; }
 .dp-lab { padding: 0; margin: 0 0 4px; font-size: .8rem; font-weight: 700; }
@@ -337,7 +337,14 @@ a.dp-b2 { display: inline-flex; align-items: center; justify-content: center; te
 .dp-pend { color: var(--aviso-t); font-weight: 700; }
 .dp-pie { position: sticky; bottom: 0; z-index: 3; display: flex; gap: 8px; align-items: stretch; margin: 0 -12px; padding: 10px 12px 12px;
           background: #fff; border-top: 1px solid var(--hair); border-radius: 0 0 14px 14px; }
-.dp-pie .dp-b1 { flex: 1; }
+.dp-pie { flex-direction: column; gap: 6px; }
+.dp-pie-acc { display: flex; gap: 8px; align-items: stretch; }
+.dp-pie-acc .dp-b1 { flex: 1; }
+.dp-pie-resumen { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .8rem; line-height: 1.3; }
+.dp-pie-resumen[hidden] { display: none; }
+.dp-pie-t { font-weight: 600; }
+.dp-pie-resumen .dp-txt { min-width: 44px; text-align: center; flex: none; }
+.dp-pie-t--rojo { color: var(--alerta-t); }
 .dp-cajon-cuerpo[inert] { opacity: .7; }
 
 /* Bajo 900 px: el mes pasa a una lista de días, una tarjeta por día con los mismos datos de la celda */
