@@ -52,7 +52,24 @@ export function ausenciasDelDia(eventos, fecha, nutricionistas, { palabrasClave 
 }
 
 const minutosDe = (r) => r.duracion_min ?? 60;
-const seCruza = (ev, ini, fin) => !ev.todoElDia && Date.parse(ev.desde) < fin && Date.parse(ev.hasta) > ini;
+
+// Inicio y fin en ms de cada evento con hora, calculados una vez por evento y no
+// en cada hora candidata (era la mayor parte de la CPU de /horas y del mes). Se
+// guardan junto con los textos de los que salen: si el mismo objeto vuelve con
+// otro desde/hasta, se recalculan.
+const msEventos = new WeakMap();
+function msDe(ev) {
+  const c = msEventos.get(ev);
+  if (c && c.desde === ev.desde && c.hasta === ev.hasta) return c;
+  const n = { desde: ev.desde, hasta: ev.hasta, ini: Date.parse(ev.desde), fin: Date.parse(ev.hasta) };
+  msEventos.set(ev, n);
+  return n;
+}
+const seCruza = (ev, ini, fin) => {
+  if (ev.todoElDia) return false;
+  const { ini: a, fin: b } = msDe(ev);
+  return a < fin && b > ini;
+};
 
 // Los eventos que ocupan la agenda. Los que creó el sistema (propio) ya están en
 // la base, los avisos del panel (panel) nunca cuentan y los marcados como libres
@@ -150,7 +167,14 @@ export function horasLibres({
   const equipo = nutricionistas.filter((n) => !filtroNutricionista || n.id === filtroNutricionista);
   const inicios = new Map(equipo.map((n) => [n.id, iniciosDeNutri(n.id, dia, modalidad, duracionMin, pasoMin)]));
   const libres = [];
-  for (const m of [...new Set([...inicios.values()].flatMap((x) => [...x]))].sort((x, y) => x - y)) {
+  const minutos = [...new Set([...inicios.values()].flatMap((x) => [...x]))].sort((x, y) => x - y);
+  if (!minutos.length) return libres;
+  // Solo los eventos con hora que tocan alguna de las horas candidatas del día
+  // (filtrados una vez, no en cada hora).
+  const primero = Date.parse(inicioUtcMin(fecha, minutos[0]));
+  const ultimo = Date.parse(inicioUtcMin(fecha, minutos[minutos.length - 1])) + duracionMin * MIN_MS;
+  const tocan = eventos.filter((ev) => seCruza(ev, primero, ultimo));
+  for (const m of minutos) {
     const inicio = inicioUtcMin(fecha, m);
     const ini = Date.parse(inicio);
     const fin = ini + duracionMin * MIN_MS;
@@ -159,7 +183,7 @@ export function horasLibres({
     if (modalidad === 'presencial'
       && delDia.some((r) => r.modalidad === 'presencial' && cruza(r, ini, fin))) continue;
 
-    const bloqueadas = bloqueadasPorEventos(eventos, nutricionistas, ini, fin, modalidad);
+    const bloqueadas = bloqueadasPorEventos(tocan, nutricionistas, ini, fin, modalidad);
     const candidatas = equipo.filter((n) => inicios.get(n.id).has(m)
       && !ausentes.has(n.id) && !bloqueadas.has(n.id)
       && !(modalidad === 'presencial' && soloVirtual.has(n.id))
