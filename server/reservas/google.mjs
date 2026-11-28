@@ -37,6 +37,19 @@ export function normalizarEvento(ev) {
   };
 }
 
+// Lo que la migración de los eventos (migrar-disponibilidad.mjs) necesita además:
+// el id para borrarlo, si tiene invitados o es de una cita, y cuándo se editó (la
+// huella de la lista aprobada cambia si alguien lo toca).
+export function eventoParaMigrar(ev) {
+  return {
+    ...normalizarEvento(ev),
+    id: ev.id ?? null,
+    invitados: Array.isArray(ev.attendees) ? ev.attendees.length : 0,
+    reservaId: ev.extendedProperties?.private?.ajl_reserva_id ?? null,
+    actualizado: ev.updated ?? null,
+  };
+}
+
 const isoUtc = (dt) => (dt ? new Date(dt).toISOString().replace('.000Z', 'Z') : null);
 
 // Lo que la sincronización necesita de cada evento modificado. Un evento borrado
@@ -81,10 +94,8 @@ export function crearGoogle(env, fetchImpl = fetch, reloj = Date.now) {
     return tokenCacheado.valor;
   }
 
-  async function listarEventos(desdeUtc, hastaUtc) {
-    const clave = `${calendario}|${desdeUtc}|${hastaUtc}`;
-    const enCache = eventosCacheados.get(clave);
-    if (enCache && enCache.vence > reloj()) return enCache.eventos;
+  // Los eventos (ya sin los cancelados) que se cruzan con ese rango, todas las páginas.
+  async function listar(desdeUtc, hastaUtc, mapear) {
     const eventos = [];
     let pageToken;
     do {
@@ -95,12 +106,23 @@ export function crearGoogle(env, fetchImpl = fetch, reloj = Date.now) {
       });
       if (!r.ok) throw new Error(`Google events.list ${r.status}: ${await r.text()}`);
       const d = await r.json();
-      eventos.push(...(d.items || []).filter((ev) => ev.status !== 'cancelled').map(normalizarEvento));
+      eventos.push(...(d.items || []).filter((ev) => ev.status !== 'cancelled').map(mapear));
       pageToken = d.nextPageToken;
     } while (pageToken);
+    return eventos;
+  }
+
+  async function listarEventos(desdeUtc, hastaUtc) {
+    const clave = `${calendario}|${desdeUtc}|${hastaUtc}`;
+    const enCache = eventosCacheados.get(clave);
+    if (enCache && enCache.vence > reloj()) return enCache.eventos;
+    const eventos = await listar(desdeUtc, hastaUtc, normalizarEvento);
     eventosCacheados.set(clave, { vence: reloj() + CACHE_EVENTOS_MS, eventos });
     return eventos;
   }
+
+  // Para la migración de los eventos: sin caché (la lista que se aprueba es la de ahora).
+  const listarParaMigrar = (desdeUtc, hastaUtc) => listar(desdeUtc, hastaUtc, eventoParaMigrar);
 
   // Eventos modificados desde `desdeIso`, incluidos los borrados (con updatedMin
   // Google siempre los devuelve). Sin caché: lo usa la sincronización.
@@ -299,5 +321,5 @@ export function crearGoogle(env, fetchImpl = fetch, reloj = Date.now) {
     return { id: eventId };
   }
 
-  return { listarEventos, listarCambios, crearEvento, actualizarEvento, eliminarEvento, crearAviso, leerAviso, actualizarAviso };
+  return { listarEventos, listarParaMigrar, listarCambios, crearEvento, actualizarEvento, eliminarEvento, crearAviso, leerAviso, actualizarAviso };
 }
