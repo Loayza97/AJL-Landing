@@ -2,8 +2,7 @@
 // (si es nuevo), reserva y link usado, cada sentencia con las mismas condiciones
 // (link vigente, sin cruce y con cupo en el tope del día), así nunca queda una
 // mitad guardada.
-import { CRUCE, MINUTOS_DIA, NUTRI_CON_CUPO, hayCruce, expirar } from '../reservas/repo.mjs';
-import { topeMinutosDia } from '../reservas/disponibilidad.mjs';
+import { CRUCE, MINUTOS_DIA, NUTRI_CON_CUPO, hayCruce, expirar, exigirTopes } from '../reservas/repo.mjs';
 import { VENCE_DIAS, REACTIVAR_DIAS } from './tipos.mjs';
 
 const DIA = 86400000;
@@ -75,10 +74,12 @@ export const pacientePorDni = (db, dni, tipo = 'dni') => db.prepare(
 
 const VIGENTE = (id, ahora) => `EXISTS (SELECT 1 FROM links_agenda WHERE id = ${id} AND usado_en IS NULL AND vence_en > ${ahora})`;
 
+// a.tope y a.topeNutri: los topes de ese día (dia.topeEquipoMin y dia.topeNutriMin), los mismos del motor.
 export async function agendarConLink(db, a) {
+  exigirTopes(a);
   const ahoraIso = a.ahora.toISOString();
   const h = a.hora;
-  const tope = topeMinutosDia(h.fecha_lima);
+  const { tope, topeNutri } = a;
   const sentencias = [expirar(db, ahoraIso)];
   if (a.cliente) {
     const c = a.cliente;
@@ -88,9 +89,9 @@ export async function agendarConLink(db, a) {
        WHERE ${VIGENTE('?11', '?10')}
          AND NOT ${CRUCE({ ini: '?12', fin: '?13', nutri: '?14', modalidad: '?15', excluir: "''" })}
          AND ${MINUTOS_DIA('?16')} + ?17 <= ?18
-         AND ${NUTRI_CON_CUPO({ fecha: '?16', nutri: '?14', dur: '?17' })}`,
+         AND ${NUTRI_CON_CUPO({ fecha: '?16', nutri: '?14', dur: '?17', tope: '?20' })}`,
     ).bind(a.clienteId, c.nombre, c.whatsapp, c.email, c.dni, c.nombres, c.apellido_paterno, c.apellido_materno ?? null, c.fecha_nacimiento,
-      ahoraIso, a.link, h.inicio, h.fin, h.nutricionista_id, h.modalidad, h.fecha_lima, h.duracion_min, tope, c.tipo_documento ?? 'dni'));
+      ahoraIso, a.link, h.inicio, h.fin, h.nutricionista_id, h.modalidad, h.fecha_lima, h.duracion_min, tope, c.tipo_documento ?? 'dni', topeNutri));
   }
   sentencias.push(db.prepare(
     `INSERT INTO reservas (id, token, cliente_id, producto, duracion_meses, monto_centimos, peso_tope, nutricionista_id, inicio_utc, fin_utc,
@@ -100,9 +101,9 @@ export async function agendarConLink(db, a) {
        AND ${VIGENTE('?12', '?13')}
        AND NOT ${CRUCE({ ini: '?6', fin: '?7', nutri: '?5', modalidad: '?10', excluir: '?1' })}
        AND ${MINUTOS_DIA('?9')} + ?8 <= ?14
-       AND ${NUTRI_CON_CUPO({ fecha: '?9', nutri: '?5', dur: '?8' })}`,
+       AND ${NUTRI_CON_CUPO({ fecha: '?9', nutri: '?5', dur: '?8', tope: '?15' })}`,
   ).bind(a.reservaId, a.token, a.clienteId, `link_${a.tipoId}`, h.nutricionista_id, h.inicio, h.fin, h.duracion_min, h.fecha_lima, h.modalidad,
-    a.condicionesVersion ?? null, a.link, ahoraIso, tope));
+    a.condicionesVersion ?? null, a.link, ahoraIso, tope, topeNutri));
   const usar = sentencias.push(db.prepare(
     `UPDATE links_agenda SET usado_en = ?2, reserva_id = ?3, paciente_nuevo = ?4
      WHERE id = ?1 AND usado_en IS NULL AND EXISTS (SELECT 1 FROM reservas WHERE id = ?3)`,

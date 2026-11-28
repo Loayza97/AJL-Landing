@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { d1DePrueba } from './d1-prueba.mjs';
 import * as repo from './repo.mjs';
 import * as sus from '../suscripciones/repo.mjs';
+import { cargarConfig } from './repo-disponibilidad.mjs';
+import { resolverDia } from './config-disponibilidad.mjs';
 
 const t0 = new Date('2026-10-05T15:00:00Z');
 const mas = (min) => new Date(t0.getTime() + min * 60000);
@@ -10,7 +12,7 @@ let n = 0;
 const ret = (db, o = {}) => repo.crearRetencion(db, {
   id: `r${++n}`, token: `t${n}`, producto: 'constancia', duracion_meses: 3, monto_centimos: 108000, peso_tope: 1,
   nutricionista_id: 'nico', inicio_utc: '2026-10-06T17:00:00Z', fecha_lima: '2026-10-06', modalidad: 'presencial',
-  tope: 300, ahora: t0, ...o,
+  tope: 300, topeNutri: 240, ahora: t0, ...o,
 });
 
 const cliente = {
@@ -121,7 +123,7 @@ test('guardar datos con la retención vencida: vencida', async () => {
 test('confirmar desde pagando; confirmar dos veces avisa ya_confirmada', async () => {
   const db = d1DePrueba();
   await ret(db, { id: 'c' });
-  const args = { id: 'c', fecha_lima: '2026-10-06', tope: 300, ahora: mas(5) };
+  const args = { id: 'c', fecha_lima: '2026-10-06', tope: 300, topeNutri: 240, ahora: mas(5) };
   assert.deepEqual(await repo.confirmarReserva(db, args), { ok: true });
   assert.deepEqual(await repo.confirmarReserva(db, args), { ok: false, motivo: 'ya_confirmada' });
 });
@@ -130,7 +132,7 @@ test('confirmar una expirada cuya hora ya tomó otro: ocupada', async () => {
   const db = d1DePrueba();
   await ret(db, { id: 'tarde' });
   await ret(db, { id: 'otro', nutricionista_id: 'jussara', ahora: mas(16) });
-  const res = await repo.confirmarReserva(db, { id: 'tarde', fecha_lima: '2026-10-06', tope: 300, ahora: mas(20) });
+  const res = await repo.confirmarReserva(db, { id: 'tarde', fecha_lima: '2026-10-06', tope: 300, topeNutri: 240, ahora: mas(20) });
   assert.deepEqual(res, { ok: false, motivo: 'ocupada' });
 });
 
@@ -143,7 +145,7 @@ test('confirmar una expirada cuyo cupo ocupaba otra retención también vencida 
   assert.equal((await repo.reservaPorId(db, 'A')).estado, 'expirada');
   // Pasa el tiempo: B también vence, pero nadie volvió a barrer la tabla (no
   // hubo ninguna otra retención nueva que disparara el expirar de B).
-  const res = await repo.confirmarReserva(db, { id: 'A', fecha_lima: '2026-10-06', tope: 9999, ahora: mas(32) });
+  const res = await repo.confirmarReserva(db, { id: 'A', fecha_lima: '2026-10-06', tope: 9999, topeNutri: 240, ahora: mas(32) });
   assert.deepEqual(res, { ok: true });
   assert.equal((await repo.reservaPorId(db, 'B')).estado, 'expirada');
 });
@@ -154,7 +156,7 @@ test('reubicar a una hora que tenía una retención vencida y sin marcar: ya no 
   await ret(db, { id: 'R', token: 'tR' });
   await repo.marcarSinHora(db, 'R', mas(1));
   const res = await repo.reubicar(db, { id: 'R', nutricionista_id: 'paola', inicio_utc: '2026-10-07T19:00:00Z', fecha_lima: '2026-10-07',
-    modalidad: 'presencial', tope: 9999, ahora: mas(20) });
+    modalidad: 'presencial', tope: 9999, topeNutri: 240, ahora: mas(20) });
   assert.deepEqual(res, { ok: true });
   const r = await repo.reservaPorId(db, 'R');
   assert.equal(r.estado, 'confirmada');
@@ -187,7 +189,7 @@ test('reubicar una pagada sin hora la deja confirmada en la nueva hora', async (
   const db = d1DePrueba();
   await ret(db, { id: 's' });
   await repo.marcarSinHora(db, 's', mas(1));
-  const res = await repo.reubicar(db, { id: 's', nutricionista_id: 'paola', inicio_utc: '2026-10-07T19:00:00Z', fecha_lima: '2026-10-07', modalidad: 'presencial', tope: 300, ahora: mas(2) });
+  const res = await repo.reubicar(db, { id: 's', nutricionista_id: 'paola', inicio_utc: '2026-10-07T19:00:00Z', fecha_lima: '2026-10-07', modalidad: 'presencial', tope: 300, topeNutri: 240, ahora: mas(2) });
   assert.deepEqual(res, { ok: true });
   const r = await repo.reservaPorId(db, 's');
   assert.equal(r.estado, 'confirmada');
@@ -333,7 +335,7 @@ test('cruce: reubicar a una hora que se cruza da ocupada', async () => {
   await ret(db, { id: 'sin', inicio_utc: '2026-10-06T15:00:00Z', modalidad: 'video' });
   await repo.marcarSinHora(db, 'sin', t0);
   const res = await repo.reubicar(db, { id: 'sin', nutricionista_id: 'nico', inicio_utc: '2026-10-07T15:30:00Z', fecha_lima: '2026-10-07',
-    modalidad: 'video', tope: 300, ahora: t0 });
+    modalidad: 'video', tope: 300, topeNutri: 240, ahora: t0 });
   assert.deepEqual(res, { ok: false, motivo: 'ocupada' });
 });
 
@@ -342,7 +344,7 @@ test('cruce: reubicar recalcula fin_utc con la duración de la reserva', async (
   await ret(db, { id: 'sin', inicio_utc: '2026-10-06T15:00:00Z', modalidad: 'video', duracion_min: 30 });
   await repo.marcarSinHora(db, 'sin', t0);
   assert.deepEqual(await repo.reubicar(db, { id: 'sin', nutricionista_id: 'nico', inicio_utc: '2026-10-07T16:00:00Z', fecha_lima: '2026-10-07',
-    modalidad: 'video', tope: 300, ahora: t0 }), { ok: true });
+    modalidad: 'video', tope: 300, topeNutri: 240, ahora: t0 }), { ok: true });
   const r = await repo.reservaPorId(db, 'sin');
   assert.equal(r.fin_utc, '2026-10-07T16:30:00Z');
 });
@@ -351,7 +353,7 @@ test('cruce: revivir una expirada que ahora se cruza con otra no confirma', asyn
   const db = d1DePrueba();
   await ret(db, { id: 'tarde', inicio_utc: '2026-10-06T15:00:00Z', modalidad: 'video' });
   await ret(db, { id: 'nueva', inicio_utc: '2026-10-06T15:30:00Z', modalidad: 'video', duracion_min: 30, ahora: mas(16) });
-  const res = await repo.confirmarReserva(db, { id: 'tarde', fecha_lima: '2026-10-06', tope: 300, ahora: mas(17) });
+  const res = await repo.confirmarReserva(db, { id: 'tarde', fecha_lima: '2026-10-06', tope: 300, topeNutri: 240, ahora: mas(17) });
   assert.equal(res.ok, false);
   assert.equal((await repo.reservaPorId(db, 'tarde')).estado, 'expirada');
 });
@@ -368,7 +370,7 @@ test('guardar datos de una reserva ya confirmada: no toca la ficha ni crea otra'
   const db = d1DePrueba();
   await ret(db, { id: 'cf', token: 'tcf' });
   await repo.guardarDatosYPagar(db, { reserva: await repo.reservaPorToken(db, 'tcf'), cliente, condicionesVersion: 'v', novedades: false, ahora: mas(1) });
-  await repo.confirmarReserva(db, { id: 'cf', fecha_lima: '2026-10-06', tope: 300, ahora: mas(2) });
+  await repo.confirmarReserva(db, { id: 'cf', fecha_lima: '2026-10-06', tope: 300, topeNutri: 240, ahora: mas(2) });
   const otro = { ...cliente, nombre: 'Otra Persona', email: 'otra@x.pe', dni: '87654321' };
   const res = await repo.guardarDatosYPagar(db, { reserva: await repo.reservaPorToken(db, 'tcf'), cliente: otro, condicionesVersion: 'v', novedades: false, ahora: mas(3) });
   assert.deepEqual(res, { ok: false, motivo: 'vencida' });
@@ -475,10 +477,37 @@ test('tope por nutri en la base: con 4 horas de Nico ese martes, una quinta suya
   assert.equal((await ret(db, { inicio_utc: '2026-10-06T19:00:00Z', modalidad: 'video', nutricionista_id: 'paola' })).ok, true);
 });
 
+// Los topes de esa fecha según la configuración de D1 (la siembra, más lo que la prueba agregue).
+const topesDe = async (db, fecha) => {
+  const dia = resolverDia(await cargarConfig(db, { desde: fecha, hasta: fecha }), fecha);
+  return { tope: dia.topeEquipoMin, topeNutri: dia.topeNutriMin };
+};
+
 test('tope por nutri en la base: el sábado le caben 5 horas', async () => {
   const db = d1DePrueba();
+  const t = await topesDe(db, '2026-10-10');
   for (const h of ['14', '15', '16', '17', '19']) {
-    assert.equal((await ret(db, { inicio_utc: `2026-10-10T${h}:00:00Z`, fecha_lima: '2026-10-10', modalidad: 'video' })).ok, true, h);
+    assert.equal((await ret(db, { inicio_utc: `2026-10-10T${h}:00:00Z`, fecha_lima: '2026-10-10', modalidad: 'video', ...t })).ok, true, h);
   }
-  assert.deepEqual(await ret(db, { inicio_utc: '2026-10-10T20:00:00Z', fecha_lima: '2026-10-10', modalidad: 'video' }), { ok: false, motivo: 'tope' });
+  assert.deepEqual(await ret(db, { inicio_utc: '2026-10-10T20:00:00Z', fecha_lima: '2026-10-10', modalidad: 'video', ...t }), { ok: false, motivo: 'tope' });
+});
+
+test('el tope por nutri de la base usa el de esa fecha: con sin tope ese día, una quinta hora de Nico entra', async () => {
+  const db = d1DePrueba();
+  await db.prepare(`INSERT INTO disp_dia (id, fecha, alcance, sin_tope, lote, creado_por, creado_en)
+    VALUES ('st', '2026-10-06', 'equipo', 1, 'l', 'a@x.pe', 'x')`).run();
+  const hora = (fecha, h, t) => ret(db, { fecha_lima: fecha, inicio_utc: `${fecha}T${h}:00:00Z`, ...t });
+  for (const [fecha, entra] of [['2026-10-07', false], ['2026-10-06', true]]) {
+    const t = await topesDe(db, fecha);
+    for (const h of [15, 16, 17, 19]) assert.equal((await hora(fecha, h, t)).ok, true, `${fecha} ${h}`);
+    assert.deepEqual(await hora(fecha, 20, t), entra ? { ok: true, retencion_hasta: mas(15).toISOString() } : { ok: false, motivo: 'tope' }, fecha);
+  }
+});
+
+test('sin el tope por nutri no se escribe nada', async () => {
+  const db = d1DePrueba();
+  await assert.rejects(ret(db, { topeNutri: undefined }), /topeNutri/);
+  await assert.rejects(repo.confirmarReserva(db, { id: 'x', fecha_lima: '2026-10-06', tope: 300, ahora: t0 }), /topeNutri/);
+  const { n: filas } = await db.prepare('SELECT COUNT(*) AS n FROM reservas').first();
+  assert.equal(filas, 0);
 });

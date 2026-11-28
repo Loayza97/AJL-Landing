@@ -17,7 +17,7 @@ async function link(db, o = {}) {
   return id;
 }
 const agendar = (db, linkId, o = {}) => agenda.agendarConLink(db, { link: linkId, reservaId: `r${++n}`, token: `t${n}`, tipoId: 'c30v',
-  cliente: nuevo, clienteId: `c${n}`, hora: hora(), pacienteNuevo: true, condicionesVersion: 'v1', ahora: t0, ...o });
+  cliente: nuevo, clienteId: `c${n}`, hora: hora(), pacienteNuevo: true, condicionesVersion: 'v1', ahora: t0, tope: 360, topeNutri: 240, ...o });
 
 test('crear: vence a los 7 días; el estado sale de las fechas', async () => {
   const db = d1DePrueba();
@@ -62,7 +62,7 @@ test('agendar con link vencido: motivo link', async () => {
 test('agendar sobre una hora que se cruza con una reserva web: ocupada, y el link sigue sin usar', async () => {
   const db = d1DePrueba();
   await repo.crearRetencion(db, { id: 'web', token: 'tw', producto: 'constancia', duracion_meses: 3, monto_centimos: 108000, peso_tope: 1,
-    nutricionista_id: 'nico', inicio_utc: '2026-10-06T15:00:00Z', fecha_lima: '2026-10-06', modalidad: 'video', tope: 300, ahora: t0 });
+    nutricionista_id: 'nico', inicio_utc: '2026-10-06T15:00:00Z', fecha_lima: '2026-10-06', modalidad: 'video', tope: 300, topeNutri: 240, ahora: t0 });
   const id = await link(db);
   assert.deepEqual(await agendar(db, id, { hora: hora({ inicio: '2026-10-06T15:30:00Z', fin: '2026-10-06T16:00:00Z' }) }), { ok: false, motivo: 'ocupada' });
   const l = await db.prepare('SELECT usado_en FROM links_agenda WHERE id = ?1').bind(id).first();
@@ -73,7 +73,7 @@ test('agendar con el día lleno (tope en minutos, Alejandro 2026-10-22): motivo 
   const db = d1DePrueba();
   for (const h of ['15', '16', '17', '19', '20', '21']) {
     await repo.crearRetencion(db, { id: `w${h}`, token: `tw${h}`, producto: 'constancia', duracion_meses: 3, monto_centimos: 108000, peso_tope: 1,
-      nutricionista_id: `n${h}`, inicio_utc: `2026-10-06T${h}:00:00Z`, fecha_lima: '2026-10-06', modalidad: 'video', tope: 360, ahora: t0 });
+      nutricionista_id: `n${h}`, inicio_utc: `2026-10-06T${h}:00:00Z`, fecha_lima: '2026-10-06', modalidad: 'video', tope: 360, topeNutri: 240, ahora: t0 });
   }
   const id = await link(db);
   assert.deepEqual(await agendar(db, id, { hora: hora({ inicio: '2026-10-06T22:00:00Z', fin: '2026-10-06T22:30:00Z' }) }), { ok: false, motivo: 'tope' });
@@ -139,9 +139,19 @@ test('agendar con link cuando la nutri ya tiene 4 horas ese día: motivo tope y 
   const db = d1DePrueba();
   for (const h of ['16', '17', '19', '20']) {
     await repo.crearRetencion(db, { id: `w${h}`, token: `tw${h}`, producto: 'constancia', duracion_meses: 3, monto_centimos: 108000, peso_tope: 1,
-      nutricionista_id: 'nico', inicio_utc: `2026-10-06T${h}:00:00Z`, fecha_lima: '2026-10-06', modalidad: 'video', tope: 300, ahora: t0 });
+      nutricionista_id: 'nico', inicio_utc: `2026-10-06T${h}:00:00Z`, fecha_lima: '2026-10-06', modalidad: 'video', tope: 300, topeNutri: 240, ahora: t0 });
   }
   const id = await link(db);
   assert.deepEqual(await agendar(db, id, { hora: hora({ inicio: '2026-10-06T22:00:00Z', fin: '2026-10-06T22:30:00Z' }) }), { ok: false, motivo: 'tope' });
   assert.equal((await db.prepare('SELECT usado_en FROM links_agenda WHERE id = ?1').bind(id).first()).usado_en, null);
+});
+
+test('agendar: los topes del día llegan como parámetros (sin ellos no escribe nada)', async () => {
+  const db = d1DePrueba();
+  const id = await link(db);
+  await assert.rejects(agendar(db, id, { tope: undefined }), /tope/);
+  await assert.rejects(agendar(db, id, { topeNutri: undefined }), /tope/);
+  assert.deepEqual(await agendar(db, id, { topeNutri: 20 }), { ok: false, motivo: 'tope' });
+  assert.deepEqual(await agendar(db, id, { tope: 20 }), { ok: false, motivo: 'tope' });
+  assert.deepEqual(await agendar(db, id), { ok: true });
 });

@@ -1,18 +1,12 @@
 // Motor puro de horas libres. Sin red ni base de datos: recibe el equipo, los
-// eventos del calendario ya normalizados y las reservas activas, y devuelve qué
-// horas se pueden vender y a quién se le asignan. Toda regla del spec vive aquí.
-import { inicioUtcMin, fechaLima, diaSemana, diasEntre, finDeReserva } from './tiempo.mjs';
-import { TOPE_MINUTOS, TOPE_NUTRI_MINUTOS, SIN_TOPE_FECHAS, TOPE_LIBRE } from './constantes.mjs';
+// eventos del calendario ya normalizados, las reservas activas y el día ya
+// resuelto de la configuración (`dia`, ver resolverDia en
+// config-disponibilidad.mjs), y devuelve qué horas se pueden vender y a quién
+// se le asignan. Tramos, consultorio, almuerzo y topes salen de `dia`; las
+// reglas de cruce, margen, consultorio único, eventos y reparto viven aquí.
+import { inicioUtcMin, fechaLima, diasEntre, finDeReserva } from './tiempo.mjs';
 
-export const DIAS = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
-// Horario del consultorio de Lince (src/data/contacto.js). Domingo cerrado.
-// Miércoles desde las 9 para las presenciales de Jussara, la única que atiende a
-// esa hora (Alejandro, 2026-11-10; antes 10). El horario público de contacto.js
-// sigue diciendo 10 a. m.: esa hora es solo para sus citas.
-export const HORARIO_CLINICA = { 1: [10, 20], 2: [10, 20], 3: [9, 20], 4: [10, 20], 5: [10, 20], 6: [9, 19] };
 const MIN_MS = 60 * 1000;
-// De 1 a 2 p. m. es el almuerzo del equipo, todos los días: esa hora no se ofrece.
-export const HORA_ALMUERZO = 13;
 
 export function normalizar(texto) {
   return String(texto || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -33,12 +27,15 @@ const nombradasEn = (t, nutricionistas) => {
   return n.length ? n : nutricionistas;
 };
 
-export function ausenciasDelDia(eventos, fecha, nutricionistas) {
+// Palabras clave de los eventos de día completo. Con el ajuste `palabras_clave`
+// apagado no se leen. Los avisos que crea el panel (ev.panel) nunca cuentan.
+export function ausenciasDelDia(eventos, fecha, nutricionistas, { palabrasClave = true } = {}) {
   const ausentes = new Set();
   const soloVirtual = new Set();
   let cerrada = false;
+  if (!palabrasClave) return { ausentes, cerrada, soloVirtual };
   for (const ev of eventos) {
-    if (!cubreDia(ev, fecha)) continue;
+    if (ev.panel || !cubreDia(ev, fecha)) continue;
     const t = normalizar(ev.titulo);
     if (esSoloVirtual(t)) {
       for (const n of nombradasEn(t, nutricionistas)) soloVirtual.add(n.id);
@@ -54,22 +51,6 @@ export function ausenciasDelDia(eventos, fecha, nutricionistas) {
   return { ausentes, cerrada, soloVirtual };
 }
 
-// Tope diario en minutos (Alejandro, 2026-10-22): suman las citas de la web y
-// de los links por su duración; de lunes a viernes 360 (6 de una hora, 12 de
-// media o cualquier mezcla; 300 hasta el 2026-11-19) y el sábado 480. Lleno, el día se cierra para los
-// dos. Los eventos puestos a mano en Google no suman.
-export function topeMinutosDia(fecha) {
-  if (SIN_TOPE_FECHAS.includes(fecha)) return TOPE_LIBRE;
-  return diaSemana(fecha) === 6 ? TOPE_MINUTOS.sabado : TOPE_MINUTOS.semana;
-}
-
-// Tope por nutricionista (Joaquín y Alejandro, 2026-10-23): suman sus citas de
-// la web y de los links. Llena, ese día ya no se le ofrece; las demás siguen.
-export function topeNutriDia(fecha) {
-  if (SIN_TOPE_FECHAS.includes(fecha)) return TOPE_LIBRE;
-  return diaSemana(fecha) === 6 ? TOPE_NUTRI_MINUTOS.sabado : TOPE_NUTRI_MINUTOS.semana;
-}
-
 const minutosDe = (r) => r.duracion_min ?? 60;
 const seCruza = (ev, ini, fin) => !ev.todoElDia && Date.parse(ev.desde) < fin && Date.parse(ev.hasta) > ini;
 
@@ -81,7 +62,7 @@ const seCruza = (ev, ini, fin) => !ev.todoElDia && Date.parse(ev.desde) < fin &&
 function bloqueadasPorEventos(eventos, nutricionistas, ini, fin, modalidad) {
   const bloqueadas = new Set();
   for (const ev of eventos) {
-    if (ev.propio || !seCruza(ev, ini, fin)) continue;
+    if (ev.propio || ev.panel || !seCruza(ev, ini, fin)) continue;
     const t = normalizar(ev.titulo);
     if (esSoloVirtual(t)) {
       if (modalidad === 'presencial') for (const n of nombradasEn(t, nutricionistas)) bloqueadas.add(n.id);
@@ -93,54 +74,64 @@ function bloqueadasPorEventos(eventos, nutricionistas, ini, fin, modalidad) {
   return bloqueadas;
 }
 
-// ¿La nutricionista atiende de `m` a `m + dur` (minutos desde la medianoche de
-// Lima) ese día y en esa modalidad? Nada puede pisar la hora del almuerzo.
-function ventanaCubre(nutricionista, fecha, modalidad, m, dur) {
-  if (m < (HORA_ALMUERZO + 1) * 60 && m + dur > HORA_ALMUERZO * 60) return false;
-  // Apertura puntual (src/data/nutricionistas.js): esa fecha y esas horas, presencial
-  // o por video, aunque el consultorio abra después (Alejandro, 2026-11-10).
-  if ((nutricionista.aperturas || []).some((a) => a.fecha === fecha
-    && m >= a.desde * 60 && m + dur <= a.hasta * 60)) return true;
-  const dow = diaSemana(fecha);
-  return nutricionista.ventanas.some((v) => {
-    if (v.dia !== DIAS[dow]) return false;
-    // null = ambas. Quien atiende presencial también puede atender por video
-    // (Alejandro, 2026-10-15); una ventana solo virtual no se vuelve presencial.
-    if (v.modalidad && v.modalidad !== modalidad && !(v.modalidad === 'presencial' && modalidad === 'video')) return false;
-    if (v.cadaDosSemanas && Math.abs(diasEntre(v.cadaDosSemanas, fecha)) % 14 !== 0) return false;
-    let desde = v.desde;
-    let hasta = v.hasta;
-    if (modalidad === 'presencial') {
-      const clinica = HORARIO_CLINICA[dow];
-      if (!clinica) return false;
-      desde = Math.max(desde, clinica[0]);
-      hasta = Math.min(hasta, clinica[1]);
-    }
-    return m >= desde * 60 && m + dur <= hasta * 60;
-  });
+// Los tramos en que la nutricionista atiende ese día en esa modalidad, en
+// minutos desde la medianoche de Lima, ya sin el almuerzo (nada puede pisarlo).
+// 'ambas' sirve para las dos modalidades; 'video' y 'presencial', solo para la suya.
+// La semana tipo se recorta al consultorio en lo presencial; el cambio de un día
+// no: abre el consultorio para ella (como antes las `aperturas`).
+function libresDeNutri(id, dia, modalidad) {
+  const suyo = dia.nutris[id];
+  if (!suyo || (suyo.modalidad !== 'ambas' && suyo.modalidad !== modalidad)) return [];
+  const recortar = modalidad === 'presencial' && !suyo.cambio;
+  if (recortar && !dia.clinica) return [];
+  const almuerzo = dia.almuerzo;
+  return suyo.tramos.flatMap(([desde, hasta]) => {
+    const t = recortar ? [Math.max(desde, dia.clinica[0]), Math.min(hasta, dia.clinica[1])] : [desde, hasta];
+    if (!almuerzo || t[1] <= almuerzo[0] || t[0] >= almuerzo[1]) return [t];
+    return [[t[0], almuerzo[0]], [almuerzo[1], t[1]]];
+  }).filter(([desde, hasta]) => desde < hasta);
+}
+
+const ventanaCubre = (id, dia, modalidad, m, dur) => libresDeNutri(id, dia, modalidad)
+  .some(([desde, hasta]) => m >= desde && m + dur <= hasta);
+
+// Las horas en que puede empezar una cita: desde el comienzo de cada tramo libre,
+// cada `paso` minutos, mientras la cita termine dentro del tramo. Un tramo que
+// empieza a las 10:30 ofrece 10:30, 11:30…, nunca las 10:00.
+function iniciosDeNutri(id, dia, modalidad, dur, paso) {
+  const inicios = new Set();
+  for (const [desde, hasta] of libresDeNutri(id, dia, modalidad)) {
+    for (let m = desde; m + dur <= hasta; m += paso) inicios.add(m);
+  }
+  return inicios;
 }
 
 export function horasLibres({
-  fecha, modalidad, nutricionistas, eventos, reservas, ahora,
+  fecha, modalidad, nutricionistas, eventos, reservas, ahora, dia,
   filtroNutricionista = null, desdeDias = 1, hastaDias = 21,
   duracionMin = 60, pasoMin = 60, sinTope = false, margenMin = 0,
 }) {
+  if (!dia) throw new Error('horasLibres: falta dia');
+  if (dia.fecha !== fecha) throw new Error(`horasLibres: el dia es del ${dia.fecha}, no del ${fecha}`);
   const distancia = diasEntre(fechaLima(ahora), fecha);
   if (distancia < desdeDias || distancia > hastaDias) return [];
 
-  const { ausentes, cerrada, soloVirtual } = ausenciasDelDia(eventos, fecha, nutricionistas);
+  // Un día cerrado ya viene sin nutris en `dia`, salvo las que tienen su propio cambio.
+  const { ausentes, cerrada, soloVirtual } = ausenciasDelDia(eventos, fecha, nutricionistas, { palabrasClave: dia.palabrasClave });
   if (cerrada) return [];
 
   const delDia = reservas.filter((r) => r.fecha_lima === fecha);
   const usados = delDia.reduce((s, r) => s + minutosDe(r), 0);
-  if (!sinTope && usados + duracionMin > topeMinutosDia(fecha)) return [];
+  if (!sinTope && usados + duracionMin > dia.topeEquipoMin) return [];
 
   const carga = (id) => delDia.filter((r) => r.nutricionista_id === id).length;
   const minutosNutri = (id) => delDia.filter((r) => r.nutricionista_id === id).reduce((s, r) => s + minutosDe(r), 0);
-  const topeNutri = topeNutriDia(fecha);
+  const topeNutri = dia.topeNutriMin;
   const cruza = (r, ini, fin) => Date.parse(r.inicio_utc) < fin && Date.parse(finDeReserva(r)) > ini;
+  const equipo = nutricionistas.filter((n) => !filtroNutricionista || n.id === filtroNutricionista);
+  const inicios = new Map(equipo.map((n) => [n.id, iniciosDeNutri(n.id, dia, modalidad, duracionMin, pasoMin)]));
   const libres = [];
-  for (let m = 0; m + duracionMin <= 24 * 60; m += pasoMin) {
+  for (const m of [...new Set([...inicios.values()].flatMap((x) => [...x]))].sort((x, y) => x - y)) {
     const inicio = inicioUtcMin(fecha, m);
     const ini = Date.parse(inicio);
     const fin = ini + duracionMin * MIN_MS;
@@ -150,11 +141,10 @@ export function horasLibres({
       && delDia.some((r) => r.modalidad === 'presencial' && cruza(r, ini, fin))) continue;
 
     const bloqueadas = bloqueadasPorEventos(eventos, nutricionistas, ini, fin, modalidad);
-    const candidatas = nutricionistas.filter((n) => !ausentes.has(n.id) && !bloqueadas.has(n.id)
+    const candidatas = equipo.filter((n) => inicios.get(n.id).has(m)
+      && !ausentes.has(n.id) && !bloqueadas.has(n.id)
       && !(modalidad === 'presencial' && soloVirtual.has(n.id))
       && (sinTope || minutosNutri(n.id) + duracionMin <= topeNutri)
-      && (!filtroNutricionista || n.id === filtroNutricionista)
-      && ventanaCubre(n, fecha, modalidad, m, duracionMin)
       && !delDia.some((r) => r.nutricionista_id === n.id && cruza(r, ini, fin)));
     if (!candidatas.length) continue;
 
@@ -164,4 +154,20 @@ export function horasLibres({
     libres.push({ inicio, hora: `${hh}:${mm}`, nutricionista_id: elegida.id });
   }
   return libres;
+}
+
+// ¿Una cita ya agendada sigue cabiendo en la disponibilidad de su día? null si
+// cabe; 'cambio' si ya no entra en el horario de su nutri (por un cambio
+// guardado); 'bloqueo' si la tapa un evento de Google (con hora, o las palabras
+// clave de día completo mientras se lean). No mira las otras citas ni los topes.
+export function reservaCabe({ dia, nutricionistas, eventos, reserva }) {
+  const ini = Date.parse(reserva.inicio_utc);
+  const fin = Date.parse(finDeReserva(reserva));
+  const m = (ini - Date.parse(inicioUtcMin(dia.fecha, 0))) / MIN_MS;
+  const id = reserva.nutricionista_id;
+  if (!ventanaCubre(id, dia, reserva.modalidad, m, (fin - ini) / MIN_MS)) return 'cambio';
+  const { ausentes, cerrada, soloVirtual } = ausenciasDelDia(eventos, dia.fecha, nutricionistas, { palabrasClave: dia.palabrasClave });
+  if (cerrada || ausentes.has(id) || (reserva.modalidad === 'presencial' && soloVirtual.has(id))) return 'bloqueo';
+  if (bloqueadasPorEventos(eventos, nutricionistas, ini, fin, reserva.modalidad).has(id)) return 'bloqueo';
+  return null;
 }

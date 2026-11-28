@@ -210,3 +210,28 @@ test('modo sombra: paciente sin datos y fuera de la web da 400; clave ya agendad
   assert.equal(v.ya_agendada, true);
   assert.equal((await reservas(d)).length, 1);
 });
+
+test('sin configuración de disponibilidad: 503 agenda y no reserva nada, tampoco en modo sombra', async () => {
+  const d = deps();
+  await d.db.prepare('DELETE FROM disp_ajustes').run();
+  for (const c of [cuerpo(), cuerpo({ simular: true })]) {
+    const res = await llamar(d, c);
+    assert.equal(res.status, 503);
+    assert.equal((await res.json()).motivo, 'agenda');
+  }
+  assert.deepEqual(await reservas(d), []);
+});
+
+test('día sin tope en D1: el robot agenda una quinta hora de la nutri (la base usa el mismo tope que el motor)', async () => {
+  const d = deps();
+  await d.db.prepare(`INSERT INTO disp_dia (id, fecha, alcance, sin_tope, lote, creado_por, creado_en)
+    VALUES ('st', '2026-10-06', 'equipo', 1, 'l', 'romi@x.pe', 'x')`).run();
+  for (const [i, h] of ['15:00', '16:00', '17:00', '19:00'].entries()) {
+    const r = await llamar(d, cuerpo({ clave: `dni:7012345${i}|constancia|5de7`, documento: { tipo: 'dni', numero: `7012345${i}` },
+      duracion_min: 60, horas: [`2026-10-06T${h}:00Z`] }));
+    assert.equal(r.status, 200, h);
+  }
+  const quinta = await llamar(d, cuerpo({ duracion_min: 60, horas: ['2026-10-06T20:00:00Z'] }));
+  assert.equal(quinta.status, 200);
+  assert.equal((await reservas(d)).filter((r) => r.nutricionista_id === 'jussara').length, 5);
+});

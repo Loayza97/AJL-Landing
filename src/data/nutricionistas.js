@@ -1,7 +1,9 @@
 // ─── Equipo y horarios de atención (handoff v2 de Alejandro, 1-oct-2026) ────
-// Fuente única de la agenda web. Horas en formato 24 h, hora de Lima; `hasta`
+// Datos del equipo para la web. Horas en formato 24 h, hora de Lima; `hasta`
 // es la hora en que termina la última cita. Las presenciales además se recortan
-// al horario del consultorio (ver HORARIO_CLINICA en disponibilidad.mjs).
+// al horario del consultorio. Desde la migración 0023 la web ya no lee `ventanas` ni
+// `aperturas`: la disponibilidad vive en D1 (pestaña «Disponibilidad»). Quedan aquí
+// hasta la puesta en marcha, para las pruebas (server/reservas/config-prueba.mjs).
 //
 // `modalidad: null`: Alejandro no la indicó todavía. Se ofrece presencial y por
 // video (el consultorio único sigue mandando para las presenciales).

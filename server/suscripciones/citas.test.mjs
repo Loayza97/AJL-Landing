@@ -14,7 +14,7 @@ const luis = { ...ana, nombre: 'Luis Soto', nombres: 'Luis', apellido_paterno: '
 async function web(db, { id = 's1', cobros = 1, conReserva = true, producto = 'constancia', estado = 'activa', creada = t0, dni = '12345678' } = {}) {
   if (conReserva) {
     await repo.crearRetencion(db, { id: `r-${id}`, token: `tr-${id}`, producto, duracion_meses: 3, monto_centimos: 36000, peso_tope: 1,
-      nutricionista_id: 'nico', inicio_utc: `2026-10-06T${15 + Number(id.slice(1))}:00:00Z`, fecha_lima: '2026-10-06', modalidad: 'presencial', tope: 600, ahora: t0, forma_pago: 'mensual' });
+      nutricionista_id: 'nico', inicio_utc: `2026-10-06T${15 + Number(id.slice(1))}:00:00Z`, fecha_lima: '2026-10-06', modalidad: 'presencial', tope: 600, topeNutri: 240, ahora: t0, forma_pago: 'mensual' });
     await db.prepare("UPDATE reservas SET estado = 'confirmada' WHERE id = ?1").bind(`r-${id}`).run();
   }
   await sus.crear(db, { id, token: `t-${id}`, reserva_id: conReserva ? `r-${id}` : null, producto, duracion_meses: 3, cuota_centimos: 36000, precio_mes_centimos: 44000,
@@ -43,7 +43,7 @@ async function agendar(db, { clave = null, cita = '2', plan = 'constancia:3', pa
   const dia = String(7 + (n % 3)).padStart(2, '0');
   const r = await agenda.agendarConLink(db, { link, reservaId: `rl${n}`, token: `tk${n}`, tipoId: 's60', cliente: paciente, clienteId: `c${n}`,
     hora: { inicio: `2026-10-${dia}T${10 + (n % 12)}:00:00Z`, fin: `2026-10-${dia}T${11 + (n % 12)}:00:00Z`, nutricionista_id: 'nico', modalidad: 'video', fecha_lima: `2026-10-${dia}`, duracion_min: 60 },
-    pacienteNuevo: true, condicionesVersion: 'v', ahora });
+    pacienteNuevo: true, condicionesVersion: 'v', tope: 360, topeNutri: 240, ahora });
   assert.equal(r.ok, true, JSON.stringify(r));
   if (fecha) await db.prepare('UPDATE reservas SET fecha_lima = ?2 WHERE id = ?1').bind(`rl${n}`, fecha).run();
   return { link, reserva: `rl${n}` };

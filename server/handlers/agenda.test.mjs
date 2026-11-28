@@ -153,7 +153,7 @@ test('confirmar con un paciente menor de 14: sin la casilla del padre, madre o t
 test('confirmar una hora que ya no se ofrece (reserva web encima): 409 y el link sigue', async () => {
   const d = deps();
   await repo.crearRetencion(d.db, { id: 'web', token: 'tw', producto: 'constancia', duracion_meses: 3, monto_centimos: 108000, peso_tope: 1,
-    nutricionista_id: 'jussara', inicio_utc: '2026-10-06T15:00:00Z', fecha_lima: '2026-10-06', modalidad: 'video', tope: 300, ahora: t0 });
+    nutricionista_id: 'jussara', inicio_utc: '2026-10-06T15:00:00Z', fecha_lima: '2026-10-06', modalidad: 'video', tope: 300, topeNutri: 240, ahora: t0 });
   const l = await conLink(d);
   const r = await confirmar(d, l, { nutricionista: 'jussara' });
   assert.equal(r.status, 409);
@@ -280,4 +280,39 @@ test('carné de extranjería: agenda con CE y luego lo reconoce solo con ese tip
   assert.equal((await (await handleAgendaDni(post('/api/agenda/dni', { l: l2, ...ce }), env, d)).json()).conocido, true);
   assert.equal((await (await handleAgendaDni(post('/api/agenda/dni', { l: l2, dni: '007940042', tipo_documento: 'pasaporte' }), env, d)).json()).conocido, false);
   assert.equal((await handleAgendaDni(post('/api/agenda/dni', { l: l2, dni: '1', tipo_documento: 'otro' }), env, d)).status, 400);
+});
+
+test('sin configuración de disponibilidad: horas y confirmar dan 503 y el link sigue sin usar', async () => {
+  const d = deps();
+  const l = await conLink(d);
+  await d.db.prepare('DELETE FROM disp_ajustes').run();
+  const h = await handleAgendaHoras(get(`/api/agenda/horas?l=${l}&desde=2026-10-06&dias=1&modalidad=video`), env, d);
+  assert.equal(h.status, 503);
+  assert.equal((await h.json()).error, 'No pudimos consultar la agenda. Intenta en un momento.');
+  assert.equal((await confirmar(d, l)).status, 503);
+  assert.equal((await agenda.linkPorId(d.db, 'L-c30v')).usado_en, null);
+  assert.equal((await d.db.prepare('SELECT COUNT(*) AS n FROM reservas').first()).n, 0);
+});
+
+// Nico ya tiene 4 horas (su tope de un martes) el 6-oct; ese día está «sin tope» en D1.
+async function nicoLlenoSinTope(d, { sinTope = true } = {}) {
+  for (const h of [16, 17, 19, 20]) {
+    await repo.crearRetencion(d.db, { id: `n${h}`, token: `tn${h}`, producto: 'constancia', duracion_meses: 3, monto_centimos: 108000, peso_tope: 1,
+      nutricionista_id: 'nico', inicio_utc: `2026-10-06T${h}:00:00Z`, fecha_lima: '2026-10-06', modalidad: 'video', tope: 9999, topeNutri: 9999, ahora: t0 });
+  }
+  if (sinTope) {
+    await d.db.prepare(`INSERT INTO disp_dia (id, fecha, alcance, sin_tope, lote, creado_por, creado_en)
+      VALUES ('st', '2026-10-06', 'equipo', 1, 'l', 'romi@x.pe', 'x')`).run();
+  }
+}
+
+test('confirmar en un día sin tope de D1: la base acepta lo que el motor ofrece (mismo tope por nutri)', async () => {
+  const d = deps();
+  const l = await conLink(d);
+  await nicoLlenoSinTope(d);
+  assert.equal((await confirmar(d, l, { nutricionista: 'nico', inicio: '2026-10-06T21:00:00Z' })).status, 200);
+  const e = deps();
+  const l2 = await conLink(e);
+  await nicoLlenoSinTope(e, { sinTope: false });
+  assert.equal((await confirmar(e, l2, { nutricionista: 'nico', inicio: '2026-10-06T21:00:00Z' })).status, 409);
 });

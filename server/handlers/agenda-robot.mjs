@@ -29,7 +29,7 @@ import { finalizarAgenda, remitente } from '../agenda/finalizar.mjs';
 import * as repo from '../reservas/repo.mjs';
 import { fechaLima, etiquetaLima, sumarMinutos } from '../reservas/tiempo.mjs';
 import { correoEquipoAlerta } from '../reservas/correos.mjs';
-import { contexto, libresDelDia, mismoToken } from './reservas.mjs';
+import { contexto, libresDelDia, mismoToken, diaDe, topesDe } from './reservas.mjs';
 import { persona, revisarDocumento } from '../../src/data/validar-datos.js';
 
 const bad = (status, error, extra = {}) => json(status, { ok: false, error, ...extra });
@@ -167,7 +167,7 @@ export async function handleAgendaRobot(request, env, deps) {
         link: linkId, reservaId: id, token: randomToken(), tipoId: v.tipo, cliente, clienteId, ahora,
         hora: { inicio: libre.inicio, fin: sumarMinutos(libre.inicio, v.duracion), nutricionista_id: libre.nutricionista_id,
           modalidad: v.modalidad, fecha_lima: fecha, duracion_min: v.duracion },
-        pacienteNuevo: !previo, condicionesVersion: null,
+        pacienteNuevo: !previo, condicionesVersion: null, ...topesDe(diaDe(contextos.get(fecha), fecha)),
       });
       if (res.ok) { reservaId = id; hora = libre; break; }
       if (res.motivo === 'link') return bad(410, 'El link interno de esta cita ya no sirve', { motivo: 'link' });

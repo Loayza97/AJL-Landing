@@ -1,9 +1,15 @@
-// Foto de referencia del motor de horas: lo que la web vende antes de pasar la
-// disponibilidad a D1. Sirve para comprobar que después se venden las mismas
-// horas. Escenario fijo, sin red ni base. Uso: node scripts/foto-horas.mjs
-import { writeFileSync } from 'node:fs';
+// Foto de referencia del motor de horas: lo que la web vendía (fixtures/horas-antes.json)
+// antes de pasar la disponibilidad a D1, con un escenario fijo. La foto se sacó
+// con el motor de antes (commit 14ed2ce) y ya no se regenera: es la referencia.
+// Uso: node scripts/foto-horas.mjs  compara el motor de hoy, con la siembra de
+// D1 (db/d1), contra esa foto; no escribe nada.
+import { readFileSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { horasLibres } from '../server/reservas/disponibilidad.mjs';
+import { resolverDia } from '../server/reservas/config-disponibilidad.mjs';
+import { cargarConfig } from '../server/reservas/repo-disponibilidad.mjs';
+import { d1DePrueba } from '../server/reservas/d1-prueba.mjs';
 import { DESDE_DIAS, HASTA_DIAS, MARGEN_MIN } from '../server/reservas/constantes.mjs';
 import { sumarDias, sumarMinutos, inicioUtcMin } from '../server/reservas/tiempo.mjs';
 import { nutricionistas } from '../src/data/nutricionistas.js';
@@ -80,15 +86,25 @@ export function escenarioFoto() {
   };
 }
 
+// La disponibilidad de cada fecha del escenario según la siembra de D1 (migración
+// 0023), leída una sola vez: devuelve fecha -> Dia.
+export async function diasDeLaSiembra(fechas = escenarioFoto().fechas) {
+  const config = await cargarConfig(d1DePrueba(), { desde: fechas[0], hasta: fechas.at(-1) });
+  return (fecha) => resolverDia(config, fecha);
+}
+
 // { "<fecha>|<modalidad>|<filtro>|<dur>": [{ hora, nutricionista_id }] }
-export function calcularFoto({ ahora, eventos, reservas, fechas } = escenarioFoto()) {
+// diaDe(fecha) -> Dia: de dónde sale la disponibilidad de cada fecha.
+export function calcularFoto({ ahora, eventos, reservas, fechas, diaDe }) {
+  if (typeof diaDe !== 'function') throw new Error('calcularFoto: falta diaDe');
   const foto = {};
   for (const fecha of fechas) {
+    const dia = diaDe(fecha);
     for (const modalidad of ['presencial', 'video']) {
       for (const filtro of [null, ...nutricionistas.map((n) => n.id)]) {
         for (const duracion of [60, 30]) {
           foto[`${fecha}|${modalidad}|${filtro}|${duracion}`] = horasLibres({
-            fecha, modalidad, nutricionistas, eventos, reservas, ahora,
+            fecha, modalidad, nutricionistas, eventos, reservas, ahora, dia,
             filtroNutricionista: filtro, duracionMin: duracion, pasoMin: duracion,
             desdeDias: DESDE_DIAS, hastaDias: HASTA_DIAS, margenMin: MARGEN_MIN,
           }).map(({ hora, nutricionista_id }) => ({ hora, nutricionista_id }));
@@ -100,7 +116,10 @@ export function calcularFoto({ ahora, eventos, reservas, fechas } = escenarioFot
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const lineas = Object.entries(calcularFoto()).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`);
-  writeFileSync(RUTA_FOTO, `{\n${lineas.join(',\n')}\n}\n`);
-  console.log(`${lineas.length} combinaciones en ${RUTA_FOTO}`);
+  const foto = JSON.parse(readFileSync(RUTA_FOTO, 'utf8'));
+  const hoy = calcularFoto({ ...escenarioFoto(), diaDe: await diasDeLaSiembra() });
+  const distintas = Object.keys({ ...foto, ...hoy }).filter((k) => !isDeepStrictEqual(foto[k], hoy[k]));
+  for (const k of distintas.slice(0, 20)) console.log(k, '\n  antes:', JSON.stringify(foto[k]), '\n  hoy:  ', JSON.stringify(hoy[k]));
+  console.log(distintas.length ? `${distintas.length} combinaciones distintas` : `Igual a la foto: ${Object.keys(foto).length} combinaciones`);
+  process.exitCode = distintas.length ? 1 : 0;
 }
