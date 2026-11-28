@@ -9,7 +9,9 @@
 //     pestaña los conserva (disp.borrador evita la recarga del mes).
 // Bajo 900 px el cajón tapa la pantalla: Escape lo cierra y el foco no sale de él.
 import { fechaCorta } from '../../server/reservas/cambios-disponibilidad.mjs';
-import { editorDeNutri, cambiosDelCajon, baseDelLote, versionDelDia, textoGuardar } from '../../server/reservas/cajon-disponibilidad.mjs';
+import {
+  editorDeNutri, cambiosDelCajon, baseDelLote, versionDelDia, textoGuardar, rangoIncompleto, fechasDelRangoConMotivo,
+} from '../../server/reservas/cajon-disponibilidad.mjs';
 import { celdaMes } from '../../server/reservas/vista-disponibilidad.mjs';
 import { alAbrirDia, alCerrarDia, cerrarDia, recargarMes, reiniciarHistorial, disp } from './panel-disponibilidad.js';
 import { abrirEditarPorId } from './panel-reservas.js';
@@ -38,7 +40,9 @@ const nuevo = () => ({
   ediciones: new Map(), abiertas: new Set(), equipo: {}, editandoEquipo: null, agregando: false,
   cierre: null, guardando: false, deshaciendo: false, sucio: false,
   mensaje: null, guardado: null, salir: null,
-  confirmandoVideo: null, mensajesCita: {},
+  confirmandoVideo: null, pasandoVideo: null, abriendoCita: false, mensajesCita: {},
+  vistaMostrada: null, // la clave de la última vista previa que se llevó a la vista
+  incierto: false, // el último guardado se cortó sin respuesta: puede haberse guardado
 });
 let st = nuevo();
 
@@ -148,12 +152,23 @@ function pie() {
 // Lo que cambia con cada tecla o respuesta, sin repintar el editor (no se pierde el foco).
 function pintarPrevia() {
   if (!st.dia || soloLectura() || st.cierre) return;
-  pintarVista(vistaEl, vista);
+  const falta = rangoIncompleto(st.ediciones, nutricionistas());
   const { v } = vista;
-  pintarFuera(fueraEl, v.estado === 'listo' ? v.fuera : [], { titulo: tituloFuera(v.fuera.length), ...act.fuera() });
+  if (falta) {
+    const p = el('p', 'dp-alerta', falta);
+    vistaEl.replaceChildren(p);
+  } else pintarVista(vistaEl, vista);
+  pintarFuera(fueraEl, !falta && v.estado === 'listo' ? v.fuera : [], { titulo: tituloFuera(v.fuera.length), ...act.fuera() });
+  // Cuando llega una vista previa nueva (o falta algo), se lleva a la vista dentro del cajón:
+  // nadie debería tocar «Guardar» sin haberla visto.
+  const clave = falta ? `falta|${falta}` : ['listo', 'error', 'invalido'].includes(v.estado) ? v.clave : null;
+  if (clave && clave !== st.vistaMostrada) {
+    st.vistaMostrada = clave;
+    (fueraEl.hidden ? vistaEl : fueraEl).scrollIntoView({ block: 'nearest' });
+  }
   if (!pieEl) return;
   const cambios = cambiosActuales();
-  const lista = vista.lista(cambios);
+  const lista = !falta && vista.lista(cambios);
   pieEl.guardar.disabled = !cambios.length || st.guardando || !lista;
   pieEl.guardar.textContent = st.guardando ? 'Guardando…' : textoGuardar(lista ? v.fuera.length : 0);
   pieEl.descartar.disabled = !cambios.length && !st.ediciones.size && !Object.keys(st.equipo).length;
@@ -166,7 +181,8 @@ function cambio(foco) {
   st.sucio = cambios.length > 0;
   disp.borrador = st.sucio;
   st.mensaje = null; // un mensaje viejo (guardado, 409, error) no acompaña al borrador nuevo
-  vista.pedir(cambios);
+  // Un rango sin último día no se simula: la vista previa diría «solo ese día».
+  if (rangoIncompleto(st.ediciones, nutricionistas())) vista.reiniciar(); else vista.pedir(cambios);
   pintar(foco);
 }
 
@@ -177,8 +193,16 @@ const act = {
     const e = st.ediciones.get(id);
     e.ed = { ...e.ed, ...campos };
     if (campos.viene === true && !e.ed.tramos.length) e.ed.tramos = [st.dia.clinica ?? [540, 1080]];
+    elegidas(id);
     // Se repinta siempre (las marcas «sin guardar»); pintar() devuelve el foco a la lista o al botón.
     cambio(foco);
+  },
+  // «Qué días» de un rango con «Viene»: marcar o desmarcar uno.
+  marcar(id, fecha, valor) {
+    const e = st.ediciones.get(id);
+    e.ed = { ...e.ed, marcas: { ...(e.ed.marcas ?? {}), [fecha]: valor } };
+    elegidas(id);
+    cambio(`marca-${id}-${fecha}`);
   },
   abrirNutri(id) {
     st.mensaje = null;
@@ -221,19 +245,31 @@ const act = {
   // Opciones de la caja roja (citas fuera): abrir, WhatsApp y pasar a video.
   fuera: () => ({
     confirmando: st.confirmandoVideo,
+    pasando: st.pasandoVideo,
     mensajes: st.mensajesCita,
     alAbrir: abrirCita,
     alPedirVideo: (f) => { st.confirmandoVideo = f.reservaId; st.mensajesCita = {}; pintar(`video-si-${f.reservaId}`); },
-    alCancelarVideo: () => { const id = st.confirmandoVideo; st.confirmandoVideo = null; pintar(`video-${id}`); },
+    alCancelarVideo: () => { if (st.pasandoVideo) return; const id = st.confirmandoVideo; st.confirmandoVideo = null; pintar(`video-${id}`); },
     alConfirmarVideo: confirmarVideo,
   }),
 };
 
+// Los días que manda un rango con «Viene»: los marcados de entrada (le toca y el consultorio
+// abre) más lo que se marcó o desmarcó a mano.
+function elegidas(id) {
+  const { ed } = st.ediciones.get(id);
+  if (ed.para !== 'rango' || !ed.viene || !ed.hasta) return;
+  ed.elegidas = fechasDelRangoConMotivo({ fecha: st.fecha, hasta: ed.hasta, dias: disp.datos.dias, porNutri: st.porNutri[id] })
+    .filter((x) => ed.marcas?.[x.fecha] ?? x.porDefecto).map((x) => x.fecha);
+}
+
 // ─── Citas fuera: abrir, pasar a video ───
 
 async function abrirCita(f) {
+  if (st.abriendoCita) return; // un doble clic no abre el diálogo dos veces
+  st.abriendoCita = true;
   st.mensajesCita = {};
-  const r = await abrirEditarPorId(f.reservaId, { alGuardar: refrescarTrasCita });
+  const r = await abrirEditarPorId(f.reservaId, { alGuardar: refrescarTrasCita }).finally(() => { st.abriendoCita = false; });
   if (!r.ok && r.error) { st.mensajesCita = { [f.reservaId]: r.error }; pintar(`abrir-${f.reservaId}`); }
 }
 
@@ -245,11 +281,20 @@ async function refrescarTrasCita() {
 
 // «Pasar a video» va contra la disponibilidad guardada (el borrador todavía no está en la web).
 async function confirmarVideo(f) {
+  // Un solo envío aunque se toque dos veces: cada envío le manda correo y aviso al paciente.
+  if (st.pasandoVideo) return;
+  const mio = st;
+  st.pasandoVideo = f.reservaId;
+  pintar(`video-si-${f.reservaId}`);
   const r = await pasarAVideo(f);
+  mio.pasandoVideo = null;
+  if (st !== mio) { await recargarMes(); return; } // se cambió de día mientras tanto
   st.confirmandoVideo = null;
   if (!r.ok) {
-    st.mensajesCita = { [f.reservaId]: r.status === 401 ? 'Vuelve a entrar e inténtalo otra vez.' : r.error };
+    st.mensajesCita = { [f.reservaId]: r.status === 401 ? 'Vuelve a entrar e inténtalo otra vez.'
+      : r.status === 0 ? 'No sabemos si se pasó a video (se cortó la conexión). Revisa la cita antes de volver a intentarlo.' : r.error };
     pintar(`video-${f.reservaId}`);
+    if (r.status === 0) await refrescarTrasCita();
     return;
   }
   st.mensajesCita = {};
@@ -264,10 +309,12 @@ async function confirmarVideo(f) {
 
 async function pedirCierre({ conservarMensaje = false } = {}) {
   if (!conservarMensaje) st.mensaje = null;
-  st.cierre = { estado: 'cargando', fuera: [], frases: [], error: null };
+  const mio = { estado: 'cargando', fuera: [], frases: [], error: null };
+  st.cierre = mio;
   pintar('cierre-no');
   const r = await simular([{ tipo: 'dia-equipo', fecha: st.fecha, cerrado: true }]);
-  if (!st.cierre) return;
+  // Otro día, «Cancelar» u otra simulación más nueva: esta respuesta ya no vale.
+  if (st.cierre !== mio) return;
   st.cierre = r.ok ? { estado: 'listo', fuera: r.fuera ?? [], frases: r.frases ?? [], error: null }
     : { estado: 'error', fuera: [], frases: [], error: r.status === 401 ? 'Vuelve a entrar e inténtalo otra vez.' : r.error };
   pintar('cierre-si');
@@ -288,6 +335,7 @@ async function guardarBorrador() {
 }
 
 async function enviar(cambios, { foco }) {
+  if (st.guardando) return; // un doble clic en «Guardar» o «Cerrar el día» no manda dos lotes
   let base;
   try {
     base = baseDelLote(cambios, st.basePorFecha, st.porNutri);
@@ -304,6 +352,7 @@ async function enviar(cambios, { foco }) {
   if (st.fecha !== fecha) return;
   if (r.ok) {
     limpiarBorrador();
+    st.incierto = false;
     st.guardado = r.lote ? { lote: r.lote } : null;
     st.mensaje = r.lote ? null : { tipo: 'ok', texto: 'No había nada que cambiar.' };
     await recargarMes();
@@ -315,8 +364,20 @@ async function enviar(cambios, { foco }) {
     // Otro guardó sobre este día: el texto exacto del servidor y el cajón se vuelve a leer.
     limpiarBorrador();
     st.guardado = null;
-    st.mensaje = { tipo: 'error', texto: r.error };
+    // Si el guardado anterior se cortó, el «otro» puede ser ese mismo guardado.
+    st.mensaje = { tipo: 'error', texto: st.incierto ? `${r.error} Puede ser tu guardado de recién, el que se cortó: míralo en el historial.` : r.error };
+    st.incierto = false;
     await recargarMes();
+    reiniciarHistorial();
+    pintar();
+    return;
+  }
+  if (r.status === 0) {
+    // Sin respuesta: pudo guardarse o no. El borrador se queda; el mes y el historial se vuelven a leer.
+    st.incierto = true;
+    st.mensaje = { tipo: 'error', texto: 'No sabemos si se guardó (se cortó la conexión). Revisa el historial antes de volver a guardar.' };
+    await recargarMes();
+    reiniciarHistorial();
     pintar();
     return;
   }
@@ -337,7 +398,9 @@ async function deshacerGuardado() {
     reiniciarHistorial();
   } else {
     if (r.status === 404) st.guardado = null; // ya se deshizo o no existe: el botón no sirve más
-    st.mensaje = { tipo: 'error', texto: r.status === 401 ? 'Vuelve a entrar e inténtalo otra vez.' : r.error };
+    st.mensaje = { tipo: 'error', texto: r.status === 401 ? 'Vuelve a entrar e inténtalo otra vez.'
+      : r.status === 0 ? 'No sabemos si se deshizo (se cortó la conexión). Revisa el historial antes de volver a intentarlo.' : r.error };
+    if (r.status === 0) { await recargarMes(); reiniciarHistorial(); }
   }
   pintar();
 }

@@ -77,7 +77,9 @@ export function cambiosDeNutri(fecha, id, ed, e) {
   }
   const fechas = [fecha];
   if (ed.para === 'rango' && ed.hasta && ed.hasta > fecha) {
-    for (let f = sumarDias(fecha, 1); f <= ed.hasta; f = sumarDias(f, 1)) fechas.push(f);
+    // «Viene»: solo los días elegidos en la lista (fechasDelRangoConMotivo). «No viene»: todos.
+    if (ed.viene && Array.isArray(ed.elegidas)) fechas.push(...ed.elegidas.filter((f) => f > fecha && f <= ed.hasta).sort());
+    else for (let f = sumarDias(fecha, 1); f <= ed.hasta; f = sumarDias(f, 1)) fechas.push(f);
   }
   return fechas.map((f) => ({ tipo: 'dia-nutri', fecha: f, nutricionistaId: id, tramos: copia(tramos), modalidad: ed.modalidad }));
 }
@@ -167,4 +169,37 @@ export function cambiosDeNutrisEnElDia(dia, nutricionistas) {
     if (n) return [`${nombre}: ${tramosCortos(n.tramos)}${n.modalidad === 'ambas' ? '' : `, ${MODALIDAD_CORTA[n.modalidad]}`}`];
     return dia.ausentesPorCambio.includes(id) ? [`${nombre}: no viene`] : [];
   });
+}
+
+// «Del sáb 5 al…» con «Viene»: cada día del rango (después del del cajón), marcado de
+// entrada solo si ese día le toca por su semana y el consultorio abre; si no, el motivo.
+//   dias: los del GET del mes (fecha, cerrado, clinica); porNutri: semana.porNutri[id].
+export function fechasDelRangoConMotivo({ fecha, hasta, dias, porNutri = [] }) {
+  if (!hasta) return [];
+  return dias.filter((d) => d.fecha > fecha && d.fecha <= hasta && !d.sinDatos && !d.pasado).map((d) => {
+    const v = versionDelDia(porNutri, d.fecha);
+    let motivo = null;
+    if (d.cerrado) motivo = 'día cerrado';
+    else if (!d.clinica) motivo = 'consultorio cerrado';
+    else if (!v?.tramos?.length) motivo = `no viene los ${DIAS_PLURAL[diaSemana(d.fecha)]}`;
+    else if (!leToca(v, d.fecha)) motivo = 'no le toca (va cada dos semanas)';
+    return { fecha: d.fecha, porDefecto: !motivo, motivo };
+  });
+}
+
+// Un rango sin último día no se puede simular ni guardar.
+export function rangoIncompleto(ediciones, nutricionistas) {
+  for (const { id, nombre } of nutricionistas) {
+    const e = ediciones.get(id);
+    if (e && !e.ed.quitar && e.ed.para === 'rango' && !e.ed.hasta) return `Elige el último día del rango de ${nombre}.`;
+  }
+  return null;
+}
+
+// Lo que las palabras clave de día completo de Google (mientras se lean) dicen de
+// ella ese día, desde dia.bloqueos: mandan sobre el panel.
+export function avisosGoogleDeNutri(dia, id) {
+  return (dia.bloqueos ?? []).filter((b) => b.todoElDia && (b.nutris === null || b.nutris?.includes(id))).map((b) => (b.nutris === null
+    ? `Google Calendar cierra este día («${b.titulo}»): mientras siga en el calendario, la web no ofrece horas aunque guardes.`
+    : `Google Calendar la saca este día («${b.titulo}»): mientras siga en el calendario, la web no la ofrece aunque guardes.`));
 }
