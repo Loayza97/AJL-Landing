@@ -11,10 +11,12 @@
 //     cambiar de mes o de pestaña no los toca (disp.borrador evita la recarga sola).
 // Un editor a la vez: o el cajón del día o este (así hay un solo borrador).
 import { fechaLima } from '../../server/reservas/tiempo.mjs';
+import { fechaConMes } from '../../server/reservas/cambios-disponibilidad.mjs';
+import { DIAS_PLURAL } from '../../server/reservas/cajon-disponibilidad.mjs';
 import { textoGuardar } from '../../server/reservas/cajon-disponibilidad.mjs';
 import {
   ORDEN_DIAS, originalDeNutri, cambiosDeSemanaNutri, cambiosDeConsultorio, originalesConsultorio, tramoNuevo, otroTramo,
-  baseDeSemana,
+  baseDeSemana, filaNutriEditada, editarFilaNutri, rebasarNutri, mezclarUno, editarUno, rebasarConsultorio,
 } from '../../server/reservas/semana-tipo-disponibilidad.mjs';
 import {
   alEditarHorario, alEditarConsultorio, antesDeAbrirDia, alCargarMes, cerrarDia, recargarMes, reiniciarHistorial, disp,
@@ -40,7 +42,10 @@ const nuevo = () => ({
   tipo: null, id: null, // 'nutri' (id) o 'consultorio'
   semana: null, // lo leído al abrir (o al recargar sin borrador): da los originales y la `base`
   valeDesde: hoy(),
-  dias: new Map(), almuerzo: undefined, topes: {}, // lo tocado
+  // Lo tocado, campo por campo (parches): al cambiar «Vale desde» se mezcla sobre lo que vale
+  // en esa fecha, así lo no tocado nunca sale de otra versión.
+  dias: new Map(), almuerzo: undefined, topes: {},
+  descartes: new Map(), // dia | 'almuerzo' -> por qué se descartó lo tocado al cambiar «Vale desde»
   guardando: false, deshaciendo: false, guardado: null, mensaje: null, salir: null, sucio: false,
   incierto: false, confirmandoVideo: null, abriendoCita: false, mensajesCita: {},
 });
@@ -60,6 +65,7 @@ function limpiarBorrador() {
   st.dias = new Map();
   st.almuerzo = undefined;
   st.topes = {};
+  st.descartes = new Map();
   st.salir = null;
   st.sucio = false;
   disp.borrador = false;
@@ -71,7 +77,7 @@ function limpiarBorrador() {
 function abrir(tipo, id = null) {
   if (!disp.datos) return;
   if (st.tipo === tipo && st.id === id) { enfocar(); return; } // el mismo editor: nada se pierde
-  if (st.guardando) return;
+  if (st.guardando || st.deshaciendo) return;
   if (st.sucio) { preguntar(() => abrir(tipo, id)); return; }
   // El cajón del día con cambios sin guardar pregunta él (y sigue aquí con «Descartar y seguir»).
   if (disp.abierto && !cerrarDia({ seguir: () => abrir(tipo, id) })) return;
@@ -88,7 +94,7 @@ function abrir(tipo, id = null) {
 function enfocar() { $('#dp-sem-t')?.focus({ preventScroll: true }); }
 
 function cerrar() {
-  if (st.guardando) return false;
+  if (st.guardando || st.deshaciendo) return false;
   if (st.sucio) { preguntar(cerrar); return false; }
   const tipo = st.tipo;
   const id = st.id;
@@ -159,7 +165,9 @@ function pintar(foco) {
     hijos.push(el('h5', 'dp-sec', 'Topes'), partes.topes(c), el('p', 'dp-ayuda', 'Fijo: una sola cita presencial a la vez (consultorio único). Eso no se cambia aquí.'));
     for (const v of [...st.semana.consultorio, ...st.semana.ajustes.filter((a) => a.clave !== 'palabras_clave')]) if (v.valeDesde > c.hoy) programadoEn.add(v.valeDesde);
   }
-  hijos.push(partes.valeDesde(c, programadoEn), vistaEl, fueraEl);
+  hijos.push(partes.valeDesde(c, programadoEn));
+  for (const t of st.descartes.values()) { const p = el('p', 'dp-aviso', t); p.setAttribute('role', 'status'); hijos.push(p); }
+  hijos.push(vistaEl, fueraEl);
   const ultimo = ultimoCambio(disp.datos);
   if (ultimo) hijos.push(ultimo);
   hijos.push(pie());
@@ -222,40 +230,91 @@ function cambio(foco) {
 
 // ─── Acciones (las usan las piezas de panel-disp-semana-partes.js) ───
 
-// La fila que se ve de ese día (lo tocado o lo que vale desde «Vale desde»).
-const filaNutri = (dia) => st.dias.get(dia) ?? originalDeNutri(st.semana.porNutri[st.id] ?? [], dia, st.valeDesde);
-const copiaFila = (f) => ({ ...f, tramos: f.tramos.map((t) => [...t]) });
+// Lo que vale ese día en «Vale desde» y la fila que se ve (el parche encima).
+const origNutri = (dia) => originalDeNutri(st.semana.porNutri[st.id] ?? [], dia, st.valeDesde);
+const filaNutri = (dia) => filaNutriEditada(st.dias.get(dia), origNutri(dia)).fila;
+const origCons = () => originalesConsultorio(st.semana, st.valeDesde);
+function fijar(mapa, clave, p) { if (p) mapa.set(clave, p); else mapa.delete(clave); }
+function editarNutri(dia, campos, foco) {
+  fijar(st.dias, dia, editarFilaNutri(st.dias.get(dia), origNutri(dia), campos));
+  st.descartes.delete(dia);
+  cambio(foco);
+}
+
+// Al cambiar «Vale desde»: lo tocado se mezcla sobre lo que vale en la fecha nueva; lo que no
+// se puede mezclar (p. ej., se agregó un tramo y esa fecha tiene otro horario) se descarta y se dice.
+function rebasar(fecha) {
+  const antes = st.descartes.size;
+  const desde = `desde el ${fechaConMes(fecha)}`;
+  if (st.tipo === 'nutri') {
+    const r = rebasarNutri(st.dias, st.semana.porNutri[st.id] ?? [], fecha);
+    st.dias = r.ediciones;
+    for (const dia of r.descartados) {
+      st.descartes.set(dia, `Los ${DIAS_PLURAL[dia]}: el horario que pusiste no encaja con el que vale ${desde}, así que se descartó. Vuelve a ponerlo si hace falta.`);
+    }
+  } else {
+    const r = rebasarConsultorio({ dias: st.dias, almuerzo: st.almuerzo }, st.semana, fecha);
+    st.dias = r.dias;
+    st.almuerzo = r.almuerzo;
+    for (const d of r.descartados) {
+      st.descartes.set(d, d === 'almuerzo'
+        ? `Almuerzo: lo que pusiste no encaja con el que vale ${desde}, así que se descartó. Vuelve a ponerlo si hace falta.`
+        : `El consultorio los ${DIAS_PLURAL[d]}: lo que pusiste no encaja con lo que vale ${desde}, así que se descartó. Vuelve a ponerlo si hace falta.`);
+    }
+  }
+  return st.descartes.size > antes;
+}
 
 const act = {
   tramo(dia, i, j, valor) {
-    const f = copiaFila(filaNutri(dia));
-    f.tramos[i][j] = valor;
-    st.dias.set(dia, f);
-    cambio(`t-${dia}-${i}-${j}`);
+    const tramos = filaNutri(dia).tramos.map((t) => [...t]);
+    tramos[i][j] = valor;
+    editarNutri(dia, { tramos }, `t-${dia}-${i}-${j}`);
   },
   quitarTramo(dia, i) {
-    const f = copiaFila(filaNutri(dia));
-    f.tramos.splice(i, 1);
-    st.dias.set(dia, f);
-    cambio(f.tramos.length ? `q-${dia}-${Math.min(i, f.tramos.length - 1)}` : `mas-${dia}`);
+    const tramos = filaNutri(dia).tramos.filter((_, k) => k !== i).map((t) => [...t]);
+    editarNutri(dia, { tramos }, tramos.length ? `q-${dia}-${Math.min(i, tramos.length - 1)}` : `mas-${dia}`);
   },
   agregarTramo(dia) {
-    const f = copiaFila(filaNutri(dia));
-    f.tramos.push(f.tramos.length ? otroTramo(f.tramos) : tramoNuevo(st.semana.consultorio, dia, st.valeDesde));
-    st.dias.set(dia, f);
-    cambio(`t-${dia}-${f.tramos.length - 1}-0`);
+    const tramos = filaNutri(dia).tramos.map((t) => [...t]);
+    const nuevo = tramos.length ? otroTramo(tramos) : tramoNuevo(st.semana.consultorio, dia, st.valeDesde);
+    if (!nuevo) return;
+    tramos.push(nuevo);
+    editarNutri(dia, { tramos }, `t-${dia}-${tramos.length - 1}-0`);
   },
-  modalidad(dia, v) { st.dias.set(dia, { ...copiaFila(filaNutri(dia)), modalidad: v }); cambio(`m-${dia}`); },
-  repite(dia, v) { st.dias.set(dia, { ...copiaFila(filaNutri(dia)), cadaDosSemanas: v === 'cada' ? null : v }); cambio(`r-${dia}`); },
-  consultorio(dia, tramo) { st.dias.set(dia, tramo ? [...tramo] : null); cambio(tramo ? `c-${dia}-0` : `cc-${dia}`); },
+  modalidad(dia, v) { editarNutri(dia, { modalidad: v }, `m-${dia}`); },
+  repite(dia, v) { editarNutri(dia, { cadaDosSemanas: v === 'cada' ? null : v }, `r-${dia}`); },
+  // La fila del consultorio que se ve ese día (el parche encima de lo que vale).
+  consultorioDe(dia) { return mezclarUno(st.dias.get(dia), origCons().dias[dia]).valor; },
+  almuerzoDe() { return mezclarUno(st.almuerzo, origCons().almuerzo).valor; },
+  consultorio(dia, tramo) {
+    fijar(st.dias, dia, editarUno(origCons().dias[dia], tramo));
+    st.descartes.delete(dia);
+    cambio(tramo ? `c-${dia}-0` : `cc-${dia}`);
+  },
   // Al abrir un día cerrado: el horario que tenía, o el de otro día abierto, o 9 a 19.
   tramoParaAbrir(dia) {
-    const orig = originalesConsultorio(st.semana, st.valeDesde).dias;
-    return orig[dia] ?? ORDEN_DIAS.map((d) => (st.dias.has(d) ? st.dias.get(d) : orig[d])).find(Boolean) ?? [540, 1140];
+    return origCons().dias[dia] ?? ORDEN_DIAS.map((d) => act.consultorioDe(d)).find(Boolean) ?? [540, 1140];
   },
-  almuerzo(v) { st.almuerzo = v ? [...v] : null; cambio(v ? 'alm-0' : 'alm-x'); },
-  tope(clave, v) { st.topes = { ...st.topes, [clave]: v }; cambio(`tope-${clave}`); },
-  valeDesde(v) { st.valeDesde = v; cambio('vale'); },
+  almuerzo(v) {
+    st.almuerzo = editarUno(origCons().almuerzo, v) ?? undefined;
+    st.descartes.delete('almuerzo');
+    cambio(v ? 'alm-0' : 'alm-x');
+  },
+  // Un tope es un valor elegido: vale tal cual en cualquier fecha. Igual al que vale, deja de estar tocado.
+  tope(clave, v) {
+    const t = { ...st.topes };
+    if (v === origCons().topes[clave]) delete t[clave]; else t[clave] = v;
+    st.topes = t;
+    cambio(`tope-${clave}`);
+  },
+  valeDesde(v) {
+    st.valeDesde = v;
+    const descarto = rebasar(v);
+    cambio('vale');
+    // La línea de lo descartado va justo debajo de «Vale desde»: se trae a la vista sin sacar de ella la lista.
+    if (descarto) caja.querySelector('.dp-sem-vale ~ .dp-aviso:last-of-type')?.scrollIntoView({ block: 'nearest' });
+  },
 };
 
 async function descartar() {
@@ -389,7 +448,7 @@ alEditarConsultorio(() => abrir('consultorio'));
 // Abrir un día cierra este editor (un borrador a la vez); con cambios sin guardar, pregunta.
 antesDeAbrirDia((seguir) => {
   if (!st.tipo) return true;
-  if (st.guardando) return false;
+  if (st.guardando || st.deshaciendo) return false;
   if (st.sucio) { preguntar(seguir); return false; }
   cerrar();
   return true;
@@ -400,5 +459,9 @@ antesDeAbrirDia((seguir) => {
 alCargarMes((datos) => {
   if (!st.tipo || st.sucio || st.guardando) return;
   st.semana = datos.semana;
+  // Sin borrador, lo tocado que quedó (igual a lo que valía) no se arrastra a la semana nueva.
+  st.dias = new Map();
+  st.almuerzo = undefined;
+  st.topes = {};
   pintar();
 });

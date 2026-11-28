@@ -7,7 +7,7 @@ import { horasTexto } from '../../server/reservas/vista-disponibilidad.mjs';
 import { horasDeLista, DIAS_PLURAL } from '../../server/reservas/cajon-disponibilidad.mjs';
 import {
   DIAS_CORTOS, TOPES, NOMBRE_TOPE, MODALIDAD_CORTA, rangoTexto, originalDeNutri, filaCambiada, programadas, ajustesProgramados,
-  opcionesAlternancia, proximasFechas, textoProximas, fechasValeDesde, originalesConsultorio, topesDeLista,
+  opcionesAlternancia, proximasFechas, textoProximas, fechasValeDesde, originalesConsultorio, topesDeLista, filaNutriEditada, otroTramo,
 } from '../../server/reservas/semana-tipo-disponibilidad.mjs';
 import { el } from './panel-disp-mes.js';
 import { boton } from './panel-disp-borrador.js';
@@ -59,8 +59,8 @@ export function filaNutri(ctx, dia) {
   const { st, act } = ctx;
   const filas = st.semana.porNutri[st.id] ?? [];
   const orig = originalDeNutri(filas, dia, st.valeDesde);
-  const ed = st.dias.get(dia) ?? orig;
-  const cambiada = filaCambiada(st.dias.get(dia), orig);
+  const ed = filaNutriEditada(st.dias.get(dia), orig).fila;
+  const cambiada = filaCambiada(ed, orig);
   const diaEl = el('span', 'dp-sem-dia', DIAS_CORTOS[dia], cambiada ? el('span', 'dp-chip', 'editado') : null);
 
   const tramos = el('div', 'dp-sem-tr');
@@ -74,9 +74,13 @@ export function filaNutri(ctx, dia) {
       boton('quitar', 'dp-txt', () => act.quitarTramo(dia, i), { foco: `q-${dia}-${i}`, 'aria-label': `Quitar ${rangoTexto([d, h])} de los ${DIAS_PLURAL[dia]}` })));
   });
   if (!ed.tramos.length) tramos.append(el('span', 'dp-mut dp-sem-no', 'No viene'));
-  tramos.append(boton(ed.tramos.length ? '+ otro tramo' : '+ agregar tramo', 'dp-txt', () => act.agregarTramo(dia),
-    { foco: `mas-${dia}`, 'aria-label': `${ed.tramos.length ? 'Otro tramo' : 'Agregar un tramo'} los ${DIAS_PLURAL[dia]}` }));
+  // «+ otro tramo» solo si cabe uno antes de las 24:00.
+  if (!ed.tramos.length || otroTramo(ed.tramos)) {
+    tramos.append(boton(ed.tramos.length ? '+ otro tramo' : '+ agregar tramo', 'dp-txt', () => act.agregarTramo(dia),
+      { foco: `mas-${dia}`, 'aria-label': `${ed.tramos.length ? 'Otro tramo' : 'Agregar un tramo'} los ${DIAS_PLURAL[dia]}` }));
+  }
   const notas = el('div', 'dp-sem-notas');
+  if (st.descartes.has(dia)) notas.append(el('span', 'dp-sem-desc', 'Se descartó el horario que pusiste: no encaja con el de esta fecha.'));
   if (cambiada) notas.append(el('span', 'dp-mut', `antes: ${textoVersionNutri(orig)}`));
   notas.append(...notasProgramadas(ctx, filas, dia, textoVersionNutri));
 
@@ -100,8 +104,8 @@ export function filaNutri(ctx, dia) {
 export function filaConsultorio(ctx, dia) {
   const { st, act } = ctx;
   const orig = originalesConsultorio(st.semana, st.valeDesde).dias[dia];
-  const t = st.dias.has(dia) ? st.dias.get(dia) : orig;
-  const cambiada = st.dias.has(dia) && JSON.stringify(t ?? null) !== JSON.stringify(orig);
+  const t = act.consultorioDe(dia);
+  const cambiada = JSON.stringify(t ?? null) !== JSON.stringify(orig ?? null);
   const tramo = el('div', 'dp-sem-tr');
   if (t) {
     const valores = horasDeLista(t);
@@ -115,6 +119,7 @@ export function filaConsultorio(ctx, dia) {
       boton('+ abrir', 'dp-txt', () => act.consultorio(dia, act.tramoParaAbrir(dia)), { foco: `cc-${dia}`, 'aria-label': `Abrir el consultorio los ${DIAS_PLURAL[dia]}` }));
   }
   const notas = el('div', 'dp-sem-notas');
+  if (st.descartes.has(dia)) notas.append(el('span', 'dp-sem-desc', 'Se descartó lo que pusiste: no encaja con lo de esta fecha.'));
   if (cambiada) notas.append(el('span', 'dp-mut', `antes: ${textoTramoConsultorio(orig)}`));
   notas.append(...notasProgramadas(ctx, st.semana.consultorio, dia, (v) => textoTramoConsultorio(v.tramos?.[0])));
   const f = el('div', `dp-sem-f dp-sem-f--cons${cambiada ? ' dp-sem-f--ed' : ''}`,
@@ -132,8 +137,8 @@ const textoAlmuerzo = (v) => (v ? rangoTexto(v) : 'sin bloquear');
 export function almuerzo(ctx) {
   const { st, act } = ctx;
   const orig = originalesConsultorio(st.semana, st.valeDesde).almuerzo;
-  const v = st.almuerzo !== undefined ? st.almuerzo : orig;
-  const cambiada = st.almuerzo !== undefined && JSON.stringify(st.almuerzo) !== JSON.stringify(orig);
+  const v = act.almuerzoDe();
+  const cambiada = JSON.stringify(v ?? null) !== JSON.stringify(orig ?? null);
   const cuerpo = el('div', 'dp-sem-tr');
   if (v) {
     const valores = horasDeLista(v);
@@ -147,6 +152,7 @@ export function almuerzo(ctx) {
       boton('+ bloquear', 'dp-txt', () => act.almuerzo(orig ?? [780, 840]), { foco: 'alm-x', 'aria-label': 'Bloquear el almuerzo' }));
   }
   const notas = el('div', 'dp-sem-notas');
+  if (st.descartes.has('almuerzo')) notas.append(el('span', 'dp-sem-desc', 'Se descartó lo que pusiste: no encaja con lo de esta fecha.'));
   if (cambiada) notas.append(el('span', 'dp-mut', `antes: ${textoAlmuerzo(orig)}`));
   notas.append(...notasAjuste(ctx, 'almuerzo', textoAlmuerzo));
   const f = el('div', `dp-sem-f dp-sem-f--cons${cambiada ? ' dp-sem-f--ed' : ''}`,
@@ -163,7 +169,7 @@ export function topes(ctx) {
   for (const clave of TOPES) {
     const v = st.topes[clave] ?? orig[clave];
     const cambiada = st.topes[clave] !== undefined && st.topes[clave] !== orig[clave];
-    const campo = lista(NOMBRE_TOPE[clave], topesDeLista(v), v, (x) => act.tope(clave, Number(x)),
+    const campo = lista(NOMBRE_TOPE[clave], topesDeLista(v, orig[clave]), v, (x) => act.tope(clave, Number(x)),
       { foco: `tope-${clave}`, texto: (m) => `${horas(m)}${m === orig[clave] ? ' (el de ahora)' : ''}` });
     if (cambiada) campo.append(el('span', 'dp-mut dp-sem-nota', `antes: ${horas(orig[clave])}`));
     campo.append(...notasAjuste(ctx, clave, horas));

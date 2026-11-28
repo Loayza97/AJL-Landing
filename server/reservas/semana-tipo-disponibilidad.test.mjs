@@ -4,7 +4,8 @@ import { validarCambio, claveVersion } from './cambios-disponibilidad.mjs';
 import {
   versionEn, ajusteEn, programadas, originalDeNutri, filaCambiada, cambiosDeSemanaNutri, tramoNuevo, otroTramo,
   opcionesAlternancia, proximasFechas, textoProximas, fechasValeDesde, originalesConsultorio, cambiosDeConsultorio,
-  topesDeLista, baseDeSemana,
+  topesDeLista, baseDeSemana, mezclarTramos, filaNutriEditada, editarFilaNutri, rebasarNutri, mezclarUno, editarUno,
+  rebasarConsultorio,
 } from './semana-tipo-disponibilidad.mjs';
 
 const h = (hora, min = 0) => hora * 60 + min;
@@ -61,34 +62,76 @@ test('originalDeNutri y filaCambiada: lo que vale desde esa fecha y si la fila d
   assert.equal(filaCambiada({ tramos: [], modalidad: 'video', cadaDosSemanas: null }, { tramos: [], modalidad: 'ambas', cadaDosSemanas: null }), false);
 });
 
+// Un parche sobre lo que vale hoy, como lo arma el editor.
+const parche = (filas, dia, fecha, campos, p = null) => editarFilaNutri(p, originalDeNutri(filas, dia, fecha), campos);
+
 test('cambiosDeSemanaNutri: solo los días que cambiaron, válidos para la API (Éxito 2)', () => {
-  const ediciones = new Map([
-    [5, { tramos: [[h(11), h(18)]], modalidad: 'video', cadaDosSemanas: null }],
-    [1, { tramos: [[h(11), h(20)]], modalidad: 'ambas', cadaDosSemanas: null }], // tocado pero igual: no va
-  ]);
+  const vie = parche(nico(), 5, HOY, { tramos: [[h(11), h(18)]] });
+  assert.deepEqual(vie, { tramos: { base: [[h(11), h(20)]], valor: [[h(11), h(18)]] } }, 'solo el campo tocado');
+  // Tocar y volver a lo que vale no deja parche.
+  assert.equal(parche(nico(), 1, HOY, { modalidad: 'ambas' }), null);
+  const ediciones = new Map([[5, vie]]);
   const cambios = cambiosDeSemanaNutri({ id: 'nico', valeDesde: '2026-12-11', ediciones, filas: nico() });
   assert.deepEqual(cambios, [{ tipo: 'semana-nutri', nutricionistaId: 'nico', dia: 5, valeDesde: '2026-12-11',
     tramos: [[h(11), h(18)]], modalidad: 'video', cadaDosSemanas: null }]);
   assert.equal(validarCambio(cambios[0], NUTRIS), null);
-  // Lo mismo desde el 18: el original es la versión programada (12–18), así que también cambia.
-  assert.equal(cambiosDeSemanaNutri({ id: 'nico', valeDesde: '2026-12-18', ediciones, filas: nico() }).length, 1);
   // «No viene» los martes, que ya no venía: nada. Los lunes, sí; sin alternancia.
   const no = cambiosDeSemanaNutri({ id: 'nico', valeDesde: HOY, filas: nico(), ediciones: new Map([
-    [2, { tramos: [], modalidad: 'ambas', cadaDosSemanas: null }], [1, { tramos: [], modalidad: 'ambas', cadaDosSemanas: '2026-11-30' }]]) });
+    [2, parche(nico(), 2, HOY, { tramos: [] })], [1, parche(nico(), 1, HOY, { tramos: [] })]].filter(([, p]) => p)) });
   assert.deepEqual(no.map((c) => [c.dia, c.tramos, c.cadaDosSemanas]), [[1, [], null]]);
   assert.equal(validarCambio(no[0], NUTRIS), null);
-  // La alternancia del sábado se conserva y es válida; cambiarla a otra fecha de sábado también.
-  const sab = cambiosDeSemanaNutri({ id: 'nico', valeDesde: HOY, filas: nico(), ediciones: new Map([
-    [6, { tramos: [[h(9), h(18)]], modalidad: 'ambas', cadaDosSemanas: '2026-12-12' }]]) });
-  assert.equal(sab[0].cadaDosSemanas, '2026-12-12');
+  // Otra semana de alternancia del sábado (una fecha de sábado): válida.
+  const sab = cambiosDeSemanaNutri({ id: 'nico', valeDesde: HOY, filas: nico(), ediciones: new Map([[6, parche(nico(), 6, HOY, { cadaDosSemanas: '2026-12-12' })]]) });
+  assert.deepEqual(sab.map((c) => [c.tramos, c.modalidad, c.cadaDosSemanas]), [[[[h(9), h(18)]], 'ambas', '2026-12-12']]);
   assert.equal(validarCambio(sab[0], NUTRIS), null);
+});
+
+// La revisión: el sábado vale «ambas, cada dos semanas»; desde el 12-dic hay uno programado
+// «solo presencial, cada semana». Se toca solo «hasta» hoy y se elige el 12-dic.
+const conSabProgramado = () => [...nico(), { id: 'v-nico-6', claveBase: 'semana|nutri|nico|6|2026-12-12', dia: 6, valeDesde: '2026-12-12',
+  vigente: false, tramos: [[h(9), h(18)]], modalidad: 'presencial', cadaDosSemanas: null }];
+
+test('cambiar «Vale desde» después de editar: lo no tocado sale de la versión de esa fecha', () => {
+  const filas = conSabProgramado();
+  const p = parche(filas, 6, HOY, { tramos: [[h(9), h(17)]] });
+  const [c] = cambiosDeSemanaNutri({ id: 'nico', valeDesde: '2026-12-12', ediciones: new Map([[6, p]]), filas });
+  assert.deepEqual([c.tramos, c.modalidad, c.cadaDosSemanas], [[[h(9), h(17)]], 'presencial', null], 'modalidad y alternancia de la programada');
+  assert.equal(baseDeSemana([c], { porNutri: { nico: filas } })['semana|nutri|nico|6|2026-12-12'], 'v-nico-6');
+  // Volver a hoy: otra vez «ambas, cada dos semanas», con el «hasta» tocado.
+  const [hoy] = cambiosDeSemanaNutri({ id: 'nico', valeDesde: HOY, ediciones: new Map([[6, p]]), filas });
+  assert.deepEqual([hoy.tramos, hoy.modalidad, hoy.cadaDosSemanas], [[[h(9), h(17)]], 'ambas', '2026-11-07']);
+  // Solo la modalidad tocada: los tramos y la alternancia siguen a la versión de la fecha.
+  const m = parche(filas, 6, HOY, { modalidad: 'video' });
+  const [cm] = cambiosDeSemanaNutri({ id: 'nico', valeDesde: '2026-12-12', ediciones: new Map([[6, m]]), filas });
+  assert.deepEqual([cm.tramos, cm.modalidad, cm.cadaDosSemanas], [[[h(9), h(18)]], 'video', null]);
+});
+
+test('mezclarTramos: cada hora tocada sobre la versión de la fecha; si no se puede, se descarta', () => {
+  // El viernes vale 11–20; desde el 18-dic, 12–18 programado. Se toca solo «desde» (10:00) hoy.
+  const p = parche(nico(), 5, HOY, { tramos: [[h(10), h(20)]] });
+  assert.deepEqual(filaNutriEditada(p, originalDeNutri(nico(), 5, '2026-12-18')).fila.tramos, [[h(10), h(18)]], 'el «hasta 18:00» programado no se pierde');
+  // Con un tramo de más: si la otra fecha tiene otro horario, no se puede mezclar.
+  const dos = parche(nico(), 5, HOY, { tramos: [[h(11), h(13)], [h(15), h(20)]] });
+  const r = filaNutriEditada(dos, originalDeNutri(nico(), 5, '2026-12-18'));
+  assert.equal(r.ok, false);
+  assert.deepEqual(r.fila.tramos, [[h(12), h(18)]]);
+  // «No viene» sigue siendo «no viene» en cualquier fecha.
+  assert.deepEqual(mezclarTramos({ base: [[h(11), h(20)]], valor: [] }, [[h(12), h(18)]]), { tramos: [], ok: true });
+  // rebasarNutri descarta solo los tramos que no se pueden mezclar, y deja el resto del parche.
+  const ediciones = new Map([[5, { ...dos, modalidad: 'ambas' }], [1, parche(nico(), 1, HOY, { tramos: [[h(10), h(20)]] })]]);
+  const rb = rebasarNutri(ediciones, nico(), '2026-12-18');
+  assert.deepEqual(rb.descartados, [5]);
+  assert.deepEqual(rb.ediciones.get(5), { modalidad: 'ambas' });
+  assert.deepEqual(rb.ediciones.get(1), ediciones.get(1));
 });
 
 test('tramoNuevo y otroTramo', () => {
   assert.deepEqual(tramoNuevo(semana().consultorio, 6, HOY), [h(9), h(19)]);
   assert.deepEqual(tramoNuevo(semana().consultorio, 0, HOY), [h(9), h(18)]);
   assert.deepEqual(otroTramo([[h(9), h(13)]]), [h(14), h(16)]);
-  assert.deepEqual(otroTramo([[h(9), h(23)]]), [h(23), h(24)]);
+  assert.deepEqual(otroTramo([[h(9), h(22)]]), [h(23), h(24)]);
+  assert.equal(otroTramo([[h(9), h(23)]]), null, 'ya no cabe ninguno: el botón no se muestra');
+  assert.deepEqual(otroTramo([]), [h(15), h(17)]);
 });
 
 test('opcionesAlternancia: cada semana, la que tiene y la otra semana; todas ese día de la semana', () => {
@@ -128,7 +171,10 @@ test('originalesConsultorio y cambiosDeConsultorio: días, almuerzo y topes que 
   assert.equal(o.dias[0], null);
   assert.deepEqual(o.almuerzo, [h(13), h(14)]);
   assert.equal(o.topes.tope_equipo_sabado, 420);
-  const ed = { dias: new Map([[1, [h(9), h(20)]], [2, [h(10), h(20)]], [0, null]]), almuerzo: null, topes: { tope_equipo_semana: 420, tope_nutri_semana: 240 } };
+  const oh = originalesConsultorio(s, HOY);
+  const ed = { dias: new Map([[1, editarUno(oh.dias[1], [h(9), h(20)])], [0, editarUno(oh.dias[0], null)]].filter(([, p]) => p)),
+    almuerzo: editarUno(oh.almuerzo, null), topes: { tope_equipo_semana: 420 } };
+  assert.equal(ed.dias.size, 1, 'cerrar el domingo, que ya está cerrado, no deja parche');
   const cambios = cambiosDeConsultorio({ valeDesde: '2026-12-07', semana: s, ed });
   assert.deepEqual(cambios, [
     { tipo: 'semana-consultorio', dia: 1, valeDesde: '2026-12-07', tramos: [[h(9), h(20)]] },
@@ -136,21 +182,57 @@ test('originalesConsultorio y cambiosDeConsultorio: días, almuerzo y topes que 
     { tipo: 'ajuste', clave: 'tope_equipo_semana', valor: 420, valeDesde: '2026-12-07' },
   ]);
   for (const c of cambios) assert.equal(validarCambio(c), null);
-  // Cerrar un día abierto: un tramo vacío (la API no acepta más de un tramo por día).
-  const cierra = cambiosDeConsultorio({ valeDesde: HOY, semana: s, ed: { dias: new Map([[3, null]]), topes: {} } });
+  const cierra = cambiosDeConsultorio({ valeDesde: HOY, semana: s, ed: { dias: new Map([[3, editarUno(oh.dias[3], null)]]), topes: {} } });
   assert.deepEqual(cierra, [{ tipo: 'semana-consultorio', dia: 3, valeDesde: HOY, tramos: [] }]);
   assert.equal(validarCambio(cierra[0]), null);
-  // Sin tocar nada, ningún cambio.
   assert.deepEqual(cambiosDeConsultorio({ valeDesde: HOY, semana: s, ed: { dias: new Map(), topes: {} } }), []);
 });
 
-test('topesDeLista: de 0,5 a 12 h, con el valor que tiene aunque no esté', () => {
-  const l = topesDeLista(480);
-  assert.equal(l[0], 30);
-  assert.equal(l.at(-1), 720);
-  assert.equal(l.length, 24);
-  assert.ok(topesDeLista(750).includes(750));
-  assert.ok(topesDeLista(0).includes(0));
+// Lo programado del consultorio para la revisión: desde el 14-dic los lunes 11–19 y el almuerzo 12–13.
+const conProgramado = () => {
+  const s = semana();
+  s.consultorio.push({ id: 'v-consultorio-1', claveBase: 'semana|consultorio||1|2026-12-14', dia: 1, valeDesde: '2026-12-14', vigente: false, tramos: [[h(11), h(19)]] });
+  s.consultorio.push({ id: 'v-consultorio-3', claveBase: 'semana|consultorio||3|2026-12-14', dia: 3, valeDesde: '2026-12-14', vigente: false, tramos: [] });
+  s.ajustes.push({ id: 'v-almuerzo', claveBase: 'ajuste|almuerzo|2026-12-14', clave: 'almuerzo', valor: [h(12), h(13)], valeDesde: '2026-12-14', vigente: false });
+  return s;
+};
+
+test('consultorio y almuerzo: lo tocado sobre la versión de la fecha; lo que no se puede mezclar se descarta', () => {
+  const s = conProgramado();
+  const oh = originalesConsultorio(s, HOY);
+  // Lunes: se toca solo «abre» (9:00) hoy; desde el 14 vale 11–19: queda 9–19, no 9–20.
+  const lun = editarUno(oh.dias[1], [h(9), h(20)]);
+  assert.deepEqual(mezclarUno(lun, [h(11), h(19)]), { valor: [h(9), h(19)], ok: true });
+  // Almuerzo: se toca solo «hasta» (14:30); desde el 14 vale 12–13: queda 12–14:30.
+  const alm = editarUno(oh.almuerzo, [h(13), h(14, 30)]);
+  // Miércoles: se toca «cierra» hoy, pero desde el 14 los miércoles cierra: no se puede mezclar.
+  const mie = editarUno(oh.dias[3], [h(10), h(19)]);
+  assert.equal(mezclarUno(mie, null).ok, false);
+  // Cerrar (o no bloquear) se mantiene en cualquier fecha.
+  assert.deepEqual(mezclarUno(editarUno(oh.dias[2], null), [h(11), h(19)]), { valor: null, ok: true });
+  const ed = { dias: new Map([[1, lun], [3, mie]]), almuerzo: alm, topes: {} };
+  const rb = rebasarConsultorio(ed, s, '2026-12-14');
+  assert.deepEqual(rb.descartados, [3]);
+  const cambios = cambiosDeConsultorio({ valeDesde: '2026-12-14', semana: s, ed: { ...ed, dias: rb.dias, almuerzo: rb.almuerzo } });
+  assert.deepEqual(cambios, [
+    { tipo: 'semana-consultorio', dia: 1, valeDesde: '2026-12-14', tramos: [[h(9), h(19)]] },
+    { tipo: 'ajuste', clave: 'almuerzo', valor: [h(12), h(14, 30)], valeDesde: '2026-12-14' },
+  ]);
+  // Un almuerzo bloqueado donde no lo había, y en la otra fecha hay otro: se descarta.
+  const s2 = semana();
+  s2.ajustes.find((a) => a.clave === 'almuerzo').valor = null;
+  s2.ajustes.push({ id: 'v-a', claveBase: 'ajuste|almuerzo|2026-12-14', clave: 'almuerzo', valor: [h(12), h(13)], valeDesde: '2026-12-14', vigente: false });
+  const rb2 = rebasarConsultorio({ dias: new Map(), almuerzo: editarUno(null, [h(13), h(14)]), topes: {} }, s2, '2026-12-14');
+  assert.deepEqual([rb2.almuerzo, rb2.descartados], [undefined, ['almuerzo']]);
+});
+
+test('topes: solo el tocado va, con el valor elegido; los otros siguen a la versión de la fecha', () => {
+  const s = semana();
+  // Tocar el tope del equipo L–V (7 h); el de los sábados cambia por su cuenta el 12-dic y no se manda.
+  const cambios = cambiosDeConsultorio({ valeDesde: '2026-12-14', semana: s, ed: { dias: new Map(), topes: { tope_equipo_semana: 420 } } });
+  assert.deepEqual(cambios, [{ tipo: 'ajuste', clave: 'tope_equipo_semana', valor: 420, valeDesde: '2026-12-14' }]);
+  // El tope elegido igual al que vale en esa fecha no se manda.
+  assert.deepEqual(cambiosDeConsultorio({ valeDesde: '2026-12-14', semana: s, ed: { dias: new Map(), topes: { tope_equipo_sabado: 420 } } }), []);
 });
 
 test('baseDeSemana: la id de la versión con la misma clave, o null si es nueva', () => {

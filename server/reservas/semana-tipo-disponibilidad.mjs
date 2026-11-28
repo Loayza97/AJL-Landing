@@ -56,7 +56,7 @@ export function originalDeNutri(filas, dia, fecha) {
   };
 }
 
-// ¿La fila editada dice otra cosa que lo que vale? Sin tramos, «no viene» es igual
+// ¿La fila (ya mezclada) dice otra cosa que lo que vale? Sin tramos, «no viene» es igual
 // a cualquier otro «no viene» (la modalidad y la alternancia no cuentan).
 export function filaCambiada(ed, orig) {
   if (!ed) return false;
@@ -67,17 +67,82 @@ export function filaCambiada(ed, orig) {
   return ed.modalidad !== orig.modalidad || (ed.cadaDosSemanas ?? null) !== (orig.cadaDosSemanas ?? null);
 }
 
+// ─── Lo editado se guarda campo por campo ───
+// Una fila de nutri editada es un parche: solo los campos que la persona tocó.
+//   { tramos?: { base, valor }, modalidad?, cadaDosSemanas? }
+// `tramos.base` es la lista que valía cuando se editó. Al cambiar «Vale desde», el parche se
+// mezcla sobre lo que vale en la nueva fecha: lo no tocado sale de esa versión (nunca de otra).
+
+// Los tramos editados sobre los de `orig`:
+//   - «no viene» (lista vacía) sigue siendo «no viene»;
+//   - si `orig` es la lista sobre la que se editó, la lista editada;
+//   - con el mismo número de tramos, cada hora tocada sobre la de `orig` (las otras, de `orig`);
+//   - si no (se agregó o quitó un tramo y la otra versión tiene otros), no se puede mezclar: ok false.
+export function mezclarTramos(p, orig) {
+  if (!p) return { tramos: copia(orig), ok: true };
+  const { base, valor } = p;
+  if (!valor.length) return { tramos: [], ok: true };
+  if (mismo(ordenar(base), ordenar(orig))) return { tramos: copia(valor), ok: true };
+  if (base.length === valor.length && base.length === orig.length) {
+    const b = ordenar(base);
+    const o = ordenar(orig);
+    return { tramos: valor.map((t, i) => t.map((x, j) => (x !== b[i][j] ? x : o[i][j]))), ok: true };
+  }
+  return { tramos: copia(orig), ok: false };
+}
+
+// La fila que se ve y se manda: el parche sobre lo que vale en «Vale desde».
+export function filaNutriEditada(p, orig) {
+  if (!p) return { fila: orig, ok: true };
+  const t = mezclarTramos(p.tramos, orig.tramos);
+  const modalidad = 'modalidad' in p ? p.modalidad : orig.modalidad;
+  const cada = 'cadaDosSemanas' in p ? p.cadaDosSemanas : orig.cadaDosSemanas;
+  return { fila: { tramos: t.tramos, modalidad, cadaDosSemanas: t.tramos.length ? cada ?? null : null }, ok: t.ok };
+}
+
+// El parche después de tocar `campos` ({ tramos } | { modalidad } | { cadaDosSemanas }), con lo
+// que vale ahora en `orig`. Un campo que vuelve a lo que vale deja de estar tocado. null: nada tocado.
+export function editarFilaNutri(p, orig, campos) {
+  const n = { ...(p ?? {}) };
+  if ('tramos' in campos) {
+    if (mismo(ordenar(campos.tramos), ordenar(orig.tramos))) delete n.tramos;
+    else n.tramos = { base: copia(orig.tramos), valor: copia(campos.tramos) };
+  }
+  for (const k of ['modalidad', 'cadaDosSemanas']) {
+    if (!(k in campos)) continue;
+    if ((campos[k] ?? null) === (orig[k] ?? null)) delete n[k]; else n[k] = campos[k];
+  }
+  return Object.keys(n).length ? n : null;
+}
+
+// Al cambiar «Vale desde»: los tramos que ya no se pueden mezclar se descartan (el resto del
+// parche queda). -> { ediciones, descartados: [dia] }
+export function rebasarNutri(ediciones, filas, valeDesde) {
+  const nuevas = new Map();
+  const descartados = [];
+  for (const [dia, p] of ediciones) {
+    const { ok } = filaNutriEditada(p, originalDeNutri(filas, dia, valeDesde));
+    const q = { ...p };
+    if (!ok) { delete q.tramos; descartados.push(dia); }
+    if (Object.keys(q).length) nuevas.set(dia, q);
+  }
+  return { ediciones: nuevas, descartados };
+}
+
 // Los `semana-nutri` del lote: uno por día que cambió, de lunes a domingo.
-//   ediciones: Map dia -> { tramos, modalidad, cadaDosSemanas } (solo los días tocados).
+//   ediciones: Map dia -> parche (solo los días tocados).
 export function cambiosDeSemanaNutri({ id, valeDesde, ediciones, filas }) {
   const cambios = [];
   for (const dia of ORDEN_DIAS) {
-    const ed = ediciones.get(dia);
-    if (!filaCambiada(ed, originalDeNutri(filas, dia, valeDesde))) continue;
-    const tramos = ordenar(ed.tramos);
+    const p = ediciones.get(dia);
+    if (!p) continue;
+    const orig = originalDeNutri(filas, dia, valeDesde);
+    const { fila } = filaNutriEditada(p, orig);
+    if (!filaCambiada(fila, orig)) continue;
+    const tramos = ordenar(fila.tramos);
     cambios.push({
       tipo: 'semana-nutri', nutricionistaId: id, dia, valeDesde, tramos,
-      modalidad: ed.modalidad ?? 'ambas', cadaDosSemanas: tramos.length ? ed.cadaDosSemanas ?? null : null,
+      modalidad: fila.modalidad ?? 'ambas', cadaDosSemanas: tramos.length ? fila.cadaDosSemanas ?? null : null,
     });
   }
   return cambios;
@@ -88,10 +153,12 @@ export function tramoNuevo(consultorio, dia, fecha) {
   const t = versionEn(consultorio, dia, fecha)?.tramos?.[0];
   return t ? [...t] : [...SIN_CONSULTORIO];
 }
-// «+ otro tramo»: después del último, de dos horas.
+// «+ otro tramo»: una hora después del último, de hasta dos horas. null si ya no cabe ninguno
+// antes de las 24:00 (el botón no se muestra).
 export function otroTramo(tramos) {
-  const ultimo = tramos.at(-1);
-  const desde = Math.min(ultimo ? ultimo[1] + 60 : 900, 1380);
+  const fin = Math.max(0, ...tramos.map((t) => t[1]));
+  const desde = tramos.length ? fin + 60 : 900;
+  if (desde + PASO > 1440) return null;
   return [desde, Math.min(desde + 120, 1440)];
 }
 
@@ -159,20 +226,41 @@ export function originalesConsultorio(semana, fecha) {
   return { dias, almuerzo: valor('almuerzo'), topes: Object.fromEntries(TOPES.map((c) => [c, valor(c)])) };
 }
 
+// Un tramo solo (el consultorio de un día o el almuerzo), editado como parche { base, valor }:
+// valor null es «cerrado» / «sin bloquear». Sobre lo que vale en otra fecha:
+//   - cerrar (o no bloquear) sigue siendo eso;
+//   - si `orig` es el de cuando se editó, el editado;
+//   - si los dos tienen horario, cada hora tocada sobre la de `orig`;
+//   - si no (se abrió un día cerrado y en la otra fecha abre a otra hora, o se cerró en la otra
+//     fecha), no se puede mezclar: ok false.
+export function mezclarUno(p, orig) {
+  if (!p) return { valor: orig ? [...orig] : null, ok: true };
+  if (!p.valor) return { valor: null, ok: true };
+  if (mismo(p.base ?? null, orig ?? null)) return { valor: [...p.valor], ok: true };
+  if (p.base && orig) return { valor: p.valor.map((x, j) => (x !== p.base[j] ? x : orig[j])), ok: true };
+  return { valor: orig ? [...orig] : null, ok: false };
+}
+// El parche al elegir `valor` cuando vale `orig` (null si vuelve a lo que vale).
+export const editarUno = (orig, valor) => (mismo(valor ?? null, orig ?? null) ? null
+  : { base: orig ? [...orig] : null, valor: valor ? [...valor] : null });
+
 // Los cambios del consultorio: los días que cambiaron (`semana-consultorio`) y los
 // ajustes que cambiaron (`ajuste`), con el mismo «vale desde».
-//   ed: { dias: Map dia -> tramo | null, almuerzo?: tramo | null (undefined si no se tocó), topes: { clave: min } }
+//   ed: { dias: Map dia -> parche, almuerzo?: parche, topes: { clave: min } } (solo lo tocado:
+//   un tope es un valor elegido, vale tal cual en cualquier fecha)
 export function cambiosDeConsultorio({ valeDesde, semana, ed }) {
   const orig = originalesConsultorio(semana, valeDesde);
   const cambios = [];
   for (const dia of ORDEN_DIAS) {
-    if (!ed.dias.has(dia)) continue;
-    const t = ed.dias.get(dia);
-    if (mismo(t ?? null, orig.dias[dia])) continue;
-    cambios.push({ tipo: 'semana-consultorio', dia, valeDesde, tramos: t ? [[...t]] : [] });
+    const p = ed.dias.get(dia);
+    if (!p) continue;
+    const { valor } = mezclarUno(p, orig.dias[dia]);
+    if (mismo(valor, orig.dias[dia])) continue;
+    cambios.push({ tipo: 'semana-consultorio', dia, valeDesde, tramos: valor ? [[...valor]] : [] });
   }
-  if (ed.almuerzo !== undefined && !mismo(ed.almuerzo, orig.almuerzo)) {
-    cambios.push({ tipo: 'ajuste', clave: 'almuerzo', valor: ed.almuerzo ? [...ed.almuerzo] : null, valeDesde });
+  if (ed.almuerzo) {
+    const { valor } = mezclarUno(ed.almuerzo, orig.almuerzo);
+    if (!mismo(valor, orig.almuerzo)) cambios.push({ tipo: 'ajuste', clave: 'almuerzo', valor, valeDesde });
   }
   for (const clave of TOPES) {
     const v = ed.topes?.[clave];
@@ -181,10 +269,24 @@ export function cambiosDeConsultorio({ valeDesde, semana, ed }) {
   return cambios;
 }
 
-// La lista de un tope: de 0,5 a 12 h de 30 en 30, con el valor que tiene aunque no esté.
-export function topesDeLista(actual) {
+// Al cambiar «Vale desde»: los días (y el almuerzo) que ya no se pueden mezclar se descartan.
+//   -> { dias, almuerzo, descartados: [dia | 'almuerzo'] }
+export function rebasarConsultorio(ed, semana, valeDesde) {
+  const orig = originalesConsultorio(semana, valeDesde);
+  const dias = new Map();
+  const descartados = [];
+  for (const [dia, p] of ed.dias) {
+    if (mezclarUno(p, orig.dias[dia]).ok) dias.set(dia, p); else descartados.push(dia);
+  }
+  let { almuerzo } = ed;
+  if (almuerzo && !mezclarUno(almuerzo, orig.almuerzo).ok) { almuerzo = undefined; descartados.push('almuerzo'); }
+  return { dias, almuerzo, descartados };
+}
+
+// La lista de un tope: de 0,5 a 12 h de 30 en 30, con el elegido y el que vale aunque no estén.
+export function topesDeLista(...actuales) {
   const valores = new Set(Array.from({ length: 24 }, (_, i) => (i + 1) * PASO));
-  if (Number.isInteger(actual)) valores.add(actual);
+  for (const v of actuales) if (Number.isInteger(v)) valores.add(v);
   return [...valores].sort((a, b) => a - b);
 }
 
