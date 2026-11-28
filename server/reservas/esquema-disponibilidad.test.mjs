@@ -1,11 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { d1DePrueba } from './d1-prueba.mjs';
-import { DIAS, configDesdeLegado } from './config-prueba.mjs';
-import { nutricionistas } from '../../src/data/nutricionistas.js';
+import { DIAS, NUTRIS_ANTES, configDesdeLegado } from './config-prueba.mjs';
 
-// Siembra de la migración 0023: lo que la web vende hoy, copiado a D1.
-const FECHA_SIEMBRA = '2026-11-28';
+// Siembra de la migración 0023: lo que la web vendía el 28-nov-2026, copiado a D1.
 const filas = async (db, sql) => (await db.prepare(sql).all()).results;
 
 const ajustes = async (db) => Object.fromEntries(
@@ -77,11 +75,11 @@ test('siembra: todas las filas llevan el lote, el autor y la vigencia de la siem
 
 // ─── Contra la configuración de antes ───────────────────────────────────────
 // Comparan la siembra entera con config-prueba.mjs, que arma la misma
-// configuración desde los valores que tenía el código (constantes, horario del
-// consultorio y ventanas de src/data/nutricionistas.js): ni falta ni sobra una
-// fila. La prueba de oro (foto-horas.test.mjs) comprueba además que se venden
+// configuración desde los valores que tenía el código antes de pasar a D1: ni falta
+// ni sobra una fila, y los datos con que corren las pruebas del motor son los de la
+// siembra. La prueba de oro (foto-horas.test.mjs) comprueba además que se venden
 // las mismas horas.
-const legado = configDesdeLegado({ nutricionistas });
+const legado = configDesdeLegado({ nutricionistas: NUTRIS_ANTES });
 
 test('siembra = configuración de antes: topes, almuerzo y palabras clave', async () => {
   assert.deepStrictEqual(await ajustes(d1DePrueba()),
@@ -97,13 +95,6 @@ test('siembra = configuración de antes: la semana entera del consultorio y de c
     .map((f) => campos({ ...f, tramos: JSON.parse(f.tramos) }));
   assert.equal(sembrado.filter((f) => f.alcance === 'consultorio').length, 7);
   assert.deepStrictEqual(ordenar(sembrado), ordenar(legado.semana.map(campos)));
-});
-
-test('siembra = configuración de antes: fechas sin tope, y ninguna apertura por venir queda fuera', async () => {
-  const sinTope = await filas(d1DePrueba(), "SELECT fecha FROM disp_dia WHERE alcance = 'equipo' AND sin_tope = 1 ORDER BY fecha");
-  assert.deepStrictEqual(sinTope.map((f) => f.fecha), legado.dias.filter((d) => d.sin_tope).map((d) => d.fecha).sort());
-  const porVenir = nutricionistas.flatMap((n) => n.aperturas ?? []).filter((a) => a.fecha >= FECHA_SIEMBRA);
-  assert.deepStrictEqual(porVenir, []);
 });
 
 // ─── Reglas de la base ──────────────────────────────────────────────────────

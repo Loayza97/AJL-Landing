@@ -17,7 +17,7 @@ Web de AJL Nutrición: **https://www.ajlnutricion.com**, con reserva y pago en l
 | Correos | Resend | `server/correo.mjs` |
 | Tareas programadas (resumen, respaldo, revisión de agenda y de cobros) | Worker con cron; se despliega aparte: `npx wrangler deploy --config workers/resumen-cron/wrangler.toml` | `workers/resumen-cron/` |
 
-Datos del negocio que la web muestra (precios, nutricionistas, condiciones, contacto): `src/data/`.
+Datos del negocio que la web muestra (precios, nutricionistas, condiciones, contacto): `src/data/`. Los horarios de atención no están ahí: ver «Cómo se cambia la agenda».
 
 ## Requisitos
 
@@ -55,6 +55,72 @@ Ver el estado: `npx wrangler pages deployment list --project-name ajl-landing --
 1. Nueva migración en `db/d1/000N_descripcion.sql`.
 2. Aplicarla en prueba: `npx wrangler d1 migrations apply ajl-reservas-preview --remote --env preview`
 3. Aplicarla en producción **antes** del merge a `main` (si no, producción falla): `npx wrangler d1 migrations apply ajl-reservas --remote`
+
+## Cómo se cambia la agenda
+
+Cuándo vende horas la web se cambia en el panel, pestaña **«Disponibilidad»** (`/panel/#disponibilidad`), sin código ni publicación: lo guardado vale al momento. Puede hacerlo cualquiera que entre al panel, y queda en «Historial de cambios» quién y cuándo. (Rige desde que se publique la pestaña: ver «Puesta en marcha de Disponibilidad».)
+
+- **Un día:** tocar el día en el mes. Por nutri: si viene, modalidad, horas y «+ otro tramo ese día», para ese día, un rango o todos esos días de la semana. Para el equipo: horario del consultorio, almuerzo, tope y cerrar el día.
+- **Todas las semanas:** tarjeta «Todas las semanas». «Editar» (consultorio, almuerzo y topes) o «editar horario» (semana tipo de una nutri, también cada dos semanas), con «Vale desde». Un cambio de un día manda sobre la semana.
+- Antes de guardar se muestran las citas que quedan fuera. Guardar no las mueve, no las cancela y no avisa a nadie.
+- «Deshacer» sale justo después de guardar. El historial no tiene botón de deshacer: más tarde, se vuelve a cambiar el día.
+- Los cambios de un día de una nutri, cerrar un día y cambiar el consultorio ese día crean en Google un evento de día entero «… (panel)». Es solo un aviso: se cambia desde el panel, no en Google. Los eventos **con hora** puestos a mano en Google siguen bloqueando como siempre.
+- Siguen en el código: una sola cita presencial a la vez, y los datos del equipo (nombre, apodos, foto, color, perfil) en `src/data/nutricionistas.js`.
+- Dónde vive: tablas `disp_*` de D1 (`db/d1/0023_disponibilidad.sql`). Si no se pueden leer, la web no muestra horas y `salud-agenda` avisa.
+- Pruebas: los horarios de antes quedan solo en `server/reservas/config-prueba.mjs` y en la siembra SQL. La prueba de oro (`foto-horas.test.mjs`) compara la siembra con la foto de lo que vendía el código; `fixtures/horas-antes.json` no se edita ni se regenera.
+
+## Puesta en marcha de Disponibilidad (una sola vez)
+
+En este orden. Cada push, despliegue o comando `--remote` pide su permiso (ver «Flujo de trabajo»).
+
+> **La versión de prueba usa el Google Calendar real**, con una base distinta a la de producción:
+> - **Nunca** correr ahí la migración de eventos con `aplicar: true`: borraría eventos reales y producción no tendría los cambios.
+> - Mientras producción tenga el código anterior, lee como palabras clave los avisos «(panel)» creados desde la prueba: «Cerrado (panel)» cierra ese día, y un aviso que nombra a una nutri («… no viene», «… solo video …») **la saca ese día en la web real**. Probar los cambios de un día en fechas a más de 6 semanas (fuera de lo que la web vende), tocar «Deshacer» enseguida y comprobar en Google que no quedó ningún evento «(panel)». Esto vale también para el sábado 5-dic del ejemplo del spec: usar otro sábado lejano.
+
+- [ ] **1. Comparar la siembra de `0023` con lo que venda `main` ese día.** Es una copia del 28-nov-2026 (`main` en `625195b`); desde entonces pudieron cambiar horarios, topes o fechas sin tope.
+  `git fetch origin && git log -p 625195b..origin/main -- src/data/nutricionistas.js server/reservas/constantes.mjs server/reservas/disponibilidad.mjs server/reservas/repo.mjs server/agenda/repo.mjs db/d1`
+  Si cambió algo: actualizar la siembra y `config-prueba.mjs` antes de aplicar `0023` en cualquier base, y resolver el choque con las constantes que ya no existen. Si `main` ya usa el número `0023`, renombrar la migración. Una migración ya aplicada no se vuelve a correr: lo que cambie después se corrige desde el panel.
+- [ ] **2. Versión de prueba.**
+  - Con permiso, llevar la rama a `reservas-pago` y hacer push (`npm test` y `npm run build` en verde). Hasta aplicar la migración, la prueba no muestra horas.
+  - `npx wrangler d1 migrations apply ajl-reservas-preview --remote --env preview`
+  - `npm run smoke -- https://reservas-pago.ajl-landing.pages.dev` y comprobar que `/reservar/` muestra horas (el smoke no consulta horas).
+  - El equipo prueba los dos casos de éxito del spec y «Deshacer», con el cuidado del recuadro.
+- [ ] **3. Producción, con el OK de Alejandro o de Joaquín.**
+  - Revisar qué más se publica: `git log --oneline origin/main..origin/reservas-pago` y «Pendiente de publicar» del CHANGELOG.
+  - `npx wrangler d1 migrations apply ajl-reservas --remote`, **antes** del merge (sin las tablas, la web no vende ninguna hora).
+  - Merge a `main` y push.
+  - Esperar a que el despliegue salga activo: `npx wrangler pages deployment list --project-name ajl-landing --environment production`
+  - `npm run smoke -- https://www.ajlnutricion.com` y comprobar que `/reservar/` muestra horas.
+- [ ] **4. Confirmar que el Worker `ajl-resumen-cron` desplegado llama a `salud-agenda` cada 15 min.** De eso depende el reintento de los avisos del calendario (fuera de eso, solo se reintenta al guardar o abrir el mes). En Cloudflare → Workers y Pages → `ajl-resumen-cron`: disparador `*/15 * * * *` y variable `SALUD_URL`. Para verlo correr: `npx wrangler tail --config workers/resumen-cron/wrangler.toml`. Si no coincide con `workers/resumen-cron/`, volver a desplegarlo: `npx wrangler deploy --config workers/resumen-cron/wrangler.toml`
+- [ ] **5. Comprobar a mano la API de Google en un calendario de prueba** (no el de citas), porque las pruebas usan un Google falso:
+  - insertar un evento con el `id` de uno ya borrado responde 409;
+  - borrar un evento ya borrado responde 410;
+  - borrar con la cabecera `If-Match` se respeta: con un `etag` viejo responde 412 y no borra;
+  - listar con `singleEvents=false`, `timeMin` a más de 400 días y sin `timeMax` devuelve las series que empezaron antes de esa fecha y siguen después.
+- [ ] **6. Migrar los eventos de Google, en producción.** La corre un súper usuario (`EQUIPO_ADMINS`), con la sesión abierta en `https://www.ajlnutricion.com/panel/`, desde la consola del navegador. Antes, anotar el resultado del paso 7.
+
+  ```js
+  const url = '/api/equipo/disponibilidad/migrar';
+  const pedir = (cuerpo) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) }).then((r) => r.json());
+  const lista = await pedir({ aplicar: false });
+  console.table(lista.eventos.map((e) => ({ titulo: e.titulo, desde: e.desde, hasta: e.hasta, horas: e.horas, accion: e.accion, borrar: e.borrar, seVuelve: e.seVuelve.join(' / '), motivo: e.motivo })));
+  console.log(lista.frases, lista.problemas, lista.aBorrar, lista.corridas);
+  // Solo después del OK de Alejandro a ESTA lista:
+  const res = await pedir({ aplicar: true, huella: lista.huella });
+  console.log(res); // si res.quedan > 0: repetir los dos pasos (lista y huella nuevas)
+  ```
+
+  - `aplicar: false` solo lee. Comprobar que termina: la cuenta tiene un límite de CPU por llamada en Workers. Si responde 1102 o 503, volver a llamar; correrlo justo antes de aplicar.
+  - Revisar la lista con Alejandro. Ojo con los eventos de día completo que solo nombran a una nutri (por ejemplo, un cumpleaños): hoy la sacan ese día, así que se convierten en «no viene» **y se borran de Google**.
+  - Con `problemas` no se aplica nada (422): arreglar esos eventos en Google (una serie que se repite, pasarla al horario semanal) y pedir otra lista. Un 409 dice que la lista cambió: pedirla de nuevo.
+  - Repetir mientras queden eventos (`quedan` mayor que 0). El lote de la migración no se puede deshacer desde el panel.
+  - Un cambio de un día **congela las horas de ese día**: un «solo virtual» convertido guarda las horas que la nutri tenía, y un cambio posterior de su semana no toca esa fecha.
+  - Desde aquí los eventos de día completo con palabras clave ya no cuentan: avisar al equipo que feriados y ausencias se ponen en el panel. Si más adelante se vuelve a correr, la lista puede traer eventos nuevos: revisarla igual.
+- [ ] **7. Comprobar el jueves 17-dic de Nico:** por video hay horas, presencial no. Repetir con `modalidad=presencial`:
+  `curl 'https://www.ajlnutricion.com/api/reservas/horas?desde=2026-12-17&dias=1&modalidad=video&producto=constancia&duracion=1&nutricionista=nico'`
+  Sin horas en las dos modalidades puede ser que el día esté lleno: mirarlo en el panel. Si esa fecha ya pasó, usar otra de la lista del paso 6.
+
+**Si hay que volver atrás:** el código anterior no conoce el panel. Ignora los cambios guardados en D1, lee los avisos «(panel)» como palabras clave y, después del paso 6, vendería los días cuyos eventos ya se borraron. Antes de un rollback, rehacer en Google esos bloqueos y revisar los avisos.
 
 ## Versionado: cómo volver a una versión
 

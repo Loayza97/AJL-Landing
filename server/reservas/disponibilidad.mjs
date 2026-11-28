@@ -96,7 +96,7 @@ function bloqueadasPorEventos(eventos, nutricionistas, ini, fin, modalidad) {
 // minutos desde la medianoche de Lima, ya sin el almuerzo (nada puede pisarlo).
 // 'ambas' sirve para las dos modalidades; 'video' y 'presencial', solo para la suya.
 // La semana tipo se recorta al consultorio en lo presencial; el cambio de un día
-// no: abre el consultorio para ella (como antes las `aperturas`).
+// no: abre el consultorio para ella.
 // (Se exporta para la migración de los eventos de Google, que compara estos tramos antes y después.)
 export function libresDeNutri(id, dia, modalidad) {
   const suyo = dia.nutris[id];

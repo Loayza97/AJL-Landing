@@ -1,6 +1,8 @@
 // Foto de referencia del motor de horas: lo que la web vendía (fixtures/horas-antes.json)
 // antes de pasar la disponibilidad a D1, con un escenario fijo. La foto se sacó
 // con el motor de antes (commit 14ed2ce) y ya no se regenera: es la referencia.
+// Queda como registro de cómo se hizo; su escenario lo sigue usando la prueba de oro
+// (server/reservas/foto-horas.test.mjs).
 // Uso: node scripts/foto-horas.mjs  compara el motor de hoy, con la siembra de
 // D1 (db/d1), contra esa foto; no escribe nada.
 import { readFileSync } from 'node:fs';

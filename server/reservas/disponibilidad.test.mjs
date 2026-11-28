@@ -1,9 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { horasLibres, ausenciasDelDia, reservaCabe } from './disponibilidad.mjs';
-import { nutricionistas } from '../../src/data/nutricionistas.js';
 import { DESDE_DIAS, MARGEN_MIN } from './constantes.mjs';
-import { diaLegado } from './config-prueba.mjs';
+import { NUTRIS_ANTES as nutricionistas, diaLegado } from './config-prueba.mjs';
 import { inicioUtcMin } from './tiempo.mjs';
 
 // Lunes 5-oct-2026, 10:00 en Lima.
@@ -14,7 +13,7 @@ const de = (r, nutri) => r.filter((h) => h.nutricionista_id === nutri);
 const diaCompleto = (titulo, desde, hasta) => ({ titulo, todoElDia: true, desde, hasta, propio: false, bloquea: true });
 const conHora = (titulo, desde, hasta, extra = {}) => ({ titulo, todoElDia: false, desde, hasta, propio: false, bloquea: true, ...extra });
 const reserva = (o) => ({ modalidad: 'presencial', ...o });
-// El día sale de la configuración de antes (config-prueba.mjs), con las ventanas de cada nutri;
+// El día y el equipo salen de la configuración de antes (config-prueba.mjs);
 // `legado` cambia los valores por defecto (topes, consultorio, cambios de un día…).
 const hl = (a) => horasLibres({ dia: diaLegado(a.fecha, a.nutricionistas, a.legado), ...a });
 

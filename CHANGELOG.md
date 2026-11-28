@@ -2,6 +2,10 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## Pendiente de publicar
+
+- Panel: pestaña nueva «Disponibilidad». Quien entra al panel cambia sin código ni publicación cuándo vende horas la web: un día o desde una fecha, por nutri (no viene, solo video, solo presencial, otras horas, segundo tramo) y para el equipo (cerrar el día, consultorio, almuerzo, topes). El mes muestra cuánto queda por vender cada día, y antes de guardar se ven las citas que quedan fuera; nada se mueve ni se cancela solo y no se avisa a nadie. Se puede deshacer lo recién guardado y hay historial. Los cambios de un día (de una nutri, cierre o consultorio) dejan un evento de aviso «(panel)» en el Google Calendar. Horarios, consultorio, almuerzo y topes salen del código y pasan a D1 (migración `0023`): si la web no puede leerlos, no muestra horas y avisa. Los eventos con hora de Google siguen bloqueando como antes; los de día completo con palabras clave («no viene», «solo virtual», «feriado») dejan de contar cuando se corra la migración de los eventos. Pedido de Alejandro (26 a 28-nov-2026). **Antes de publicar, seguir «Puesta en marcha de Disponibilidad» en `DESARROLLO.md`.** Todavía sin publicar ni probar con Google real.
+
 ## 2026-11-29 · publicado (video en el paso 1 de la reserva)
 
 - `/reservar/`, paso 1: el video «cómo trabajamos» entra solo y en silencio, en el lugar del recuadro «Todos incluyen». Se maneja con los controles normales del navegador al tocarlo; encima solo lleva un ícono para activar el sonido (arriba a la derecha) y los subtítulos van debajo. Sin el fondo crema alrededor de los planes.
