@@ -42,7 +42,7 @@ const config = ({ semana = [], ajustes = [], dias = [] } = {}) => ({
 test('un sábado sin cambios: la forma completa del día', () => {
   assert.deepStrictEqual(resolverDia(config(), '2026-12-05'), {
     fecha: '2026-12-05', cerrado: false, clinica: [540, 1140], almuerzo: [780, 840],
-    topeEquipoMin: 480, topeNutriMin: 300, palabrasClave: true,
+    topeEquipoMin: 480, topeNutriMin: 300, sinTope: false, palabrasClave: true, ausentesPorCambio: [],
     nutris: {
       nico: { tramos: [[540, 1080]], modalidad: 'ambas', cambio: false },
       paola: { tramos: [[600, 1140]], modalidad: 'ambas', cambio: false },
@@ -140,6 +140,15 @@ test('no viene', () => {
   assert.deepStrictEqual(Object.keys(resolverDia(c, '2026-12-05').nutris).sort(), ['jussara', 'nico']);
 });
 
+test('ausentesPorCambio: solo quien tiene un cambio de ese día que dice «no viene»', () => {
+  // A Paolo no le toca ese sábado (alternancia): sin cambio, no es una ausencia por cambio.
+  const c = config({
+    dias: [diaNutri('2026-12-05', 'paola', [], null), diaNutri('2026-12-05', 'nico', [[600, 720]])],
+  });
+  assert.deepStrictEqual(resolverDia(c, '2026-12-05').ausentesPorCambio, ['paola']);
+  assert.deepStrictEqual(resolverDia(c, '2026-12-12').ausentesPorCambio, []);
+});
+
 test('cerrar el día deja solo los cambios de nutri de ese día', () => {
   const c = config({
     dias: [diaEquipo('2026-12-05', { cerrado: true }), diaNutri('2026-12-05', 'nico', [[600, 720]])],
@@ -160,6 +169,7 @@ test('sin tope quita los dos topes', () => {
   const c = config({ dias: [diaEquipo('2026-12-05', { sin_tope: true, tope_equipo_min: 420 })] });
   const dia = resolverDia(c, '2026-12-05');
   assert.equal(TOPE_LIBRE, 100000);
+  assert.equal(dia.sinTope, true);
   assert.deepStrictEqual([dia.topeEquipoMin, dia.topeNutriMin], [TOPE_LIBRE, TOPE_LIBRE]);
 });
 

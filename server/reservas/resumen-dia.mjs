@@ -1,0 +1,87 @@
+// Resumen de un día para la pestaña «Disponibilidad» (spec 2026-11-27, «El
+// número quedan» y «Citas que quedan fuera»). Puro, sin red ni base: recibe el
+// día resuelto (resolverDia), los eventos del calendario ya normalizados y las
+// reservas activas (reservasActivasEntre). Tramos en minutos desde la
+// medianoche de Lima.
+import { horasLibres, reservaCabe, bloqueosEntre } from './disponibilidad.mjs';
+import { fechaLima, inicioUtcMin } from './tiempo.mjs';
+import { MARGEN_MIN } from './constantes.mjs';
+
+const MIN_MS = 60 * 1000;
+const DIA_MIN = 24 * 60;
+const PASO_MIN = 30;
+// Bastante más que la ventana de venta: «quedan» también se muestra en los días
+// que todavía no se venden.
+const HASTA_DIAS_RESUMEN = 400;
+
+const sumaMin = (reservas) => reservas.reduce((s, r) => s + (r.duracion_min ?? 60), 0);
+
+export function resumenDia({ fecha, dia, nutricionistas, eventos, reservas, ahora }) {
+  if (!dia) throw new Error('resumenDia: falta dia');
+  if (dia.fecha !== fecha) throw new Error(`resumenDia: el dia es del ${dia.fecha}, no del ${fecha}`);
+  const pasado = fecha < fechaLima(ahora);
+  // Las mismas reservas que cuentan para los topes: confirmadas y horas apartadas.
+  const delDia = reservas.filter((r) => r.fecha_lima === fecha);
+  const agendadoMin = sumaMin(delDia);
+
+  // Lo que el motor podría vender hoy mismo a esa nutri, sin mirar los topes, en
+  // pasos de 30 min. Solo en lo presencial pesa el consultorio único.
+  const libresDe = (id, suyo) => PASO_MIN * horasLibres({
+    fecha, dia, nutricionistas, eventos, reservas: delDia, ahora, filtroNutricionista: id,
+    modalidad: suyo.modalidad === 'presencial' ? 'presencial' : 'video',
+    duracionMin: PASO_MIN, pasoMin: PASO_MIN, margenMin: MARGEN_MIN, sinTope: true,
+    desdeDias: 0, hastaDias: HASTA_DIAS_RESUMEN,
+  }).length;
+
+  const nutris = nutricionistas.filter((n) => dia.nutris[n.id]).map(({ id }) => {
+    const suyo = dia.nutris[id];
+    return {
+      id, tramos: suyo.tramos, modalidad: suyo.modalidad, cambio: suyo.cambio,
+      agendadoMin: sumaMin(delDia.filter((r) => r.nutricionista_id === id)),
+      libresMin: libresDe(id, suyo),
+    };
+  });
+  // Quien ya pasó su tope aporta 0: no le resta a las demás.
+  const porNutri = nutris.reduce(
+    (s, n) => s + Math.max(0, Math.min(dia.topeNutriMin - n.agendadoMin, n.libresMin)), 0,
+  );
+
+  // El día en ms. Los bloqueos que lo tocan, recortados a él.
+  const medianoche = Date.parse(inicioUtcMin(fecha, 0));
+  const enElDia = (iso) => Math.min(DIA_MIN, Math.max(0, (Date.parse(iso) - medianoche) / MIN_MS));
+  const delCalendario = bloqueosEntre(eventos, nutricionistas, medianoche, medianoche + DIA_MIN * MIN_MS)
+    .map(({ ev, sinNombre }) => ({
+      sinNombre, titulo: ev.titulo, desde: enElDia(ev.desde), hasta: enElDia(ev.hasta), creador: ev.creador ?? null,
+    }))
+    .sort((a, b) => a.desde - b.desde || b.hasta - a.hasta);
+  const bloqueadoTodoElDia = Boolean(dia.clinica) && delCalendario
+    .some((b) => b.sinNombre && b.desde <= dia.clinica[0] && b.hasta >= dia.clinica[1]);
+
+  // Citas confirmadas que aún no empiezan y que ya no caben. Una hora apartada
+  // no es una cita: no hay nada que reprogramar.
+  const fuera = delDia
+    .filter((r) => r.estado === 'confirmada' && Date.parse(r.inicio_utc) > ahora.getTime())
+    .sort((a, b) => Date.parse(a.inicio_utc) - Date.parse(b.inicio_utc))
+    .flatMap((reserva) => {
+      const motivo = reservaCabe({ dia, nutricionistas, eventos, reserva });
+      return motivo ? [{ reservaId: reserva.id, motivo, nutricionistaId: reserva.nutricionista_id }] : [];
+    });
+
+  return {
+    fecha,
+    pasado,
+    cerrado: dia.cerrado,
+    bloqueadoTodoElDia,
+    bloqueos: delCalendario.map(({ sinNombre, ...b }) => b),
+    quedanMin: pasado ? null : Math.max(0, Math.min(dia.topeEquipoMin - agendadoMin, porNutri)),
+    agendadoMin,
+    topeEquipoMin: dia.topeEquipoMin,
+    topeNutriMin: dia.topeNutriMin,
+    sinTope: dia.sinTope,
+    clinica: dia.clinica,
+    almuerzo: dia.almuerzo,
+    ausentesPorCambio: nutricionistas.filter((n) => dia.ausentesPorCambio.includes(n.id)).map((n) => n.id),
+    nutris,
+    fuera,
+  };
+}

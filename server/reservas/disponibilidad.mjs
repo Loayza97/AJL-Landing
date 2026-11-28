@@ -54,10 +54,26 @@ export function ausenciasDelDia(eventos, fecha, nutricionistas, { palabrasClave 
 const minutosDe = (r) => r.duracion_min ?? 60;
 const seCruza = (ev, ini, fin) => !ev.todoElDia && Date.parse(ev.desde) < fin && Date.parse(ev.hasta) > ini;
 
+// Los eventos que ocupan la agenda. Los que creó el sistema (propio) ya están en
+// la base, los avisos del panel (panel) nunca cuentan y los marcados como libres
+// tampoco.
+const ocupa = (ev) => !ev.propio && !ev.panel && ev.bloquea;
+
+// Los eventos con hora que ocupan algo de ese tramo (en ms), cada uno con
+// `sinNombre`: true si no nombra a nadie y por eso ocupa a todas. «solo
+// virtual» no está: no ocupa el tramo, solo saca de lo presencial.
+export function bloqueosEntre(eventos, nutricionistas, ini, fin) {
+  return eventos.filter((ev) => ocupa(ev) && seCruza(ev, ini, fin))
+    .map((ev) => ({ ev, t: normalizar(ev.titulo) }))
+    .filter(({ t }) => !esSoloVirtual(t))
+    .map(({ ev, t }) => ({
+      ev, sinNombre: !nutricionistas.some((n) => n.apodos.some((a) => contienePalabra(t, a))),
+    }));
+}
+
 // Un evento con hora puesto a mano en Google ocupa su tramo: si el título
 // nombra a una nutricionista (por su apodo), solo a ella; si no nombra a
-// nadie, a todas (Alejandro y Joaquín, 2026-10-22). Los que creó el sistema
-// (propio) ya están en la base y los marcados como libres no cuentan.
+// nadie, a todas (Alejandro y Joaquín, 2026-10-22).
 // «solo virtual» con hora solo las saca de lo presencial en ese tramo.
 function bloqueadasPorEventos(eventos, nutricionistas, ini, fin, modalidad) {
   const bloqueadas = new Set();
@@ -68,7 +84,7 @@ function bloqueadasPorEventos(eventos, nutricionistas, ini, fin, modalidad) {
       if (modalidad === 'presencial') for (const n of nombradasEn(t, nutricionistas)) bloqueadas.add(n.id);
       continue;
     }
-    if (!ev.bloquea) continue;
+    if (!ocupa(ev)) continue;
     for (const n of nombradasEn(t, nutricionistas)) bloqueadas.add(n.id);
   }
   return bloqueadas;

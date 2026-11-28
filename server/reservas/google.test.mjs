@@ -19,12 +19,30 @@ function fetchFalso(rutas) {
 
 test('normaliza eventos con hora, de día completo, propios y transparentes', () => {
   assert.deepEqual(normalizarEvento({ summary: 'nico no viene', start: { date: '2026-10-07' }, end: { date: '2026-10-08' } }),
-    { titulo: 'nico no viene', todoElDia: true, desde: '2026-10-07', hasta: '2026-10-08', propio: false, bloquea: true });
+    { titulo: 'nico no viene', todoElDia: true, desde: '2026-10-07', hasta: '2026-10-08', propio: false, bloquea: true,
+      creador: null, panel: false });
   const ev = normalizarEvento({ start: { dateTime: '2026-10-06T15:00:00-05:00' }, end: { dateTime: '2026-10-06T16:00:00-05:00' },
     transparency: 'transparent', extendedProperties: { private: { ajl_reserva_id: 'x' } } });
   assert.equal(ev.titulo, '');
   assert.equal(ev.propio, true);
   assert.equal(ev.bloquea, false);
+});
+
+test('normaliza quién creó el evento: su nombre y, si no lo trae, su correo', () => {
+  const ev = (creator) => normalizarEvento({ creator, start: { date: '2026-12-08' }, end: { date: '2026-12-09' } }).creador;
+  assert.equal(ev({ displayName: 'Romi', email: 'romi@x.pe' }), 'Romi');
+  assert.equal(ev({ email: 'romi@x.pe' }), 'romi@x.pe');
+  assert.equal(ev({}), null);
+  assert.equal(ev(undefined), null);
+});
+
+test('normaliza la marca de los avisos del panel', () => {
+  const panel = (privado) => normalizarEvento({ start: { date: '2026-12-08' }, end: { date: '2026-12-09' },
+    extendedProperties: { private: privado } }).panel;
+  assert.equal(panel({ origen: 'panel-disponibilidad' }), true);
+  assert.equal(panel({ origen: 'otro' }), false);
+  assert.equal(panel({ ajl_reserva_id: 'x' }), false);
+  assert.equal(panel(undefined), false);
 });
 
 test('listarEventos pide token, pagina, descarta cancelados y cachea 60 s', async () => {

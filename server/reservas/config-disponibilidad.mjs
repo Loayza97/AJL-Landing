@@ -66,7 +66,10 @@ export function resolverDia(config, fecha) {
     almuerzo: equipo?.almuerzo_abierto ? null : ajuste.almuerzo,
     topeEquipoMin: sinTope ? TOPE_LIBRE : equipo?.tope_equipo_min ?? ajuste[`tope_equipo_${tipo}`],
     topeNutriMin: sinTope ? TOPE_LIBRE : ajuste[`tope_nutri_${tipo}`],
+    sinTope,
     palabrasClave: ajuste.palabras_clave,
+    // Quienes tienen un cambio de ese día que dice «no viene»: no salen en `nutris`.
+    ausentesPorCambio: delDia.filter((d) => d.alcance === 'nutri' && !d.tramos?.length).map((d) => d.nutricionista_id),
     nutris: nutrisDelDia(
       semana.filter((s) => s.alcance === 'nutri'),
       delDia.filter((d) => d.alcance === 'nutri'),
