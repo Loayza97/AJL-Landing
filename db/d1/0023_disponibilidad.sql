@@ -46,6 +46,27 @@ CREATE TABLE disp_dia (
 CREATE UNIQUE INDEX disp_dia_uno ON disp_dia(fecha, alcance, COALESCE(nutricionista_id, '')) WHERE anulado_en IS NULL;
 CREATE INDEX disp_dia_google ON disp_dia(google_pendiente) WHERE google_pendiente = 1;
 
+-- Cada guardado del panel es un lote: quién y cuándo, y quién y cuándo lo deshizo.
+-- disp_lote_filas dice qué filas creó y cuáles anuló, para que el historial y
+-- «Deshacer» no dependan de anulado_lote (que una fila revivida pierde). La
+-- siembra no tiene lote aquí: no sale en el historial ni se deshace.
+CREATE TABLE disp_lotes (
+  lote TEXT PRIMARY KEY,
+  por TEXT NOT NULL, en TEXT NOT NULL,
+  deshecho_por TEXT, deshecho_en TEXT,
+  CHECK ((deshecho_por IS NULL) = (deshecho_en IS NULL))
+);
+CREATE INDEX disp_lotes_en ON disp_lotes(en);
+
+CREATE TABLE disp_lote_filas (
+  lote TEXT NOT NULL REFERENCES disp_lotes(lote),
+  tabla TEXT NOT NULL CHECK (tabla IN ('semana', 'ajustes', 'dias')),
+  fila_id TEXT NOT NULL,
+  rol TEXT NOT NULL CHECK (rol IN ('creada', 'anulada')),
+  PRIMARY KEY (lote, tabla, fila_id)
+);
+CREATE INDEX disp_lote_filas_fila ON disp_lote_filas(tabla, fila_id);
+
 -- ─── Siembra: lo que la web vende hoy (28-nov-2026), en minutos desde la medianoche de Lima ───
 -- dia: 0 = domingo. Las ids de la semana son 's-<alcance o nutri>-<dia>'.
 -- Consultorio (HORARIO_CLINICA) y ventanas de cada nutri (src/data/nutricionistas.js). Un día sin

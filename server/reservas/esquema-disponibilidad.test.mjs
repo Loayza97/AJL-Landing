@@ -190,3 +190,27 @@ test('disp_dia_google: índice parcial de los avisos pendientes', async () => {
   const f = await d1DePrueba().prepare("SELECT partial FROM pragma_index_list('disp_dia') WHERE name = 'disp_dia_google'").first();
   assert.deepStrictEqual(f, { partial: 1 });
 });
+
+test('lotes: la siembra no tiene lote en disp_lotes ni filas en disp_lote_filas', async () => {
+  const db = d1DePrueba();
+  assert.deepStrictEqual(await filas(db, 'SELECT * FROM disp_lotes'), []);
+  assert.deepStrictEqual(await filas(db, 'SELECT * FROM disp_lote_filas'), []);
+});
+
+test('CHECK de disp_lotes y disp_lote_filas', async () => {
+  const db = d1DePrueba();
+  const lote = (id, extra = '') => db.prepare(`INSERT INTO disp_lotes (lote, por, en${extra ? ', deshecho_por' : ''})
+    VALUES (?1, 'a@x.pe', 'x'${extra ? ', ?2' : ''})`).bind(id, ...(extra ? [extra] : [])).run();
+  await lote('l1');
+  // Quién deshizo y cuándo van juntos.
+  await assert.rejects(lote('l2', 'b@x.pe'), /CHECK constraint failed/);
+  await assert.rejects(lote('l1'), /UNIQUE constraint failed|PRIMARY KEY/);
+  const enlace = (tabla, rol, lote_ = 'l1') => db.prepare(
+    'INSERT INTO disp_lote_filas (lote, tabla, fila_id, rol) VALUES (?1, ?2, ?3, ?4)',
+  ).bind(lote_, tabla, 'f1', rol).run();
+  await enlace('dias', 'creada');
+  await assert.rejects(enlace('dias', 'anulada'), /UNIQUE constraint failed|PRIMARY KEY/);
+  await assert.rejects(enlace('otra', 'creada'), /CHECK constraint failed/);
+  await assert.rejects(enlace('semana', 'cambiada'), /CHECK constraint failed/);
+  await assert.rejects(enlace('semana', 'creada', 'no-hay'), /FOREIGN KEY constraint failed/);
+});

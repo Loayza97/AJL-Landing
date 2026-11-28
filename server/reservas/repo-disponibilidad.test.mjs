@@ -384,3 +384,46 @@ for (const [nombre, lotes] of Object.entries(CASOS)) {
     }
   });
 }
+
+test('historial: «volver a su horario» deshecho y después un cierre del mismo día no se pierde', async () => {
+  const db = d1DePrueba();
+  const a = await guardar(db, [PAOLA], { ahora: AHORA(1) });
+  const [paola] = await activasDia(db, '2026-12-05');
+  const q = await guardar(db, [{ tipo: 'dia-nutri-quitar', fecha: '2026-12-05', nutricionistaId: 'paola' }],
+    { por: 'romi@ejemplo.pe', ahora: AHORA(2) });
+  assert.deepStrictEqual(await deshacerLote(db, { lote: q.lote, por: 'irene@ejemplo.pe', ahora: AHORA(3) }), { ok: true });
+  // La fila revivida queda limpia, como cualquier activa.
+  const revivida = await fila(db, paola.id);
+  assert.deepStrictEqual([revivida.anulado_en, revivida.anulado_por, revivida.anulado_lote], [null, null, null]);
+  const c = await guardar(db, [CERRAR], { por: 'romi@ejemplo.pe', ahora: AHORA(4) });
+
+  const lista = await historial(db);
+  assert.deepStrictEqual(lista.map((h) => [h.lote, h.por, h.en, h.deshecho, h.deshechoPor, h.deshechoEn]), [
+    [c.lote, 'romi@ejemplo.pe', AHORA(4).toISOString(), false, null, null],
+    [q.lote, 'romi@ejemplo.pe', AHORA(2).toISOString(), true, 'irene@ejemplo.pe', AHORA(3).toISOString()],
+    [a.lote, 'irene@ejemplo.pe', AHORA(1).toISOString(), false, null, null],
+  ]);
+  assert.deepStrictEqual(lista[1].cambios.map((f) => [f.tabla, f.rol, f.id]), [['dias', 'anulada', paola.id]]);
+  assert.deepStrictEqual(lista[0].cambios.map((f) => [f.rol, f.alcance, f.nutricionista_id]).sort(),
+    [['anulada', 'nutri', 'paola'], ['creada', 'equipo', null]]);
+});
+
+test('historial: un lote mixto deshecho conserva sus filas aunque después se reemplacen otra vez', async () => {
+  const db = d1DePrueba();
+  await guardar(db, [PAOLA], { ahora: AHORA(1) });
+  const [p1] = await activasDia(db, '2026-12-05');
+  const b = await guardar(db, [{ ...PAOLA, tramos: [[660, 720]] }], { por: 'romi@ejemplo.pe', ahora: AHORA(2) });
+  const [p2] = await activasDia(db, '2026-12-05');
+  assert.deepStrictEqual(await deshacerLote(db, { lote: b.lote, por: 'irene@ejemplo.pe', ahora: AHORA(3) }), { ok: true });
+  const c = await guardar(db, [{ ...PAOLA, tramos: [[720, 780]] }], { ahora: AHORA(4) });
+  const [p3] = await activasDia(db, '2026-12-05');
+
+  const [deC, deB] = await historial(db);
+  assert.deepStrictEqual([deB.lote, deB.deshecho, deB.deshechoPor], [b.lote, true, 'irene@ejemplo.pe']);
+  assert.deepStrictEqual(deB.cambios.map((f) => [f.rol, f.id]).sort(), [['anulada', p1.id], ['creada', p2.id]].sort());
+  assert.deepStrictEqual(deC.cambios.map((f) => [f.rol, f.id]).sort(), [['anulada', p1.id], ['creada', p3.id]].sort());
+  // B ya se deshizo; C es el último del día y se deshace devolviendo p1.
+  assert.deepStrictEqual(await deshacerLote(db, { lote: b.lote, por: 'r', ahora: AHORA(5) }), { ok: false, motivo: 'no-existe' });
+  assert.deepStrictEqual(await deshacerLote(db, { lote: c.lote, por: 'r', ahora: AHORA(6) }), { ok: true });
+  assert.deepStrictEqual((await activasDia(db, '2026-12-05')).map((f) => f.id), [p1.id]);
+});
