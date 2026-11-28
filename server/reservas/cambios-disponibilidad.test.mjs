@@ -4,7 +4,7 @@ import { d1DePrueba } from './d1-prueba.mjs';
 import { cargarConfig } from './repo-disponibilidad.mjs';
 import { resolverDia } from './config-disponibilidad.mjs';
 import {
-  validarCambio, aplicarCambios, frasesDe, avisosDe, configResoluble, baseDe,
+  validarCambio, aplicarCambios, frasesDe, avisosDe, configResoluble, baseDe, fraseDeLote,
 } from './cambios-disponibilidad.mjs';
 import { nutricionistas } from '../../src/data/nutricionistas.js';
 
@@ -62,15 +62,125 @@ test('frases de un rango, de «no viene», de volver a su horario y del equipo',
     diaPaola({ nutricionistaId: 'jussara', tramos: [[540, 660], [840, 1020]], modalidad: 'presencial' }),
   ], config, nutricionistas), [
     'Al guardar, el sáb 5 la web no ofrecerá horas de Paola: no viene.',
-    'Al guardar, el sáb 5 Nico vuelve a su horario de los sábados.',
+    'Al guardar, el sáb 5 Nico volverá a su horario de los sábados.',
     'Al guardar, el sáb 5 la web ofrecerá a Jussara solo presencial, de 9:00 a 11:00 y de 14:00 a 17:00.',
   ]);
 
   const conCambio = aplicarCambios(config, [diaPaola()]);
   assert.deepStrictEqual(frasesDe([{ tipo: 'dia-equipo', fecha: '2026-12-05', cerrado: true }], conCambio, nutricionistas),
-    ['Al guardar, el sáb 5 queda cerrado y la web no ofrecerá horas a nadie. Se anula el cambio de Paola de ese día.']);
+    ['Al guardar, el sáb 5 quedará cerrado y la web no ofrecerá horas a nadie. Se anulará el cambio de Paola de ese día.']);
   assert.deepStrictEqual(frasesDe([{ tipo: 'dia-equipo', fecha: '2026-12-05', topeEquipoMin: 450, almuerzoAbierto: true }],
-    config, nutricionistas), ['Al guardar, el sáb 5 el almuerzo queda abierto y el tope del equipo será de 7,5 h.']);
+    config, nutricionistas), ['Al guardar, el sáb 5 el almuerzo quedará abierto y el tope del equipo será de 7,5 h.']);
+});
+
+test('frases del equipo en futuro', async () => {
+  const config = aplicarCambios(await siembra(), [{ tipo: 'dia-equipo', fecha: '2026-12-05', cerrado: true, consultorio: [480, 1140],
+    almuerzoAbierto: true, topeEquipoMin: 300, sinTope: true }]);
+  assert.deepStrictEqual(frasesDe([{ tipo: 'dia-equipo', fecha: '2026-12-05', cerrado: false, consultorio: null,
+    almuerzoAbierto: false, topeEquipoMin: null, sinTope: false }], config, nutricionistas), [
+    'Al guardar, el sáb 5 volverá a abrir, el consultorio volverá a su horario de siempre, el almuerzo volverá a bloquearse, '
+      + 'el tope del equipo volverá al de siempre y volverán los topes de siempre.',
+  ]);
+  assert.deepStrictEqual(frasesDe([{ tipo: 'dia-nutri-quitar', fecha: '2026-12-05', nutricionistaId: 'paola' },
+    { tipo: 'dia-nutri-quitar', fecha: '2026-12-06', nutricionistaId: 'paola' }], config, nutricionistas),
+  ['Al guardar, del sáb 5 al dom 6 Paola volverá a su horario de siempre.']);
+});
+
+test('cerrar un rango dice «de esos días»', async () => {
+  const config = aplicarCambios(await siembra(), [diaPaola(), diaPaola({ fecha: '2026-12-07' })]);
+  const cierre = ['2026-12-05', '2026-12-06', '2026-12-07'].map((fecha) => ({ tipo: 'dia-equipo', fecha, cerrado: true }));
+  assert.deepStrictEqual(frasesDe(cierre, config, nutricionistas), [
+    'Al guardar, del sáb 5 al lun 7 quedará cerrado y la web no ofrecerá horas a nadie. Se anulará el cambio de Paola de esos días.',
+  ]);
+});
+
+test('abrir a una nutri y cerrar el día en el mismo lote: la vista previa dice lo que se guarda', async () => {
+  const config = await siembra();
+  const cambios = [diaPaola(), { tipo: 'dia-equipo', fecha: '2026-12-05', cerrado: true }];
+  // planear retira el cambio de Paola: el día queda cerrado y sin ella.
+  assert.deepStrictEqual(resolverDia(aplicarCambios(config, cambios), '2026-12-05').nutris, {});
+  assert.deepStrictEqual(frasesDe(cambios, config, nutricionistas), [
+    'Al guardar, el sáb 5 quedará cerrado y la web no ofrecerá horas a nadie. Se anulará el cambio de Paola de ese día.',
+  ]);
+  // Al revés («Abrir solo para una nutri»), las dos frases valen: Paola manda sobre el cierre.
+  assert.deepStrictEqual(frasesDe([...cambios].reverse(), config, nutricionistas), [
+    'Al guardar, el sáb 5 quedará cerrado y la web no ofrecerá horas a nadie.',
+    'Al guardar, el sáb 5 la web ofrecerá a Paola solo por video, de 10:00 a 16:00.',
+  ]);
+  // Un día que ya estaba cerrado no anula nada.
+  const cerrado = aplicarCambios(config, [{ tipo: 'dia-equipo', fecha: '2026-12-05', cerrado: true }, diaPaola()]);
+  assert.deepStrictEqual(frasesDe([{ tipo: 'dia-equipo', fecha: '2026-12-05', cerrado: true, topeEquipoMin: 300 }], cerrado,
+    nutricionistas), ['Al guardar, el sáb 5 quedará cerrado y la web no ofrecerá horas a nadie y el tope del equipo será de 5 h.']);
+});
+
+test('avisosDe mira también las versiones del mismo lote', async () => {
+  const config = await siembra();
+  assert.deepStrictEqual(avisosDe([viernesNico({ valeDesde: '2026-12-07' }), viernesNico()], config, nutricionistas),
+    ['Los viernes de Nico ya tienen un cambio desde el vie 11-dic. Este vale del 7 al 10-dic; desde el 11 manda el otro.']);
+  assert.deepStrictEqual(avisosDe([
+    { tipo: 'ajuste', clave: 'tope_equipo_sabado', valor: 420, valeDesde: '2026-12-05' },
+    { tipo: 'ajuste', clave: 'tope_equipo_sabado', valor: 360, valeDesde: '2026-12-19' },
+  ], config, nutricionistas), [
+    'El tope del equipo de los sábados ya tiene un cambio desde el sáb 19-dic. Este vale del 5 al 18-dic; desde el 19 manda el otro.',
+  ]);
+});
+
+// ─── Frase del historial ───
+
+const fila = (tabla, rol, campos) => ({ tabla, rol, ...campos });
+const dia = (rol, fecha, campos) => fila('dias', rol, {
+  fecha, alcance: 'nutri', nutricionista_id: null, tramos: null, modalidad: null, cerrado: false, consultorio: null,
+  almuerzo_abierto: false, tope_equipo_min: null, sin_tope: false, ...campos,
+});
+
+test('frase del historial: un día de una nutri, un rango y volver a su horario', () => {
+  assert.equal(fraseDeLote([dia('creada', '2026-12-05', { nutricionista_id: 'paola', tramos: [[600, 960]], modalidad: 'video' })],
+    nutricionistas), 'Paola el sáb 5-dic: solo por video, de 10:00 a 16:00.');
+  assert.equal(fraseDeLote(['2026-12-07', '2026-12-05', '2026-12-06'].map((fecha) => dia('creada', fecha,
+    { nutricionista_id: 'nico', tramos: [] })), nutricionistas), 'Nico no viene del sáb 5 al lun 7-dic.');
+  assert.equal(fraseDeLote([dia('anulada', '2026-12-31', { nutricionista_id: 'paola', tramos: [] }),
+    dia('anulada', '2027-01-01', { nutricionista_id: 'paola', tramos: [] })], nutricionistas),
+  'Paola volvió a su horario del jue 31-dic al vie 1-ene.');
+  // Reemplazar un cambio de un día solo describe el nuevo.
+  assert.equal(fraseDeLote([dia('creada', '2026-12-05', { nutricionista_id: 'paola', tramos: [[660, 720]], modalidad: 'ambas' }),
+    dia('anulada', '2026-12-05', { nutricionista_id: 'paola', tramos: [[600, 960]], modalidad: 'video' })], nutricionistas),
+  'Paola el sáb 5-dic: presencial y por video, de 11:00 a 12:00.');
+});
+
+test('frase del historial: cierre del equipo, otros cambios del día y la semana', () => {
+  assert.equal(fraseDeLote([
+    dia('creada', '2026-12-24', { alcance: 'equipo', cerrado: true }),
+    dia('anulada', '2026-12-24', { nutricionista_id: 'jussara', tramos: [[540, 660]], modalidad: 'ambas' }),
+  ], nutricionistas), 'Se cerró el jue 24-dic; se anuló el cambio de Jussara del jue 24-dic.');
+  assert.equal(fraseDeLote([dia('creada', '2026-12-05', { alcance: 'equipo', consultorio: [480, 1140], almuerzo_abierto: true,
+    tope_equipo_min: 450, sin_tope: true })], nutricionistas),
+  'El sáb 5-dic, todo el equipo: consultorio de 8:00 a 19:00, almuerzo abierto, tope del equipo de 7,5 h y sin tope.');
+  assert.equal(fraseDeLote([dia('anulada', '2026-12-24', { alcance: 'equipo', cerrado: true })], nutricionistas),
+    'Se volvió a abrir el jue 24-dic.');
+  // Abrir un día cerrado que también tenía otro tope: se dice que volvió a abrir.
+  assert.equal(fraseDeLote([dia('creada', '2026-12-24', { alcance: 'equipo', tope_equipo_min: 300 }),
+    dia('anulada', '2026-12-24', { alcance: 'equipo', cerrado: true, tope_equipo_min: 300 })], nutricionistas),
+  'Se volvió a abrir el jue 24-dic, con tope del equipo de 5 h.');
+  assert.equal(fraseDeLote([dia('anulada', '2026-11-28', { alcance: 'equipo', sin_tope: true })], nutricionistas),
+    'El sáb 28-nov volvió al horario y los topes de siempre.');
+  assert.equal(fraseDeLote([
+    fila('semana', 'creada', { alcance: 'nutri', nutricionista_id: 'nico', dia: 5, vale_desde: '2026-12-11', tramos: [[660, 1080]],
+      modalidad: 'video', cada_dos_semanas: null }),
+    fila('semana', 'creada', { alcance: 'nutri', nutricionista_id: 'nico', dia: 6, vale_desde: '2026-12-12', tramos: [[540, 1080]],
+      modalidad: 'ambas', cada_dos_semanas: '2026-12-19' }),
+    fila('semana', 'creada', { alcance: 'nutri', nutricionista_id: 'paolo', dia: 2, vale_desde: '2026-12-08', tramos: [],
+      modalidad: 'ambas', cada_dos_semanas: null }),
+    fila('semana', 'creada', { alcance: 'consultorio', nutricionista_id: null, dia: 1, vale_desde: '2026-12-07', tramos: [[600, 1140]],
+      modalidad: null, cada_dos_semanas: null }),
+    fila('ajustes', 'creada', { clave: 'tope_equipo_sabado', valor: 420, vale_desde: '2026-12-05' }),
+    fila('ajustes', 'anulada', { clave: 'tope_equipo_sabado', valor: 480, vale_desde: '2026-12-05' }),
+    fila('ajustes', 'creada', { clave: 'almuerzo', valor: null, vale_desde: '2026-12-07' }),
+  ], nutricionistas), 'Nico, desde el vie 11-dic: los viernes de 11:00 a 18:00, solo por video; '
+    + 'Nico, desde el sáb 12-dic: cada dos sábados de 9:00 a 18:00, presencial y por video; '
+    + 'Paolo no viene los martes desde el mar 8-dic; '
+    + 'el consultorio, desde el lun 7-dic: los lunes de 10:00 a 19:00; '
+    + 'desde el sáb 5-dic, el tope del equipo de los sábados: 7 h; '
+    + 'desde el lun 7-dic, sin almuerzo bloqueado.');
 });
 
 test('frases de la semana del consultorio y de los ajustes', async () => {

@@ -154,7 +154,9 @@ export async function guardarCambios(db, { cambios, base = {}, por, ahora }) {
     // Una versión de la semana o un ajuste con el mismo «vale desde» que otro guardó
     // mientras tanto choca con el índice único: también es 'cambiado'.
     ...plan.crear.map(({ tabla, fila }) => insertar(db, tabla, fila, { lote, por, en })),
-    db.prepare('INSERT INTO disp_lotes (lote, por, en) VALUES (?, ?, ?)').bind(lote, por, en),
+    // El orden sale dentro de la transacción: el siguiente al último guardado.
+    db.prepare('INSERT INTO disp_lotes (lote, orden, por, en) SELECT ?, COALESCE(MAX(orden), 0) + 1, ?, ? FROM disp_lotes')
+      .bind(lote, por, en),
     ...plan.crear.map(({ tabla, fila }) => enlace(db, lote, tabla, fila.id, 'creada')),
     ...plan.anular.map(({ tabla, id }) => enlace(db, lote, tabla, id, 'anulada')),
   ];
@@ -179,13 +181,13 @@ async function filasDeLotes(db, lotes) {
   }))).flat();
 }
 
-// Otro lote, guardado después (rowid de disp_lotes mayor) y sin deshacer, creó o
+// Otro lote, guardado después (`orden` mayor) y sin deshacer, creó o
 // anuló filas de alguna de esas fechas. La siembra no tiene lote: nunca cuenta.
 const POSTERIOR = `EXISTS (SELECT 1 FROM disp_lotes l
   JOIN disp_lote_filas lf ON lf.lote = l.lote AND lf.tabla = 'dias'
   JOIN disp_dia d ON d.id = lf.fila_id
   WHERE l.lote <> ?2 AND l.deshecho_en IS NULL
-    AND l.rowid > (SELECT rowid FROM disp_lotes WHERE lote = ?2)
+    AND l.orden > (SELECT orden FROM disp_lotes WHERE lote = ?2)
     AND d.fecha IN (SELECT value FROM json_each(?1)))`;
 
 // Deshace un lote entero, en una sola transacción.
@@ -245,22 +247,33 @@ export async function deshacerLote(db, { lote, por, ahora }) {
 }
 
 // Los lotes del más nuevo al más viejo (la siembra no está en disp_lotes).
-//   antes: ISO; solo los lotes de antes de ese momento (para paginar con el `en` del último).
-//   -> [{ lote, por, en, deshecho, deshechoPor, deshechoEn, cambios: Fila[] }]
+//   antes: un `orden`; solo los lotes guardados antes que ese (para paginar con el `orden` del último).
+//   -> [{ lote, orden, por, en, deshecho, deshechoPor, deshechoEn, cambios: Fila[] }]
 //   Fila: la fila como la entrega cargarConfig (JSON decodificado, booleanos), en su
 //     estado de hoy, más tabla: 'semana' | 'ajustes' | 'dias' y rol: 'creada' (la
 //     escribió el lote) o 'anulada' (el lote la reemplazó o la quitó).
 export async function historial(db, { antes = null, limite = 50 } = {}) {
   const { results: lotes } = await db.prepare(
-    `SELECT lote, por, en, deshecho_por, deshecho_en FROM disp_lotes WHERE ?1 IS NULL OR en < ?1
-     ORDER BY en DESC, rowid DESC LIMIT ?2`,
+    `SELECT lote, orden, por, en, deshecho_por, deshecho_en FROM disp_lotes WHERE ?1 IS NULL OR orden < ?1
+     ORDER BY orden DESC LIMIT ?2`,
   ).bind(antes, limite).all();
   if (!lotes.length) return [];
   const filas = await filasDeLotes(db, lotes.map((l) => l.lote));
   return lotes.map((l) => ({
-    lote: l.lote, por: l.por, en: l.en,
+    lote: l.lote, orden: l.orden, por: l.por, en: l.en,
     deshecho: l.deshecho_en != null, deshechoPor: l.deshecho_por, deshechoEn: l.deshecho_en,
     cambios: ['creada', 'anulada'].flatMap((rol) => filas.filter((f) => f.lote_de === l.lote && f.rol === rol))
       .map(({ lote_de: _, tabla, rol, ...f }) => ({ tabla, rol, ...LEER[tabla](f) })),
   }));
+}
+
+// El último cambio para «Último cambio: Irene, hace 1 min»: el guardado o el
+// deshacer más reciente (deshacer también es un cambio, de quien lo deshizo).
+//   -> { por, en } | null
+export async function ultimoCambio(db) {
+  return db.prepare(
+    `SELECT por, en FROM (SELECT por, en, orden, 0 AS deshacer FROM disp_lotes
+       UNION ALL SELECT deshecho_por, deshecho_en, orden, 1 FROM disp_lotes WHERE deshecho_en IS NOT NULL)
+     ORDER BY en DESC, orden DESC, deshacer DESC LIMIT 1`,
+  ).first();
 }

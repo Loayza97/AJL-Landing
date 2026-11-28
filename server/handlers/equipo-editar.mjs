@@ -15,7 +15,9 @@ import { avisarEquipo } from '../reservas/aviso-equipo.mjs';
 const MODALIDADES = new Set(['presencial', 'video']);
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const INICIO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00Z$/;
-const HASTA_DIAS = 60;
+// Hasta cuántos días adelante se mueve una cita. «Pasar a video» de la pestaña
+// «Disponibilidad» usa el mismo límite (equipo-disponibilidad.mjs).
+export const HASTA_DIAS_EDITAR = 60;
 const MSJ_OCUPADA = 'Esa hora acaba de ocuparse. Elige otra.';
 const MSJ_ESTADO = 'Esta cita ya no se puede editar.';
 const bad = (status, error) => json(status, { ok: false, error });
@@ -29,7 +31,7 @@ async function horasPara(deps, r, { fecha, modalidad, nutricionista }) {
   const dur = r.duracion_min ?? 60;
   return horasLibres({ fecha, modalidad, nutricionistas: deps.nutricionistas, eventos: ctx.eventos, dia: diaDe(ctx, fecha),
     reservas: ctx.reservas.filter((x) => x.id !== r.id), ahora: deps.ahora(), filtroNutricionista: nutricionista,
-    desdeDias: 0, hastaDias: HASTA_DIAS, duracionMin: dur, pasoMin: dur, sinTope: true });
+    desdeDias: 0, hastaDias: HASTA_DIAS_EDITAR, duracionMin: dur, pasoMin: dur, sinTope: true });
 }
 
 export async function handleEditarHoras(request, env, deps) {

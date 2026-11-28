@@ -314,7 +314,21 @@ test('historial ordenado del más nuevo al más viejo, sin la siembra', async ()
   assert.deepStrictEqual(lista[0].cambios[0].tramos, [[600, 1140]]);
 
   assert.deepStrictEqual((await historial(db, { limite: 1 })).map((h) => h.lote), [c.lote]);
-  assert.deepStrictEqual((await historial(db, { antes: AHORA(3).toISOString() })).map((h) => h.lote), [b.lote, a.lote]);
+  // Se pagina con el `orden` del último (columna propia de disp_lotes), no con la hora.
+  assert.deepStrictEqual(lista.map((h) => h.orden), [3, 2, 1]);
+  assert.deepStrictEqual((await historial(db, { antes: lista[0].orden })).map((h) => h.lote), [b.lote, a.lote]);
+  assert.deepStrictEqual((await historial(db, { antes: 1 })).map((h) => h.lote), []);
+});
+
+test('dos lotes en el mismo milisegundo: el orden los separa', async () => {
+  const db = d1DePrueba();
+  const a = await guardar(db, [PAOLA], { ahora: AHORA(1) });
+  const b = await guardar(db, [{ ...PAOLA, nutricionistaId: 'nico' }], { ahora: AHORA(1) });
+  assert.deepStrictEqual((await historial(db)).map((h) => h.lote), [b.lote, a.lote]);
+  assert.deepStrictEqual((await historial(db, { antes: 2 })).map((h) => h.lote), [a.lote]);
+  // Deshacer el primero: el segundo, del mismo día y del mismo milisegundo, va después.
+  assert.deepStrictEqual(await deshacerLote(db, { lote: a.lote, por: 'irene@ejemplo.pe', ahora: AHORA(2) }),
+    { ok: false, motivo: 'reemplazado' });
 });
 
 test('la siembra no se deshace', async () => {
