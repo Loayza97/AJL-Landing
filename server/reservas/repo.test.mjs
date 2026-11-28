@@ -366,6 +366,17 @@ test('reservasActivasEntre devuelve fin y duración', async () => {
   assert.equal(r.duracion_min, 30);
 });
 
+test('reservasActivasEntre dice el estado: apartada, pagando o confirmada', async () => {
+  const db = d1DePrueba();
+  await ret(db, { id: 'a', inicio_utc: '2026-10-06T15:00:00Z', modalidad: 'video' });
+  await ret(db, { id: 'p', inicio_utc: '2026-10-06T17:00:00Z', modalidad: 'video' });
+  await ret(db, { id: 'c', inicio_utc: '2026-10-06T19:00:00Z', modalidad: 'video' });
+  await db.prepare("UPDATE reservas SET estado = 'pagando' WHERE id = 'p'").run();
+  await db.prepare("UPDATE reservas SET estado = 'confirmada', retencion_hasta = NULL WHERE id = 'c'").run();
+  const filas = await repo.reservasActivasEntre(db, '2026-10-06', '2026-10-07', t0);
+  assert.deepEqual(filas.map((r) => [r.id, r.estado]).sort(), [['a', 'apartada'], ['c', 'confirmada'], ['p', 'pagando']]);
+});
+
 test('guardar datos de una reserva ya confirmada: no toca la ficha ni crea otra', async () => {
   const db = d1DePrueba();
   await ret(db, { id: 'cf', token: 'tcf' });

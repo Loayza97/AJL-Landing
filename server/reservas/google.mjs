@@ -24,6 +24,10 @@ export function normalizarEvento(ev) {
     hasta: todoElDia ? ev.end.date : ev.end?.dateTime,
     propio: Boolean(ev.extendedProperties?.private?.ajl_reserva_id),
     bloquea: ev.transparency !== 'transparent',
+    // Quién lo puso, para mostrarlo en la pestaña «Disponibilidad».
+    creador: ev.creator?.displayName || ev.creator?.email || null,
+    // Aviso que escribió esa pestaña: el motor lo ignora.
+    panel: ev.extendedProperties?.private?.origen === 'panel-disponibilidad',
   };
 }
 

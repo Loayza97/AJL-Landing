@@ -103,7 +103,7 @@ export async function crearRetencion(db, r) {
 
 export async function reservasActivasEntre(db, desde, hasta, ahora) {
   const { results } = await db.prepare(
-    `SELECT id, inicio_utc, fin_utc, duracion_min, fecha_lima, nutricionista_id, modalidad, peso_tope FROM reservas
+    `SELECT id, inicio_utc, fin_utc, duracion_min, fecha_lima, nutricionista_id, modalidad, peso_tope, estado FROM reservas
      WHERE fecha_lima >= ?1 AND fecha_lima < ?2
        AND (estado = 'confirmada' OR (estado IN ('apartada', 'pagando') AND retencion_hasta >= ?3))`,
   ).bind(desde, hasta, ahora.toISOString()).all();
