@@ -24,7 +24,7 @@ const post = (ruta, cuerpo) => new Request(`${URL_BASE}${ruta}`, {
 function deps(o = {}) {
   return {
     db: d1DePrueba(), ahora: () => AHORA, nutricionistas, acceso: dentro(),
-    google: { listarEventos: async () => o.eventos ?? [] }, ...o,
+    google: { listarEventos: async () => o.eventos ?? [] }, calendarioAvisos: true, ...o,
   };
 }
 
@@ -617,4 +617,28 @@ test('simular de la semana tipo: avisa de las palabras clave de Google en sus fe
     base: await baseDelMes(otro, ['2026-12-18']) }), env, otro);
   const r2 = await (await handleSimular(post('/simular', { cambios: [cambio] }), env, otro)).json();
   assert.deepEqual(r2.avisos, []);
+});
+
+test('sin permiso para escribir en el calendario (versión de prueba): guardar y deshacer no tocan Google y el mes no marca pendientes', async () => {
+  const google = googleAvisos();
+  const tocadas = [];
+  for (const m of ['crearAviso', 'leerAviso', 'actualizarAviso', 'eliminarEvento']) google[m] = async () => { tocadas.push(m); throw new Error(m); };
+  const enSegundoPlano = segundoPlano();
+  const d = deps({ google, enSegundoPlano, calendarioAvisos: false });
+  const r = await leer(await handleGuardar(post('/guardar', { cambios: [PAOLA], base: {} }), env, d));
+  assert.equal(r.status, 200);
+  // Guardar sigue igual: el cambio vale.
+  const { body } = await mes(d);
+  assert.equal(diaDe(body, SAB).nutris.find((x) => x.id === 'paola').cambio, true);
+  assert.equal(body.avisosPendientes, false);
+  assert.equal(body.avisosCalendario, false);
+  assert.equal((await d.db.prepare('SELECT COUNT(*) n FROM disp_dia WHERE google_pendiente = 1').first()).n, 1);
+  assert.equal((await handleDeshacer(post('/deshacer', { lote: r.body.lote }), env, d)).status, 200);
+  assert.equal((await mes(d)).body.avisosPendientes, false);
+  assert.equal(enSegundoPlano.tareas.length, 0);
+  assert.deepStrictEqual(tocadas, []);
+});
+
+test('con permiso, el mes lo dice: avisosCalendario true', async () => {
+  assert.equal((await mes(deps())).body.avisosCalendario, true);
 });

@@ -65,7 +65,7 @@ function calendario(crudos, { falla = () => false, cambiado = () => false, despu
 }
 
 function deps(cal, o = {}) {
-  return { db: d1DePrueba(), ahora: () => AHORA, nutricionistas, acceso: admin, google: cal.google, ...o };
+  return { db: d1DePrueba(), ahora: () => AHORA, nutricionistas, acceso: admin, google: cal.google, calendarioAvisos: true, ...o };
 }
 
 const migrar = async (d, cuerpo) => leer(await handleMigrar(post(cuerpo), env, d));
@@ -601,3 +601,24 @@ test('un evento que cambió en Google después de la lista no se borra (If-Match
   assert.match(r.body.fallidos[0].error, /Alguien lo cambió en Google/);
   assert.equal(cal.vivos.size, 1);
 });
+
+// ─── Sin permiso para escribir en el calendario (R34: versión de prueba) ───
+
+for (const [nombre, valor] of [['apagado', false], ['sin definir', undefined], ['con otro valor', '1']]) {
+  test(`calendarioAvisos ${nombre}: la lista se puede pedir; aplicar se rechaza sin escribir ni borrar nada`, async () => {
+    const cal = calendario([dia('Nico solo virtual', '2026-12-03'), dia('feriado', '2026-12-25')]);
+    const d = deps(cal, { calendarioAvisos: valor });
+    const l = await lista(d);
+    assert.equal(l.status, 200);
+    assert.equal(l.body.aBorrar, 2);
+    const r = await migrar(d, { aplicar: true, huella: l.body.huella });
+    assert.equal(r.status, 403);
+    assert.deepStrictEqual(r.body, { ok: false, error: 'Aquí no se puede aplicar la migración: esta versión no escribe en el calendario '
+      + '(es la de prueba, o falta DISPONIBILIDAD_CALENDARIO en producción). Solo se puede pedir la lista, con «aplicar: false». '
+      + 'No se guardó ni se borró nada.' });
+    assert.equal(await conteo(d.db, 'disp_lotes'), 0);
+    assert.equal((await cargarConfig(d.db, { desde: HOY, hasta: HASTA })).ajustes.filter((a) => a.clave === 'palabras_clave').at(-1).valor, true);
+    assert.equal(cal.borrados.length, 0);
+    assert.equal(cal.vivos.size, 2);
+  });
+}

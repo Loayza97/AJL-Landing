@@ -10,7 +10,7 @@ import { ausenciasDelDia, horasLibres } from './disponibilidad.mjs';
 import { sumarDias } from './tiempo.mjs';
 import { nutricionistas } from '../../src/data/nutricionistas.js';
 import {
-  tituloAviso, sincronizarAvisos, hayAvisosPendientes, MAX_GOOGLE_POR_CORRIDA, MAX_D1_POR_CORRIDA, RECLAMO_SEGURO_MS,
+  tituloAviso, sincronizarAvisos, programarAvisos, hayAvisosPendientes, MAX_GOOGLE_POR_CORRIDA, MAX_D1_POR_CORRIDA, RECLAMO_SEGURO_MS,
 } from './avisos-disponibilidad.mjs';
 
 const env = { GOOGLE_CLIENT_ID: 'c', GOOGLE_CLIENT_SECRET: 's', GOOGLE_REFRESH_TOKEN: 'r', GOOGLE_CALENDAR_ID: 'cal@group.calendar.google.com' };
@@ -70,7 +70,8 @@ function montar() {
   const db = d1DePrueba();
   const cal = calendarioFalso();
   let ahora = AHORA;
-  const deps = { db, nutricionistas, ahora: () => ahora, google: crearGoogle(env, (u, i) => cal.fetch(u, i), () => ahora.getTime()) };
+  const deps = { db, nutricionistas, calendarioAvisos: true, ahora: () => ahora,
+    google: crearGoogle(env, (u, i) => cal.fetch(u, i), () => ahora.getTime()) };
   return { db, cal, deps, avanzar: (min) => { ahora = new Date(ahora.getTime() + min * 60000); } };
 }
 
@@ -599,3 +600,28 @@ test('las filas sin trabajo en Google no gastan el cupo de la corrida', async ()
   assert.equal((await sincronizarAvisos(m.deps)).creados, 1);
   assert.equal(await pendientes(m.db), 0);
 });
+
+// ─── Sin permiso para escribir en el calendario (R34: versión de prueba) ───
+
+for (const [nombre, valor] of [['apagado', false], ['sin definir', undefined], ['con otro valor', '1']]) {
+  test(`calendarioAvisos ${nombre}: no crea, no corrige ni borra nada en Google; las filas quedan pendientes`, async () => {
+    const m = montar();
+    // Un aviso ya escrito (por producción) y dos cambios después: uno nuevo y un deshacer.
+    const lote = await guardar(m, [paolaVideo]);
+    await sincronizarAvisos(m.deps);
+    await deshacer(m, lote);
+    await guardar(m, [nicoNoViene('2026-12-12')]);
+    const llamadas = m.cal.llamadas.length;
+    const antes = await pendientes(m.db);
+    assert.ok(antes > 0);
+
+    const sinPermiso = { ...m.deps, calendarioAvisos: valor };
+    assert.deepEqual(await sincronizarAvisos(sinPermiso), { creados: 0, actualizados: 0, borrados: 0, fallidos: 0 });
+    const tareas = [];
+    programarAvisos({ ...sinPermiso, enSegundoPlano: (p) => tareas.push(p) });
+    assert.equal(tareas.length, 0);
+    assert.equal(m.cal.llamadas.length, llamadas); // ni siquiera pide el token
+    assert.equal(m.cal.vivos().length, 1); // el que ya estaba sigue ahí
+    assert.equal(await pendientes(m.db), antes);
+  });
+}

@@ -22,6 +22,9 @@
 //     termina de crear cuando la fila ya está anulada queda anotado y pendiente, y la
 //     corrida siguiente lo borra.
 //   - Solo se borran ids con la forma de los del panel: nunca un evento que el panel no creó.
+//
+// Solo producción escribe el calendario (DISPONIBILIDAD_CALENDARIO, abajo): la versión
+// de prueba usa el mismo Google Calendar con otra base, y la web real leería sus avisos.
 import { filaDia } from './repo-disponibilidad.mjs';
 import { TIMEOUT_AVISO_MS } from './google.mjs';
 import { leerSync, guardarSync } from './repo.mjs';
@@ -54,6 +57,14 @@ if (RECLAMO_SEGURO_MS < VENTANA_ENVIO_MS + 6 * TIMEOUT_AVISO_MS) throw new Error
 // Fallos de Google por corrida antes de cortarla: uno no frena a las demás filas,
 // varios seguidos son Google caído.
 const MAX_FALLOS_POR_CORRIDA = 2;
+
+// ─── Permiso para escribir en el calendario ───
+
+// Variable DISPONIBILIDAD_CALENDARIO = "1", declarada solo en las [vars] de producción
+// de wrangler.toml. Falla cerrada: con cualquier otra cosa, el panel no crea, cambia ni
+// borra eventos (ni aquí ni en la migración de los eventos). Las filas quedan pendientes.
+export const calendarioDeEnv = (env) => env?.DISPONIBILIDAD_CALENDARIO === '1';
+export const escribeCalendario = (deps) => deps.calendarioAvisos === true;
 
 // ─── Título ───
 
@@ -230,8 +241,9 @@ function enOrden(filas, fallidas, hoy) {
 // de la fila; dos fallos cortan la corrida. Nunca lanza por Google.
 //   -> { creados, actualizados, borrados, fallidos }
 export async function sincronizarAvisos(original, { maxGoogle = MAX_GOOGLE_POR_CORRIDA, maxD1 = MAX_D1_POR_CORRIDA } = {}) {
-  const { cuenta, deps } = contando(original);
   const res = { creados: 0, actualizados: 0, borrados: 0, fallidos: 0 };
+  if (!escribeCalendario(original)) return res;
+  const { cuenta, deps } = contando(original);
   const filas = await leerPendientes(deps.db);
   const nutris = deps.nutricionistas;
 
@@ -273,7 +285,7 @@ export async function sincronizarAvisos(original, { maxGoogle = MAX_GOOGLE_POR_C
 // Lo corre en segundo plano (ctx.waitUntil, en deps.enSegundoPlano), sin que nada
 // pueda fallarle a quien lo llama. Sin segundo plano (pruebas, scripts) no hace nada.
 export function programarAvisos(deps) {
-  if (!deps.enSegundoPlano) return;
+  if (!deps.enSegundoPlano || !escribeCalendario(deps)) return;
   try {
     deps.enSegundoPlano(Promise.resolve().then(() => sincronizarAvisos(deps))
       .catch((e) => console.error('avisos de disponibilidad', e)));
