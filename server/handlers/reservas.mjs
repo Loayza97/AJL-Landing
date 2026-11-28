@@ -32,7 +32,9 @@ import { procesarPagoPenalidad } from '../suscripciones/penalidad.mjs';
 import { datosPublicos } from '../../src/data/nutricionistas.js';
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
-const INICIO = /^\d{4}-\d{2}-\d{2}T\d{2}:00:00Z$/;
+// En punto o a y media: un tramo de D1 puede empezar a las 10:30 o el almuerzo terminar a y media
+// (las horas salen de horasLibres; aquí solo se descarta lo que nunca puede ser un inicio).
+const INICIO = /^\d{4}-\d{2}-\d{2}T\d{2}:(00|30):00Z$/;
 const MODALIDADES = new Set(['presencial', 'video']);
 const bad = (status, error, extra = {}) => json(status, { ok: false, error, ...extra });
 const MSJ_OCUPADA = 'Esa hora acaba de ocuparse. Elige otra.';

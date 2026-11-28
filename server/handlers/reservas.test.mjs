@@ -790,3 +790,28 @@ test('reubicar en un día sin tope de D1: la base acepta la quinta hora de la nu
   assert.equal(res.status, 200);
   assert.equal((await repo.reservaPorToken(d.db, ap.token)).estado, 'confirmada');
 });
+
+// Un tramo que empieza a y media (cambio de un día de D1): la web la ofrece y se puede apartar y reubicar ahí.
+test('horas a y media: /horas ofrece 10:30, /apartar y /reubicar la aceptan; una hora que no se ofrece se sigue rechazando', async () => {
+  const d = deps({ ahora: () => lunes30 });
+  await cambioDia(d.db, { fecha: '2026-12-05', nutricionista_id: 'paola', tramos: [[630, 960]], modalidad: 'ambas' });
+  const { cuerpo } = await horasDe(d, 'desde=2026-12-05&modalidad=video&nutricionista=paola');
+  assert.deepEqual(cuerpo.dias[0].horas.map((h) => h.hora), ['10:30', '11:30', '14:00', '15:00']);
+  const ap = await apartar(d, { inicio: '2026-12-05T15:30:00Z', modalidad: 'video', nutricionista: 'paola' });
+  assert.equal(ap.status, 200);
+  const r = await ap.json();
+  assert.equal(r.inicio, '2026-12-05T15:30:00Z');
+  // 10:00 no se ofrece (el tramo empieza 10:30) y 10:15 ni siquiera es un inicio válido.
+  assert.equal((await apartar(d, { inicio: '2026-12-05T15:00:00Z', modalidad: 'video', nutricionista: 'paola' })).status, 409);
+  assert.equal((await apartar(d, { inicio: '2026-12-05T15:15:00Z', modalidad: 'video', nutricionista: 'paola' })).status, 400);
+
+  // Reubicar a una hora a y media.
+  await handlePagar(post('/api/reservas/pagar', { ...datos, token: r.token }), env, d);
+  await d.db.prepare("UPDATE reservas SET estado = 'pagada_sin_hora' WHERE token = ?1").bind(r.token).run();
+  const mover = (inicio) => handleReubicar(post('/api/reservas/reubicar', { token: r.token, modalidad: 'video', inicio, nutricionista: 'paola' }), env, d);
+  assert.equal((await mover('2026-12-05T15:00:00Z')).status, 409);
+  assert.equal((await mover('2026-12-05T15:15:00Z')).status, 400);
+  const ok = await mover('2026-12-05T16:30:00Z');
+  assert.equal(ok.status, 200);
+  assert.equal((await repo.reservaPorToken(d.db, r.token)).inicio_utc, '2026-12-05T16:30:00Z');
+});
