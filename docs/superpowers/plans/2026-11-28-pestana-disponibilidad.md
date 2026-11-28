@@ -92,10 +92,10 @@
 - [ ] **Step 4:** prueba `la foto coincide con el motor` en `foto-horas.test.mjs`. Vuelve a calcular con el código actual y hace `deepStrictEqual` contra el JSON. Correr `npm test`: PASS.
 - [ ] **Step 5:** commit «chore: main en reservas-pago y foto de referencia del motor».
 
-### Task 1: Migración `0021_disponibilidad.sql` (tablas y siembra)
+### Task 1: Migración `0023_disponibilidad.sql` (tablas y siembra)
 
 **Files:**
-- Create: `db/d1/0021_disponibilidad.sql`
+- Create: `db/d1/0023_disponibilidad.sql`
 - Test: `server/reservas/esquema-disponibilidad.test.mjs`
 
 **Interfaces:**
