@@ -16,6 +16,7 @@ function armar() {
     db: d1DePrueba(), nutricionistas, ahora: () => ahora, esperar: async () => {},
     sendEmail: async (c) => { correos.push(c); return true; },
     google: { listarEventos: async () => [] },
+    calendarioAvisos: true,
   };
   return { deps, correos, mover: (ms) => { ahora = new Date(ahora.getTime() + ms); } };
 }
@@ -182,4 +183,18 @@ test('endpoint: si los avisos fallan, la revisión responde igual y su aviso sal
     assert.deepEqual(await rb.json(), esperado);
     await Promise.all(b.deps.enSegundoPlano.tareas);
   }
+});
+
+test('endpoint sin permiso para escribir en el calendario: revisa la agenda y no toca los avisos', async () => {
+  const a = armar();
+  a.deps.calendarioAvisos = false;
+  await filaPendiente(a.deps.db);
+  const creados = [];
+  a.deps.google.crearAviso = async (x) => { creados.push(x); return { id: x.id, existia: false }; };
+  a.deps.enSegundoPlano = enSegundoPlano();
+  assert.equal((await pedirSalud(a.deps)).status, 200);
+  await Promise.all(a.deps.enSegundoPlano.tareas);
+  assert.equal(a.deps.enSegundoPlano.tareas.length, 0);
+  assert.equal(creados.length, 0);
+  assert.equal((await a.deps.db.prepare("SELECT google_pendiente FROM disp_dia WHERE id = 'd1'").first()).google_pendiente, 1);
 });

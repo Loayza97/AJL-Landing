@@ -25,7 +25,7 @@ import {
 import {
   planMigracion, huellaDe, ajusteApagar, sePuedeBorrar, DIAS_MIGRACION, MAX_BORRADOS_POR_CORRIDA,
 } from '../reservas/migrar-disponibilidad.mjs';
-import { programarAvisos, hayAvisosPendientes } from '../reservas/avisos-disponibilidad.mjs';
+import { programarAvisos, hayAvisosPendientes, escribeCalendario } from '../reservas/avisos-disponibilidad.mjs';
 import { avisosPalabrasClave } from '../reservas/aviso-palabras-clave.mjs';
 import { fechaLima, sumarDias, diaSemana, diasEntre, inicioUtcMin, inicioUtc } from '../reservas/tiempo.mjs';
 import { HASTA_DIAS } from '../reservas/constantes.mjs';
@@ -152,7 +152,8 @@ export async function handleDisponibilidad(request, env, deps) {
     const [ctx, ultimo, avisosPendientes, nombre] = await Promise.all([
       contexto(deps, leerDesde, diasEntre(leerDesde, hasta) + 1),
       ultimoCambio(deps.db),
-      hayAvisosPendientes(deps.db, deps.nutricionistas),
+      // Donde no se escribe en el calendario (versión de prueba) nada está «pendiente».
+      escribeCalendario(deps) ? hayAvisosPendientes(deps.db, deps.nutricionistas) : false,
       nombresDelEquipo(deps.db),
     ]);
     const resueltos = fechas(desde, hasta).map((fecha) => {
@@ -182,6 +183,8 @@ export async function handleDisponibilidad(request, env, deps) {
       ultimoCambio: ultimo ? { por: ultimo.por, en: ultimo.en, nombre: nombre(ultimo.por) } : null,
       // «Aviso en el calendario pendiente.»: algún cambio de un día todavía no está en Google.
       avisosPendientes,
+      // false: esta versión no escribe avisos en el calendario (R34).
+      avisosCalendario: escribeCalendario(deps),
     });
   } catch (e) {
     console.error('disponibilidad/mes', e);
@@ -392,11 +395,16 @@ export async function handleHistorial(request, env, deps) {
 //     las palabras clave (un solo lote, «migracion-<fecha>»), y recién entonces borra de
 //     Google los eventos convertidos, de a MAX_BORRADOS_POR_CORRIDA. Si quedan o alguno
 //     falla, se vuelve a pedir la lista y a aplicarla: lo ya guardado no se repite.
+//     Solo donde el panel puede escribir en el calendario (DISPONIBILIDAD_CALENDARIO).
 // En ningún momento la web vende un día que hoy está bloqueado: con las palabras clave
 // apagadas, un evento sin borrar ya no cuenta, y los cambios ya están guardados.
 const MSJ_LISTA_CAMBIO = 'La lista cambió desde que la revisaste (alguien tocó el calendario o el panel). '
   + 'Vuelve a pedirla con «aplicar: false», revísala y aplica esa.';
 const MSJ_HUELLA = 'Falta la huella de la lista que aprobaste: primero pídela con «aplicar: false».';
+// La versión de prueba usa el mismo calendario con otra base: aplicar allí borraría eventos reales.
+const MSJ_SIN_CALENDARIO = 'Aquí no se puede aplicar la migración: esta versión no escribe en el calendario '
+  + '(es la de prueba, o falta DISPONIBILIDAD_CALENDARIO en producción). Solo se puede pedir la lista, con «aplicar: false». '
+  + 'No se guardó ni se borró nada.';
 
 async function soloAdmin(request, env, deps) {
   const { acceso, respuesta } = await entrar(request, env, deps, 'POST');
@@ -440,6 +448,7 @@ export async function handleMigrar(request, env, deps) {
   if (!acceso) return respuesta;
   const { aplicar, huella: aprobada } = await readJson(request);
   if (typeof aplicar !== 'boolean') return bad(400, 'Falta «aplicar»: false para ver la lista, true para aplicarla.');
+  if (aplicar && !escribeCalendario(deps)) return bad(403, MSJ_SIN_CALENDARIO);
   if (aplicar && (typeof aprobada !== 'string' || !/^[0-9a-f]{64}$/.test(aprobada))) return bad(400, MSJ_HUELLA);
 
   let leido;

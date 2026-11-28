@@ -2,6 +2,7 @@
 import { crearSendEmail } from '../correo.mjs';
 import { crearGoogle } from './google.mjs';
 import { crearMp } from './mercadopago.mjs';
+import { calendarioDeEnv } from './avisos-disponibilidad.mjs';
 import { nutricionistas } from '../../src/data/nutricionistas.js';
 
 export function makeReservasDeps(env, ctx) {
@@ -9,6 +10,8 @@ export function makeReservasDeps(env, ctx) {
     db: env.DB,
     sendEmail: crearSendEmail(env),
     google: crearGoogle(env),
+    // Si la pestaña «Disponibilidad» puede escribir en el calendario (solo producción).
+    calendarioAvisos: calendarioDeEnv(env),
     mp: crearMp(env),
     nutricionistas,
     ahora: () => new Date(),

@@ -64,7 +64,7 @@ Cuándo vende horas la web se cambia en el panel, pestaña **«Disponibilidad»*
 - **Todas las semanas:** tarjeta «Todas las semanas». «Editar» (consultorio, almuerzo y topes) o «editar horario» (semana tipo de una nutri, también cada dos semanas), con «Vale desde». Un cambio de un día manda sobre la semana.
 - Antes de guardar se muestran las citas que quedan fuera. Guardar no las mueve, no las cancela y no avisa a nadie.
 - «Deshacer» sale justo después de guardar. El historial no tiene botón de deshacer: más tarde, se vuelve a cambiar el día.
-- Los cambios de un día de una nutri, cerrar un día y cambiar el consultorio ese día crean en Google un evento de día entero «… (panel)». Es solo un aviso: se cambia desde el panel, no en Google. Los eventos **con hora** puestos a mano en Google siguen bloqueando como siempre.
+- Los cambios de un día de una nutri, cerrar un día y cambiar el consultorio ese día crean en Google un evento de día entero «… (panel)» (solo en producción). Es solo un aviso: se cambia desde el panel, no en Google. Los eventos **con hora** puestos a mano en Google siguen bloqueando como siempre.
 - Siguen en el código: una sola cita presencial a la vez, y los datos del equipo (nombre, apodos, foto, color, perfil) en `src/data/nutricionistas.js`.
 - Dónde vive: tablas `disp_*` de D1 (`db/d1/0023_disponibilidad.sql`). Si no se pueden leer, la web no muestra horas y `salud-agenda` avisa.
 - Pruebas: los horarios de antes quedan solo en `server/reservas/config-prueba.mjs` y en la siembra SQL. La prueba de oro (`foto-horas.test.mjs`) compara la siembra con la foto de lo que vendía el código; `fixtures/horas-antes.json` no se edita ni se regenera.
@@ -73,9 +73,7 @@ Cuándo vende horas la web se cambia en el panel, pestaña **«Disponibilidad»*
 
 En este orden. Cada push, despliegue o comando `--remote` pide su permiso (ver «Flujo de trabajo»).
 
-> **La versión de prueba usa el Google Calendar real**, con una base distinta a la de producción:
-> - **Nunca** correr ahí la migración de eventos con `aplicar: true`: borraría eventos reales y producción no tendría los cambios.
-> - Mientras producción tenga el código anterior, lee como palabras clave los avisos «(panel)» creados desde la prueba: «Cerrado (panel)» cierra ese día, y un aviso que nombra a una nutri («… no viene», «… solo video …») **la saca ese día en la web real**. Probar los cambios de un día en fechas a más de 6 semanas (fuera de lo que la web vende), tocar «Deshacer» enseguida y comprobar en Google que no quedó ningún evento «(panel)». Esto vale también para el sábado 5-dic del ejemplo del spec: usar otro sábado lejano.
+La versión de prueba usa el Google Calendar real, con una base distinta. Por eso solo producción escribe en el calendario desde la pestaña: variable `DISPONIBILIDAD_CALENDARIO = "1"`, declarada solo en `[vars]` de `wrangler.toml` (nunca en `[env.preview.vars]`; con cualquier otro valor está apagada). En la prueba se puede guardar y deshacer en cualquier fecha: no se crea, cambia ni borra ningún evento de aviso (no se pueden ver ahí; se comprueban en producción) y la migración de eventos solo deja pedir la lista (`aplicar: false`). Las reservas de prueba siguen creando citas reales (ver «Cuidados»).
 
 - [ ] **1. Comparar la siembra de `0023` con lo que venda `main` ese día.** Es una copia del 28-nov-2026 (`main` en `625195b`); desde entonces pudieron cambiar horarios, topes o fechas sin tope.
   `git fetch origin && git log -p 625195b..origin/main -- src/data/nutricionistas.js server/reservas/constantes.mjs server/reservas/disponibilidad.mjs server/reservas/repo.mjs server/agenda/repo.mjs db/d1`
@@ -84,13 +82,14 @@ En este orden. Cada push, despliegue o comando `--remote` pide su permiso (ver �
   - Con permiso, llevar la rama a `reservas-pago` y hacer push (`npm test` y `npm run build` en verde). Hasta aplicar la migración, la prueba no muestra horas.
   - `npx wrangler d1 migrations apply ajl-reservas-preview --remote --env preview`
   - `npm run smoke -- https://reservas-pago.ajl-landing.pages.dev` y comprobar que `/reservar/` muestra horas (el smoke no consulta horas).
-  - El equipo prueba los dos casos de éxito del spec y «Deshacer», con el cuidado del recuadro.
+  - El equipo prueba los dos casos de éxito del spec y «Deshacer».
 - [ ] **3. Producción, con el OK de Alejandro o de Joaquín.**
   - Revisar qué más se publica: `git log --oneline origin/main..origin/reservas-pago` y «Pendiente de publicar» del CHANGELOG.
   - `npx wrangler d1 migrations apply ajl-reservas --remote`, **antes** del merge (sin las tablas, la web no vende ninguna hora).
   - Merge a `main` y push.
   - Esperar a que el despliegue salga activo: `npx wrangler pages deployment list --project-name ajl-landing --environment production`
   - `npm run smoke -- https://www.ajlnutricion.com` y comprobar que `/reservar/` muestra horas.
+  - Comprobar los avisos del calendario: guardar un cambio de un día en una fecha lejana, ver el evento «(panel)» en Google, tocar «Deshacer» y ver que desaparece. Si no aparece, revisar que `DISPONIBILIDAD_CALENDARIO` esté en el despliegue.
 - [ ] **4. Confirmar que el Worker `ajl-resumen-cron` desplegado llama a `salud-agenda` cada 15 min.** De eso depende el reintento de los avisos del calendario (fuera de eso, solo se reintenta al guardar o abrir el mes). En Cloudflare → Workers y Pages → `ajl-resumen-cron`: disparador `*/15 * * * *` y variable `SALUD_URL`. Para verlo correr: `npx wrangler tail --config workers/resumen-cron/wrangler.toml`. Si no coincide con `workers/resumen-cron/`, volver a desplegarlo: `npx wrangler deploy --config workers/resumen-cron/wrangler.toml`
 - [ ] **5. Comprobar a mano la API de Google en un calendario de prueba** (no el de citas), porque las pruebas usan un Google falso:
   - insertar un evento con el `id` de uno ya borrado responde 409;
@@ -110,7 +109,9 @@ En este orden. Cada push, despliegue o comando `--remote` pide su permiso (ver �
   console.log(res); // si res.quedan > 0: repetir los dos pasos (lista y huella nuevas)
   ```
 
+  - Antes tiene que estar publicada la variable `DISPONIBILIDAD_CALENDARIO = "1"` de producción (va con el merge del paso 3): sin ella, `aplicar: true` se rechaza sin guardar ni borrar nada.
   - `aplicar: false` solo lee. Comprobar que termina: la cuenta tiene un límite de CPU por llamada en Workers. Si responde 1102 o 503, volver a llamar; correrlo justo antes de aplicar.
+  - Guardar la lista aprobada (`copy(JSON.stringify(lista, null, 2))` la deja en el portapapeles): hace falta si hay que volver atrás.
   - Revisar la lista con Alejandro. Ojo con los eventos de día completo que solo nombran a una nutri (por ejemplo, un cumpleaños): hoy la sacan ese día, así que se convierten en «no viene» **y se borran de Google**.
   - Con `problemas` no se aplica nada (422): arreglar esos eventos en Google (una serie que se repite, pasarla al horario semanal) y pedir otra lista. Un 409 dice que la lista cambió: pedirla de nuevo.
   - Repetir mientras queden eventos (`quedan` mayor que 0). El lote de la migración no se puede deshacer desde el panel.
@@ -120,7 +121,12 @@ En este orden. Cada push, despliegue o comando `--remote` pide su permiso (ver �
   `curl 'https://www.ajlnutricion.com/api/reservas/horas?desde=2026-12-17&dias=1&modalidad=video&producto=constancia&duracion=1&nutricionista=nico'`
   Sin horas en las dos modalidades puede ser que el día esté lleno: mirarlo en el panel. Si esa fecha ya pasó, usar otra de la lista del paso 6.
 
-**Si hay que volver atrás:** el código anterior no conoce el panel. Ignora los cambios guardados en D1, lee los avisos «(panel)» como palabras clave y, después del paso 6, vendería los días cuyos eventos ya se borraron. Antes de un rollback, rehacer en Google esos bloqueos y revisar los avisos.
+**Si hay que volver atrás** (publicada ya la pestaña): el código anterior no conoce el panel. Ignora los cambios guardados en D1 y lee los avisos «(panel)» como palabras clave: «Cerrado (panel)» cierra el día, y uno que nombra a una nutri («… no viene», «… solo video …», «… 9–11») **la saca ese día entero**. Además, después del paso 6 vendería los días cuyos eventos ya se borraron. Antes del rollback, o justo después:
+
+1. Buscar «(panel)» en el Google Calendar y anotar qué dice cada evento de hoy en adelante.
+2. Borrar esos eventos y volver a escribirlos como entendía el código anterior: «feriado», «<nutri> no viene» o «<nutri> solo virtual» de día completo. Unas horas distintas se resuelven con un evento con hora que ocupe lo que no se atiende.
+3. Volver a poner en Google, de hoy en adelante, los cierres, ausencias y bloqueos que el paso 6 convirtió (salen de la lista guardada en ese paso). La semana tipo y los topes cambiados en el panel no dejan aviso: pasarlos al código que se publique.
+4. Revisar en `/reservar/` los días tocados. Al volver a publicar la pestaña, los avisos borrados a mano no se vuelven a crear.
 
 ## Versionado: cómo volver a una versión
 
@@ -128,6 +134,7 @@ En este orden. Cada push, despliegue o comando `--remote` pide su permiso (ver �
 - **Tags con fecha** marcan cada versión publicada en `main` que merece volver a ella: `<nombre>-AAAA-MM-DD`, por ejemplo `cyber-wow-2026-11-02`. Se crean sobre el commit que queda en `main`, justo después de publicar:
   `git tag -a cyber-wow-2026-11-02 <commit> -m "qué es" && git push origin cyber-wow-2026-11-02`.
   Un tag no se mueve ni se borra; si hace falta otra versión, se crea otro con otra fecha.
+- Con la pestaña «Disponibilidad» publicada, leer antes «Si hay que volver atrás» (en «Puesta en marcha de Disponibilidad»).
 - **Volver rápido (producción):** Cloudflare → Workers y Pages → `ajl-landing` → Despliegues → el despliegue anterior → «Rollback to this deployment». Es instantáneo, pero no deshace migraciones de D1 ni cambios de secretos.
 - **Volver desde git:** `git checkout default` para ver el código; para publicarlo, hacer un commit nuevo en `main` con ese contenido (por ejemplo `git revert` del merge), sin `--force`.
 - Ver qué hay: `git tag -n` lista los tags con su descripción.
