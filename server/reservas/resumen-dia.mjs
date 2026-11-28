@@ -3,7 +3,7 @@
 // día resuelto (resolverDia), los eventos del calendario ya normalizados y las
 // reservas activas (reservasActivasEntre). Tramos en minutos desde la
 // medianoche de Lima.
-import { horasLibres, reservaCabe, bloqueosEntre } from './disponibilidad.mjs';
+import { horasLibres, reservaCabe, bloqueosEntre, ausenciasDelDia } from './disponibilidad.mjs';
 import { fechaLima, inicioUtcMin } from './tiempo.mjs';
 import { MARGEN_MIN } from './constantes.mjs';
 
@@ -46,16 +46,31 @@ export function resumenDia({ fecha, dia, nutricionistas, eventos, reservas, ahor
     (s, n) => s + Math.max(0, Math.min(dia.topeNutriMin - n.agendadoMin, n.libresMin)), 0,
   );
 
-  // El día en ms. Los bloqueos que lo tocan, recortados a él.
+  // Las palabras clave de día completo (mientras se lean) que cierran el día o
+  // sacan a alguien, evento por evento y con las reglas del motor. Un cierre vale
+  // para todas, aunque su título nombre a alguien.
+  const porPalabra = eventos.flatMap((ev) => {
+    const { cerrada, ausentes } = ausenciasDelDia([ev], fecha, nutricionistas, { palabrasClave: dia.palabrasClave });
+    if (!cerrada && !ausentes.size) return [];
+    const quienes = cerrada ? null : nutricionistas.filter((n) => ausentes.has(n.id)).map((n) => n.id);
+    return [{ titulo: ev.titulo, todoElDia: true, desde: null, hasta: null, creador: ev.creador ?? null, nutris: quienes }];
+  });
+  // El día en ms. Los bloqueos con hora que lo tocan, recortados a él.
   const medianoche = Date.parse(inicioUtcMin(fecha, 0));
   const enElDia = (iso) => Math.min(DIA_MIN, Math.max(0, (Date.parse(iso) - medianoche) / MIN_MS));
-  const delCalendario = bloqueosEntre(eventos, nutricionistas, medianoche, medianoche + DIA_MIN * MIN_MS)
-    .map(({ ev, sinNombre }) => ({
-      sinNombre, titulo: ev.titulo, desde: enElDia(ev.desde), hasta: enElDia(ev.hasta), creador: ev.creador ?? null,
+  const conHora = bloqueosEntre(eventos, nutricionistas, medianoche, medianoche + DIA_MIN * MIN_MS)
+    .map(({ ev, nutris: quienes }) => ({
+      titulo: ev.titulo, todoElDia: false, desde: enElDia(ev.desde), hasta: enElDia(ev.hasta),
+      creador: ev.creador ?? null, nutris: quienes,
     }))
     .sort((a, b) => a.desde - b.desde || b.hasta - a.hasta);
-  const bloqueadoTodoElDia = Boolean(dia.clinica) && delCalendario
-    .some((b) => b.sinNombre && b.desde <= dia.clinica[0] && b.hasta >= dia.clinica[1]);
+  // El día queda tapado por Google, no «lleno»: por un cierre de día completo
+  // (tampoco lo reabre un cambio de una nutri) o por un evento con hora sin nombre
+  // que cubre todo el consultorio. Si ya lo cerró el panel y nadie viene, el
+  // cierre de Google no es lo que lo explica.
+  const cierrePorPalabra = porPalabra.some((b) => b.nutris === null) && !(dia.cerrado && !nutris.length);
+  const consultorioTapado = Boolean(dia.clinica) && conHora
+    .some((b) => b.nutris === null && b.desde <= dia.clinica[0] && b.hasta >= dia.clinica[1]);
 
   // Citas confirmadas que aún no empiezan y que ya no caben. Una hora apartada
   // no es una cita: no hay nada que reprogramar.
@@ -71,8 +86,8 @@ export function resumenDia({ fecha, dia, nutricionistas, eventos, reservas, ahor
     fecha,
     pasado,
     cerrado: dia.cerrado,
-    bloqueadoTodoElDia,
-    bloqueos: delCalendario.map(({ sinNombre, ...b }) => b),
+    bloqueadoTodoElDia: cierrePorPalabra || consultorioTapado,
+    bloqueos: [...porPalabra, ...conHora],
     quedanMin: pasado ? null : Math.max(0, Math.min(dia.topeEquipoMin - agendadoMin, porNutri)),
     agendadoMin,
     topeEquipoMin: dia.topeEquipoMin,
