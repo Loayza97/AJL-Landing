@@ -79,7 +79,7 @@ export function pintarSemanas(datos, ganchos) {
 // ─── Historial de cambios ───
 
 const lima = (iso) => new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
-// La API da el correo de acceso; se muestra lo de antes de la @, como el creador de un evento de Google.
+// La API da el nombre (equipo_usuarios, o lo de antes de la @); esto es solo por si faltara.
 export const quienEs = (email) => {
   const t = String(email ?? '').split('@')[0];
   return t ? mayuscula(t) : 'Alguien';
@@ -92,8 +92,8 @@ function pintarHistorial(mensaje) {
   const partes = [];
   if (hist.cambios.length) {
     partes.push(el('ul', 'dp-hist-lista', ...hist.cambios.map((c) => {
-      const quien = `${quienEs(c.por)} · ${lima(c.en)}`;
-      const deshecho = c.deshecho ? ` · deshecho por ${quienEs(c.deshechoPor)}${c.deshechoEn ? `, ${lima(c.deshechoEn)}` : ''}` : '';
+      const quien = `${c.porNombre || quienEs(c.por)} · ${lima(c.en)}`;
+      const deshecho = c.deshecho ? ` · deshecho por ${c.deshechoPorNombre || quienEs(c.deshechoPor)}${c.deshechoEn ? `, ${lima(c.deshechoEn)}` : ''}` : '';
       return el('li', c.deshecho ? 'dp-hist-deshecho' : '', el('span', 'dp-hist-frase', c.frase), el('span', 'dp-mut', quien + deshecho));
     })));
   } else if (hist.estado === 'listo') {
@@ -143,6 +143,12 @@ export function montarHistorial({ salir }) {
   alSalir = salir;
   const det = document.querySelector('#dp-hist');
   det.addEventListener('toggle', () => { if (det.open && hist.estado === 'sin-cargar') cargarHistorial(); });
+}
+
+// Tras volver a entrar (o volver a la pestaña): si el historial está abierto y no se cargó
+// (falló o la sesión había vencido), se pide.
+export function refrescarHistorial() {
+  if (document.querySelector('#dp-hist').open && hist.estado === 'sin-cargar') cargarHistorial();
 }
 
 // Después de guardar o deshacer (Tarea 12/13): si está abierto se vuelve a pedir; si no, al abrirse.

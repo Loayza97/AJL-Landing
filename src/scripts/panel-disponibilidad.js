@@ -16,16 +16,17 @@
 //   reiniciarHistorial()                después de guardar o deshacer
 // La pestaña se recuerda en location.hash (#disponibilidad); cualquier otro hash es «Citas y links».
 import { mostrarLogin } from './panel-links.js';
-import { fechaLima } from '../../server/reservas/tiempo.mjs';
+import { fechaLima, sumarDias } from '../../server/reservas/tiempo.mjs';
 import { horasTexto } from '../../server/reservas/vista-disponibilidad.mjs';
 import { pintarMes, marcarAbierto, fechaLarga, tituloMes, MESES } from './panel-disp-mes.js';
-import { pintarSemanas, montarHistorial, reiniciarHistorial } from './panel-disp-semanas.js';
+import { pintarSemanas, montarHistorial, reiniciarHistorial, refrescarHistorial } from './panel-disp-semanas.js';
 
 export { reiniciarHistorial };
 
 const $ = (s) => document.querySelector(s);
 const HASH = '#disponibilidad';
 const PRIMER_MES = '2026-01'; // antes no hay disponibilidad guardada (la API responde 400)
+const MAX_DIAS_ADELANTE = 400; // la API no da meses que empiezan después de hoy + 400 días
 const MSJ_CARGA = 'No pudimos cargar. Revisa tu conexión y recarga la página.';
 const CLAVE_OCULTAS = 'panel-disp-ocultas';
 
@@ -60,6 +61,7 @@ const PESTANAS = [{ tab: '#tab-citas', panel: '#panel-citas' }, { tab: '#tab-dis
 const enDisponibilidad = () => $('#tab-disp').getAttribute('aria-selected') === 'true';
 
 function elegir(cual, { foco = false } = {}) {
+  const yaEstaba = enDisponibilidad();
   PESTANAS.forEach((p, i) => {
     const activa = i === cual;
     $(p.tab).setAttribute('aria-selected', String(activa));
@@ -67,7 +69,8 @@ function elegir(cual, { foco = false } = {}) {
     $(p.panel).hidden = !activa;
   });
   if (foco) $(PESTANAS[cual].tab).focus();
-  if (cual === 1 && !$('#app').hidden && !disp.datos && !disp.cargando) cargarMes();
+  // Al pasar a «Disponibilidad» el mes se vuelve a pedir (otra persona pudo cambiarlo), salvo con un borrador.
+  if (cual === 1 && !yaEstaba && !$('#app').hidden && !disp.cargando && !disp.borrador) cargarMes();
 }
 
 function alCambiarHash() { elegir(location.hash === HASH ? 1 : 0); }
@@ -106,10 +109,13 @@ function pintarNavegacion() {
   $('#dp-ant').setAttribute('aria-label', `Ir a ${MESES[Number(ant.slice(5)) - 1]}`);
   $('#dp-sig').setAttribute('aria-label', `Ir a ${MESES[Number(sig.slice(5)) - 1]}`);
   $('#dp-ant').disabled = ant < PRIMER_MES;
+  $('#dp-sig').disabled = `${sig}-01` > sumarDias(hoy(), MAX_DIAS_ADELANTE);
 }
 
 function pintar() {
   const { datos } = disp;
+  // Mientras carga otro mes (o si falló) la grilla queda vacía: nunca el mes viejo bajo el título nuevo.
+  if (datos.mes !== disp.mes) return;
   pintarMes($('#dp-mes'), datos, { mes: datos.mes, hoy: hoy(), abierto: disp.abierto, ocultas: [...ocultas] });
   pintarSemanas(datos, { horario: (id) => ganchos.horario?.(id), consultorio: () => ganchos.consultorio?.() });
 }
@@ -147,8 +153,9 @@ export const recargarMes = () => cargarMes(disp.mes);
 
 // panel.js la llama tras confirmar la sesión (al entrar y al volver a la pestaña del navegador).
 export function refrescarDisponibilidad() {
-  if (!enDisponibilidad() || disp.borrador) return;
-  cargarMes();
+  if (!enDisponibilidad()) return;
+  refrescarHistorial();
+  if (!disp.borrador) cargarMes();
 }
 
 function irAMes(mes) {
