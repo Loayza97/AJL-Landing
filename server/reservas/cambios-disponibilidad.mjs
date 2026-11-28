@@ -50,6 +50,10 @@ const nombreDe = (nutricionistas, id) => nutricionistas?.find((n) => n.id === id
 
 // ─── Validación ───
 
+// Los textos de error citan lo que mandó el panel solo si es un texto: un
+// objeto del cuerpo ({ toString: 1 }) haría fallar la plantilla.
+const citar = (v) => (typeof v === 'string' ? v : '');
+
 const esFecha = (f) => {
   if (typeof f !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(f)) return false;
   const [y, m, d] = f.split('-').map(Number);
@@ -57,7 +61,7 @@ const esFecha = (f) => {
 };
 
 function errorFecha(f, campo) {
-  if (!esFecha(f)) return `La fecha «${f ?? ''}» no existe.`;
+  if (!esFecha(f)) return `La fecha «${citar(f)}» no existe.`;
   if (f < VALE_MIN) {
     return campo === 'valeDesde' ? '«Vale desde» no puede ser antes del 1 de enero de 2026.'
       : 'No se pueden cambiar días antes del 1 de enero de 2026.';
@@ -130,7 +134,7 @@ function errorEquipo(c) {
 }
 
 function errorAjuste({ clave, valor }) {
-  if (!CLAVES_AJUSTE.includes(clave)) return `No conozco el ajuste «${clave}».`;
+  if (!CLAVES_AJUSTE.includes(clave)) return `No conozco el ajuste «${citar(clave)}».`;
   if (clave === 'palabras_clave') return errorBooleano(valor, 'Palabras clave');
   if (clave === 'almuerzo') {
     // null es «sin almuerzo»: el motor no bloquea nada (dia.almuerzo vacío).
@@ -164,7 +168,7 @@ export function validarCambio(c, nutricionistas) {
       const m = errorModalidad(c.tramos, c.modalidad);
       if (m) return m;
       if (c.cadaDosSemanas !== undefined && c.cadaDosSemanas !== null) {
-        if (!esFecha(c.cadaDosSemanas)) return `La fecha «${c.cadaDosSemanas}» no existe.`;
+        if (!esFecha(c.cadaDosSemanas)) return `La fecha «${citar(c.cadaDosSemanas)}» no existe.`;
         if (diaSemana(c.cadaDosSemanas) !== c.dia) {
           return `«Cada dos semanas» tiene que empezar un ${DIAS_SINGULAR[c.dia]}: el ${fechaConMes(c.cadaDosSemanas)} no lo es.`;
         }
@@ -315,6 +319,28 @@ export const claveBase = (f) => `${f.fecha}|${f.alcance}|${f.nutricionista_id ??
 export const baseDe = (dias, fechas) => Object.fromEntries(dias
   .filter((d) => fechas.includes(d.fecha)).map((d) => [claveBase(d), d.id]));
 
+// Las claves de base de la semana tipo y de los ajustes: una por versión
+// (mismo alcance, nutri, día y «vale desde», o misma clave y «vale desde»).
+//   «semana|<alcance>|<nutri o vacío>|<dia>|<valeDesde>» y «ajuste|<clave>|<valeDesde>».
+// El valor en `base` es la id de la fila activa con esa clave, o null si no hay.
+export function claveVersion(c) {
+  if (c.tipo === 'semana-nutri') return `semana|nutri|${c.nutricionistaId}|${c.dia}|${c.valeDesde}`;
+  if (c.tipo === 'semana-consultorio') return `semana|consultorio||${c.dia}|${c.valeDesde}`;
+  if (c.tipo === 'ajuste') return `ajuste|${c.clave}|${c.valeDesde}`;
+  return null;
+}
+export const claveDeFila = (tabla, f) => (tabla === 'semana'
+  ? `semana|${f.alcance}|${f.nutricionista_id ?? ''}|${f.dia}|${f.vale_desde}`
+  : `ajuste|${f.clave}|${f.vale_desde}`);
+// La fila activa de `config` con esa clave, o null.
+export function filaDeVersion(config, clave) {
+  const tabla = clave.startsWith('semana|') ? 'semana' : 'ajustes';
+  return config[tabla].find((f) => claveDeFila(tabla, f) === clave) ?? null;
+}
+// La parte de `base` que toca a las versiones de esos cambios, como la arma el panel.
+export const baseDeVersiones = (config, cambios) => Object.fromEntries(cambios.map(claveVersion).filter(Boolean)
+  .map((clave) => [clave, filaDeVersion(config, clave)?.id ?? null]));
+
 // ─── Frases de la vista previa ───
 
 // Cambios de un día iguales en fechas seguidas van en una sola frase («del sáb 5 al lun 7»).
@@ -396,12 +422,32 @@ function fraseEquipo(grupo, pasos, nutricionistas) {
 // Un cambio de un día de una nutri que otro cambio del mismo lote retira (por
 // ejemplo, cerrar ese día después) no se guarda: no tiene frase propia, y la del
 // cierre dice que se anula.
+// Un cambio que no cambia nada (cerrado: false en un día abierto, volver a su
+// horario sin cambio) no tiene frase; de un cambio del equipo solo se dice lo que
+// cambia respecto de la fila de antes.
+const sinEfecto = (p) => !p.creadas.length && !p.anuladas.length && !p.retiradas.length;
+
+function soloLoQueCambia(c, paso) {
+  const previa = [...paso.anuladas, ...paso.retiradas].find(({ tabla, fila }) => tabla === 'dias' && fila.alcance === 'equipo');
+  const antes = previa ? contenidoEquipo(previa.fila) : EQUIPO_POR_DEFECTO;
+  const efectivo = { tipo: c.tipo, fecha: c.fecha };
+  for (const [campo, columna] of Object.entries(CAMPOS_EQUIPO)) {
+    if (c[campo] !== undefined && !mismo(c[campo], antes[columna])) efectivo[campo] = c[campo];
+  }
+  return efectivo;
+}
+
+// Los cambios que se dicen en la vista previa, cada uno con su lugar en el lote.
+function visibles(cambios, pasos) {
+  const retiradas = new Set(pasos.flatMap((p) => p.retiradas.map(({ fila }) => fila)));
+  return cambios.map((c, i) => ({ c: c.tipo === 'dia-equipo' ? soloLoQueCambia(c, pasos[i]) : c, i }))
+    .filter(({ i }) => !sinEfecto(pasos[i]))
+    .filter(({ c, i }) => !(c.tipo === 'dia-nutri' && pasos[i].creadas.every(({ fila }) => retiradas.has(fila))));
+}
+
 export function frasesDe(cambios, config, nutricionistas) {
   const { pasos } = planear(config, cambios);
-  const retiradas = new Set(pasos.flatMap((p) => p.retiradas.map(({ fila }) => fila)));
-  const items = cambios.map((c, i) => ({ c, i }))
-    .filter(({ c, i }) => !(c.tipo === 'dia-nutri' && pasos[i].creadas.every(({ fila }) => retiradas.has(fila))));
-  return agrupar(items).map((grupo) => {
+  return agrupar(visibles(cambios, pasos)).map((grupo) => {
     const { c } = grupo;
     const nombre = nombreDe(nutricionistas, c.nutricionistaId);
     switch (c.tipo) {
@@ -460,10 +506,14 @@ const proximaVersion = (filas, desde) => filas.map((f) => f.vale_desde).filter((
 // consultorio fuera de su horario.
 // Las versiones programadas se buscan ya con el lote aplicado: dos versiones del
 // mismo lote también se avisan.
+// Un cambio de un día de una nutri que el mismo lote retira después (cerrar ese
+// día, otro horario de ella) no avisa: no se guarda.
 export function avisosDe(cambios, config, nutricionistas) {
   const avisos = [];
-  const simulado = aplicarCambios(config, cambios);
-  for (const c of cambios) {
+  const { config: simulado, pasos } = planear(config, cambios);
+  const retiradas = new Set(pasos.flatMap((p) => p.retiradas.map(({ fila }) => fila)));
+  for (const [i, c] of cambios.entries()) {
+    if (c.tipo === 'dia-nutri' && pasos[i].creadas.every(({ fila }) => retiradas.has(fila))) continue;
     if (c.tipo === 'semana-nutri' || c.tipo === 'semana-consultorio') {
       const nutri = c.tipo === 'semana-nutri' ? c.nutricionistaId : null;
       const otro = proximaVersion(simulado.semana.filter((s) => s.dia === c.dia && (s.nutricionista_id ?? null) === nutri
@@ -514,12 +564,17 @@ function seguidas(fechas) {
   return tramos;
 }
 
-function partesEquipo(f) {
+// Lo que cambió en la fila del equipo de ese día (sin «cerrado»), respecto de
+// la fila de antes o, si no había, de lo de siempre.
+function partesEquipo(f, antes = EQUIPO_POR_DEFECTO) {
   const partes = [];
-  if (f.consultorio) partes.push(`consultorio ${tramosTexto([f.consultorio])}`);
-  if (f.almuerzo_abierto) partes.push('almuerzo abierto');
-  if (f.tope_equipo_min != null) partes.push(`tope del equipo de ${horasTexto(f.tope_equipo_min)}`);
-  if (f.sin_tope) partes.push('sin tope');
+  const cambio = (col) => !mismo(f[col] ?? null, antes[col] ?? null);
+  if (cambio('consultorio')) partes.push(f.consultorio ? `consultorio ${tramosTexto([f.consultorio])}` : 'consultorio de siempre');
+  if (cambio('almuerzo_abierto')) partes.push(f.almuerzo_abierto ? 'almuerzo abierto' : 'almuerzo bloqueado');
+  if (cambio('tope_equipo_min')) {
+    partes.push(f.tope_equipo_min != null ? `tope del equipo de ${horasTexto(f.tope_equipo_min)}` : 'tope del equipo de siempre');
+  }
+  if (cambio('sin_tope')) partes.push(f.sin_tope ? 'sin tope' : 'con los topes de siempre');
   return partes;
 }
 
@@ -547,12 +602,16 @@ export function fraseDeLote(filas, nutricionistas) {
           texto: (c) => `${nombre(f.nutricionista_id)} ${c}: ${MODALIDAD_TEXTO[f.modalidad]}, ${tramosTexto(f.tramos)}` }
         : { clave: `nv|${f.nutricionista_id}`, fecha: f.fecha, texto: (c) => `${nombre(f.nutricionista_id)} no viene ${c}` });
     } else if (f.rol === 'creada') {
-      const otras = partesEquipo(f);
+      const previa = dias.find((d) => d.rol === 'anulada' && d.alcance === 'equipo' && d.fecha === f.fecha);
+      const otras = partesEquipo(f, previa ?? EQUIPO_POR_DEFECTO);
       const con = otras.length ? `, con ${unir(otras)}` : '';
-      const reabre = !f.cerrado && dias.some((d) => d.rol === 'anulada' && d.alcance === 'equipo' && d.fecha === f.fecha && d.cerrado);
-      if (f.cerrado) porDia.push({ clave: `ec|${otras}`, fecha: f.fecha, texto: (c) => `se cerró ${c}${con}` });
-      else if (reabre) porDia.push({ clave: `ea|${otras}`, fecha: f.fecha, texto: (c) => `se volvió a abrir ${c}${con}` });
-      else porDia.push({ clave: `e|${otras}`, fecha: f.fecha, texto: (c) => `${c}, todo el equipo: ${unir(otras)}` });
+      const estaba = Boolean(previa?.cerrado);
+      if (f.cerrado && !estaba) porDia.push({ clave: `ec|${otras}`, fecha: f.fecha, texto: (c) => `se cerró ${c}${con}` });
+      else if (!f.cerrado && estaba) porDia.push({ clave: `ea|${otras}`, fecha: f.fecha, texto: (c) => `se volvió a abrir ${c}${con}` });
+      else {
+        const que = f.cerrado ? `sigue cerrado${otras.length ? `, ${unir(otras)}` : ''}` : unir(otras);
+        porDia.push({ clave: `e|${f.cerrado}|${otras}`, fecha: f.fecha, texto: (c) => `${c}, todo el equipo: ${que}` });
+      }
     } else if (!creadaDe(f)) {
       if (f.alcance === 'nutri') {
         porDia.push(cerradoEn(f.fecha)
