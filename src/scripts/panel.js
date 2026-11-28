@@ -9,6 +9,7 @@ import { cargarPorAgendar } from './panel-por-agendar.js';
 import './panel-links-reserva.js';
 import { refrescarDisponibilidad } from './panel-disponibilidad.js';
 import './panel-disp-cajon.js';
+import './panel-disp-semana.js';
 
 const cargarTodo = async () => { if ((await cargarLinks()) !== false) { refrescarDisponibilidad(); await cargarPorAgendar(); await cargarReservas(); await cargarSuscripciones(); } };
 montarLogin({ onEntrar: cargarTodo });

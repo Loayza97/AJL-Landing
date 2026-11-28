@@ -258,7 +258,7 @@ import '../../styles/panel.css';
 
             <section class="dp-card" aria-labelledby="dp-cs-t">
               <h3 id="dp-cs-t">Todas las semanas</h3>
-              <div class="dp-cs">
+              <div class="dp-cs" id="dp-cs">
                 <div>
                   <div class="dp-cs-cab"><h4>El consultorio</h4><button type="button" class="dp-b2" id="dp-editar-consultorio" aria-label="Editar el horario del consultorio, el almuerzo y los topes">Editar</button></div>
                   <div id="dp-consultorio"></div>
@@ -268,6 +268,8 @@ import '../../styles/panel.css';
                   <div id="dp-nutris"></div>
                 </div>
               </div>
+              <!-- El editor de la semana tipo de una nutri o del consultorio (estado A): ocupa el lugar de la tarjeta. -->
+              <div class="dp-sem" id="dp-sem" hidden></div>
             </section>
 
             <details class="dp-card dp-hist" id="dp-hist">
