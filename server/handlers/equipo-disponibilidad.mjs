@@ -140,10 +140,11 @@ export async function handleDisponibilidad(request, env, deps) {
   // resolverDia no resuelve antes de la siembra: esos días (la grilla de enero de 2026) van sin datos.
   const leerDesde = desde < VALE_MIN ? VALE_MIN : desde;
   try {
-    const [ctx, ultimo, avisosPendientes] = await Promise.all([
+    const [ctx, ultimo, avisosPendientes, nombre] = await Promise.all([
       contexto(deps, leerDesde, diasEntre(leerDesde, hasta) + 1),
       ultimoCambio(deps.db),
       hayAvisosPendientes(deps.db, deps.nutricionistas),
+      nombresDelEquipo(deps.db),
     ]);
     const resueltos = fechas(desde, hasta).map((fecha) => {
       if (fecha < VALE_MIN) return { fecha };
@@ -169,7 +170,7 @@ export async function handleDisponibilidad(request, env, deps) {
       ok: true, mes, desde, hasta, dias,
       nutricionistas: deps.nutricionistas.map(({ id, nombre, color }) => ({ id, nombre, color })),
       semana: semanaDe(ctx.config, deps.nutricionistas, hoy),
-      ultimoCambio: ultimo ? { por: ultimo.por, en: ultimo.en } : null,
+      ultimoCambio: ultimo ? { por: ultimo.por, en: ultimo.en, nombre: nombre(ultimo.por) } : null,
       // «Aviso en el calendario pendiente.»: algún cambio de un día todavía no está en Google.
       avisosPendientes,
     });
@@ -327,6 +328,19 @@ export async function handleDeshacer(request, env, deps) {
   }
 }
 
+// Quién hizo cada cambio, para el historial y «Último cambio: Romi»: el nombre que tiene en
+// /panel/usuarios/ (equipo_usuarios). Los súper usuarios y fijos vienen de secretos y no tienen
+// nombre guardado: lo de antes de la @, con mayúscula. La tabla es corta: se lee entera.
+export const nombreDeCorreo = (correo) => {
+  const t = String(correo).split('@')[0];
+  return t ? `${t[0].toUpperCase()}${t.slice(1)}` : String(correo);
+};
+async function nombresDelEquipo(db) {
+  const { results } = await db.prepare('SELECT email, nombre FROM equipo_usuarios').all();
+  const mapa = new Map(results.map((r) => [r.email, r.nombre]));
+  return (correo) => (correo == null ? null : mapa.get(String(correo).trim().toLowerCase()) ?? nombreDeCorreo(correo));
+}
+
 const entero = (texto, min, max) => (/^\d+$/.test(texto) && Number(texto) >= min && Number(texto) <= max ? Number(texto) : null);
 
 export async function handleHistorial(request, env, deps) {
@@ -337,12 +351,12 @@ export async function handleHistorial(request, env, deps) {
   const limite = q.has('limite') ? entero(q.get('limite'), 1, HISTORIAL_MAX) : HISTORIAL_LIMITE;
   if (antes === null || limite === null) return bad(400, 'Datos inválidos');
   try {
-    const lotes = await historial(deps.db, { antes: antes ?? null, limite });
+    const [lotes, nombre] = await Promise.all([historial(deps.db, { antes: antes ?? null, limite }), nombresDelEquipo(deps.db)]);
     return json(200, {
       ok: true,
       cambios: lotes.map((l) => ({
-        lote: l.lote, orden: l.orden, por: l.por, en: l.en, frase: fraseDeLote(l.cambios, deps.nutricionistas),
-        deshecho: l.deshecho, deshechoPor: l.deshechoPor, deshechoEn: l.deshechoEn,
+        lote: l.lote, orden: l.orden, por: l.por, porNombre: nombre(l.por), en: l.en, frase: fraseDeLote(l.cambios, deps.nutricionistas),
+        deshecho: l.deshecho, deshechoPor: l.deshechoPor, deshechoPorNombre: nombre(l.deshechoPor), deshechoEn: l.deshechoEn,
       })),
       // Para la página siguiente: ?antes=<siguiente>. null si no hay más.
       siguiente: lotes.length === limite ? lotes.at(-1).orden : null,

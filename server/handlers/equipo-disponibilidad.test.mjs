@@ -217,7 +217,7 @@ test('GET mes: seVendeDesde, la semana tipo y los ajustes vigentes y programados
     ['tope_nutri_semana', 270, '2026-11-15', true], ['tope_nutri_sabado', 300, '2026-01-01', true],
     ['almuerzo', [780, 840], '2026-01-01', true], ['palabras_clave', true, '2026-01-01', true],
   ]);
-  assert.deepStrictEqual(body.ultimoCambio, { por: ROMI, en: AHORA.toISOString() });
+  assert.deepStrictEqual(body.ultimoCambio, { por: ROMI, en: AHORA.toISOString(), nombre: 'Romi' });
 });
 
 test('GET mes: enero de 2026 no rompe con los días de diciembre de 2025', async () => {
@@ -409,7 +409,10 @@ test('deshacer', async () => {
   const sab = diaDe((await mes(d)).body, SAB);
   assert.deepStrictEqual([sab.base, sab.nutris.find((x) => x.id === 'paola').cambio], [{}, false]);
   // El último cambio es el deshacer, de quien deshizo.
-  assert.deepStrictEqual((await mes(d)).body.ultimoCambio, { por: 'irene@ejemplo.pe', en: '2026-11-30T12:05:00.000Z' });
+  assert.deepStrictEqual((await mes(d)).body.ultimoCambio, { por: 'irene@ejemplo.pe', en: '2026-11-30T12:05:00.000Z', nombre: 'Irene' });
+  // Con su nombre en /panel/usuarios/, sale ese nombre.
+  await d.db.prepare("INSERT INTO equipo_usuarios (email, nombre, creado_por, creado_en) VALUES ('irene@ejemplo.pe', 'Irene Q.', 'x', 'y')").run();
+  assert.equal((await mes(d)).body.ultimoCambio.nombre, 'Irene Q.');
   // Dos veces, o un lote que no existe: 404.
   assert.deepStrictEqual(await leer(await handleDeshacer(post('/deshacer', { lote: body.lote }), env, d)),
     { status: 404, body: { ok: false, error: 'Ese cambio ya no está: ya se deshizo o no existe.' } });
@@ -431,6 +434,8 @@ test('deshacer un cambio que otro ya reemplazó: 409', async () => {
 
 test('historial con por igual al correo del acceso, frase y deshecho', async () => {
   const d = deps();
+  // Romi tiene nombre en equipo_usuarios; Irene no (secreto del equipo): lo de antes de la @, con mayúscula.
+  await d.db.prepare("INSERT INTO equipo_usuarios (email, nombre, creado_por, creado_en) VALUES (?1, 'Romina', 'x', 'y')").bind(ROMI).run();
   const a = (await leer(await handleGuardar(post('/guardar', { cambios: [PAOLA], base: {} }), env, d))).body;
   const irene = deps({ db: d.db, acceso: dentro('irene@ejemplo.pe'), ahora: () => new Date('2026-11-30T12:10:00Z') });
   const cierre = { tipo: 'dia-equipo', fecha: '2026-12-24', cerrado: true };
@@ -439,10 +444,10 @@ test('historial con por igual al correo del acceso, frase y deshecho', async () 
 
   const r = await leer(await handleHistorial(get('/historial'), env, d));
   assert.deepStrictEqual(r, { status: 200, body: { ok: true, siguiente: null, cambios: [
-    { lote: b.lote, orden: 2, por: 'irene@ejemplo.pe', en: '2026-11-30T12:10:00.000Z', frase: 'Se cerró el jue 24-dic.',
-      deshecho: true, deshechoPor: 'irene@ejemplo.pe', deshechoEn: '2026-11-30T12:10:00.000Z' },
-    { lote: a.lote, orden: 1, por: ROMI, en: AHORA.toISOString(), frase: 'Paola el sáb 5-dic: solo por video, de 10:00 a 16:00.',
-      deshecho: false, deshechoPor: null, deshechoEn: null },
+    { lote: b.lote, orden: 2, por: 'irene@ejemplo.pe', porNombre: 'Irene', en: '2026-11-30T12:10:00.000Z', frase: 'Se cerró el jue 24-dic.',
+      deshecho: true, deshechoPor: 'irene@ejemplo.pe', deshechoPorNombre: 'Irene', deshechoEn: '2026-11-30T12:10:00.000Z' },
+    { lote: a.lote, orden: 1, por: ROMI, porNombre: 'Romina', en: AHORA.toISOString(), frase: 'Paola el sáb 5-dic: solo por video, de 10:00 a 16:00.',
+      deshecho: false, deshechoPor: null, deshechoPorNombre: null, deshechoEn: null },
   ] } });
   // Paginar: de a uno, con el orden del último.
   const p1 = (await leer(await handleHistorial(get('/historial?limite=1'), env, d))).body;
