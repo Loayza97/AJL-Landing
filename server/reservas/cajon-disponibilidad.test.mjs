@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   horasDeLista, versionDelDia, leToca, editorDeNutri, editorCambiado, cambiosDeNutri, cambiosDelCajon, baseDelLote,
   topeFrena, haceTexto, textoGuardar, enlaceWhatsapp, lineaCita, etiquetaSemana, fechasDelRango, cambiosDeNutrisEnElDia,
+  fechasDelRangoConMotivo, rangoIncompleto, avisosGoogleDeNutri,
 } from './cajon-disponibilidad.mjs';
 
 const h = (hora, min = 0) => hora * 60 + min;
@@ -206,4 +207,47 @@ test('cambiosDeNutrisEnElDia: lo que el cierre anula, con su detalle', () => {
   dia.ausentesPorCambio = ['paolo'];
   assert.deepEqual(cambiosDeNutrisEnElDia(dia, NUTRIS), ['Paola: 10–16, solo video', 'Paolo: no viene']);
   assert.deepEqual(cambiosDeNutrisEnElDia(sab5(), NUTRIS), []);
+});
+
+test('fechasDelRangoConMotivo: «Viene» marca solo los días en que le toca por su semana y el consultorio abre', () => {
+  const dia = (fecha, o = {}) => ({ fecha, pasado: false, cerrado: false, clinica: [540, 1140], ...o });
+  const dias = [dia('2026-12-05'), dia('2026-12-06', { clinica: null }), dia('2026-12-07'), dia('2026-12-12'), dia('2026-12-19'), dia('2026-12-26', { cerrado: true, clinica: null })];
+  const porNutriNico = [...porNutri.nico, { id: 's-nico-1', dia: 1, valeDesde: '2026-01-01', tramos: [[660, 1200]], modalidad: 'ambas', cadaDosSemanas: null }];
+  assert.deepEqual(fechasDelRangoConMotivo({ fecha: '2026-12-05', hasta: '2026-12-26', dias, porNutri: porNutriNico }), [
+    { fecha: '2026-12-06', porDefecto: false, motivo: 'consultorio cerrado' },
+    { fecha: '2026-12-07', porDefecto: true, motivo: null },
+    { fecha: '2026-12-12', porDefecto: false, motivo: 'no le toca (va cada dos semanas)' },
+    { fecha: '2026-12-19', porDefecto: true, motivo: null },
+    { fecha: '2026-12-26', porDefecto: false, motivo: 'día cerrado' },
+  ]);
+  // Sin horario ese día de la semana.
+  assert.equal(fechasDelRangoConMotivo({ fecha: '2026-12-05', hasta: '2026-12-07', dias, porNutri: [] }).find((x) => x.fecha === '2026-12-07').motivo, 'no viene los lunes');
+  assert.deepEqual(fechasDelRangoConMotivo({ fecha: '2026-12-05', hasta: null, dias, porNutri: [] }), []);
+});
+
+test('cambiosDeNutri: un rango con «Viene» manda solo los días elegidos; con «No viene», todos', () => {
+  const e = editorDeNutri(sab5(), 'paola', porNutri.paola);
+  const ed = { ...e.ed, para: 'rango', hasta: '2026-12-08', elegidas: ['2026-12-07'] };
+  assert.deepEqual(cambiosDeNutri('2026-12-05', 'paola', ed, e).map((c) => c.fecha), ['2026-12-05', '2026-12-07']);
+  assert.deepEqual(cambiosDeNutri('2026-12-05', 'paola', { ...ed, viene: false }, e).map((c) => c.fecha), ['2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08']);
+  // Una elegida fuera del rango (se acortó «hasta») no entra.
+  assert.deepEqual(cambiosDeNutri('2026-12-05', 'paola', { ...ed, hasta: '2026-12-06' }, e).map((c) => c.fecha), ['2026-12-05']);
+});
+
+test('rangoIncompleto: «Del … al…» sin último día no se puede guardar', () => {
+  const e = editorDeNutri(sab5(), 'paola', porNutri.paola);
+  const m = new Map([['paola', { ...e, ed: { ...e.ed, para: 'rango', hasta: null } }]]);
+  assert.equal(rangoIncompleto(m, NUTRIS), 'Elige el último día del rango de Paola.');
+  assert.equal(rangoIncompleto(new Map([['paola', { ...e, ed: { ...e.ed, para: 'rango', hasta: '2026-12-07' } }]]), NUTRIS), null);
+  assert.equal(rangoIncompleto(new Map([['paola', e]]), NUTRIS), null);
+});
+
+test('avisosGoogleDeNutri: lo que las palabras clave de Google dicen de ella ese día (dia.bloqueos)', () => {
+  const dia = { ...sab5(), bloqueos: [
+    { titulo: 'Paola no viene', todoElDia: true, desde: null, hasta: null, creador: 'Irene', nutris: ['paola'] },
+    { titulo: 'bloqueo', todoElDia: false, desde: 570, hasta: 1200, creador: 'romi', nutris: null }] };
+  assert.deepEqual(avisosGoogleDeNutri(dia, 'paola'), ['Google Calendar la saca este día («Paola no viene»): mientras siga en el calendario, la web no la ofrece aunque guardes.']);
+  assert.deepEqual(avisosGoogleDeNutri(dia, 'nico'), []);
+  const cierre = { ...sab5(), bloqueos: [{ titulo: 'Feriado', todoElDia: true, desde: null, hasta: null, creador: null, nutris: null }] };
+  assert.deepEqual(avisosGoogleDeNutri(cierre, 'nico'), ['Google Calendar cierra este día («Feriado»): mientras siga en el calendario, la web no ofrece horas aunque guardes.']);
 });

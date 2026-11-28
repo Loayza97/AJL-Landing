@@ -581,3 +581,16 @@ test('el GET del mes reintenta en segundo plano los avisos pendientes, y solo si
   assert.equal((await mes(d)).body.avisosPendientes, false);
   assert.equal(enSegundoPlano.tareas.length, antes + 1);
 });
+
+test('simular avisa cuando una palabra clave de Google (mientras se lean) manda sobre el cambio', async () => {
+  const eventos = [{ titulo: 'Paola no viene', todoElDia: true, desde: SAB, hasta: '2026-12-06', creador: 'Irene', propio: false, bloquea: true, panel: false }];
+  const d = deps({ eventos });
+  const r = await (await handleSimular(post('/simular', { cambios: [
+    { tipo: 'dia-nutri', fecha: SAB, nutricionistaId: 'paola', tramos: [[h(10), h(16)]], modalidad: 'video' }] }), env, d)).json();
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.avisos, ['Google Calendar saca a Paola el sáb 5 («Paola no viene»): mientras siga en el calendario, la web no la ofrece ese día aunque guardes.']);
+  // Sin el evento, ningún aviso.
+  const sin = await (await handleSimular(post('/simular', { cambios: [
+    { tipo: 'dia-nutri', fecha: SAB, nutricionistaId: 'paola', tramos: [[h(10), h(16)]], modalidad: 'video' }] }), env, deps())).json();
+  assert.deepEqual(sin.avisos, []);
+});

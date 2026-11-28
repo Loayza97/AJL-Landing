@@ -20,6 +20,7 @@ import {
 } from '../reservas/cambios-disponibilidad.mjs';
 import { guardarCambios, deshacerLote, historial, ultimoCambio } from '../reservas/repo-disponibilidad.mjs';
 import { programarAvisos, hayAvisosPendientes } from '../reservas/avisos-disponibilidad.mjs';
+import { avisosPalabrasClave } from '../reservas/aviso-palabras-clave.mjs';
 import { fechaLima, sumarDias, diaSemana, diasEntre, inicioUtcMin } from '../reservas/tiempo.mjs';
 import { HASTA_DIAS } from '../reservas/constantes.mjs';
 
@@ -256,7 +257,7 @@ async function simularCambios(deps, cambios) {
       pacientes.get(r.id));
     return { reservaId: r.id, inicio, hora, modalidad, paciente, nutricionista: r.nutricionista_id, whatsapp, pasarAVideo };
   });
-  return { ctx, fuera };
+  return { ctx, fuera, diaDespues };
 }
 
 export async function handleSimular(request, env, deps) {
@@ -266,11 +267,13 @@ export async function handleSimular(request, env, deps) {
   const error = errorDeCambios(cambios, deps);
   if (error) return bad(400, error);
   try {
-    const { ctx, fuera } = await simularCambios(deps, cambios);
+    const { ctx, fuera, diaDespues } = await simularCambios(deps, cambios);
     return json(200, {
       ok: true,
       frases: frasesDe(cambios, ctx.config, deps.nutricionistas),
-      avisos: avisosDe(cambios, ctx.config, deps.nutricionistas),
+      // Además, las palabras clave de Google que (mientras se lean) mandan sobre el panel.
+      avisos: [...avisosDe(cambios, ctx.config, deps.nutricionistas),
+        ...avisosPalabrasClave({ cambios, eventos: ctx.eventos, diaDe: diaDespues, nutricionistas: deps.nutricionistas })],
       fuera,
     });
   } catch (e) {

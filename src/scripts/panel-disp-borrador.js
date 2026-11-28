@@ -81,8 +81,9 @@ export function pintarVista(nodo, vista) {
 }
 
 // La caja roja. `lista`: entradas de `fuera` (simular, guardar o el GET del mes).
-// `o`: { titulo, ayuda, confirmando, mensajes, alAbrir(f), alPedirVideo(f), alConfirmarVideo(f), alCancelarVideo() }.
-//   confirmando: reservaId cuya confirmación de «Pasar a video» está abierta.
+// `o`: { titulo, ayuda, confirmando, pasando, mensajes, alAbrir(f), alPedirVideo(f), alConfirmarVideo(f), alCancelarVideo() }.
+//   confirmando: reservaId cuya confirmación de «Pasar a video» está abierta; pasando: la que ya se mandó
+//   (el botón queda deshabilitado: un doble clic no manda dos avisos al paciente).
 //   mensajes: { [reservaId]: texto } (errores de «Abrir cita» o «Pasar a video»).
 export function pintarFuera(nodo, lista, o) {
   if (!lista.length) { nodo.replaceChildren(); nodo.hidden = true; return; }
@@ -104,8 +105,9 @@ export function pintarFuera(nodo, lista, o) {
       const conf = el('div', 'dp-conf', el('p', 't', `¿Pasar a video la cita de las ${f.hora}?`),
         el('p', '', 'Se hace ahora, aunque no guardes el día. Se cambia su evento de Google Calendar (con link de Meet), Google le avisa al paciente, le llega un correo con su cita virtual y al equipo le llega un aviso.'),
         el('div', 'dp-conf-acc',
-          boton('Pasar a video y avisarle', 'dp-b1', () => o.alConfirmarVideo(f), { foco: `video-si-${f.reservaId}` }),
-          boton('Cancelar', 'dp-b2', () => o.alCancelarVideo())));
+          boton(o.pasando === f.reservaId ? 'Pasando a video…' : 'Pasar a video y avisarle', 'dp-b1', () => o.alConfirmarVideo(f),
+            { foco: `video-si-${f.reservaId}`, disabled: Boolean(o.pasando) }),
+          boton('Cancelar', 'dp-b2', () => o.alCancelarVideo(), { disabled: Boolean(o.pasando) })));
       conf.setAttribute('role', 'group');
       fila.append(conf);
     }

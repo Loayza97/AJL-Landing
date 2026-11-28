@@ -6,6 +6,7 @@ import { horaTexto, fechaCorta, fechaConMes } from '../../server/reservas/cambio
 import { horasTexto, tramosCortos } from '../../server/reservas/vista-disponibilidad.mjs';
 import {
   horasDeLista, versionDelDia, editorCambiado, etiquetaSemana, fechasDelRango, topeFrena, cambiosDeNutrisEnElDia, DIAS_PLURAL,
+  fechasDelRangoConMotivo, avisosGoogleDeNutri,
 } from '../../server/reservas/cajon-disponibilidad.mjs';
 import { el, fechaLarga } from './panel-disp-mes.js';
 import { boton, pintarFuera, tituloFuera } from './panel-disp-borrador.js';
@@ -153,6 +154,7 @@ export function consultorio(ctx) {
   }
 
   const pad = el('div', 'dp-pad');
+  for (const t of avisosGoogleDeNutri({ ...dia, bloqueos: (dia.bloqueos ?? []).filter((b) => b.nutris === null) }, null)) pad.append(el('p', 'dp-aviso', t));
   const frena = topeFrena(dia, ctx.datos.nutricionistas);
   if (frena) pad.append(el('p', 'dp-aviso', frena));
   // «quedan» no cuenta el consultorio único (spec, «El número quedan»): el cajón lo dice.
@@ -188,7 +190,12 @@ export function confirmarCierre(ctx, nodoFuera) {
   if (c.estado === 'cargando') caja.append(el('p', 'dp-mut', 'Revisando las citas de ese día…'));
   if (c.estado === 'error') { const p = el('p', 'dp-alerta', c.error); p.setAttribute('role', 'alert'); caja.append(p); }
   if (c.estado === 'listo') {
-    caja.append(el('p', '', c.fuera.length ? `${tituloFuera(c.fuera.length, 'queda por reprogramar', 'quedan por reprogramar')}. Nadie recibe un aviso automático.` : 'No hay citas agendadas.'));
+    const ya = st.dia.fuera.length;
+    let citas = 'No hay citas agendadas.';
+    if (c.fuera.length) citas = `${tituloFuera(c.fuera.length, 'queda por reprogramar', 'quedan por reprogramar')}. Nadie recibe un aviso automático.`;
+    else if (ya) citas = `Este cierre no deja otras citas fuera. ${ya === 1 ? 'La cita que ya estaba por reprogramar sigue' : `Las ${ya} citas que ya estaban por reprogramar siguen`} igual.`;
+    else if (st.dia.agendadoMin) citas = 'Este cierre no deja citas por reprogramar.';
+    caja.append(el('p', '', citas));
     pintarFuera(nodoFuera, c.fuera, { titulo: tituloFuera(c.fuera.length, 'queda fuera', 'quedan fuera'), ...act.fuera() });
     if (c.fuera.length) caja.append(nodoFuera);
   }
@@ -202,6 +209,10 @@ export function confirmarCierre(ctx, nodoFuera) {
 }
 
 // ─── «Cada nutri ese día» ───
+
+// Palabras clave de día completo de Google que la sacan ese día (mientras se lean): mandan sobre el panel.
+const notasGoogle = (dia, id) => avisosGoogleDeNutri({ ...dia, bloqueos: (dia.bloqueos ?? []).filter((b) => b.nutris) }, id)
+  .map((t) => el('p', 'dp-aviso', t));
 
 function resumen(datos, dia, id, e) {
   const n = dia.nutris.find((x) => x.id === id);
@@ -219,9 +230,11 @@ function resumen(datos, dia, id, e) {
 function filaNutri(ctx, id) {
   const { st, datos, act } = ctx;
   const e = st.ediciones.get(id);
+  const notas = notasGoogle(st.dia, id);
   return el('div', 'dp-q', el('div', 'dp-fila',
     el('span', 'dp-nutri', punto(datos, id), el('b', '', nombreDe(datos, id)), el('span', 'dp-mut', resumen(datos, st.dia, id, e))),
-    boton('editar', 'dp-b2', () => act.abrirNutri(id), { foco: `editar-${id}`, 'aria-label': `Editar a ${nombreDe(datos, id)} ese día` })));
+    boton('editar', 'dp-b2', () => act.abrirNutri(id), { foco: `editar-${id}`, 'aria-label': `Editar a ${nombreDe(datos, id)} ese día` })),
+  notas.length ? el('div', 'dp-pad', ...notas) : null);
 }
 
 function editorNutri(ctx, id) {
@@ -237,6 +250,7 @@ function editorNutri(ctx, id) {
   const form = el('form', 'dp-ed', cab);
   form.setAttribute('aria-labelledby', cab.id);
   form.addEventListener('submit', (ev) => ev.preventDefault());
+  form.append(...notasGoogle(st.dia, id));
 
   if (ed.quitar) {
     form.append(el('p', '', `Al guardar, ${nombre} vuelve a su horario de los ${dias}.`),
@@ -270,6 +284,7 @@ function editorNutri(ctx, id) {
   if (ed.para === 'rango') {
     const fechas = fechasDelRango(fecha, datos.dias);
     form.append(lista('Hasta el', fechas, ed.hasta, (v) => act.ed(id, { hasta: v || null }), { foco: `hasta-sel-${id}`, texto: fechaConMes, vacio: 'Elige el último día' }));
+    if (ed.viene && ed.hasta) form.append(diasDelRango(ctx, id));
     form.append(el('p', 'dp-ayuda', 'Un cambio por día, todos con el mismo horario. «Deshacer» los quita juntos.'));
   }
   if (ed.para === 'semana') {
@@ -281,6 +296,23 @@ function editorNutri(ctx, id) {
     boton('Listo', 'dp-b2', () => act.cerrarNutri(id), { foco: `listo-${id}` }),
     boton(`Dejar a ${nombre} como estaba`, 'dp-txt', () => act.soltarNutri(id))));
   return form;
+}
+
+// «Del sáb 5 al…» con «Viene»: qué días. Marcados de entrada solo los que le tocan por su
+// semana con el consultorio abierto; los otros, sin marcar y con el motivo. Solo van los marcados.
+function diasDelRango(ctx, id) {
+  const { st, datos, act } = ctx;
+  const { ed } = st.ediciones.get(id);
+  const f = el('fieldset', 'dp-rango', el('legend', 'dp-lab', 'Qué días'), el('p', 'dp-mut', `${fechaConMes(st.dia.fecha)} (este día)`));
+  for (const x of fechasDelRangoConMotivo({ fecha: st.dia.fecha, hasta: ed.hasta, dias: datos.dias, porNutri: st.porNutri[id] })) {
+    const caja = el('input');
+    caja.type = 'checkbox';
+    caja.checked = ed.marcas?.[x.fecha] ?? x.porDefecto;
+    caja.dataset.foco = `marca-${id}-${x.fecha}`;
+    caja.addEventListener('change', () => act.marcar(id, x.fecha, caja.checked));
+    f.append(el('label', 'dp-check', caja, el('span', '', fechaConMes(x.fecha)), x.motivo ? el('small', 'dp-mut', ` · ${x.motivo}`) : null));
+  }
+  return f;
 }
 
 export function nutris(ctx) {
