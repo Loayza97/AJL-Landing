@@ -562,6 +562,27 @@ test('un evento con palabras clave después de los 400 días frena la migración
   assert.equal((await migrar(d, { aplicar: true, huella: body.huella })).status, 422);
 });
 
+test('una serie que sigue después de los 400 días frena aunque su única fecha en el rango no tenga efecto', async () => {
+  // La fecha del rango se cambió a mano a «Paola viene» (sin efecto); la serie, «Paola no viene», sigue después.
+  const cerca = sumarDias(HASTA, -2);
+  const instancia = dia('Paola viene', cerca, undefined, { id: 'serieP_1', recurringEventId: 'serieP' });
+  const serie = dia('Paola no viene', cerca, undefined, { id: 'serieP', recurrence: ['RRULE:FREQ=WEEKLY'] });
+  const cal = calendario([instancia]);
+  const d = deps(cal, { google: { ...cal.google, listarDespues: async () => ({ eventos: [eventoParaMigrar(serie)], completo: true }) } });
+  const { body } = await lista(d);
+  assert.equal(body.eventos.find((e) => e.titulo === 'Paola viene').accion, 'sin-efecto');
+  assert.equal(body.problemas.length, 1);
+  assert.match(body.problemas[0], /«Paola no viene».*Se repite después del/);
+  // Una serie que ya salió como «no se puede» en el rango no se repite en la lista.
+  const conEfecto = dia('Paola no viene', cerca, undefined, { id: 'serieQ_1', recurringEventId: 'serieQ' });
+  const cal2 = calendario([conEfecto]);
+  const d2 = deps(cal2, { google: { ...cal2.google, listarDespues: async () => ({
+    eventos: [eventoParaMigrar(dia('Paola no viene', cerca, undefined, { id: 'serieQ', recurrence: ['RRULE:FREQ=WEEKLY'] }))], completo: true }) } });
+  const b2 = (await lista(d2)).body;
+  assert.equal(b2.eventos.filter((e) => e.accion === 'no-se-puede').length, 1);
+  assert.equal(b2.problemas.length, 1);
+});
+
 test('si no se pudo revisar todo después de los 400 días, frena', async () => {
   const d = deps(calendario([dia('Nico solo virtual', '2026-12-03')], { despuesIncompleto: true }));
   const { body } = await lista(d);

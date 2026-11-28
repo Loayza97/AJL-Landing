@@ -35,8 +35,11 @@ import { fechaLima, inicioUtcMin, sumarDias, diasEntre } from './tiempo.mjs';
 
 // Lo que mira: de hoy a hoy + 400 días (R1, el mismo límite que el panel).
 export const DIAS_MIGRACION = 400;
-// Borrados de Google por llamada: con el token, las páginas de eventos y los avisos
-// que se programan después, cada invocación queda bajo los 50 subpedidos del plan gratis.
+// Borrados de Google por llamada. Subpedidos de una invocación: el token (1), la lista
+// del rango (listarParaMigrar, 1 por página), lo de después de los 400 días
+// (listarDespues, hasta 3 páginas), estos borrados (20) y los avisos que se programan
+// después (sincronizarAvisos, hasta MAX_GOOGLE_POR_CORRIDA = 18): unos 43, bajo los 50
+// del plan gratis.
 export const MAX_BORRADOS_POR_CORRIDA = 20;
 // Cambios de un día por lote: uno por fecha y nutri; muy por encima de lo que hay.
 export const MAX_CAMBIOS_MIGRACION = 400;
@@ -276,7 +279,10 @@ export function planMigracion({ eventos, config, nutricionistas, desde, hasta, d
 
   // ─── Después de los 400 días: lo que con las palabras clave apagadas dejaría de contar ───
   if (despues && leeEn(hasta)) {
-    const yaVistos = new Set(items.flatMap((it) => [it.eventoId, it.ev.serie]).filter(Boolean));
+    // Solo los que ya salieron como «no se puede» (para no repetirlos): una fecha de la
+    // serie listada sin efecto (p. ej. cambiada a mano a «… viene») no tapa la serie.
+    const yaVistos = new Set(items.filter((it) => it.accion === 'no-se-puede')
+      .flatMap((it) => [it.eventoId, it.ev.serie]).filter(Boolean));
     for (const ev of despues.eventos.filter((e) => !e.panel && e.todoElDia && !yaVistos.has(e.id))) {
       if (!efectoDe(ev, nutricionistas).hay) continue;
       noSePuede(ev, `${ev.repite ? 'Se repite' : 'Está'} después del ${fechaConMes(hasta)}-${hasta.slice(0, 4)}, hasta donde mira la migración: `
