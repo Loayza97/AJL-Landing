@@ -370,6 +370,7 @@ a.dp-b2 { display: inline-flex; align-items: center; justify-content: center; te
 .dp-sem-no { min-height: 40px; display: inline-flex; align-items: center; }
 .dp-sem-notas { display: flex; flex-direction: column; gap: 2px; font-size: .75rem; }
 .dp-sem-notas:empty { display: none; }
+.dp-sem-desc { color: var(--aviso-t); font-weight: 700; }
 .dp-sem-notas .dp-cs-prog { padding: 0; }
 .dp-sem-mod .dp-sel, .dp-sem-rep .dp-sel { width: 100%; }
 .dp-sem-rep { display: flex; flex-direction: column; gap: 3px; }
@@ -383,7 +384,7 @@ a.dp-b2 { display: inline-flex; align-items: center; justify-content: center; te
 .dp-sem-pie .dp-pie-acc .dp-b1 { flex: 0 1 auto; min-width: 220px; }
 .dp-sem-pie .dp-pie-resumen { justify-content: flex-start; }
 .dp-sem[inert] { opacity: .7; }
-.dp-sem .dp-vista-caja, .dp-sem .dp-fuera { scroll-margin-bottom: 140px; }
+.dp-sem .dp-vista-caja, .dp-sem .dp-fuera, .dp-sem > .dp-aviso { scroll-margin-bottom: 140px; }
 
 /* Bajo 900 px: el mes pasa a una lista de días, una tarjeta por día con los mismos datos de la celda */
 @media (max-width: 899px) {
