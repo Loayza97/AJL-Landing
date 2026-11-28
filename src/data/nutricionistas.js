@@ -20,6 +20,9 @@
 // 7-nov-2026 (Romi, 2026-10-15). Paolo alterna martes y sábado: viene el
 // sábado 17-oct-2026 y el martes 20-oct-2026 (Romi, 2026-10-15).
 //
+// `color`: el punto de cada una en la pestaña «Disponibilidad» del panel (solo el
+// punto, nunca el nombre: el naranja y el verde no dan contraste).
+//
 // `tema` y `perfil`: lo que ve el paciente al tocar su foto en /reservar/
 // (textos aprobados por Romi, 2026-10-29).
 //
@@ -31,6 +34,7 @@
 export const nutricionistas = [
   {
     id: 'nico',
+    color: '#2F6FB0',
     nombre: 'Nico',
     apodos: ['nico'],
     foto: '/equipo/nico.jpg',
@@ -47,6 +51,7 @@ export const nutricionistas = [
   },
   {
     id: 'paola',
+    color: '#B0487A',
     nombre: 'Paola',
     apodos: ['paola'],
     foto: '/equipo/paola.jpg',
@@ -61,6 +66,7 @@ export const nutricionistas = [
   },
   {
     id: 'jussara',
+    color: '#3F8F5A',
     nombre: 'Jussara',
     apodos: ['jussara', 'yuyu'],
     foto: '/equipo/jussara.jpg',
@@ -80,6 +86,7 @@ export const nutricionistas = [
   },
   {
     id: 'paolo',
+    color: '#C9822B',
     nombre: 'Paolo',
     apodos: ['paolo'],
     foto: '/equipo/paolo.jpg',

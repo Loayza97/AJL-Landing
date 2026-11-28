@@ -50,13 +50,15 @@ CREATE INDEX disp_dia_google ON disp_dia(google_pendiente) WHERE google_pendient
 -- disp_lote_filas dice qué filas creó y cuáles anuló, para que el historial y
 -- «Deshacer» no dependan de anulado_lote (que una fila revivida pierde). La
 -- siembra no tiene lote aquí: no sale en el historial ni se deshace.
+-- `orden` dice qué lote se guardó después (1, 2, 3…, lo asigna el mismo INSERT):
+-- deshacer y el historial lo usan en vez de la hora o del rowid implícito.
 CREATE TABLE disp_lotes (
   lote TEXT PRIMARY KEY,
+  orden INTEGER NOT NULL UNIQUE,
   por TEXT NOT NULL, en TEXT NOT NULL,
   deshecho_por TEXT, deshecho_en TEXT,
   CHECK ((deshecho_por IS NULL) = (deshecho_en IS NULL))
 );
-CREATE INDEX disp_lotes_en ON disp_lotes(en);
 
 CREATE TABLE disp_lote_filas (
   lote TEXT NOT NULL REFERENCES disp_lotes(lote),

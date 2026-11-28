@@ -1,0 +1,325 @@
+// ─── Panel del equipo · pestaña «Disponibilidad» (spec 2026-11-27) ──────────
+// GET  /api/equipo/disponibilidad?mes=AAAA-MM      el mes: resumen de cada día, la semana tipo y el último cambio
+// POST /api/equipo/disponibilidad/simular          { cambios } -> frases, avisos y citas que el cambio deja fuera
+// POST /api/equipo/disponibilidad/guardar          { cambios, base } -> lote y citas fuera (409 si cambió el día)
+// POST /api/equipo/disponibilidad/deshacer         { lote }
+// GET  /api/equipo/disponibilidad/historial?antes=&limite=
+// Todos piden la sesión del panel (deps.acceso), como «Editar cita». La cookie
+// de sesión es SameSite=Strict y las escrituras son POST con JSON: otro sitio no
+// puede mandarlas con la sesión de alguien.
+// Si la configuración de D1 o Google no se pueden leer, 503: nunca valores por defecto.
+import { json, readJson } from '../http.mjs';
+import { contexto } from './reservas.mjs';
+import { HASTA_DIAS_EDITAR } from './equipo-editar.mjs';
+import { resolverDia } from '../reservas/config-disponibilidad.mjs';
+import { resumenDia } from '../reservas/resumen-dia.mjs';
+import { horasLibres, reservaCabe } from '../reservas/disponibilidad.mjs';
+import {
+  validarCambio, planear, frasesDe, avisosDe, baseDe, esCambioDeDia, fraseDeLote, fechaConMes, horaTexto,
+  VALE_MIN, CLAVES_AJUSTE,
+} from '../reservas/cambios-disponibilidad.mjs';
+import { guardarCambios, deshacerLote, historial, ultimoCambio } from '../reservas/repo-disponibilidad.mjs';
+import { fechaLima, sumarDias, diaSemana, diasEntre, inicioUtcMin } from '../reservas/tiempo.mjs';
+import { HASTA_DIAS } from '../reservas/constantes.mjs';
+
+// Un guardado tiene a lo sumo esta cantidad de cambios: «del sáb 5 al…» de unos
+// cuatro meses. Cabe holgado en un db.batch de D1 (cuenta como una sola consulta;
+// ~6 sentencias por fecha y menos de 30 parámetros por sentencia).
+export const MAX_CAMBIOS = 120;
+// Ni un día ni un «vale desde» más allá de esto (lo que mira la migración, R8).
+const MAX_DIAS_ADELANTE = 400;
+const HISTORIAL_LIMITE = 50;
+const HISTORIAL_MAX = 100;
+
+const MES = /^\d{4}-(0[1-9]|1[0-2])$/;
+const CLAVE_BASE = /^\d{4}-\d{2}-\d{2}\|(nutri|equipo)\|[a-z0-9_-]*$/;
+const bad = (status, error) => json(status, { ok: false, error });
+const sinAcceso = () => bad(401, 'Necesitas entrar con un correo autorizado del equipo.');
+const MSJ_LEER = 'No pudimos leer la disponibilidad. Intenta en un momento.';
+const MSJ_GUARDAR = 'No pudimos guardar el cambio. Intenta en un momento.';
+const MSJ_CAMBIADO = 'Alguien acaba de cambiar este día. Vuelve a abrirlo.';
+const MSJ_REEMPLAZADO = 'Este cambio ya no se puede deshacer: después se guardó otro sobre el mismo día. Deshaz primero el más reciente.';
+const MSJ_NO_EXISTE = 'Ese cambio ya no está: ya se deshizo o no existe.';
+
+const porInicio = (a, b) => Date.parse(a.inicio_utc) - Date.parse(b.inicio_utc);
+const fechas = (desde, hasta) => Array.from({ length: diasEntre(desde, hasta) + 1 }, (_, i) => sumarDias(desde, i));
+
+async function entrar(request, env, deps, metodo) {
+  if (request.method !== metodo) return { respuesta: bad(405, 'Método no permitido') };
+  const acceso = await deps.acceso(request, env);
+  if (!acceso.ok) return { respuesta: sinAcceso() };
+  return { acceso };
+}
+
+// ─── Las citas fuera, con lo que el cajón muestra de cada una ───
+
+// Nombre y WhatsApp del paciente de esas reservas, en una sola lectura.
+async function pacientesDe(db, ids) {
+  if (!ids.length) return new Map();
+  const { results } = await db.prepare(
+    `SELECT r.id, c.nombre, c.nombres, c.whatsapp FROM reservas r LEFT JOIN clientes c ON c.id = r.cliente_id
+     WHERE r.id IN (SELECT value FROM json_each(?1))`,
+  ).bind(JSON.stringify(ids)).all();
+  return new Map(results.map((x) => [x.id, x]));
+}
+
+// «Pasar a video» solo si POST /api/equipo/editar lo aceptaría: misma hora, misma
+// nutri, por video, con la disponibilidad de `dia` (las mismas reglas que editar).
+function puedePasarAVideo(deps, ctx, dia, r) {
+  if (r.modalidad !== 'presencial') return false;
+  const dur = r.duracion_min ?? 60;
+  return horasLibres({
+    fecha: r.fecha_lima, dia, modalidad: 'video', nutricionistas: deps.nutricionistas, eventos: ctx.eventos,
+    reservas: ctx.reservas.filter((x) => x.id !== r.id), ahora: deps.ahora(), filtroNutricionista: r.nutricionista_id,
+    desdeDias: 0, hastaDias: HASTA_DIAS_EDITAR, duracionMin: dur, pasoMin: dur, sinTope: true,
+  }).some((x) => x.inicio === r.inicio_utc);
+}
+
+const horaDe = (r) => horaTexto((Date.parse(r.inicio_utc) - Date.parse(inicioUtcMin(r.fecha_lima, 0))) / 60000);
+
+function datosDeCita(deps, ctx, dia, r, paciente) {
+  return {
+    inicio: r.inicio_utc, hora: horaDe(r), modalidad: r.modalidad,
+    paciente: paciente?.nombre || paciente?.nombres || null, whatsapp: paciente?.whatsapp ?? null,
+    pasarAVideo: puedePasarAVideo(deps, ctx, dia, r),
+  };
+}
+
+// ─── GET del mes ───
+
+function rangoDelMes(mes) {
+  const primero = `${mes}-01`;
+  const [y, m] = mes.split('-').map(Number);
+  const ultimo = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+  // Del lunes de la semana del día 1 al domingo de la semana del último.
+  return { desde: sumarDias(primero, -((diaSemana(primero) + 6) % 7)), hasta: sumarDias(ultimo, (7 - diaSemana(ultimo)) % 7) };
+}
+
+// De cada cosa (un día de la semana de una nutri o del consultorio, un ajuste):
+// la versión que rige hoy y las programadas para después. Las versiones viejas
+// que ya nunca vuelven a regir no salen.
+function versiones(filas, hoy) {
+  const ordenadas = [...filas].sort((a, b) => (a.vale_desde < b.vale_desde ? -1 : 1));
+  const vigente = ordenadas.filter((f) => f.vale_desde <= hoy).at(-1);
+  return ordenadas.filter((f) => f === vigente || f.vale_desde > hoy).map((f) => ({ fila: f, vigente: f === vigente }));
+}
+
+function semanaDe(config, nutricionistas, hoy) {
+  const DIAS = [0, 1, 2, 3, 4, 5, 6];
+  const deSemana = (alcance, nutri) => DIAS.flatMap((dia) => versiones(config.semana.filter((s) => s.alcance === alcance
+    && s.dia === dia && (s.nutricionista_id ?? null) === nutri), hoy));
+  return {
+    consultorio: deSemana('consultorio', null).map(({ fila: f, vigente }) => ({
+      id: f.id, dia: f.dia, valeDesde: f.vale_desde, vigente, tramos: f.tramos,
+    })),
+    ajustes: CLAVES_AJUSTE.flatMap((clave) => versiones(config.ajustes.filter((a) => a.clave === clave), hoy))
+      .map(({ fila: f, vigente }) => ({ id: f.id, clave: f.clave, valor: f.valor, valeDesde: f.vale_desde, vigente })),
+    porNutri: Object.fromEntries(nutricionistas.map((n) => [n.id, deSemana('nutri', n.id).map(({ fila: f, vigente }) => ({
+      id: f.id, dia: f.dia, valeDesde: f.vale_desde, vigente, tramos: f.tramos, modalidad: f.modalidad,
+      cadaDosSemanas: f.cada_dos_semanas ?? null,
+    }))])),
+  };
+}
+
+export async function handleDisponibilidad(request, env, deps) {
+  const { acceso, respuesta } = await entrar(request, env, deps, 'GET');
+  if (!acceso) return respuesta;
+  const mes = new URL(request.url).searchParams.get('mes') || '';
+  if (!MES.test(mes)) return bad(400, 'Falta el mes, como 2026-12.');
+  if (`${mes}-01` < VALE_MIN) return bad(400, 'No hay disponibilidad guardada antes de enero de 2026.');
+  const ahora = deps.ahora();
+  const hoy = fechaLima(ahora);
+  if (`${mes}-01` > sumarDias(hoy, MAX_DIAS_ADELANTE)) return bad(400, 'Ese mes está demasiado lejos.');
+  const { desde, hasta } = rangoDelMes(mes);
+  // resolverDia no resuelve antes de la siembra: esos días (la grilla de enero de 2026) van sin datos.
+  const leerDesde = desde < VALE_MIN ? VALE_MIN : desde;
+  try {
+    const [ctx, ultimo] = await Promise.all([
+      contexto(deps, leerDesde, diasEntre(leerDesde, hasta) + 1),
+      ultimoCambio(deps.db),
+    ]);
+    const resueltos = fechas(desde, hasta).map((fecha) => {
+      if (fecha < VALE_MIN) return { fecha };
+      const dia = resolverDia(ctx.config, fecha);
+      return { fecha, dia, resumen: resumenDia({ fecha, dia, nutricionistas: deps.nutricionistas, eventos: ctx.eventos,
+        reservas: ctx.reservas, ahora }) };
+    });
+    const pacientes = await pacientesDe(deps.db, resueltos.flatMap((x) => x.resumen?.fuera.map((f) => f.reservaId) ?? []));
+    const reservas = new Map(ctx.reservas.map((r) => [r.id, r]));
+    const dias = resueltos.map(({ fecha, dia, resumen }) => {
+      if (!resumen) return { fecha, sinDatos: true, pasado: true, base: {}, seVendeDesde: null, fuera: [] };
+      return {
+        ...resumen,
+        fuera: resumen.fuera.map((f) => ({ ...f,
+          ...datosDeCita(deps, ctx, dia, reservas.get(f.reservaId), pacientes.get(f.reservaId)) })),
+        base: baseDe(ctx.config.dias, [fecha]),
+        seVendeDesde: diasEntre(hoy, fecha) > HASTA_DIAS ? sumarDias(fecha, -HASTA_DIAS) : null,
+      };
+    });
+    return json(200, {
+      ok: true, mes, desde, hasta, dias,
+      nutricionistas: deps.nutricionistas.map(({ id, nombre, color }) => ({ id, nombre, color })),
+      semana: semanaDe(ctx.config, deps.nutricionistas, hoy),
+      ultimoCambio: ultimo ? { por: ultimo.por, en: ultimo.en } : null,
+    });
+  } catch (e) {
+    console.error('disponibilidad/mes', e);
+    return bad(503, MSJ_LEER);
+  }
+}
+
+// ─── Simular y guardar ───
+
+// Los cambios del cuerpo, validados para la API: el texto del primer problema o null.
+function errorDeCambios(cambios, deps) {
+  if (!Array.isArray(cambios) || !cambios.length) return 'No hay cambios que guardar.';
+  if (cambios.length > MAX_CAMBIOS) return `Son demasiados cambios a la vez (más de ${MAX_CAMBIOS}). Guárdalos por partes.`;
+  const hoy = fechaLima(deps.ahora());
+  const limite = sumarDias(hoy, MAX_DIAS_ADELANTE);
+  for (const c of cambios) {
+    const error = validarCambio(c, deps.nutricionistas);
+    if (error) return error;
+    // Lo apaga solo la migración de los eventos de Google (R14).
+    if (c.tipo === 'ajuste' && c.clave === 'palabras_clave') {
+      return 'La lectura de las palabras clave de Google solo la cambia la migración, no el panel.';
+    }
+    const fecha = esCambioDeDia(c) ? c.fecha : c.valeDesde;
+    if (fecha < hoy) {
+      return esCambioDeDia(c) ? `El ${fechaConMes(fecha)} ya pasó: no se puede cambiar.` : '«Vale desde» no puede ser antes de hoy.';
+    }
+    if (fecha > limite) return `Solo se puede cambiar hasta el ${fechaConMes(limite)}-${limite.slice(0, 4)}.`;
+  }
+  return null;
+}
+
+// Las citas confirmadas que todavía no empiezan y que quedan fuera POR estos
+// cambios: caben hoy y no caben con los cambios (R17). Mira las fechas de los
+// cambios de un día y, si hay cambios de la semana, de los topes o del almuerzo,
+// todas las citas futuras desde el «vale desde» más temprano.
+//   -> { ctx, fuera: [{ reservaId, inicio, hora, modalidad, paciente, nutricionista, whatsapp, pasarAVideo }] }
+async function simularCambios(deps, cambios) {
+  const ahora = deps.ahora();
+  const deDia = [...new Set(cambios.filter(esCambioDeDia).map((c) => c.fecha))].sort();
+  const vale = cambios.filter((c) => !esCambioDeDia(c)).map((c) => c.valeDesde).sort()[0] ?? null;
+  const extremos = [...deDia, ...(vale ? [vale] : [])].sort();
+  let desde = extremos[0];
+  let hasta = extremos.at(-1);
+  if (vale) {
+    const ultima = await deps.db.prepare(
+      `SELECT MAX(fecha_lima) AS fecha FROM reservas WHERE estado = 'confirmada' AND fecha_lima >= ?1 AND inicio_utc > ?2`,
+    ).bind(vale, ahora.toISOString()).first();
+    if (ultima?.fecha && ultima.fecha > hasta) hasta = ultima.fecha;
+  }
+  if (desde > hasta) desde = hasta;
+  const ctx = await contexto(deps, desde, diasEntre(desde, hasta) + 1);
+  const despues = planear(ctx.config, cambios).config;
+  const memo = (config) => {
+    const dias = new Map();
+    return (fecha) => {
+      if (!dias.has(fecha)) dias.set(fecha, resolverDia(config, fecha));
+      return dias.get(fecha);
+    };
+  };
+  const diaAntes = memo(ctx.config);
+  const diaDespues = memo(despues);
+  const toca = (fecha) => deDia.includes(fecha) || (vale !== null && fecha >= vale);
+  const cabe = (dia, reserva) => !reservaCabe({ dia, nutricionistas: deps.nutricionistas, eventos: ctx.eventos, reserva });
+  const quedan = ctx.reservas
+    .filter((r) => r.estado === 'confirmada' && Date.parse(r.inicio_utc) > ahora.getTime() && toca(r.fecha_lima))
+    .filter((r) => cabe(diaAntes(r.fecha_lima), r) && !cabe(diaDespues(r.fecha_lima), r))
+    .sort(porInicio);
+  const pacientes = await pacientesDe(deps.db, quedan.map((r) => r.id));
+  const fuera = quedan.map((r) => {
+    const { inicio, hora, modalidad, paciente, whatsapp, pasarAVideo } = datosDeCita(deps, ctx, diaDespues(r.fecha_lima), r,
+      pacientes.get(r.id));
+    return { reservaId: r.id, inicio, hora, modalidad, paciente, nutricionista: r.nutricionista_id, whatsapp, pasarAVideo };
+  });
+  return { ctx, fuera };
+}
+
+export async function handleSimular(request, env, deps) {
+  const { acceso, respuesta } = await entrar(request, env, deps, 'POST');
+  if (!acceso) return respuesta;
+  const { cambios } = await readJson(request);
+  const error = errorDeCambios(cambios, deps);
+  if (error) return bad(400, error);
+  try {
+    const { ctx, fuera } = await simularCambios(deps, cambios);
+    return json(200, {
+      ok: true,
+      frases: frasesDe(cambios, ctx.config, deps.nutricionistas),
+      avisos: avisosDe(cambios, ctx.config, deps.nutricionistas),
+      fuera,
+    });
+  } catch (e) {
+    console.error('disponibilidad/simular', e);
+    return bad(503, MSJ_LEER);
+  }
+}
+
+const baseValida = (base) => base && typeof base === 'object' && !Array.isArray(base)
+  && Object.entries(base).every(([k, v]) => CLAVE_BASE.test(k) && (v === null || typeof v === 'string'));
+
+// base: lo que el GET del mes dio en `dias[].base` para CADA fecha que tocan los
+// cambios de un día, juntos en un objeto. Si una fecha cambió desde entonces, 409.
+export async function handleGuardar(request, env, deps) {
+  const { acceso, respuesta } = await entrar(request, env, deps, 'POST');
+  if (!acceso) return respuesta;
+  const { cambios, base = {} } = await readJson(request);
+  const error = errorDeCambios(cambios, deps);
+  if (error) return bad(400, error);
+  if (!baseValida(base)) return bad(400, 'Datos inválidos');
+  try {
+    // Las citas fuera se recalculan ahora, no se confían a la última simulación.
+    const { fuera } = await simularCambios(deps, cambios);
+    const res = await guardarCambios(deps.db, { cambios, base, por: acceso.email, ahora: deps.ahora() });
+    if (!res.ok) return bad(409, MSJ_CAMBIADO);
+    return json(200, { ok: true, lote: res.lote, fuera: res.lote ? fuera : [] });
+  } catch (e) {
+    console.error('disponibilidad/guardar', e);
+    return bad(503, MSJ_GUARDAR);
+  }
+}
+
+// ─── Deshacer e historial ───
+
+export async function handleDeshacer(request, env, deps) {
+  const { acceso, respuesta } = await entrar(request, env, deps, 'POST');
+  if (!acceso) return respuesta;
+  const { lote } = await readJson(request);
+  if (typeof lote !== 'string' || !lote) return bad(400, 'Datos inválidos');
+  try {
+    const res = await deshacerLote(deps.db, { lote, por: acceso.email, ahora: deps.ahora() });
+    if (res.ok) return json(200, { ok: true });
+    return res.motivo === 'reemplazado' ? bad(409, MSJ_REEMPLAZADO) : bad(404, MSJ_NO_EXISTE);
+  } catch (e) {
+    console.error('disponibilidad/deshacer', e);
+    return bad(503, 'No pudimos deshacer el cambio. Intenta en un momento.');
+  }
+}
+
+const entero = (texto, min, max) => (/^\d+$/.test(texto) && Number(texto) >= min && Number(texto) <= max ? Number(texto) : null);
+
+export async function handleHistorial(request, env, deps) {
+  const { acceso, respuesta } = await entrar(request, env, deps, 'GET');
+  if (!acceso) return respuesta;
+  const q = new URL(request.url).searchParams;
+  const antes = q.has('antes') ? entero(q.get('antes'), 1, Number.MAX_SAFE_INTEGER) : undefined;
+  const limite = q.has('limite') ? entero(q.get('limite'), 1, HISTORIAL_MAX) : HISTORIAL_LIMITE;
+  if (antes === null || limite === null) return bad(400, 'Datos inválidos');
+  try {
+    const lotes = await historial(deps.db, { antes: antes ?? null, limite });
+    return json(200, {
+      ok: true,
+      cambios: lotes.map((l) => ({
+        lote: l.lote, orden: l.orden, por: l.por, en: l.en, frase: fraseDeLote(l.cambios, deps.nutricionistas),
+        deshecho: l.deshecho, deshechoPor: l.deshechoPor, deshechoEn: l.deshechoEn,
+      })),
+      // Para la página siguiente: ?antes=<siguiente>. null si no hay más.
+      siguiente: lotes.length === limite ? lotes.at(-1).orden : null,
+    });
+  } catch (e) {
+    console.error('disponibilidad/historial', e);
+    return bad(503, MSJ_LEER);
+  }
+}

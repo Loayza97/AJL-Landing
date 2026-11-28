@@ -199,9 +199,14 @@ test('lotes: la siembra no tiene lote en disp_lotes ni filas en disp_lote_filas'
 
 test('CHECK de disp_lotes y disp_lote_filas', async () => {
   const db = d1DePrueba();
-  const lote = (id, extra = '') => db.prepare(`INSERT INTO disp_lotes (lote, por, en${extra ? ', deshecho_por' : ''})
-    VALUES (?1, 'a@x.pe', 'x'${extra ? ', ?2' : ''})`).bind(id, ...(extra ? [extra] : [])).run();
+  let orden = 0;
+  const lote = (id, extra = '', o = (orden += 1)) => db.prepare(`INSERT INTO disp_lotes (lote, por, en, orden${extra ? ', deshecho_por' : ''})
+    VALUES (?1, 'a@x.pe', 'x', ?2${extra ? ', ?3' : ''})`).bind(id, o, ...(extra ? [extra] : [])).run();
   await lote('l1');
+  // El orden de los lotes es una columna propia, obligatoria y sin repetir (no el rowid).
+  await assert.rejects(lote('l3', '', 1), /UNIQUE constraint failed/);
+  await assert.rejects(db.prepare("INSERT INTO disp_lotes (lote, por, en) VALUES ('l4', 'a@x.pe', 'x')").run(),
+    /NOT NULL constraint failed: disp_lotes.orden/);
   // Quién deshizo y cuándo van juntos.
   await assert.rejects(lote('l2', 'b@x.pe'), /CHECK constraint failed/);
   await assert.rejects(lote('l1'), /UNIQUE constraint failed|PRIMARY KEY/);

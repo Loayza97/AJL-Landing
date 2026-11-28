@@ -197,31 +197,42 @@ const filaDiaNueva = (id, f) => ({
 // Aplica los cambios en orden sobre las filas activas de `config` (la forma de
 // cargarConfig) y dice qué filas existentes se anulan y cuáles se crean. Una fila
 // creada y reemplazada en el mismo lote no se escribe. Lo usan aplicarCambios
-// (simular) y guardarCambios (escribir).
-//   -> { config, anular: [{ tabla, id }], crear: [{ tabla, fila }] }, tabla: 'semana' | 'ajustes' | 'dias'
+// (simular), las frases y guardarCambios (escribir).
+//   -> { config, anular: [{ tabla, id }], crear: [{ tabla, fila }], pasos }, tabla: 'semana' | 'ajustes' | 'dias'
+//   pasos[i]: lo que hizo el cambio i: { creadas, anuladas, retiradas }, cada una [{ tabla, fila }].
+//     anuladas: filas que ya existían; retiradas: filas que había creado otro cambio del mismo lote.
 export function planear(config, cambios, { nuevoId } = {}) {
   let n = 0;
   const id = nuevoId ?? (() => { n += 1; return `nuevo-${n}`; });
   const estado = { semana: [...config.semana], ajustes: [...config.ajustes], dias: [...config.dias] };
   const nuevas = new Set();
   const anular = [];
+  const pasos = cambios.map(() => ({ creadas: [], anuladas: [], retiradas: [] }));
+  let paso;
 
   const quitar = (tabla, cumple) => {
     estado[tabla] = estado[tabla].filter((f) => {
       if (!cumple(f)) return true;
-      if (nuevas.has(f)) nuevas.delete(f);
-      else anular.push({ tabla, id: f.id });
+      if (nuevas.has(f)) {
+        nuevas.delete(f);
+        paso.retiradas.push({ tabla, fila: f });
+      } else {
+        anular.push({ tabla, id: f.id });
+        paso.anuladas.push({ tabla, fila: f });
+      }
       return false;
     });
   };
   const poner = (tabla, fila) => {
     estado[tabla].push(fila);
     nuevas.add(fila);
+    paso.creadas.push({ tabla, fila });
   };
   const deNutri = (fecha, nutri) => (f) => f.fecha === fecha && f.alcance === 'nutri' && f.nutricionista_id === nutri;
   const delEquipo = (fecha) => (f) => f.fecha === fecha && f.alcance === 'equipo';
 
-  for (const c of cambios) {
+  for (const [i, c] of cambios.entries()) {
+    paso = pasos[i];
     switch (c.tipo) {
       case 'dia-nutri': {
         quitar('dias', deNutri(c.fecha, c.nutricionistaId));
@@ -275,7 +286,7 @@ export function planear(config, cambios, { nuevoId } = {}) {
   }
 
   const tablaDe = (fila) => Object.keys(estado).find((t) => estado[t].includes(fila));
-  return { config: estado, anular, crear: [...nuevas].map((fila) => ({ tabla: tablaDe(fila), fila })) };
+  return { config: estado, anular, crear: [...nuevas].map((fila) => ({ tabla: tablaDe(fila), fila })), pasos };
 }
 
 // La configuración como quedaría al guardar, para simular. Supone cambios ya
@@ -307,15 +318,17 @@ export const baseDe = (dias, fechas) => Object.fromEntries(dias
 // ─── Frases de la vista previa ───
 
 // Cambios de un día iguales en fechas seguidas van en una sola frase («del sáb 5 al lun 7»).
-function agrupar(cambios) {
+// Recibe [{ c, i }] (i: su lugar en el lote) y junta los índices de cada grupo.
+function agrupar(items) {
   const grupos = [];
-  for (const c of cambios) {
+  for (const { c, i } of items) {
     const ultimo = grupos.at(-1);
     const { fecha, ...resto } = c;
     if (ultimo && esCambioDeDia(c) && mismo(ultimo.resto, resto) && sumarDias(ultimo.hasta, 1) === fecha) {
       ultimo.hasta = fecha;
+      ultimo.indices.push(i);
     } else {
-      grupos.push({ c, resto, desde: fecha, hasta: fecha });
+      grupos.push({ c, resto, desde: fecha, hasta: fecha, indices: [i] });
     }
   }
   return grupos;
@@ -353,37 +366,42 @@ function primeraQueToca(desde, cada) {
   return resto === 0 ? desde : sumarDias(desde, 14 - resto);
 }
 
-function fraseEquipo(grupo, config, nutricionistas) {
+function fraseEquipo(grupo, pasos, nutricionistas) {
   const { c } = grupo;
   const partes = [];
-  if (c.cerrado === true) partes.push('queda cerrado y la web no ofrecerá horas a nadie');
-  if (c.cerrado === false) partes.push('vuelve a abrir');
+  if (c.cerrado === true) partes.push('quedará cerrado y la web no ofrecerá horas a nadie');
+  if (c.cerrado === false) partes.push('volverá a abrir');
   if (c.consultorio) partes.push(`el consultorio abrirá ${tramosTexto([c.consultorio])}`);
-  if (c.consultorio === null) partes.push('el consultorio vuelve a su horario de siempre');
-  if (c.almuerzoAbierto === true) partes.push('el almuerzo queda abierto');
-  if (c.almuerzoAbierto === false) partes.push('el almuerzo vuelve a bloquearse');
+  if (c.consultorio === null) partes.push('el consultorio volverá a su horario de siempre');
+  if (c.almuerzoAbierto === true) partes.push('el almuerzo quedará abierto');
+  if (c.almuerzoAbierto === false) partes.push('el almuerzo volverá a bloquearse');
   if (Number.isInteger(c.topeEquipoMin)) partes.push(`el tope del equipo será de ${horasTexto(c.topeEquipoMin)}`);
-  if (c.topeEquipoMin === null) partes.push('el tope del equipo vuelve al de siempre');
+  if (c.topeEquipoMin === null) partes.push('el tope del equipo volverá al de siempre');
   if (c.sinTope === true) partes.push('no habrá tope');
-  if (c.sinTope === false) partes.push('vuelven los topes de siempre');
+  if (c.sinTope === false) partes.push('volverán los topes de siempre');
   let frase = `Al guardar, ${cuando(grupo)} ${unir(partes)}.`;
-  if (c.cerrado === true) {
-    // Los cambios de nutri que el cierre anula (solo si el día estaba abierto).
-    const delRango = (f) => f.fecha >= grupo.desde && f.fecha <= grupo.hasta;
-    const abiertas = config.dias.filter((f) => delRango(f) && f.alcance === 'nutri'
-      && !config.dias.some((e) => e.alcance === 'equipo' && e.fecha === f.fecha && e.cerrado));
-    const nombres = [...new Set(nutricionistas.filter((n) => abiertas.some((f) => f.nutricionista_id === n.id))
-      .map((n) => n.nombre))];
-    if (nombres.length) {
-      frase += ` Se anula${nombres.length > 1 ? 'n los cambios' : ' el cambio'} de ${unir(nombres)} de ese día.`;
-    }
+  // Los cambios de nutri que este cierre quita, como lo hace planear: los ya
+  // guardados y los que el mismo lote acababa de poner.
+  const quitadas = grupo.indices.flatMap((i) => [...pasos[i].anuladas, ...pasos[i].retiradas])
+    .filter(({ tabla, fila }) => tabla === 'dias' && fila.alcance === 'nutri');
+  const nombres = nutricionistas.filter((n) => quitadas.some(({ fila }) => fila.nutricionista_id === n.id)).map((n) => n.nombre);
+  if (nombres.length) {
+    const cuantos = nombres.length > 1 ? 'n los cambios' : ' el cambio';
+    frase += ` Se anulará${cuantos} de ${unir(nombres)} de ${grupo.desde === grupo.hasta ? 'ese día' : 'esos días'}.`;
   }
   return frase;
 }
 
 // Una frase por cambio (o por grupo de días seguidos), en futuro: «Al guardar, …».
+// Un cambio de un día de una nutri que otro cambio del mismo lote retira (por
+// ejemplo, cerrar ese día después) no se guarda: no tiene frase propia, y la del
+// cierre dice que se anula.
 export function frasesDe(cambios, config, nutricionistas) {
-  return agrupar(cambios).map((grupo) => {
+  const { pasos } = planear(config, cambios);
+  const retiradas = new Set(pasos.flatMap((p) => p.retiradas.map(({ fila }) => fila)));
+  const items = cambios.map((c, i) => ({ c, i }))
+    .filter(({ c, i }) => !(c.tipo === 'dia-nutri' && pasos[i].creadas.every(({ fila }) => retiradas.has(fila))));
+  return agrupar(items).map((grupo) => {
     const { c } = grupo;
     const nombre = nombreDe(nutricionistas, c.nutricionistaId);
     switch (c.tipo) {
@@ -392,10 +410,10 @@ export function frasesDe(cambios, config, nutricionistas) {
         return `Al guardar, ${cuando(grupo)} la web ofrecerá a ${nombre} ${MODALIDAD_TEXTO[c.modalidad]}, ${tramosTexto(ordenar(c.tramos))}.`;
       case 'dia-nutri-quitar':
         return grupo.desde === grupo.hasta
-          ? `Al guardar, ${cuando(grupo)} ${nombre} vuelve a su horario de los ${DIAS_PLURAL[diaSemana(grupo.desde)]}.`
-          : `Al guardar, ${cuando(grupo)} ${nombre} vuelve a su horario de siempre.`;
+          ? `Al guardar, ${cuando(grupo)} ${nombre} volverá a su horario de los ${DIAS_PLURAL[diaSemana(grupo.desde)]}.`
+          : `Al guardar, ${cuando(grupo)} ${nombre} volverá a su horario de siempre.`;
       case 'dia-equipo':
-        return fraseEquipo(grupo, config, nutricionistas);
+        return fraseEquipo(grupo, pasos, nutricionistas);
       case 'semana-nutri': {
         const desde = `desde el ${fechaConMes(c.valeDesde)}`;
         const dias = DIAS_PLURAL[c.dia];
@@ -440,19 +458,21 @@ const proximaVersion = (filas, desde) => filas.map((f) => f.vale_desde).filter((
 // Lo que conviene saber antes de guardar: que ya hay un cambio programado
 // después de este «vale desde», y que un tramo presencial de un día abre el
 // consultorio fuera de su horario.
+// Las versiones programadas se buscan ya con el lote aplicado: dos versiones del
+// mismo lote también se avisan.
 export function avisosDe(cambios, config, nutricionistas) {
   const avisos = [];
   const simulado = aplicarCambios(config, cambios);
   for (const c of cambios) {
     if (c.tipo === 'semana-nutri' || c.tipo === 'semana-consultorio') {
       const nutri = c.tipo === 'semana-nutri' ? c.nutricionistaId : null;
-      const otro = proximaVersion(config.semana.filter((s) => s.dia === c.dia && (s.nutricionista_id ?? null) === nutri
+      const otro = proximaVersion(simulado.semana.filter((s) => s.dia === c.dia && (s.nutricionista_id ?? null) === nutri
         && s.alcance === (nutri ? 'nutri' : 'consultorio')), c.valeDesde);
       const sujeto = nutri ? `Los ${DIAS_PLURAL[c.dia]} de ${nombreDe(nutricionistas, nutri)}`
         : `Los ${DIAS_PLURAL[c.dia]} del consultorio`;
       if (otro) avisos.push(avisoProgramado(sujeto, 'tienen', c.valeDesde, otro));
     } else if (c.tipo === 'ajuste') {
-      const otro = proximaVersion(config.ajustes.filter((a) => a.clave === c.clave), c.valeDesde);
+      const otro = proximaVersion(simulado.ajustes.filter((a) => a.clave === c.clave), c.valeDesde);
       const sujeto = NOMBRE_AJUSTE[c.clave].replace(/^./, (l) => l.toUpperCase());
       if (otro) avisos.push(avisoProgramado(sujeto, 'tiene', c.valeDesde, otro));
     } else if (c.tipo === 'dia-nutri' && c.tramos.length && c.modalidad !== 'video') {
@@ -473,4 +493,106 @@ export function avisosDe(cambios, config, nutricionistas) {
     }
   }
   return [...new Set(avisos)];
+}
+
+// ─── Frase del historial ───
+
+// «el sáb 5-dic», «del sáb 5 al lun 7-dic», «del jue 31-dic al vie 1-ene».
+function cuandoHistorial(desde, hasta) {
+  if (desde === hasta) return `el ${fechaConMes(desde)}`;
+  return `del ${desde.slice(0, 7) === hasta.slice(0, 7) ? fechaCorta(desde) : fechaConMes(desde)} al ${fechaConMes(hasta)}`;
+}
+
+// Las fechas seguidas, en tramos: ['2026-12-05', '2026-12-06', '2026-12-09'] -> [[5, 6], [9, 9]].
+function seguidas(fechas) {
+  const tramos = [];
+  for (const f of [...new Set(fechas)].sort()) {
+    const ultimo = tramos.at(-1);
+    if (ultimo && sumarDias(ultimo[1], 1) === f) ultimo[1] = f;
+    else tramos.push([f, f]);
+  }
+  return tramos;
+}
+
+function partesEquipo(f) {
+  const partes = [];
+  if (f.consultorio) partes.push(`consultorio ${tramosTexto([f.consultorio])}`);
+  if (f.almuerzo_abierto) partes.push('almuerzo abierto');
+  if (f.tope_equipo_min != null) partes.push(`tope del equipo de ${horasTexto(f.tope_equipo_min)}`);
+  if (f.sin_tope) partes.push('sin tope');
+  return partes;
+}
+
+const VALOR_AJUSTE = (clave, valor) => {
+  if (clave === 'almuerzo') return valor ? `el almuerzo bloqueado ${tramosTexto([valor])}` : 'sin almuerzo bloqueado';
+  if (clave === 'palabras_clave') return valor ? 'se leen las palabras clave' : 'ya no se leen las palabras clave';
+  return `${NOMBRE_AJUSTE[clave]}: ${horasTexto(valor)}`;
+};
+
+// Una frase por lote, armada con sus filas (las de historial(): tabla, rol y la
+// fila decodificada), en pasado o sin tiempo: «Paola el sáb 5-dic: solo por
+// video, de 10:00 a 16:00.» Los días con el mismo cambio, seguidos, van juntos.
+export function fraseDeLote(filas, nutricionistas) {
+  const nombre = (id) => nombreDe(nutricionistas, id);
+  const dias = filas.filter((f) => f.tabla === 'dias');
+  const creadaDe = (f) => dias.find((d) => d.rol === 'creada' && claveBase(d) === claveBase(f));
+  const cerradoEn = (fecha) => dias.some((d) => d.rol === 'creada' && d.alcance === 'equipo' && d.fecha === fecha && d.cerrado);
+
+  // Los cambios de un día: { clave, fecha, texto(cuando) }; se juntan por clave.
+  const porDia = [];
+  for (const f of dias) {
+    if (f.rol === 'creada' && f.alcance === 'nutri') {
+      porDia.push(f.tramos?.length
+        ? { clave: `n|${f.nutricionista_id}|${f.modalidad}|${JSON.stringify(f.tramos)}`, fecha: f.fecha,
+          texto: (c) => `${nombre(f.nutricionista_id)} ${c}: ${MODALIDAD_TEXTO[f.modalidad]}, ${tramosTexto(f.tramos)}` }
+        : { clave: `nv|${f.nutricionista_id}`, fecha: f.fecha, texto: (c) => `${nombre(f.nutricionista_id)} no viene ${c}` });
+    } else if (f.rol === 'creada') {
+      const otras = partesEquipo(f);
+      const con = otras.length ? `, con ${unir(otras)}` : '';
+      const reabre = !f.cerrado && dias.some((d) => d.rol === 'anulada' && d.alcance === 'equipo' && d.fecha === f.fecha && d.cerrado);
+      if (f.cerrado) porDia.push({ clave: `ec|${otras}`, fecha: f.fecha, texto: (c) => `se cerró ${c}${con}` });
+      else if (reabre) porDia.push({ clave: `ea|${otras}`, fecha: f.fecha, texto: (c) => `se volvió a abrir ${c}${con}` });
+      else porDia.push({ clave: `e|${otras}`, fecha: f.fecha, texto: (c) => `${c}, todo el equipo: ${unir(otras)}` });
+    } else if (!creadaDe(f)) {
+      if (f.alcance === 'nutri') {
+        porDia.push(cerradoEn(f.fecha)
+          ? { clave: `na|${f.nutricionista_id}`, fecha: f.fecha, texto: (c) => `se anuló el cambio de ${nombre(f.nutricionista_id)} ${c.replace(/^el /, 'del ')}` }
+          : { clave: `nq|${f.nutricionista_id}`, fecha: f.fecha, texto: (c) => `${nombre(f.nutricionista_id)} volvió a su horario ${c}` });
+      } else {
+        porDia.push(f.cerrado
+          ? { clave: 'ea|', fecha: f.fecha, texto: (c) => `se volvió a abrir ${c}` }
+          : { clave: 'eq', fecha: f.fecha, texto: (c) => `${c} volvió al horario y los topes de siempre` });
+      }
+    }
+  }
+  const grupos = [];
+  for (const clave of [...new Set(porDia.map((p) => p.clave))]) {
+    const delGrupo = porDia.filter((p) => p.clave === clave);
+    for (const [desde, hasta] of seguidas(delGrupo.map((p) => p.fecha))) {
+      grupos.push({ desde, texto: delGrupo[0].texto(cuandoHistorial(desde, hasta)) });
+    }
+  }
+  // Por fecha; a la misma fecha, en el orden de arriba (lo creado antes que lo anulado).
+  const partes = grupos.map((g, i) => ({ ...g, i })).sort((a, b) => (a.desde < b.desde ? -1 : a.desde > b.desde ? 1 : a.i - b.i))
+    .map((g) => g.texto);
+
+  for (const f of filas.filter((x) => x.tabla === 'semana' && x.rol === 'creada')) {
+    const desde = fechaConMes(f.vale_desde);
+    const dia = DIAS_PLURAL[f.dia];
+    if (f.alcance === 'consultorio') {
+      partes.push(f.tramos.length ? `el consultorio, desde el ${desde}: los ${dia} ${tramosTexto(f.tramos)}`
+        : `el consultorio cierra los ${dia} desde el ${desde}`);
+    } else if (!f.tramos.length) {
+      partes.push(`${nombre(f.nutricionista_id)} no viene los ${dia} desde el ${desde}`);
+    } else {
+      const cada = f.cada_dos_semanas ? `cada dos ${dia}` : `los ${dia}`;
+      partes.push(`${nombre(f.nutricionista_id)}, desde el ${desde}: ${cada} ${tramosTexto(f.tramos)}, ${MODALIDAD_TEXTO[f.modalidad]}`);
+    }
+  }
+  for (const f of filas.filter((x) => x.tabla === 'ajustes' && x.rol === 'creada')) {
+    partes.push(`desde el ${fechaConMes(f.vale_desde)}, ${VALOR_AJUSTE(f.clave, f.valor)}`);
+  }
+  if (!partes.length) return 'Sin cambios.';
+  const frase = partes.join('; ');
+  return `${frase[0].toUpperCase()}${frase.slice(1)}.`;
 }
