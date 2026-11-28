@@ -439,3 +439,25 @@ test('reservaCabe: cabe, fuera por un cambio y fuera por un bloqueo de Google', 
   const propio = [conHora('Paciente de ejemplo', '2026-12-09T10:00:00-05:00', '2026-12-09T11:00:00-05:00', { propio: true })];
   assert.equal(reservaCabe({ dia: dia9, nutricionistas, eventos: propio, reserva: jussara }), null);
 });
+
+test('un mismo objeto de evento que vuelve con otra hora cuenta con la hora nueva (no queda guardada la vieja)', () => {
+  const ev = conHora('Reunión equipo', '2026-10-06T11:00:00-05:00', '2026-10-06T12:00:00-05:00');
+  const a = horas(hl({ ...base, eventos: [ev], fecha: '2026-10-06', modalidad: 'presencial' }));
+  assert.ok(!a.includes('11:00') && a.includes('15:00'));
+  ev.desde = '2026-10-06T15:00:00-05:00';
+  ev.hasta = '2026-10-06T16:00:00-05:00';
+  const b = horas(hl({ ...base, eventos: [ev], fecha: '2026-10-06', modalidad: 'presencial' }));
+  assert.ok(b.includes('11:00') && !b.includes('15:00'));
+  // Y pasado a otro día ya no toca este.
+  ev.desde = '2026-10-07T15:00:00-05:00';
+  ev.hasta = '2026-10-07T16:00:00-05:00';
+  assert.deepEqual(hl({ ...base, eventos: [ev], fecha: '2026-10-06', modalidad: 'presencial' }), hl({ ...base, fecha: '2026-10-06', modalidad: 'presencial' }));
+});
+
+test('un evento que solo toca el borde del día (termina justo al empezar la primera hora) no bloquea', () => {
+  const ev = conHora('Reunión equipo', '2026-10-06T08:00:00-05:00', '2026-10-06T10:00:00-05:00');
+  const r = horas(hl({ ...base, eventos: [ev], fecha: '2026-10-06', modalidad: 'presencial' }));
+  assert.equal(r[0], '10:00');
+  const tarde = conHora('Reunión equipo', '2026-10-06T19:30:00-05:00', '2026-10-06T21:00:00-05:00');
+  assert.ok(!horas(hl({ ...base, eventos: [tarde], fecha: '2026-10-06', modalidad: 'presencial' })).includes('19:00'));
+});
