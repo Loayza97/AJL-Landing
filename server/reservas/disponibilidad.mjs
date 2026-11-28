@@ -60,15 +60,17 @@ const seCruza = (ev, ini, fin) => !ev.todoElDia && Date.parse(ev.desde) < fin &&
 const ocupa = (ev) => !ev.propio && !ev.panel && ev.bloquea;
 
 // Los eventos con hora que ocupan algo de ese tramo (en ms), cada uno con
-// `sinNombre`: true si no nombra a nadie y por eso ocupa a todas. «solo
-// virtual» no está: no ocupa el tramo, solo saca de lo presencial.
+// `nutris`: los ids que nombra su título, o null si no nombra a nadie y por eso
+// ocupa a todas. «solo virtual» no está: no ocupa el tramo, solo saca de lo
+// presencial.
 export function bloqueosEntre(eventos, nutricionistas, ini, fin) {
   return eventos.filter((ev) => ocupa(ev) && seCruza(ev, ini, fin))
     .map((ev) => ({ ev, t: normalizar(ev.titulo) }))
     .filter(({ t }) => !esSoloVirtual(t))
-    .map(({ ev, t }) => ({
-      ev, sinNombre: !nutricionistas.some((n) => n.apodos.some((a) => contienePalabra(t, a))),
-    }));
+    .map(({ ev, t }) => {
+      const nombradas = nutricionistas.filter((n) => n.apodos.some((a) => contienePalabra(t, a)));
+      return { ev, nutris: nombradas.length ? nombradas.map((n) => n.id) : null };
+    });
 }
 
 // Un evento con hora puesto a mano en Google ocupa su tramo: si el título

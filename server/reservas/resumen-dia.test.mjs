@@ -17,8 +17,9 @@ const diaEquipo = (fecha, campos) => ({ fecha, alcance: 'equipo', nutricionista_
 const diaNutri = (fecha, nutricionista_id, tramos, modalidad = 'ambas') => ({
   ...diaEquipo(fecha), alcance: 'nutri', nutricionista_id, tramos, modalidad,
 });
-const resumen = (fecha, { dias = [], eventos = [], reservas = [], ahora = AHORA } = {}) => resumenDia({
-  fecha, dia: resolverDia({ ...config, dias: [...dias, ...config.dias] }, fecha), nutricionistas, eventos, reservas, ahora,
+const resumen = (fecha, { dias = [], ajustes = [], eventos = [], reservas = [], ahora = AHORA } = {}) => resumenDia({
+  fecha, dia: resolverDia({ ...config, dias: [...dias, ...config.dias], ajustes: [...config.ajustes, ...ajustes] }, fecha),
+  nutricionistas, eventos, reservas, ahora,
 });
 
 const hhmm = (h, m = 0) => h * 60 + m;
@@ -155,7 +156,8 @@ test('día con «bloqueo» sin nombre 9:30–20:00: bloqueado todo el día y que
   const eventos = [conHora('bloqueo', '2026-12-08', hhmm(9, 30), hhmm(20), { creador: 'Romi' })];
   const r = resumen('2026-12-08', { eventos });
   assert.deepStrictEqual([r.bloqueadoTodoElDia, r.quedanMin, r.cerrado], [true, 0, false]);
-  assert.deepStrictEqual(r.bloqueos, [{ titulo: 'bloqueo', desde: 570, hasta: 1200, creador: 'Romi' }]);
+  assert.deepStrictEqual(r.bloqueos,
+    [{ titulo: 'bloqueo', todoElDia: false, desde: 570, hasta: 1200, creador: 'Romi', nutris: null }]);
 });
 
 test('no es todo el día si falta un tramo del consultorio o si el evento nombra a alguien', () => {
@@ -182,9 +184,14 @@ test('bloqueos: solo eventos con hora que ocupan ese día, en minutos de Lima y 
     diaCompleto('feriado largo', '2026-12-20', '2026-12-21'),
   ];
   assert.deepStrictEqual(resumen('2026-12-10', { eventos }).bloqueos, [
-    { titulo: 'Jussara médico', desde: 600, hasta: 660, creador: null },
-    { titulo: 'Pago Dev Coach', desde: 900, hasta: 960, creador: null },
+    { titulo: 'Jussara médico', todoElDia: false, desde: 600, hasta: 660, creador: null, nutris: ['jussara'] },
+    { titulo: 'Pago Dev Coach', todoElDia: false, desde: 900, hasta: 960, creador: null, nutris: null },
   ]);
+});
+
+test('un bloqueo con hora que nombra a varias las lista en el orden del equipo', () => {
+  const eventos = [conHora('capacitación yuyu y Nico', '2026-12-10', hhmm(15), hhmm(16))];
+  assert.deepStrictEqual(resumen('2026-12-10', { eventos }).bloqueos.map((b) => b.nutris), [['nico', 'jussara']]);
 });
 
 test('un bloqueo de varios días se recorta a cada día', () => {
@@ -266,6 +273,71 @@ test('palabra clave de día completo mientras se lea: la cita queda fuera como b
   const todas = resumen('2026-12-05', { eventos: [diaCompleto('feriado', '2026-12-05', '2026-12-06')], reservas });
   assert.deepStrictEqual(todas.fuera.map((f) => [f.reservaId, f.motivo]), [['j', 'bloqueo'], ['n', 'bloqueo']]);
   assert.equal(todas.quedanMin, 0);
+});
+
+const FERIADO = { ...diaCompleto('feriado', '2026-12-05', '2026-12-06'), creador: 'Romi' };
+const entradaFeriado = { titulo: 'feriado', todoElDia: true, desde: null, hasta: null, creador: 'Romi', nutris: null };
+
+test('«feriado» de día completo: bloqueado todo el día, no «lleno», y sin marcar cerrado', () => {
+  for (const titulo of ['feriado', 'CERRADO']) {
+    const r = resumen('2026-12-05', { eventos: [{ ...FERIADO, titulo }] });
+    assert.deepStrictEqual([r.bloqueadoTodoElDia, r.cerrado, r.quedanMin], [true, false, 0]);
+    assert.deepStrictEqual(r.bloqueos, [{ ...entradaFeriado, titulo }]);
+  }
+});
+
+test('un cierre por palabra clave que nombra a alguien igual vale para todas', () => {
+  const r = resumen('2026-12-05', { eventos: [diaCompleto('feriado Nico', '2026-12-05', '2026-12-06')] });
+  assert.deepStrictEqual([r.bloqueadoTodoElDia, r.bloqueos.map((b) => b.nutris)], [true, [null]]);
+});
+
+test('un cambio de un día de una nutri no reabre un cierre por palabra clave', () => {
+  const dias = [diaNutri('2026-12-05', 'nico', [[600, 720]])];
+  const r = resumen('2026-12-05', { dias, eventos: [FERIADO] });
+  assert.deepStrictEqual([r.bloqueadoTodoElDia, r.quedanMin, porId(r, 'nico').libresMin], [true, 0, 0]);
+});
+
+test('cerrado desde el panel y con «feriado»: lo explica el cierre; si se abrió para una nutri, el feriado la bloquea', () => {
+  const cerrado = diaEquipo('2026-12-05', { cerrado: true });
+  const solo = resumen('2026-12-05', { dias: [cerrado], eventos: [FERIADO] });
+  assert.deepStrictEqual([solo.cerrado, solo.bloqueadoTodoElDia, solo.bloqueos], [true, false, [entradaFeriado]]);
+  const abierto = resumen('2026-12-05', { dias: [cerrado, diaNutri('2026-12-05', 'nico', [[600, 720]])], eventos: [FERIADO] });
+  assert.deepStrictEqual([abierto.cerrado, abierto.bloqueadoTodoElDia, abierto.quedanMin], [true, true, 0]);
+});
+
+test('«no viene» de día completo: sale en bloqueos con a quién saca, antes que los de hora', () => {
+  const eventos = [
+    conHora('Pago Dev Coach', '2026-12-05', hhmm(9), hhmm(10)),
+    diaCompleto('Paola no viene', '2026-12-05', '2026-12-06'),
+    diaCompleto('vacas yuyu', '2026-12-04', '2026-12-08'),
+  ];
+  const r = resumen('2026-12-05', { eventos });
+  assert.deepStrictEqual(r.bloqueos, [
+    { titulo: 'Paola no viene', todoElDia: true, desde: null, hasta: null, creador: null, nutris: ['paola'] },
+    { titulo: 'vacas yuyu', todoElDia: true, desde: null, hasta: null, creador: null, nutris: ['jussara'] },
+    { titulo: 'Pago Dev Coach', todoElDia: false, desde: 540, hasta: 600, creador: null, nutris: null },
+  ]);
+  assert.equal(r.bloqueadoTodoElDia, false);
+  assert.ok(r.quedanMin > 0);
+});
+
+test('los de día completo que no sacan a nadie no salen en bloqueos', () => {
+  const eventos = [
+    diaCompleto('Nico viene', '2026-12-05', '2026-12-06'),
+    diaCompleto('Nico solo virtual', '2026-12-05', '2026-12-06'),
+    diaCompleto('cumpleaños', '2026-12-05', '2026-12-06'),
+    { ...diaCompleto('Cerrado (panel)', '2026-12-05', '2026-12-06'), panel: true },
+    diaCompleto('feriado', '2026-12-06', '2026-12-07'),
+  ];
+  const r = resumen('2026-12-05', { eventos });
+  assert.deepStrictEqual([r.bloqueos, r.bloqueadoTodoElDia], [[], false]);
+});
+
+test('con las palabras clave apagadas los de día completo no cuentan ni se listan', () => {
+  const ajustes = [{ id: 'a', clave: 'palabras_clave', valor: false, vale_desde: '2026-12-01' }];
+  const eventos = [FERIADO, diaCompleto('Paola no viene', '2026-12-05', '2026-12-06')];
+  const r = resumen('2026-12-05', { ajustes, eventos });
+  assert.deepStrictEqual([r.bloqueos, r.bloqueadoTodoElDia, r.quedanMin], [[], false, 480]);
 });
 
 test('resumenDia exige el día de esa fecha', () => {
