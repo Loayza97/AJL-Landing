@@ -557,3 +557,22 @@ test('guardar sin nada que cambiar no dispara los avisos', async () => {
   assert.equal(r.body.lote, null);
   assert.equal(enSegundoPlano.tareas.length, 0);
 });
+
+test('el GET del mes reintenta en segundo plano los avisos pendientes, y solo si hay', async () => {
+  const google = googleAvisos();
+  const enSegundoPlano = segundoPlano();
+  const d = deps({ google, enSegundoPlano });
+  await mes(d);
+  assert.equal(enSegundoPlano.tareas.length, 0);
+  google.cae = true;
+  await handleGuardar(post('/guardar', { cambios: [PAOLA], base: {} }), env, d);
+  await enSegundoPlano.esperar();
+  google.cae = false;
+  const antes = enSegundoPlano.tareas.length;
+  assert.equal((await mes(d)).body.avisosPendientes, true);
+  assert.equal(enSegundoPlano.tareas.length, antes + 1);
+  await enSegundoPlano.esperar();
+  assert.equal(google.vivos().length, 1);
+  assert.equal((await mes(d)).body.avisosPendientes, false);
+  assert.equal(enSegundoPlano.tareas.length, antes + 1);
+});

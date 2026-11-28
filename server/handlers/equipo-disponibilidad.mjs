@@ -19,7 +19,7 @@ import {
   claveDeFila, VALE_MIN, CLAVES_AJUSTE,
 } from '../reservas/cambios-disponibilidad.mjs';
 import { guardarCambios, deshacerLote, historial, ultimoCambio } from '../reservas/repo-disponibilidad.mjs';
-import { sincronizarAvisos, hayAvisosPendientes } from '../reservas/avisos-disponibilidad.mjs';
+import { programarAvisos, hayAvisosPendientes } from '../reservas/avisos-disponibilidad.mjs';
 import { fechaLima, sumarDias, diaSemana, diasEntre, inicioUtcMin } from '../reservas/tiempo.mjs';
 import { HASTA_DIAS } from '../reservas/constantes.mjs';
 
@@ -163,6 +163,8 @@ export async function handleDisponibilidad(request, env, deps) {
         seVendeDesde: diasEntre(hoy, fecha) > HASTA_DIAS ? sumarDias(fecha, -HASTA_DIAS) : null,
       };
     });
+    // Si quedó alguno sin escribir (Google falló al guardar), se reintenta al abrir el mes.
+    if (avisosPendientes) programarAvisos(deps);
     return json(200, {
       ok: true, mes, desde, hasta, dias,
       nutricionistas: deps.nutricionistas.map(({ id, nombre, color }) => ({ id, nombre, color })),
@@ -174,21 +176,6 @@ export async function handleDisponibilidad(request, env, deps) {
   } catch (e) {
     console.error('disponibilidad/mes', e);
     return bad(503, MSJ_LEER);
-  }
-}
-
-// ─── Avisos en Google Calendar ───
-
-// Tras guardar o deshacer, los avisos se escriben en segundo plano (ctx.waitUntil):
-// la respuesta no espera a Google y un fallo de Google nunca hace fallar el cambio.
-// Lo que no se escriba aquí lo retoma la sincronización del calendario (cada 10 min).
-function escribirAvisos(deps) {
-  if (!deps.enSegundoPlano) return;
-  try {
-    deps.enSegundoPlano(Promise.resolve().then(() => sincronizarAvisos(deps))
-      .catch((e) => console.error('disponibilidad/avisos', e)));
-  } catch (e) {
-    console.error('disponibilidad/avisos', e);
   }
 }
 
@@ -311,7 +298,8 @@ export async function handleGuardar(request, env, deps) {
     const { fuera } = await simularCambios(deps, cambios);
     const res = await guardarCambios(deps.db, { cambios, base, por: acceso.email, ahora: deps.ahora() });
     if (!res.ok) return bad(409, MSJ_CAMBIADO);
-    if (res.lote) escribirAvisos(deps);
+    // El aviso en Google, en segundo plano: no se espera y un fallo no toca el guardado.
+    if (res.lote) programarAvisos(deps);
     return json(200, { ok: true, lote: res.lote, fuera: res.lote ? fuera : [] });
   } catch (e) {
     console.error('disponibilidad/guardar', e);
@@ -329,7 +317,7 @@ export async function handleDeshacer(request, env, deps) {
   try {
     const res = await deshacerLote(deps.db, { lote, por: acceso.email, ahora: deps.ahora() });
     if (res.ok) {
-      escribirAvisos(deps);
+      programarAvisos(deps);
       return json(200, { ok: true });
     }
     return res.motivo === 'reemplazado' ? bad(409, MSJ_REEMPLAZADO) : bad(404, MSJ_NO_EXISTE);

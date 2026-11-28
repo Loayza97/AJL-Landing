@@ -10,7 +10,7 @@ import { ausenciasDelDia, horasLibres } from './disponibilidad.mjs';
 import { sumarDias } from './tiempo.mjs';
 import { nutricionistas } from '../../src/data/nutricionistas.js';
 import {
-  tituloAviso, sincronizarAvisos, hayAvisosPendientes, MAX_FILAS_POR_CORRIDA, RECLAMO_SEGURO_MS,
+  tituloAviso, sincronizarAvisos, hayAvisosPendientes, MAX_GOOGLE_POR_CORRIDA, MAX_D1_POR_CORRIDA, RECLAMO_SEGURO_MS,
 } from './avisos-disponibilidad.mjs';
 
 const env = { GOOGLE_CLIENT_ID: 'c', GOOGLE_CLIENT_SECRET: 's', GOOGLE_REFRESH_TOKEN: 'r', GOOGLE_CALENDAR_ID: 'cal@group.calendar.google.com' };
@@ -538,30 +538,64 @@ test('un id ocupado por un evento ajeno no se toca: se usa otro', async () => {
 
 // ─── Trabajo acotado por corrida ───
 
-test('trabajo acotado: cada corrida atiende unas pocas filas y deja el resto pendiente', async () => {
+test('trabajo acotado: cada corrida gasta a lo sumo su cupo de Google y de D1 y deja el resto pendiente', async () => {
   const m = montar();
-  const dias = Array.from({ length: 20 }, (_, i) => sumarDias('2026-12-07', i));
+  const dias = Array.from({ length: 30 }, (_, i) => sumarDias('2026-12-07', i));
   await guardar(m, dias.map((f) => nicoNoViene(f)));
+  let consultas = 0;
+  const real = m.db.prepare.bind(m.db);
+  m.db.prepare = (sql) => { consultas++; return real(sql); };
   const r1 = await sincronizarAvisos(m.deps);
-  assert.equal(r1.creados, MAX_FILAS_POR_CORRIDA);
-  assert.ok(m.cal.deGoogle().length <= 3 * MAX_FILAS_POR_CORRIDA);
-  assert.equal(await pendientes(m.db), 20 - MAX_FILAS_POR_CORRIDA);
+  assert.ok(r1.creados >= 5, `creó ${r1.creados}`);
+  assert.ok(m.cal.deGoogle().length <= MAX_GOOGLE_POR_CORRIDA);
+  assert.ok(consultas <= MAX_D1_POR_CORRIDA, `${consultas} consultas`);
+  assert.equal(await pendientes(m.db), 30 - r1.creados);
   // Las primeras fechas van primero.
-  assert.deepEqual(m.cal.vivos().map((e) => e.start.date).sort(), dias.slice(0, MAX_FILAS_POR_CORRIDA));
+  assert.deepEqual(m.cal.vivos().map((e) => e.start.date).sort(), dias.slice(0, r1.creados));
   let vueltas = 1;
   while (await pendientes(m.db)) {
+    consultas = 0;
+    const antes = m.cal.deGoogle().length;
     await sincronizarAvisos(m.deps);
+    assert.ok(consultas <= MAX_D1_POR_CORRIDA);
+    assert.ok(m.cal.deGoogle().length - antes <= MAX_GOOGLE_POR_CORRIDA);
     assert.ok(++vueltas < 10);
   }
-  assert.equal(m.cal.vivos().length, 20);
-  assert.equal(m.cal.eventos.size, 20);
+  assert.equal(m.cal.vivos().length, 30);
+  assert.equal(m.cal.eventos.size, 30);
+});
+
+test('dos filas que Google rechaza siempre no frenan a las demás', async () => {
+  const m = montar();
+  const dias = Array.from({ length: 12 }, (_, i) => sumarDias('2026-12-07', i));
+  await guardar(m, dias.map((f) => nicoNoViene(f)));
+  m.cal.falla = (metodo, u, cuerpo) => (['2026-12-07', '2026-12-08'].includes(cuerpo?.start?.date) ? 400 : null);
+  for (let i = 0; i < 4; i++) {
+    await sincronizarAvisos(m.deps);
+    m.avanzar(15);
+  }
+  assert.deepEqual(m.cal.vivos().map((e) => e.start.date).sort(), dias.slice(2));
+  assert.equal(await pendientes(m.db), 2);
+  // Se siguen reintentando, por turnos, y entran cuando Google deja de rechazarlas.
+  m.cal.falla = null;
+  await sincronizarAvisos(m.deps);
+  assert.equal(await pendientes(m.db), 0);
+  assert.equal(m.cal.vivos().length, 12);
+});
+
+test('las de hoy en adelante van antes que las pasadas', async () => {
+  const m = montar();
+  await guardar(m, [nicoNoViene('2026-11-20'), nicoNoViene('2026-11-25'), nicoNoViene('2026-12-09'), nicoNoViene('2026-11-30')]);
+  await sincronizarAvisos(m.deps);
+  assert.deepEqual(m.cal.deGoogle().filter((l) => l.metodo === 'POST').map((l) => l.cuerpo.start.date),
+    ['2026-11-30', '2026-12-09', '2026-11-20', '2026-11-25']);
 });
 
 test('las filas sin trabajo en Google no gastan el cupo de la corrida', async () => {
   const m = montar();
-  const dias = Array.from({ length: MAX_FILAS_POR_CORRIDA + 2 }, (_, i) => sumarDias('2026-12-07', i));
+  const dias = Array.from({ length: 40 }, (_, i) => sumarDias('2026-12-07', i));
   await guardar(m, dias.map((f) => ({ tipo: 'dia-equipo', fecha: f, topeEquipoMin: 300 })));
-  await guardar(m, [{ ...paolaVideo, fecha: '2026-12-31' }]);
+  await guardar(m, [{ ...paolaVideo, fecha: '2027-01-31' }]);
   assert.equal((await sincronizarAvisos(m.deps)).creados, 1);
   assert.equal(await pendientes(m.db), 0);
 });

@@ -1,7 +1,8 @@
 // Cambios hechos a mano en Google Calendar → base (spec 2026-10-19-sincronizar-calendario).
 // compararEvento es pura; sincronizarCalendario pide a Google lo modificado desde
 // el cursor, aplica o marca, y avanza el cursor solo si Google respondió bien.
-// La disparan el cron cada 10 min (/api/reservas/sincronizar-calendario) y el panel.
+// La disparaban el cron cada 10 min y el panel; desde el 21-oct-2026 no la dispara nadie
+// (workers/resumen-cron). Queda /api/reservas/sincronizar-calendario para correrla a mano.
 import * as repo from './repo.mjs';
 import { fechaLima } from './tiempo.mjs';
 import { correoEquipoAlerta } from './correos.mjs';
