@@ -123,3 +123,174 @@ th[aria-sort=ascending] .lk-orden::after { content: ' ↑'; opacity: 1; }
 th[aria-sort=descending] .lk-orden::after { content: ' ↓'; opacity: 1; }
 #pa-filas .lk-nueva { display: block; margin-bottom: 4px; }
 #pa-filas td:nth-child(5) { white-space: nowrap; }
+
+/* ─── Pestañas del panel (2026-11-28): «Citas y links» y «Disponibilidad» ─── */
+#panel-citas:not([hidden]) { display: flex; flex-direction: column; gap: 36px; }
+#app:not([hidden]) > .lk-pestanas ~ [role=tabpanel] { margin-top: -20px; }
+.lk-pestanas { display: flex; gap: 4px; padding: 4px; background: #EAE6DC; border-radius: 12px; width: max-content; max-width: 100%; }
+.lk-pestanas [role=tab] { min-height: 40px; border: 0; border-radius: 9px; background: transparent; font: inherit; font-size: .85rem; font-weight: 700; padding: 0 16px; cursor: pointer; color: var(--ink); }
+.lk-pestanas [role=tab]:hover { background: rgb(17 17 17 / .06); }
+.lk-pestanas [role=tab][aria-selected=true] { background: var(--ink); color: #fff; }
+.lk-pestanas [role=tab]:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* ─── Pestaña «Disponibilidad» (maqueta v6, spec 2026-11-27 «Pantalla»). Todo bajo .dp- ─── */
+.dp { --borde: #CFCFCF; --chip-t: #5A4512; --chip-bg: #F3EBD8; --aviso-bg: #FFF4E5; --aviso-t: #5C4A1F;
+      --peligro: #9B2C2C; --alerta-bg: #FDECEC; --alerta-t: #7A1F1F; --ok-bg: #E3F1E8; --ok-t: #145C38;
+      --video-bg: #E4ECF7; --video-t: #1D3F6E; --beige: #F6F4EF; color: var(--ink); caret-color: var(--ink); accent-color: var(--ink); }
+.dp ::selection { background: var(--chip-bg); color: var(--ink); }
+:where(.dp) :where(button, input, select) { font: inherit; color: inherit; }
+.dp :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.dp fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.dp p { margin: 0; }
+.dp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.dp-mut { color: var(--muted); }
+
+/* Controles */
+.dp-grupo { display: flex; gap: 4px; padding: 4px; background: #EAE6DC; border-radius: 12px; }
+.dp-grupo button { flex: 1; min-height: 40px; border: 0; border-radius: 9px; background: transparent; font-size: .8rem; font-weight: 700; padding: 4px 12px; cursor: pointer; line-height: 1.15; }
+.dp-grupo button:hover { background: rgb(17 17 17 / .06); }
+.dp-grupo button[aria-pressed=true] { background: var(--ink); color: #fff; }
+.dp-sel { min-height: 40px; border: 1px solid var(--borde); border-radius: 10px; padding: 0 10px; background: #fff; font-size: .85rem; font-weight: 400; }
+.dp-b1 { min-height: 44px; border: 0; border-radius: 10px; background: var(--gold); color: var(--ink); font-size: .85rem; font-weight: 800; padding: 6px 16px; cursor: pointer; line-height: 1.2; }
+.dp-b2 { min-height: 40px; border: 1px solid var(--borde); border-radius: 10px; background: #fff; color: var(--ink); font-size: .8rem; font-weight: 700; padding: 0 12px; cursor: pointer; white-space: nowrap; }
+.dp-b1:hover { filter: brightness(.96); }
+.dp-b2:hover { border-color: var(--ink); }
+.dp-b2:disabled, .dp-b1:disabled { opacity: .5; cursor: not-allowed; border-color: var(--borde); }
+.dp-bpel { min-height: 40px; border: 1px solid var(--peligro); border-radius: 10px; background: #fff; color: var(--peligro); font-size: .8rem; font-weight: 700; padding: 0 12px; cursor: pointer; }
+.dp-txt { border: 0; background: none; padding: 2px 0; min-height: 40px; color: var(--chip-t); font-size: .75rem; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; text-align: left; }
+.dp-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; display: inline-block; }
+
+/* El mes y el cajón del día */
+.dp-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+.dp-cuerpo--cajon { grid-template-columns: minmax(0, 1fr) 320px; }
+.dp-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.dp-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.dp-izq { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.dp-filtro { display: flex; gap: 6px; flex-wrap: wrap; }
+.dp-fl { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 10px; border: 1px solid var(--borde); border-radius: 10px; background: #fff; font-size: .8rem; font-weight: 700; cursor: pointer; }
+.dp-fl:hover { border-color: var(--ink); }
+.dp-fl:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.dp-fl input { width: 16px; height: 16px; margin: 0; }
+.dp-mesnav { display: flex; align-items: center; gap: 4px; }
+.dp-mesnav h2 { margin: 0 8px; font-size: .95rem; font-weight: 800; min-width: 9.5em; text-align: center; }
+.dp-mesnav .dp-b2 { margin-right: 6px; }
+.dp-flecha { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 40px; border: 1px solid var(--borde); border-radius: 10px; background: #fff; cursor: pointer; color: var(--ink); }
+.dp-flecha:hover { border-color: var(--ink); }
+.dp-flecha:disabled { opacity: .4; cursor: not-allowed; border-color: var(--borde); }
+.dp-error { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; background: var(--alerta-bg); color: var(--alerta-t); border-radius: 10px; padding: 8px 12px; font-size: .85rem; font-weight: 600; }
+.dp-error[hidden] { display: none; }
+.dp-cargando { color: var(--muted); font-size: .85rem; }
+
+/* La grilla: lunes primero; el domingo angosto porque el consultorio cierra */
+.dp-mes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)) 64px; grid-template-rows: auto; grid-auto-rows: minmax(150px, auto);
+          background: #fff; border: 1px solid var(--hair); border-radius: 12px; overflow: hidden; font-variant-numeric: tabular-nums; }
+.dp-mes--domingo { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.dp-mes[aria-busy=true] { opacity: .55; }
+.dp-mes:empty { display: none; }
+.dp-mes > * { min-width: 0; }
+.dp-mes > :not(:nth-child(7n+1)) { border-left: 1px solid var(--hair); }
+.dp-mes > .dp-hd { min-height: 0; padding: 9px 10px 7px; font-size: .75rem; font-weight: 700; letter-spacing: .03em; color: var(--muted); }
+.dp-mes > .dp-hd:nth-child(7) { text-align: center; padding-inline: 4px; }
+.dp-c { position: relative; display: flex; flex-direction: column; gap: 3px; margin: 0; padding: 6px 8px 8px; border: 0; border-top: 1px solid var(--hair);
+        background: #fff; color: var(--ink); text-align: left; font-size: .75rem; font-weight: 500; line-height: 1.25; overflow: hidden; }
+button.dp-c { cursor: pointer; }
+button.dp-c:hover { background: var(--gold-pale); }
+.dp-c:focus-visible { outline-offset: -3px; }
+.dp-c-cab { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 24px; margin-bottom: 2px; }
+.dp-c-n { font-size: .85rem; font-weight: 800; white-space: nowrap; }
+.dp-c-n small { font-size: .75rem; font-weight: 600; color: var(--muted); }
+.dp-c--hoy .dp-c-num { box-shadow: inset 0 -2px 0 var(--gold); }
+.dp-c-q { font-size: .75rem; font-weight: 600; white-space: nowrap; }
+.dp-c-q b { font-size: .9rem; font-weight: 800; }
+.dp-c-q--lleno { background: var(--ink); color: #fff; border-radius: 4px; padding: 1px 6px; font-weight: 800; }
+.dp-c-l { display: flex; align-items: center; gap: 5px; min-height: 20px; white-space: nowrap; }
+.dp-c-nm { font-weight: 700; }
+.dp-c-r { position: relative; color: var(--muted); }
+.dp-c-h { margin-left: auto; padding-left: 4px; font-weight: 700; }
+.dp-c-h--cero { color: var(--muted); font-weight: 500; }
+.dp-c-pie { margin-top: auto; padding-top: 4px; color: var(--muted); }
+.dp-c--aviso { background: var(--aviso-bg); }
+.dp-c--aviso :is(.dp-c-r, .dp-c-pie, .dp-c-h--cero, .dp-c-q, .dp-c-n small) { color: var(--aviso-t); }
+.dp-c--sel { outline: 3px solid var(--ink); outline-offset: -3px; z-index: 1; }
+.dp-c--bq { background: repeating-linear-gradient(45deg, #fff 0 6px, var(--hair) 6px 7px); }
+button.dp-c--bq:hover { background: repeating-linear-gradient(45deg, var(--gold-pale) 0 6px, var(--hair) 6px 7px); }
+.dp-c-et { font-weight: 700; background: #fff; border-radius: 4px; padding: 1px 5px; }
+.dp-c-nota { align-self: flex-start; display: flex; flex-direction: column; max-width: 100%; background: #fff; border-radius: 4px; padding: 2px 5px; color: var(--muted); white-space: normal; overflow-wrap: anywhere; }
+.dp-c-rojo { align-self: stretch; margin-top: 2px; background: var(--alerta-bg); color: var(--alerta-t); border-radius: 6px; padding: 4px 6px; font-weight: 700; }
+.dp-c--do { align-items: center; padding-inline: 4px; background: var(--beige); }
+.dp-c--do .dp-c-cab { justify-content: center; }
+.dp-c--do .dp-c-n, .dp-c--fuera .dp-c-n { color: var(--muted); font-weight: 600; }
+.dp-c-cer { color: var(--muted); }
+.dp-c-sem { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.dp-v, .dp-p { position: relative; font-size: .75rem; font-weight: 800; line-height: 1.3; padding: 0 5px; border-radius: 4px; }
+.dp-v { background: var(--video-bg); color: var(--video-t); }
+/* «Solo presencial» (modalidad nueva, la maqueta no la trae): chip dorado con contorno, distinto de la V azul. */
+.dp-p { background: var(--chip-bg); color: var(--chip-t); box-shadow: inset 0 0 0 1px var(--chip-t); }
+.dp-cambio::after { content: ''; position: absolute; top: -2px; right: -3px; border-top: 7px solid var(--ink); border-left: 7px solid transparent; }
+.dp-c-r.dp-cambio { padding-right: 5px; }
+
+/* Leyenda: una línea por significado */
+.dp-ley { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 28px; font-size: .75rem; color: var(--muted); }
+.dp-ley li { display: flex; align-items: center; gap: 8px; break-inside: avoid; padding: 3px 0; }
+.dp-sw { position: relative; flex: none; min-width: 36px; min-height: 26px; padding: 3px 7px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+         font-size: .75rem; font-weight: 700; color: var(--ink); background: #fff; border: 1px solid var(--hair); white-space: nowrap; }
+.dp-sw--aviso { background: var(--aviso-bg); color: var(--aviso-t); border-color: var(--aviso-bg); }
+.dp-sw--aviso .dp-c-q { color: var(--aviso-t); }
+.dp-sw--rojo { background: var(--alerta-bg); color: var(--alerta-t); border-color: var(--alerta-bg); }
+.dp-sw--bq { background: repeating-linear-gradient(45deg, #fff 0 6px, var(--hair) 6px 7px); }
+
+/* «Todas las semanas»: el consultorio y cada nutri */
+.dp-card { background: #fff; border: 1px solid var(--hair); border-radius: 12px; padding: 12px 14px; }
+.dp-card > h3 { margin: 0; font-size: .9rem; font-weight: 800; }
+.dp-cs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 28px; margin-top: 6px; font-size: .8rem; }
+.dp-cs h4 { margin: 0; font-size: .75rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.dp-cs-cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 44px; }
+.dp-cs-r { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; }
+.dp-cs-r b { font-weight: 600; white-space: nowrap; text-align: right; }
+.dp-cs-prog { padding: 3px 0; color: var(--chip-t); font-size: .75rem; }
+.dp-cs-n { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--hair); }
+.dp-cs-nm { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+.dp-cs-n .dp-cs-prog { display: block; }
+
+/* Historial de cambios */
+.dp-hist { padding: 6px 14px; }
+.dp-hist > summary { display: flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; list-style: none; font-size: .9rem; font-weight: 800; }
+.dp-hist > summary::-webkit-details-marker { display: none; }
+.dp-hist > summary svg { color: var(--muted); transition: transform .15s; }
+.dp-hist[open] > summary svg { transform: rotate(90deg); }
+.dp-hist-lista { list-style: none; margin: 0 0 8px; padding: 0; font-size: .8rem; }
+.dp-hist-lista li { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-top: 1px solid var(--hair); }
+.dp-hist-lista .dp-mut { font-size: .75rem; }
+.dp-hist-deshecho .dp-hist-frase { text-decoration: line-through; color: var(--muted); }
+.dp-hist-cuerpo-msg { padding: 4px 0 10px; font-size: .8rem; color: var(--muted); }
+.dp-hist .dp-b2 { margin-bottom: 8px; }
+
+/* Cajón del día: el marco (el contenido lo pone el cajón, Tarea 12) */
+.dp-cajon { background: #fff; border: 1px solid var(--hair); border-radius: 14px; padding: 14px 12px; font-size: .8rem; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 6px 20px rgb(0 0 0 / .08); }
+.dp-cajon[hidden] { display: none; }
+.dp-cajon-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.dp-cajon-h { margin: 0; font-size: 1rem; font-weight: 800; }
+.dp-cajon-h:focus { outline: none; }
+.dp-cajon-sub { margin-top: 3px; font-size: .8rem; color: var(--muted); }
+.dp-cajon-cuerpo { display: flex; flex-direction: column; gap: 12px; }
+.dp-cajon-cuerpo:empty { display: none; }
+
+/* Bajo 900 px: el mes pasa a una lista de días, una tarjeta por día con los mismos datos de la celda */
+@media (max-width: 899px) {
+  .dp-mesnav { width: 100%; justify-content: space-between; }
+  .dp-mesnav h2 { flex: 1; min-width: 0; }
+  .dp-mes, .dp-mes--domingo { display: flex; flex-direction: column; gap: 8px; background: none; border: 0; border-radius: 0; overflow: visible; }
+  .dp-mes > .dp-hd, .dp-mes > .dp-c--fuera, .dp-mes > div.dp-c { display: none; }
+  .dp-mes > * { border-left: 0 !important; }
+  .dp-c { border: 1px solid var(--hair); border-radius: 12px; padding: 10px 12px; font-size: .8rem; min-height: 0; }
+  .dp-c--do { align-items: stretch; padding-inline: 12px; }
+  .dp-c--do .dp-c-cab { justify-content: space-between; }
+  .dp-c-sem { position: static; width: auto; height: auto; clip: auto; overflow: visible; text-transform: capitalize; }
+  .dp-c-l { min-height: 24px; }
+  .dp-ley { columns: 1; }
+  .dp-cs { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .dp-cs-n { grid-template-columns: minmax(0, 1fr) auto; }
+  .dp-cs-n > :nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+  .dp-cuerpo--cajon { grid-template-columns: minmax(0, 1fr); }
+  .dp-cajon { position: fixed; inset: 0; z-index: 20; border-radius: 0; overflow-y: auto; }
+}

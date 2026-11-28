@@ -4,6 +4,8 @@
 // Romi y Alejandro, 2026-10-16: todo en una página). Sin el Layout del sitio: no
 // carga analítica ni Clarity (que grabaría la pantalla con datos de pacientes).
 // Los datos los da /api/equipo/*, que exige acceso. /panel/links/ redirige aquí.
+// Dos pestañas (2026-11-28): «Citas y links» (todo lo anterior, #panel-citas) y
+// «Disponibilidad» (#disp, se recuerda con #disponibilidad en la URL).
 import { TIPOS_LINK } from '../../../server/agenda/tipos.mjs';
 import { productosDeTipo } from '../../../server/agenda/opciones.mjs';
 import { linkReserva } from '../../data/links-reserva.js';
@@ -11,6 +13,7 @@ import { plans } from '../../data/plans.js';
 import { cotizar } from '../../../server/reservas/catalogo.mjs';
 import { monthlyPlans } from '../../data/plans.js';
 import { duracionesDe } from '../../data/duraciones.js';
+import { nutricionistas } from '../../data/nutricionistas.js';
 const tipos = Object.entries(TIPOS_LINK);
 // «Generar link de reserva» (spec 2026-11-10): plan, duración y forma de pago con selectores. El link es el
 // de siempre (/reservar/?plan=…&meses=…[&forma=mensual]); generarlo no crea nada en Mercado Pago.
@@ -47,6 +50,12 @@ import '../../styles/panel.css';
     <form class="lk-login" id="login" hidden></form>
 
     <div id="app" hidden>
+      <div class="lk-pestanas" role="tablist" aria-label="Secciones del panel">
+        <button type="button" role="tab" id="tab-citas" aria-controls="panel-citas" aria-selected="true">Citas y links</button>
+        <button type="button" role="tab" id="tab-disp" aria-controls="disp" aria-selected="false" tabindex="-1">Disponibilidad</button>
+      </div>
+
+      <div id="panel-citas" role="tabpanel" aria-labelledby="tab-citas">
       <section>
         <p class="lk-error" id="pa-msg" role="alert" hidden></p>
         <details class="lk-plegable" id="pa-plegable">
@@ -257,6 +266,75 @@ import '../../styles/panel.css';
         <p class="lk-error" id="sus-msg" role="alert" hidden></p>
         <div class="lk-scroll"><table><thead><tr><th>Paciente</th><th>Plan</th><th>Cobros</th><th>Cuota</th><th>Próximo cobro</th><th>Estado</th><th></th></tr></thead><tbody id="sus-filas"></tbody></table></div>
         </details>
+      </section>
+      </div>
+
+      <!-- Pestaña «Disponibilidad» (spec 2026-11-27, «Pantalla»): el mes, la leyenda, «Todas las semanas» y el
+           historial. La llena src/scripts/panel-disponibilidad.js; todo lo que viene del servidor va con textContent. -->
+      <section id="disp" class="dp" role="tabpanel" aria-labelledby="tab-disp" hidden>
+        <div class="dp-cuerpo" id="dp-cuerpo">
+          <div class="dp-main">
+            <div class="dp-top">
+              <div class="dp-izq">
+                <div class="dp-grupo" role="group" aria-label="Vista"><button type="button" aria-pressed="true">Mes</button></div>
+                <fieldset class="dp-filtro" id="dp-filtro"><legend class="dp-sr">Qué nutris se ven en el mes</legend>
+                  {nutricionistas.map((n) => (
+                    <label class="dp-fl"><input type="checkbox" checked data-nutri={n.id}><i class="dp-dot" style={`background:${n.color}`}></i>{n.nombre}</label>
+                  ))}
+                </fieldset>
+              </div>
+              <div class="dp-mesnav">
+                <button type="button" class="dp-b2" id="dp-hoy">Hoy</button>
+                <button type="button" class="dp-flecha" id="dp-ant" aria-label="Mes anterior"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                <h2 id="dp-titulo" aria-live="polite"></h2>
+                <button type="button" class="dp-flecha" id="dp-sig" aria-label="Mes siguiente"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+              </div>
+            </div>
+
+            <div class="dp-error" id="dp-msg" role="alert" hidden><span id="dp-msg-texto"></span><button type="button" class="dp-b2" id="dp-reintentar">Reintentar</button></div>
+            <p class="dp-cargando" id="dp-cargando" role="status" hidden>Cargando el mes…</p>
+            <div class="dp-mes" id="dp-mes" role="group" aria-labelledby="dp-titulo"></div>
+
+            <ul class="dp-ley" aria-label="Qué significa cada cosa del mes">
+              <li><span class="dp-sw"><span class="dp-c-q">quedan <b>3 h</b></span></span>Horas que la web todavía puede vender ese día</li>
+              <li><span class="dp-sw dp-sw--aviso"><span class="dp-c-q">quedan <b>1 h</b></span></span>Día en ámbar: queda 1 h o menos</li>
+              <li><span class="dp-sw"><span class="dp-c-q dp-c-q--lleno">lleno</span></span>Ese día ya no se vende nada</li>
+              <li><span class="dp-sw dp-sw--rojo">3 citas</span>Rojo: alguien tiene que hacer algo</li>
+              <li><span class="dp-sw"><i class="dp-dot" style={`background:${nutricionistas[0].color}`}></i>{nutricionistas[0].nombre} <span class="dp-c-r">11–20</span> 1,5</span>Cada nutri: su horario ese día y las horas que ya tiene agendadas. Si no aparece, ese día no viene</li>
+              <li><span class="dp-sw"><span class="dp-v">V</span></span>Solo video</li>
+              <li><span class="dp-sw"><span class="dp-p">P</span></span>Solo presencial</li>
+              <li><span class="dp-sw"><span class="dp-v dp-cambio">V</span></span>Esquina negra: cambiado solo ese día</li>
+              <li><span class="dp-sw dp-sw--bq"><span class="dp-c-et">bloqueado</span></span>Rayado: día bloqueado; el detalle está en el día</li>
+            </ul>
+
+            <section class="dp-card" aria-labelledby="dp-cs-t">
+              <h3 id="dp-cs-t">Todas las semanas</h3>
+              <div class="dp-cs">
+                <div>
+                  <div class="dp-cs-cab"><h4>El consultorio</h4><button type="button" class="dp-b2" id="dp-editar-consultorio" aria-label="Editar el horario del consultorio, el almuerzo y los topes">Editar</button></div>
+                  <div id="dp-consultorio"></div>
+                </div>
+                <div>
+                  <div class="dp-cs-cab"><h4>Horario de cada nutri</h4></div>
+                  <div id="dp-nutris"></div>
+                </div>
+              </div>
+            </section>
+
+            <details class="dp-card dp-hist" id="dp-hist">
+              <summary><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Historial de cambios</summary>
+              <div id="dp-hist-cuerpo"></div>
+            </details>
+          </div>
+
+          <aside class="dp-cajon" id="dp-cajon" aria-labelledby="dp-cajon-t" hidden>
+            <div class="dp-cajon-cab">
+              <div><h2 class="dp-cajon-h" id="dp-cajon-t" tabindex="-1"></h2><p class="dp-cajon-sub" id="dp-cajon-sub"></p></div>
+              <button type="button" class="dp-flecha" id="dp-cajon-cerrar" aria-label="Cerrar el día"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+            </div>
+            <div class="dp-cajon-cuerpo" id="dp-cajon-cuerpo"></div>
+          </aside>
+        </div>
       </section>
     </div>
   </main>
