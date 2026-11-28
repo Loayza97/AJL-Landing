@@ -15,6 +15,8 @@ async function enviar(url, cuerpo) {
   if (r.status === 401) mostrarLogin();
   const d = await r.json().catch(() => null);
   if (r.ok && d?.ok) return { ...d, ok: true, status: r.status };
+  // Un 200 sin cuerpo legible: el servidor pudo hacerlo. Se trata como respuesta perdida (status 0).
+  if (r.ok) return { ok: false, status: 0, error: MSJ_RED };
   return { ok: false, status: r.status, error: d?.error || MSJ_RED };
 }
 
@@ -26,4 +28,16 @@ export const guardar = (cambios, base) => enviar('/api/equipo/disponibilidad/gua
 export const deshacer = (lote) => enviar('/api/equipo/disponibilidad/deshacer', { lote });
 // «Pasar a video»: POST /api/equipo/editar con la misma hora y nutri. Le avisa al paciente
 // (correo y Google Calendar): el cajón lo confirma antes. { ok, calendario: 'ok'|'pendiente' }.
-export const pasarAVideo = (f) => enviar('/api/equipo/editar', { id: f.reservaId, inicio: f.inicio, modalidad: 'video', nutricionista: f.nutricionista ?? f.nutricionistaId });
+// Una cita a la vez: mientras su envío no vuelve, ningún camino (otro clic, el cajón rehecho,
+// otro día y volver) la manda de nuevo. Cada envío le escribe al paciente.
+const videoEnVuelo = new Set();
+export const pasandoAVideo = (reservaId) => videoEnVuelo.has(reservaId);
+export async function pasarAVideo(f) {
+  if (videoEnVuelo.has(f.reservaId)) return { ok: false, status: -1, enVuelo: true, error: 'Esa cita ya se está pasando a video.' };
+  videoEnVuelo.add(f.reservaId);
+  try {
+    return await enviar('/api/equipo/editar', { id: f.reservaId, inicio: f.inicio, modalidad: 'video', nutricionista: f.nutricionista ?? f.nutricionistaId });
+  } finally {
+    videoEnVuelo.delete(f.reservaId);
+  }
+}
