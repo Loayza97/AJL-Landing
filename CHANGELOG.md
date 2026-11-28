@@ -9,6 +9,25 @@ Cambios visibles del sitio y de la reserva web, del más reciente al más antigu
 - /reservar/ y condiciones: la web deja de decir que el cobro mensual automático acepta Yape. En el paso 2 de /reservar/, la opción «Pago mensual automático» decía «Se cobra solo con tu tarjeta o Yape» (paquetes de 3 y 6 meses) y «Se cobra solo cada mes con tu tarjeta o Yape»; ahora dice «con tarjeta de crédito o débito». En las condiciones del servicio, el cobro mensual automático pasa a ser «con tarjeta de crédito o débito» (antes «con tarjeta o Yape»), y la versión de las condiciones sube a 2026-11-23. El pago completo sigue aceptando Yape. Decisión de Alejandro del 23-nov-2026 («No se puede Yape en el cobro mensual»); la contradicción salió en la auditoría de la web del 23-nov-2026. Rama `fix/yape-cobro-mensual`, en la versión de prueba.
 - /reservar/ paso 2: ninguna duración queda destacada. La tarjeta de 3 meses ya no lleva la etiqueta «Recomendado» ni el borde dorado, y en el celular ya no sube al primer lugar (las duraciones quedan en orden: mes a mes, 3 y 6 meses). La etiqueta «Recomendado» del plan de 2 sesiones al mes en el paso 1 se queda. Lo pidió Alejandro el 23-nov-2026 («la etiqueta recomendada debe estar en la opción quincenal, más allá de en un mes»). Rama `fix/yape-cobro-mensual`, en la versión de prueba.
 
+## 2026-11-27 · publicado («Por agendar»: conteo solo, aviso de pago nuevo y vistas)
+
+- Panel, «Por agendar»: ya no pide «Revisar». Las citas usadas se cuentan solas a partir de las agendadas en la web para ese paciente y plan; «Ajustar» queda para lo que no se reconozca.
+- La sección es plegable y su título avisa «pagos nuevos» hasta que se agendan las citas o alguien pulsa «Visto».
+- Vistas «Por agendar», «Cobran pronto» y «Todas», buscador por nombre, columna «Próximo cobro» y orden por fecha en ambos sentidos. Salen también las hechas a mano que aún no cobran.
+- «Renovación Constancia» es un pago aparte: sus citas no cuentan contra una suscripción.
+- Pedido y aprobado por Alejandro (27-nov-2026), directo a producción. Requirió la migración 0022; el worker de tareas programadas no cambia.
+
+## 2026-11-26 · publicado (citas por agendar con cada cobro)
+
+- Panel: nueva sección «Por agendar», arriba de todo. Dice a quién le faltan citas de sus cobros mensuales (de la web y de los planes hechos a mano en Mercado Pago), permite agendar desde la fila con el link de un solo uso (queda unido a esa suscripción) y ajustar la cuenta a mano. Las suscripciones que ya habían cobrado salen «por revisar» hasta que el equipo anota una vez cuántas citas llevan. Lo pidió Alejandro (26-nov-2026).
+- Correo a Romina, Irene y Alejandro en cada cobro mensual: los intermedios de la web (el primero y el último ya avisaban) y los de planes hechos a mano. Los planes hechos a mano no reciben recibo, baja ni penalidad de la web.
+- Revisión de cobros cada 15 minutos (respaldo del aviso de Mercado Pago). El respaldo diario ahora espera entre consultas y reintenta, para evitar los errores 429 del 13 al 24-nov.
+- Publicado con aprobación de Alejandro (26-nov-2026), directo a producción. Requirió la migración 0021 y volver a desplegar el worker de tareas programadas.
+
+## 2026-11-25 · publicado (sábado 28-nov sin tope)
+
+- Agenda web y links: el sábado 28-nov-2026 no tiene tope de horas, ni el del equipo (480 min) ni el de cada nutricionista (300 min). Siguen las demás reglas: horario de cada una, consultorio, almuerzo, ausencias y cruces. Nueva lista `SIN_TOPE_FECHAS` en `server/reservas/constantes.mjs`; pasada la fecha se puede borrar. Pedido y aprobado por Alejandro el 25-nov-2026.
+
 ## 2026-11-23 · publicado (bugs del pago en /reservar/)
 
 - /reservar/: si la hora apartada se vencía justo al tocar «Pagar» (el servidor responde que el plazo terminó), la página volvía al calendario pero, al elegir otra hora, el botón «Pagar» del paso 4 quedaba desactivado y no respondía hasta recargar, y al recargar se perdía lo escrito. Ahora el paso 4 siempre abre con «Pagar» activo. Encontrado en la auditoría de la web del 23-nov-2026; arreglo autorizado por Alejandro el 23-nov-2026. Publicado con aprobación de Alejandro.
