@@ -274,8 +274,7 @@ test('sincronizar-calendario: 401 sin token, 200 con token, 503 si Google falla'
   assert.equal((await handleSincronizarCalendario(req('Bearer otro'), envS, ok)).status, 401);
   const r = await handleSincronizarCalendario(req('Bearer tok'), envS, ok);
   assert.equal(r.status, 200);
-  assert.deepEqual(await r.json(), { ok: true, aplicados: 0, revisar: 0, fallidos: [],
-    avisos: { creados: 0, actualizados: 0, borrados: 0, fallidos: 0 } });
+  assert.deepEqual(await r.json(), { ok: true, aplicados: 0, revisar: 0, fallidos: [] });
   const cae = { ...base, google: { listarCambios: async () => { throw new Error('Google events.list 500'); } } };
   assert.equal((await handleSincronizarCalendario(req('Bearer tok'), envS, cae)).status, 503);
   assert.equal(correos.length, 0);
@@ -830,33 +829,4 @@ test('horas a y media: /horas ofrece 10:30, /apartar y /reubicar la aceptan; una
   const ok = await mover('2026-12-05T16:30:00Z');
   assert.equal(ok.status, 200);
   assert.equal((await repo.reservaPorToken(d.db, r.token)).inicio_utc, '2026-12-05T16:30:00Z');
-});
-
-test('sincronizar-calendario: después escribe los avisos pendientes de la pestaña «Disponibilidad»', async () => {
-  const envS = { RESUMEN_TOKEN: 'tok' };
-  const db = d1DePrueba();
-  await db.prepare(`INSERT INTO disp_dia (id, fecha, alcance, nutricionista_id, tramos, lote, creado_por, creado_en, google_pendiente)
-    VALUES ('d1', '2026-10-24', 'nutri', 'nico', '[]', 'l1', 'romi@ejemplo.pe', 'x', 1)`).run();
-  const creados = [];
-  const d = { db, nutricionistas, ahora: () => new Date('2026-10-19T17:00:00Z'), sendEmail: async () => true,
-    google: { listarCambios: async () => [], crearAviso: async (a) => { creados.push(a); return { id: a.id, existia: false }; } } };
-  const r = await handleSincronizarCalendario(new Request('https://x.test/', { method: 'POST', headers: { Authorization: 'Bearer tok' } }), envS, d);
-  assert.equal(r.status, 200);
-  assert.deepEqual((await r.json()).avisos, { creados: 1, actualizados: 0, borrados: 0, fallidos: 0 });
-  assert.deepEqual(creados.map((a) => [a.fecha, a.titulo, a.cambioId]), [['2026-10-24', 'Nico no viene (panel)', 'd1']]);
-});
-
-test('sincronizar-calendario: si los avisos fallan, la sincronización del calendario responde igual', async () => {
-  const envS = { RESUMEN_TOKEN: 'tok' };
-  const db = d1DePrueba();
-  const real = db.prepare.bind(db);
-  db.prepare = (sql) => (sql.includes('FROM disp_dia') ? { bind: () => ({ all: async () => { throw new Error('D1 caído'); } }) } : real(sql));
-  const d = { db, nutricionistas, ahora: () => new Date('2026-10-19T17:00:00Z'), sendEmail: async () => true,
-    google: { listarCambios: async () => [] } };
-  const r = await handleSincronizarCalendario(new Request('https://x.test/', { method: 'POST', headers: { Authorization: 'Bearer tok' } }), envS, d);
-  assert.equal(r.status, 200);
-  assert.deepEqual(await r.json(), { ok: true, aplicados: 0, revisar: 0, fallidos: [], avisos: null });
-  // Si el calendario falla, sigue el 503 de siempre (y los avisos se intentan igual, sin romper nada).
-  const cae = { ...d, google: { listarCambios: async () => { throw new Error('Google events.list 500'); } } };
-  assert.equal((await handleSincronizarCalendario(new Request('https://x.test/', { method: 'POST', headers: { Authorization: 'Bearer tok' } }), envS, cae)).status, 503);
 });

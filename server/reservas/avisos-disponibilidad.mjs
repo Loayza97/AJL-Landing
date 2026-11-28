@@ -1,8 +1,9 @@
 // Avisos en Google Calendar de los cambios de un día (spec 2026-11-27, «Aviso en
 // Google Calendar»). D1 manda: guardar y deshacer solo dejan `google_pendiente = 1`
 // en las filas de disp_dia que crean, anulan o reviven, y esto escribe Google
-// después. Lo corren el guardado y el deshacer (en segundo plano) y la
-// sincronización del calendario cada 10 min, a veces a la vez.
+// después. Lo corren en segundo plano (programarAvisos): el guardado y el deshacer,
+// el GET del mes si quedan pendientes y la revisión de la agenda que el cron llama
+// cada 15 min (/api/reservas/salud-agenda). A veces corren a la vez.
 //
 // Cómo no deja eventos duplicados ni huérfanos:
 //   - El id del evento lo pone el panel y se anota en la fila ANTES de pedírselo a
@@ -23,15 +24,27 @@
 //   - Solo se borran ids con la forma de los del panel: nunca un evento que el panel no creó.
 import { filaDia } from './repo-disponibilidad.mjs';
 import { TIMEOUT_AVISO_MS } from './google.mjs';
+import { leerSync, guardarSync } from './repo.mjs';
+import { fechaLima } from './tiempo.mjs';
 
-// Filas con trabajo en Google por corrida. Cada una hace a lo sumo 3 llamadas a
-// Google y 4 consultas a D1: con 6 son 18 y 24, más la lectura de las pendientes.
-// Así cabe junto a la sincronización del calendario en el límite de 50 consultas y
-// 50 subpedidos por invocación del plan gratis. El resto queda para la siguiente.
-export const MAX_FILAS_POR_CORRIDA = 6;
+// Trabajo por corrida, contado (no por filas): llamadas de Google de los avisos y
+// consultas de D1 de toda la corrida. Una fila gasta a lo sumo 3 llamadas y 5
+// consultas; antes de cada una se mira que quepa. Una fila típica (crear) gasta 1 y
+// 2: entran unas 9. La revisión de la agenda gasta hasta 5 subpedidos (token y
+// eventos, con reintento, y el correo) y unas 10 consultas; el GET del mes y el
+// guardado, unas 11. Con lo de aquí (18 + el token, 24) cada invocación queda
+// lejos del límite de 50 subpedidos y 50 consultas del plan gratis.
+export const MAX_GOOGLE_POR_CORRIDA = 18;
+export const MAX_D1_POR_CORRIDA = 24;
+const GOOGLE_POR_FILA = 3;
+const D1_POR_FILA = 5;
 // Las pendientes que se leen de una vez; las que no tienen trabajo en Google se
 // resuelven todas juntas en una sola sentencia.
-const LEER_PENDIENTES = 200;
+const LEER_PENDIENTES = 500;
+// Las filas que fallaron hace poco, para dejarlas al final (sync_estado, sin migración):
+// { "<id de fila>": "<cuándo falló>" }. Así una fila que Google rechaza siempre no
+// frena a las demás.
+export const CLAVE_FALLIDAS = 'avisos_fallidas';
 // Un id se manda a crear solo durante este rato después de reservarlo.
 export const VENTANA_ENVIO_MS = 2 * 60 * 1000;
 // Un id reservado hace más que esto ya no puede estar creándose: se mandó dentro de
@@ -182,10 +195,42 @@ async function quitar(deps, f, res) {
   await soltar(deps.db, f.id, id);
 }
 
-// Atiende las filas pendientes: crea, confirma o borra sus avisos. Una fila que
-// falla queda pendiente; dos fallos cortan la corrida. Nunca lanza por Google.
+// La misma base y el mismo Google, contando lo que gasta la corrida.
+function contando(deps) {
+  const cuenta = { d1: 0, google: 0 };
+  const db = { prepare: (sql) => { cuenta.d1++; return deps.db.prepare(sql); }, batch: (s) => deps.db.batch(s) };
+  const google = Object.fromEntries(['crearAviso', 'leerAviso', 'actualizarAviso', 'eliminarEvento']
+    .map((m) => [m, (...a) => { cuenta.google++; return deps.google[m](...a); }]));
+  return { cuenta, deps: { ...deps, db, google } };
+}
+
+async function leerFallidas(deps) {
+  try {
+    return JSON.parse((await leerSync(deps.db, CLAVE_FALLIDAS)) || '{}');
+  } catch {
+    return {};
+  }
+}
+
+// En qué orden se atienden: primero las que no fallaron hace poco, de hoy en
+// adelante antes que las pasadas y por fecha; al final las que fallaron, la que
+// falló hace más tiempo primero (así se turnan).
+function enOrden(filas, fallidas, hoy) {
+  const clave = (f) => [fallidas[f.id] ? 1 : 0, fallidas[f.id] ?? '', f.fecha < hoy ? 1 : 0, f.fecha, f.id];
+  const comparar = (a, b) => {
+    const [x, y] = [clave(a), clave(b)];
+    for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
+    return 0;
+  };
+  return [...filas].sort(comparar);
+}
+
+// Atiende las filas pendientes: crea, confirma o borra sus avisos, hasta donde
+// alcance el cupo de la corrida. Una fila que falla queda pendiente y pasa al final
+// de la fila; dos fallos cortan la corrida. Nunca lanza por Google.
 //   -> { creados, actualizados, borrados, fallidos }
-export async function sincronizarAvisos(deps, { maxFilas = MAX_FILAS_POR_CORRIDA } = {}) {
+export async function sincronizarAvisos(original, { maxGoogle = MAX_GOOGLE_POR_CORRIDA, maxD1 = MAX_D1_POR_CORRIDA } = {}) {
+  const { cuenta, deps } = contando(original);
   const res = { creados: 0, actualizados: 0, borrados: 0, fallidos: 0 };
   const filas = await leerPendientes(deps.db);
   const nutris = deps.nutricionistas;
@@ -201,15 +246,38 @@ export async function sincronizarAvisos(deps, { maxFilas = MAX_FILAS_POR_CORRIDA
     ).bind(JSON.stringify(sinTrabajo.map((f) => f.id)),
       JSON.stringify(sinTrabajo.filter((f) => !conTitulo(f, nutris)).map((f) => f.id))).run();
   }
+  const conGoogle = filas.filter((x) => requiereGoogle(x, nutris));
+  if (!conGoogle.length) return res;
 
-  for (const f of filas.filter((x) => requiereGoogle(x, nutris)).slice(0, maxFilas)) {
+  const antes = await leerFallidas(deps);
+  const fallidas = Object.fromEntries(conGoogle.filter((f) => antes[f.id]).map((f) => [f.id, antes[f.id]]));
+  for (const f of enOrden(conGoogle, fallidas, fechaLima(deps.ahora()))) {
+    // Que quepa la fila más la escritura de las fallidas.
+    if (cuenta.google + GOOGLE_POR_FILA > maxGoogle || cuenta.d1 + D1_POR_FILA + 1 > maxD1) break;
     try {
       if (f.anulado_en == null) await asegurar(deps, f, res);
       else await quitar(deps, f, res);
+      delete fallidas[f.id];
     } catch (e) {
       console.error('avisos de disponibilidad', f.id, e);
+      fallidas[f.id] = deps.ahora().toISOString();
       if (++res.fallidos >= MAX_FALLOS_POR_CORRIDA) break;
     }
   }
+  if (JSON.stringify(fallidas) !== JSON.stringify(antes)) {
+    await guardarSync(deps.db, CLAVE_FALLIDAS, JSON.stringify(fallidas)).catch((e) => console.error('avisos: fallidas', e));
+  }
   return res;
+}
+
+// Lo corre en segundo plano (ctx.waitUntil, en deps.enSegundoPlano), sin que nada
+// pueda fallarle a quien lo llama. Sin segundo plano (pruebas, scripts) no hace nada.
+export function programarAvisos(deps) {
+  if (!deps.enSegundoPlano) return;
+  try {
+    deps.enSegundoPlano(Promise.resolve().then(() => sincronizarAvisos(deps))
+      .catch((e) => console.error('avisos de disponibilidad', e)));
+  } catch (e) {
+    console.error('avisos de disponibilidad', e);
+  }
 }

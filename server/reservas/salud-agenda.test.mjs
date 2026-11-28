@@ -117,3 +117,69 @@ test('endpoint: falta el horario del consultorio de un día de la semana que vie
   assert.equal(d.ok, false);
   assert.match(d.error, /falta el horario del consultorio para el 2026-11-18/);
 });
+
+// ─── Avisos de la pestaña «Disponibilidad»: el cron de cada 15 min los reintenta por aquí ───
+
+const pedirSalud = (deps) => handleSaludAgenda(new Request('https://x.test/api/reservas/salud-agenda',
+  { method: 'POST', headers: { Authorization: 'Bearer tok' } }), env, deps);
+const filaPendiente = (db) => db.prepare(`INSERT INTO disp_dia (id, fecha, alcance, nutricionista_id, tramos, lote, creado_por, creado_en, google_pendiente)
+  VALUES ('d1', '2026-11-20', 'nutri', 'nico', '[]', 'l1', 'romi@ejemplo.pe', 'x', 1)`).run();
+function enSegundoPlano() {
+  const tareas = [];
+  const f = (p) => { tareas.push(p); };
+  f.tareas = tareas;
+  return f;
+}
+
+test('endpoint: después de revisar la agenda escribe en segundo plano los avisos pendientes', async () => {
+  const a = armar();
+  await filaPendiente(a.deps.db);
+  const creados = [];
+  a.deps.google.crearAviso = async (x) => { creados.push(x); return { id: x.id, existia: false }; };
+  a.deps.enSegundoPlano = enSegundoPlano();
+  const r = await pedirSalud(a.deps);
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { ok: true, volvio: false });
+  assert.equal(a.deps.enSegundoPlano.tareas.length, 1);
+  await Promise.all(a.deps.enSegundoPlano.tareas);
+  assert.deepEqual(creados.map((x) => [x.fecha, x.titulo, x.cambioId]), [['2026-11-20', 'Nico no viene (panel)', 'd1']]);
+  assert.equal((await a.deps.db.prepare("SELECT google_pendiente FROM disp_dia WHERE id = 'd1'").first()).google_pendiente, 0);
+});
+
+test('endpoint: si los avisos fallan, la revisión responde igual y su aviso sale antes', async () => {
+  for (const caida of [false, true]) {
+    // Sin avisos pendientes ni segundo plano: la respuesta de referencia.
+    const ref = armar();
+    if (caida) ref.deps.google = { listarEventos: falla };
+    const esperado = await (await pedirSalud(ref.deps)).json();
+
+    const a = armar();
+    await filaPendiente(a.deps.db);
+    const orden = [];
+    const enviar = a.deps.sendEmail;
+    a.deps.sendEmail = async (c) => { orden.push('correo'); return enviar(c); };
+    a.deps.google = {
+      listarEventos: caida ? falla : async () => [],
+      crearAviso: async () => { orden.push('aviso'); throw new Error('Google events.insert (aviso) 500'); },
+    };
+    a.deps.enSegundoPlano = enSegundoPlano();
+    const r = await pedirSalud(a.deps);
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), esperado);
+    assert.equal(a.correos.length, ref.correos.length);
+    await Promise.all(a.deps.enSegundoPlano.tareas); // no rechaza
+    assert.deepEqual(orden, caida ? ['correo', 'aviso'] : ['aviso']);
+
+    // Ni con D1 rota para los avisos.
+    const b = armar();
+    if (caida) b.deps.google = { listarEventos: falla };
+    const real = b.deps.db.prepare.bind(b.deps.db);
+    b.deps.db.prepare = (sql) => (sql.includes('FROM disp_dia WHERE google_pendiente')
+      ? { bind: () => ({ all: async () => { throw new Error('D1 caído'); } }) } : real(sql));
+    b.deps.enSegundoPlano = enSegundoPlano();
+    const rb = await pedirSalud(b.deps);
+    assert.equal(rb.status, 200);
+    assert.deepEqual(await rb.json(), esperado);
+    await Promise.all(b.deps.enSegundoPlano.tareas);
+  }
+});
