@@ -19,9 +19,11 @@ import {
   validarCambio, planear, frasesDe, avisosDe, baseDe, esCambioDeDia, fraseDeLote, fechaConMes, horaTexto,
   claveDeFila, VALE_MIN, CLAVES_AJUSTE,
 } from '../reservas/cambios-disponibilidad.mjs';
-import { guardarCambios, deshacerLote, historial, ultimoCambio, cargarConfig } from '../reservas/repo-disponibilidad.mjs';
 import {
-  planMigracion, huellaDe, ajusteApagar, sePuedeBorrar, DIAS_MIGRACION, MAX_BORRADOS_POR_CORRIDA, PREFIJO_LOTE,
+  guardarCambios, deshacerLote, historial, ultimoCambio, cargarConfig, PREFIJO_LOTE_MIGRACION,
+} from '../reservas/repo-disponibilidad.mjs';
+import {
+  planMigracion, huellaDe, ajusteApagar, sePuedeBorrar, DIAS_MIGRACION, MAX_BORRADOS_POR_CORRIDA,
 } from '../reservas/migrar-disponibilidad.mjs';
 import { programarAvisos, hayAvisosPendientes } from '../reservas/avisos-disponibilidad.mjs';
 import { avisosPalabrasClave } from '../reservas/aviso-palabras-clave.mjs';
@@ -403,14 +405,18 @@ async function soloAdmin(request, env, deps) {
   return { acceso };
 }
 
-async function leerPlan(deps) {
+async function leerPlan(deps, { conFrases = true } = {}) {
   const desde = fechaLima(deps.ahora());
   const hasta = sumarDias(desde, DIAS_MIGRACION);
-  const [eventos, config] = await Promise.all([
-    deps.google.listarParaMigrar(inicioUtc(desde, 0), inicioUtc(sumarDias(hasta, 1), 0)),
+  const finUtc = inicioUtc(sumarDias(hasta, 1), 0);
+  // Además, lo que hay después de los 400 días (series enteras): un evento con palabras
+  // clave ahí dejaría de contar al apagarlas (frena la migración).
+  const [eventos, despues, config] = await Promise.all([
+    deps.google.listarParaMigrar(inicioUtc(desde, 0), finUtc),
+    deps.google.listarDespues(finUtc, { maxPaginas: 3 }),
     cargarConfig(deps.db, { desde, hasta }),
   ]);
-  const plan = planMigracion({ eventos, config, nutricionistas: deps.nutricionistas, desde, hasta });
+  const plan = planMigracion({ eventos, despues, config, nutricionistas: deps.nutricionistas, desde, hasta, conFrases });
   return { plan, config, huella: await huellaDe(plan) };
 }
 
@@ -438,7 +444,8 @@ export async function handleMigrar(request, env, deps) {
 
   let leido;
   try {
-    leido = await leerPlan(deps);
+    // Al aplicar no hacen falta las frases: menos CPU (plan gratis de Workers, 10 ms).
+    leido = await leerPlan(deps, { conFrases: !aplicar });
   } catch (e) {
     console.error('disponibilidad/migrar', e);
     return bad(503, 'No pudimos leer el calendario o la disponibilidad. Intenta en un momento.');
@@ -464,7 +471,7 @@ export async function handleMigrar(request, env, deps) {
     }
     try {
       const res = await guardarCambios(deps.db, { cambios, base, por: acceso.email, ahora: deps.ahora(),
-        prefijoLote: `${PREFIJO_LOTE}-${plan.desde}` });
+        prefijoLote: `${PREFIJO_LOTE_MIGRACION}-${plan.desde}` });
       if (!res.ok) return bad(409, MSJ_LISTA_CAMBIO);
       lote = res.lote;
     } catch (e) {
@@ -480,7 +487,13 @@ export async function handleMigrar(request, env, deps) {
   const fallidos = [];
   for (const it of pendientes.slice(0, MAX_BORRADOS_POR_CORRIDA)) {
     try {
-      const r = await deps.google.eliminarEvento(it.eventoId, { avisar: false });
+      // Solo si sigue como en la lista (If-Match): si alguien lo cambió, no se borra.
+      const r = await deps.google.eliminarEvento(it.eventoId, { avisar: false, etag: it.etag });
+      if (r === 'cambiado') {
+        fallidos.push({ eventoId: it.eventoId, titulo: it.titulo,
+          error: 'Alguien lo cambió en Google desde la lista: no se borró. Vuelve a pedir la lista.' });
+        continue;
+      }
       borrados.push({ eventoId: it.eventoId, titulo: it.titulo, resultado: r });
     } catch (e) {
       console.error('disponibilidad/migrar/borrar', it.eventoId, e);

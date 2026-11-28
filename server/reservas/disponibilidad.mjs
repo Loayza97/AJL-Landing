@@ -97,7 +97,8 @@ function bloqueadasPorEventos(eventos, nutricionistas, ini, fin, modalidad) {
 // 'ambas' sirve para las dos modalidades; 'video' y 'presencial', solo para la suya.
 // La semana tipo se recorta al consultorio en lo presencial; el cambio de un día
 // no: abre el consultorio para ella (como antes las `aperturas`).
-function libresDeNutri(id, dia, modalidad) {
+// (Se exporta para la migración de los eventos de Google, que compara estos tramos antes y después.)
+export function libresDeNutri(id, dia, modalidad) {
   const suyo = dia.nutris[id];
   if (!suyo || (suyo.modalidad !== 'ambas' && suyo.modalidad !== modalidad)) return [];
   const recortar = modalidad === 'presencial' && !suyo.cambio;
