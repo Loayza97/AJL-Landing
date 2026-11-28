@@ -180,7 +180,8 @@ function pintarResumen(falta, cambios) {
   nodo.hidden = false;
   const ver = boton('Ver', 'dp-txt', () => (fueraEl.hidden ? vistaEl : fueraEl).scrollIntoView({ block: 'nearest', behavior: 'smooth' }),
     { foco: 'ver-vista', 'aria-label': 'Ver la vista previa' });
-  nodo.replaceChildren(el('span', clase, texto), falta ? null : ver);
+  // replaceChildren nativo: un null se pintaría como texto «null».
+  nodo.replaceChildren(el('span', clase, texto), ...(falta ? [] : [ver]));
 }
 
 // Lo que cambia con cada tecla o respuesta, sin repintar el editor (no se pierde el foco).
@@ -193,8 +194,7 @@ function pintarPrevia() {
     vistaEl.replaceChildren(p);
   } else pintarVista(vistaEl, vista);
   pintarFuera(fueraEl, !falta && v.estado === 'listo' ? v.fuera : [], { titulo: tituloFuera(v.fuera.length), ...act.fuera() });
-  // Cuando llega una vista previa nueva (o falta algo), se lleva a la vista dentro del cajón:
-  // nadie debería tocar «Guardar» sin haberla visto.
+  // El cajón no se mueve solo: el pie fijo dice en una línea cómo queda (pintarResumen), con «Ver».
   if (!pieEl) return;
   const cambios = cambiosActuales();
   pintarResumen(falta, cambios);
@@ -318,20 +318,28 @@ async function confirmarVideo(f) {
   pintar(`video-si-${f.reservaId}`);
   const r = await envio;
   if (r.enVuelo) return;
-  if (st !== mio) { await recargarMes(); return; } // se cambió de día mientras tanto
-  st.confirmandoVideo = null;
+  // El cajón pudo rehacerse mientras tanto (otro día y volver): el mensaje va al cajón que se ve
+  // si es el mismo día, y siempre se relee el mes y se vuelve a simular, para que una caja roja
+  // vieja no ofrezca otra vez «Pasar a video».
+  const mismoDia = st.fecha === mio.fecha;
   if (!r.ok) {
-    st.mensajesCita = { [f.reservaId]: r.status === 401 ? 'Vuelve a entrar e inténtalo otra vez.'
-      : r.status === 0 ? 'No sabemos si se pasó a video (se cortó la conexión). Revisa la cita antes de volver a intentarlo.' : r.error };
-    pintar(`video-${f.reservaId}`);
-    if (r.status === 0) await refrescarTrasCita();
+    if (st === mio) {
+      st.confirmandoVideo = null;
+      st.mensajesCita = { [f.reservaId]: r.status === 401 ? 'Vuelve a entrar e inténtalo otra vez.'
+        : r.status === 0 ? 'No sabemos si se pasó a video (se cortó la conexión). Revisa la cita antes de volver a intentarlo.' : r.error };
+      pintar(`video-${f.reservaId}`);
+    }
+    if (r.status === 0 || st !== mio) await refrescarTrasCita();
     return;
   }
-  st.mensajesCita = {};
-  st.mensaje = { tipo: 'ok', texto: r.calendario === 'pendiente'
-    ? `La cita de las ${f.hora} pasó a video. El evento de Google Calendar no se pudo actualizar: revísalo a mano.`
-    : `La cita de las ${f.hora} pasó a video. Al paciente le llegó el aviso.` };
-  pintar();
+  if (mismoDia) {
+    st.confirmandoVideo = null;
+    st.mensajesCita = {};
+    st.mensaje = { tipo: 'ok', texto: r.calendario === 'pendiente'
+      ? `La cita de las ${f.hora} pasó a video. El evento de Google Calendar no se pudo actualizar: revísalo a mano.`
+      : `La cita de las ${f.hora} pasó a video. Al paciente le llegó el aviso.` };
+    pintar();
+  }
   await refrescarTrasCita();
 }
 
