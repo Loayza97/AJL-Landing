@@ -204,9 +204,15 @@ export async function handleAgendados(request, env, deps) {
   const acceso = await deps.acceso(request, env);
   if (!acceso.ok) return sinAcceso();
   const q = new URL(request.url).searchParams;
+  const ahoraIso = deps.ahora().toISOString();
+  // ?id=: una sola cita, sin periodo ni tramo. Lo usa «Abrir cita» del cajón de «Disponibilidad».
+  if (q.has('id')) {
+    const { results } = await deps.db.prepare(`SELECT ${CAMPOS_AGENDADO} ${FROM_AGENDADO} AND r.id = ?1`).bind(String(q.get('id'))).all();
+    return json(200, { ok: true, email: acceso.email, admin: acceso.admin === true,
+      filas: results.map((r) => vistaAgendado(r, deps, ahoraIso)), total: results.length, pagina: 1, por_pagina: POR_PAGINA });
+  }
   const tramo = q.get('tramo') || 'proximas';
   if (!['proximas', 'pasadas'].includes(tramo)) return bad(400, 'Filtros inválidos');
-  const ahoraIso = deps.ahora().toISOString();
   const rango = rangoPeriodo({ periodo: q.get('periodo') || '30', desde: q.get('desde'), hasta: q.get('hasta') }, deps.ahora(),
     tramo === 'proximas' ? 'futuro' : 'pasado');
   if (!rango) return bad(400, 'Filtros inválidos');

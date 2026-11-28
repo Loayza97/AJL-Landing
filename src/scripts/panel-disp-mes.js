@@ -97,8 +97,8 @@ function celdaEl(dia, i, o) {
 export function pintarMes(caja, datos, o) {
   const opciones = { ...o, nutricionistas: datos.nutricionistas };
   const celdas = datos.dias.map((dia, i) => celdaEl(dia, i, opciones));
-  // Un domingo abierto para alguien no entra en 64 px: esa semana la columna se ensancha.
-  const domingoConGente = celdas.some((c, i) => i % 7 === 6 && c.querySelector('.dp-c-l'));
+  // Un domingo abierto para alguien, o con citas por reprogramar, no entra en 64 px: la columna se ensancha.
+  const domingoConGente = celdas.some((c, i) => i % 7 === 6 && c.querySelector('.dp-c-l, .dp-c-rojo'));
   caja.classList.toggle('dp-mes--domingo', domingoConGente);
   caja.replaceChildren(...CABECERA.map((t) => el('div', 'dp-hd', t)), ...celdas);
 }

@@ -13,7 +13,7 @@ export const horasTexto = (min) => horasConUnidad(min).slice(0, -' h'.length);
 const unir = (partes) => (partes.length < 2 ? partes.join('') : `${partes.slice(0, -1).join(', ')} y ${partes.at(-1)}`);
 // «11–20» y «9:30–18».
 const horaCorta = (min) => (min % 60 ? horaTexto(min) : String(min / 60));
-const tramosCortos = (tramos) => unir(tramos.map(([desde, hasta]) => `${horaCorta(desde)}–${horaCorta(hasta)}`));
+export const tramosCortos = (tramos) => unir(tramos.map(([desde, hasta]) => `${horaCorta(desde)}–${horaCorta(hasta)}`));
 
 // ─── Celda del mes ───
 

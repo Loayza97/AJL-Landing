@@ -24,7 +24,7 @@ const PROC = { web: 'Página web', link: 'Link enviado' };
 const REVISAR = { borrado: 'Evento borrado en el calendario, revisar', cruce: 'Movida en el calendario a una hora ocupada, revisar' };
 const DOCS = { dni: 'DNI', ce: 'CE', pasaporte: 'Pasaporte' };
 const soles = (c) => `S/${String(Math.round(c / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
-const est = { tramo: 'proximas', pagina: 1, total: 0, filas: [], sel: new Set(), nopago: null, visita: null, editando: null, inicio: null, seqHoras: 0 };
+const est = { tramo: 'proximas', pagina: 1, total: 0, filas: [], sel: new Set(), nopago: null, visita: null, editando: null, inicio: null, seqHoras: 0, alGuardar: null };
 
 const MSJ_CARGA = 'No pudimos cargar. Revisa tu conexión y recarga la página.';
 function aviso(texto = '') { $('#a-msg').textContent = texto; $('#a-msg').hidden = !texto; }
@@ -346,9 +346,9 @@ const fechaIsoLima = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Americ
 const DIAS_MAX_EDITAR = 60;
 function mensajeEditar(texto = '') { $('#e-msg').textContent = texto; $('#e-msg').hidden = !texto; }
 
-function abrirEditar(f) {
+function abrirEditar(f, { alGuardar = null } = {}) {
   if (!f) return;
-  est.editando = f; est.inicio = null;
+  est.editando = f; est.inicio = null; est.alGuardar = alGuardar;
   $('#e-paciente').textContent = `${[f.nombres, f.apellido_paterno].filter(Boolean).join(' ')} · ${citaCorta(f.inicio_utc)}`;
   $('#e-nutri').replaceChildren(...nutricionistas.map((n) => Object.assign(document.createElement('option'), { value: n.id, textContent: n.nombre })));
   $('#e-nutri').value = f.nutricionista_id;
@@ -361,6 +361,24 @@ function abrirEditar(f) {
   mensajeEditar();
   $('#e-dialogo').showModal();
   cargarHoras();
+}
+
+// «Abrir cita» del cajón de «Disponibilidad»: la fila de la tabla si está cargada; si no,
+// la pide por su id. `alGuardar` corre después de guardar el cambio (el cajón recarga el mes).
+// Devuelve { ok } o { ok: false, error } para mostrarlo donde se tocó el botón.
+export async function abrirEditarPorId(id, { alGuardar = null } = {}) {
+  let f = est.filas.find((x) => x.id === id);
+  if (!f) {
+    const r = await pedir(`/api/equipo/agendados?id=${encodeURIComponent(id)}`);
+    if (r?.status === 401) { mostrarLogin(); return { ok: false, error: null }; }
+    const d = r?.ok ? await jsonDe(r) : null;
+    if (!d) return { ok: false, error: MSJ_CARGA };
+    f = d.filas?.[0];
+  }
+  if (!f) return { ok: false, error: 'Esa cita ya no está en el panel.' };
+  if (!f.editable || f.revisar) return { ok: false, error: 'Esta cita ya no se puede editar.' };
+  abrirEditar(f, { alGuardar });
+  return { ok: true };
 }
 
 const igualActual = (f, inicio) => inicio === f.inicio_utc && $('#e-nutri').value === f.nutricionista_id && $('#e-modalidad').value === f.modalidad;
@@ -400,7 +418,9 @@ async function guardarEdicion(e) {
   if (r?.status === 401) { $('#e-dialogo').close(); mostrarLogin(); return; }
   const d = await jsonDe(r);
   if (r?.ok && d?.ok) {
+    const alGuardar = est.alGuardar;
     $('#e-dialogo').close();
+    alGuardar?.();
     await cargarReservas();
     if (d.calendario === 'pendiente') aviso('Cita cambiada. El calendario no se pudo actualizar: revisa el evento a mano.');
     return;
@@ -416,7 +436,7 @@ $('#e-horas').addEventListener('click', (e) => {
   document.querySelectorAll('#e-horas button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
   $('#e-guardar').disabled = !est.editando || igualActual(est.editando, est.inicio);
 });
-$('#e-dialogo').addEventListener('close', () => { est.editando = null; est.inicio = null; est.seqHoras++; });
+$('#e-dialogo').addEventListener('close', () => { est.editando = null; est.inicio = null; est.alGuardar = null; est.seqHoras++; });
 for (const id of ['e-nutri', 'e-modalidad', 'e-fecha']) $(`#${id}`).addEventListener('change', cargarHoras);
 $('#e-form').addEventListener('submit', guardarEdicion);
 $('#e-cancelar').addEventListener('click', () => $('#e-dialogo').close());
