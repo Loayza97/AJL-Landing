@@ -50,6 +50,10 @@ export function resolverDia(config, fecha) {
   const equipo = delDia.find((d) => d.alcance === 'equipo');
   const semana = config.semana.filter((s) => s.dia === dow);
   const consultorio = vigente(semana.filter((s) => s.alcance === 'consultorio'), fecha);
+  // Cerrado es una fila con []. Sin fila, la semana está a medias: cortar y avisar.
+  if (!consultorio) {
+    throw new Error(`configuración de disponibilidad: falta el horario del consultorio para el ${fecha}`);
+  }
   const cerrado = Boolean(equipo?.cerrado);
   const sinTope = Boolean(equipo?.sin_tope);
   const tipo = dow === 6 ? 'sabado' : 'semana';
@@ -57,8 +61,8 @@ export function resolverDia(config, fecha) {
   return {
     fecha,
     cerrado,
-    // El consultorio tiene un solo horario por día: [] o sin fila es cerrado.
-    clinica: cerrado ? null : equipo?.consultorio ?? consultorio?.tramos[0] ?? null,
+    // El consultorio tiene un solo horario por día: [] es cerrado.
+    clinica: cerrado ? null : equipo?.consultorio ?? consultorio.tramos[0] ?? null,
     almuerzo: equipo?.almuerzo_abierto ? null : ajuste.almuerzo,
     topeEquipoMin: sinTope ? TOPE_LIBRE : equipo?.tope_equipo_min ?? ajuste[`tope_equipo_${tipo}`],
     topeNutriMin: sinTope ? TOPE_LIBRE : ajuste[`tope_nutri_${tipo}`],

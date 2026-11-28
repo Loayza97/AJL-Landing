@@ -98,3 +98,15 @@ test('si falta un ajuste, el día no se resuelve con un valor del código', asyn
   const config = await cargarConfig(db, DICIEMBRE);
   assert.throws(() => resolverDia(config, '2026-12-05'), /falta el ajuste «almuerzo»/);
 });
+
+test('el domingo sembrado se resuelve como cerrado, sin lanzar', async () => {
+  const dia = resolverDia(await cargarConfig(d1DePrueba(), DICIEMBRE), '2026-12-06');
+  assert.deepStrictEqual([dia.clinica, dia.nutris], [null, {}]);
+});
+
+test('con la semana sin sembrar, el día no se da por cerrado', async () => {
+  const db = d1DePrueba();
+  await db.prepare('DELETE FROM disp_semana').run();
+  const config = await cargarConfig(db, DICIEMBRE);
+  assert.throws(() => resolverDia(config, '2026-12-05'), /consultorio.*2026-12-05/);
+});
