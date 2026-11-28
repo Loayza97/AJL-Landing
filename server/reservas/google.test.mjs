@@ -278,3 +278,94 @@ test('actualizarEvento a virtual abre el Meet nuevo', async () => {
   assert.equal(f.llamadas.at(-1).init.method, 'PATCH');
   assert.match(f.llamadas.at(-1).url, /spaces\/N\?updateMask/);
 });
+
+// ─── Avisos de la pestaña «Disponibilidad» ───
+
+test('crearAviso: día entero, libre, sin invitados, con la marca del panel, el id que se le da y sin avisar a nadie', async () => {
+  const f = fetchFalso([
+    ['oauth2.googleapis.com/token', { access_token: 'AT', expires_in: 3600 }],
+    ['/events?', (url, init) => ({ ...JSON.parse(init.body), status: 'confirmed' })],
+  ]);
+  const r = await crearGoogle(env, f).crearAviso({ id: 'panelabc', fecha: '2026-12-31', titulo: 'Cerrado (panel)', cambioId: 'fila-1' });
+  assert.deepEqual(r, { id: 'panelabc', existia: false });
+  const { url, init } = f.llamadas[1];
+  assert.equal(init.method, 'POST');
+  assert.match(url, /\/events\?sendUpdates=none$/);
+  const cuerpo = JSON.parse(init.body);
+  assert.equal(cuerpo.id, 'panelabc');
+  assert.equal(cuerpo.summary, 'Cerrado (panel)');
+  assert.deepEqual(cuerpo.start, { date: '2026-12-31' });
+  assert.deepEqual(cuerpo.end, { date: '2027-01-01' });
+  assert.equal(cuerpo.transparency, 'transparent');
+  assert.equal(cuerpo.attendees, undefined);
+  assert.equal(cuerpo.conferenceData, undefined);
+  assert.deepEqual(cuerpo.extendedProperties, { private: { origen: 'panel-disponibilidad', ajl_disp_id: 'fila-1' } });
+});
+
+test('crearAviso: 409 (ese id ya existe en el calendario) no es un error; 500 sí', async () => {
+  const ya = fetchFalso([['oauth2.googleapis.com/token', { access_token: 'AT', expires_in: 3600 }], ['/events?', { error: {} }, 409]]);
+  assert.deepEqual(await crearGoogle(env, ya).crearAviso({ id: 'panelx', fecha: '2026-12-05', titulo: 't', cambioId: 'f' }),
+    { id: 'panelx', existia: true });
+  _limpiarCachesGoogle();
+  const cae = fetchFalso([['oauth2.googleapis.com/token', { access_token: 'AT', expires_in: 3600 }], ['/events?', { error: {} }, 500]]);
+  await assert.rejects(crearGoogle(env, cae).crearAviso({ id: 'panelx', fecha: '2026-12-05', titulo: 't', cambioId: 'f' }), /500/);
+});
+
+test('leerAviso: el estado, el título y la marca; 404 es null y 410 cuenta como borrado', async () => {
+  const f = fetchFalso([
+    ['oauth2.googleapis.com/token', { access_token: 'AT', expires_in: 3600 }],
+    ['/events/vivo', { id: 'vivo', status: 'confirmed', summary: 'Nico no viene (panel)',
+      extendedProperties: { private: { origen: 'panel-disponibilidad', ajl_disp_id: 'f1' } } }],
+    ['/events/borrado', { id: 'borrado', status: 'cancelled' }],
+    ['/events/nada', { error: {} }, 404],
+    ['/events/ido', { error: {} }, 410],
+    ['/events/roto', { error: {} }, 500],
+  ]);
+  const g = crearGoogle(env, f);
+  assert.deepEqual(await g.leerAviso('vivo'), { cancelado: false, titulo: 'Nico no viene (panel)', panel: true, cambioId: 'f1' });
+  assert.equal((await g.leerAviso('borrado')).cancelado, true);
+  assert.equal(await g.leerAviso('nada'), null);
+  assert.equal((await g.leerAviso('ido')).cancelado, true);
+  await assert.rejects(g.leerAviso('roto'), /500/);
+  assert.equal(f.llamadas[1].init.method ?? 'GET', 'GET');
+});
+
+test('actualizarAviso: PATCH del título sin avisar a nadie; si ya estaba borrado, avisa que no existe', async () => {
+  const f = fetchFalso([
+    ['oauth2.googleapis.com/token', { access_token: 'AT', expires_in: 3600 }],
+    ['/events/vivo', { id: 'vivo', status: 'confirmed' }],
+    ['/events/borrado', { id: 'borrado', status: 'cancelled' }],
+  ]);
+  const g = crearGoogle(env, f);
+  assert.deepEqual(await g.actualizarAviso('vivo', { titulo: 'Cerrado (panel)' }), { id: 'vivo' });
+  assert.equal(f.llamadas[1].init.method, 'PATCH');
+  assert.match(f.llamadas[1].url, /\/events\/vivo\?sendUpdates=none$/);
+  assert.deepEqual(JSON.parse(f.llamadas[1].init.body), { summary: 'Cerrado (panel)' });
+  const e = await g.actualizarAviso('borrado', { titulo: 'x' }).then(() => null, (x) => x);
+  assert.equal(e.noExiste, true);
+});
+
+test('eliminarEvento sin aviso: sendUpdates=none, y dice si lo borró, si ya estaba borrado (410) o si no existía (404)', async () => {
+  const f = fetchFalso([
+    ['oauth2.googleapis.com/token', { access_token: 'AT', expires_in: 3600 }],
+    ['/events/uno', {}, 200],
+    ['/events/ido', { error: {} }, 410],
+    ['/events/nada', { error: {} }, 404],
+  ]);
+  const g = crearGoogle(env, f);
+  assert.equal(await g.eliminarEvento('uno', { avisar: false }), 'borrado');
+  assert.match(f.llamadas[1].url, /\/events\/uno\?sendUpdates=none$/);
+  assert.equal(await g.eliminarEvento('ido', { avisar: false }), 'ya-borrado');
+  assert.equal(await g.eliminarEvento('nada', { avisar: false }), 'no-existe');
+  await g.eliminarEvento('uno');
+  assert.match(f.llamadas.at(-1).url, /sendUpdates=all/);
+});
+
+test('crearAviso con `hasta` ya pasado no manda nada a Google', async () => {
+  const f = fetchFalso([['oauth2.googleapis.com/token', { access_token: 'AT', expires_in: 3600 }], ['/events?', {}]]);
+  const g = crearGoogle(env, f, () => 5000);
+  const e = await g.crearAviso({ id: 'panelx', fecha: '2026-12-05', titulo: 't', cambioId: 'f', hasta: 4999 }).then(() => null, (x) => x);
+  assert.equal(e.tarde, true);
+  assert.equal(f.llamadas.filter((l) => l.url.includes('/events')).length, 0);
+  assert.deepEqual(await g.crearAviso({ id: 'panelx', fecha: '2026-12-05', titulo: 't', cambioId: 'f', hasta: 5000 }), { id: 'panelx', existia: false });
+});

@@ -3,12 +3,18 @@
 // ocupado y se escribe al confirmar un pago.
 import { correosEquipo } from './aviso-equipo.mjs';
 import { nutricionistas } from '../../src/data/nutricionistas.js';
+import { sumarDias } from './tiempo.mjs';
 
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const API = 'https://www.googleapis.com/calendar/v3';
 const MEET_API = 'https://meet.googleapis.com/v2';
 const CORREO = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 const CACHE_EVENTOS_MS = 60 * 1000;
+// Marca privada de los avisos de la pestaña «Disponibilidad»: el motor los ignora (normalizarEvento → panel).
+export const ORIGEN_AVISO = 'panel-disponibilidad';
+// Un aviso nunca espera más que esto a Google: así, pasado un rato, ya no puede haber
+// uno a medio crear (avisos-disponibilidad.mjs cuenta con eso).
+export const TIMEOUT_AVISO_MS = 10 * 1000;
 
 // Caché a nivel de módulo: sobrevive entre requests del mismo isolate.
 let tokenCacheado = null;
@@ -27,7 +33,7 @@ export function normalizarEvento(ev) {
     // Quién lo puso, para mostrarlo en la pestaña «Disponibilidad».
     creador: ev.creator?.displayName || ev.creator?.email || null,
     // Aviso que escribió esa pestaña: el motor lo ignora.
-    panel: ev.extendedProperties?.private?.origen === 'panel-disponibilidad',
+    panel: ev.extendedProperties?.private?.origen === ORIGEN_AVISO,
   };
 }
 
@@ -217,14 +223,81 @@ export function crearGoogle(env, fetchImpl = fetch, reloj = Date.now) {
   }
 
   // Cancelar desde el panel: Google avisa al paciente. Si ya no existe, no hay nada que borrar.
-  async function eliminarEvento(eventId) {
-    const r = await fetchImpl(`${API}/calendars/${calendario}/events/${encodeURIComponent(eventId)}?sendUpdates=all`, {
+  // Los avisos de disponibilidad no tienen invitados y se borran con { avisar: false }.
+  //   -> 'borrado' | 'ya-borrado' (410: se había borrado antes) | 'no-existe' (404: nunca existió)
+  async function eliminarEvento(eventId, { avisar = true } = {}) {
+    const r = await fetchImpl(`${API}/calendars/${calendario}/events/${encodeURIComponent(eventId)}?sendUpdates=${avisar ? 'all' : 'none'}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${await token()}` },
+      ...(avisar ? {} : { signal: AbortSignal.timeout(TIMEOUT_AVISO_MS) }),
     });
     if (!r.ok && r.status !== 404 && r.status !== 410) throw new Error(`Google events.delete ${r.status}: ${await r.text()}`);
     eventosCacheados.clear();
+    return r.ok ? 'borrado' : r.status === 410 ? 'ya-borrado' : 'no-existe';
   }
 
-  return { listarEventos, listarCambios, crearEvento, actualizarEvento, eliminarEvento };
+  // ─── Avisos de la pestaña «Disponibilidad» (spec 2026-11-27, «Aviso en Google Calendar») ───
+  // Evento de día entero, libre (no ocupa la agenda), sin invitados, con la marca
+  // privada del panel y sin avisar a nadie. El id lo pone quien llama (base32hex):
+  // si ya existe en el calendario, Google responde 409 y aquí vale como «ya estaba».
+  // Un id borrado sigue ocupado en Google: no se puede volver a crear.
+  // `hasta` (ms): si para cuando hay token ya pasó, no se manda nada (lanza con `tarde`).
+  //   -> { id, existia }
+  async function crearAviso({ id, fecha, titulo, cambioId, hasta = null }) {
+    const cuerpo = {
+      id,
+      summary: titulo,
+      description: 'Aviso de la pestaña «Disponibilidad» del panel. Se cambia desde el panel, no aquí.',
+      start: { date: fecha },
+      end: { date: sumarDias(fecha, 1) },
+      transparency: 'transparent',
+      reminders: { useDefault: false },
+      extendedProperties: { private: { origen: ORIGEN_AVISO, ajl_disp_id: cambioId } },
+    };
+    const autorizacion = `Bearer ${await token()}`;
+    if (hasta != null && reloj() > hasta) throw Object.assign(new Error(`aviso ${id}: se pasó la hora para crearlo`), { tarde: true });
+    const r = await fetchImpl(`${API}/calendars/${calendario}/events?sendUpdates=none`, {
+      method: 'POST',
+      headers: { Authorization: autorizacion, 'Content-Type': 'application/json' },
+      body: JSON.stringify(cuerpo),
+      signal: AbortSignal.timeout(TIMEOUT_AVISO_MS),
+    });
+    if (r.status === 409) return { id, existia: true };
+    if (!r.ok) throw new Error(`Google events.insert (aviso) ${r.status}: ${await r.text()}`);
+    eventosCacheados.clear();
+    return { id, existia: false };
+  }
+
+  //   -> null (404: no existe) | { cancelado, titulo, panel, cambioId }
+  async function leerAviso(eventId) {
+    const r = await fetchImpl(`${API}/calendars/${calendario}/events/${encodeURIComponent(eventId)}`, {
+      headers: { Authorization: `Bearer ${await token()}` },
+      signal: AbortSignal.timeout(TIMEOUT_AVISO_MS),
+    });
+    if (r.status === 404) return null;
+    if (r.status === 410) return { cancelado: true, titulo: null, panel: false, cambioId: null };
+    if (!r.ok) throw new Error(`Google events.get (aviso) ${r.status}: ${await r.text()}`);
+    const d = await r.json();
+    const privado = d.extendedProperties?.private ?? {};
+    return { cancelado: d.status === 'cancelled', titulo: d.summary ?? null, panel: privado.origen === ORIGEN_AVISO,
+      cambioId: privado.ajl_disp_id ?? null };
+  }
+
+  async function actualizarAviso(eventId, { titulo }) {
+    const r = await fetchImpl(`${API}/calendars/${calendario}/events/${encodeURIComponent(eventId)}?sendUpdates=none`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${await token()}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ summary: titulo }),
+      signal: AbortSignal.timeout(TIMEOUT_AVISO_MS),
+    });
+    const noExiste = () => Object.assign(new Error(`Google: aviso ${eventId} borrado`), { noExiste: true });
+    if (r.status === 404 || r.status === 410) throw noExiste();
+    if (!r.ok) throw new Error(`Google events.patch (aviso) ${r.status}: ${await r.text()}`);
+    const d = await r.json();
+    eventosCacheados.clear();
+    if (d.status === 'cancelled') throw noExiste();
+    return { id: eventId };
+  }
+
+  return { listarEventos, listarCambios, crearEvento, actualizarEvento, eliminarEvento, crearAviso, leerAviso, actualizarAviso };
 }

@@ -17,6 +17,7 @@ import { cotizar } from '../reservas/catalogo.mjs';
 import { tipoDeReserva } from '../agenda/tipos.mjs';
 import { correoResumenNoPagadas } from '../reservas/correos.mjs';
 import { sincronizarCalendario, alertarFallidos } from '../reservas/sincronizar.mjs';
+import { sincronizarAvisos } from '../reservas/avisos-disponibilidad.mjs';
 import { revisarAgenda } from '../reservas/salud-agenda.mjs';
 import { DESDE_DIAS, MARGEN_MIN, HASTA_DIAS, MAX_RETENCIONES, MAX_DIAS_CONSULTA } from '../reservas/constantes.mjs';
 import * as repo from '../reservas/repo.mjs';
@@ -472,14 +473,22 @@ export async function handleSincronizarCalendario(request, env, deps) {
   if (!env.RESUMEN_TOKEN) return bad(503, 'Sincronización sin configurar');
   if (!(await mismoToken(request.headers.get('Authorization') || '', `Bearer ${env.RESUMEN_TOKEN}`))) return bad(401, 'No autorizado');
   let res;
+  let error = null;
   try {
     res = await sincronizarCalendario(deps);
   } catch (e) {
     console.error('sincronizar-calendario', e);
-    return bad(503, 'No se pudo leer el calendario');
+    error = e;
   }
+  // Después, los avisos pendientes de la pestaña «Disponibilidad» (los que no salieron al
+  // guardar o deshacer). Un fallo aquí nunca cambia la respuesta de la sincronización.
+  const avisos = await sincronizarAvisos(deps).catch((e) => {
+    console.error('sincronizar-calendario/avisos', e);
+    return null;
+  });
+  if (error) return bad(503, 'No se pudo leer el calendario');
   await alertarFallidos(deps, env, res.fallidos);
-  return json(200, { ok: true, ...res });
+  return json(200, { ok: true, ...res, avisos });
 }
 
 // Lo que revisa la salud de la agenda: lo mismo que la página de reservas (Google, reservas

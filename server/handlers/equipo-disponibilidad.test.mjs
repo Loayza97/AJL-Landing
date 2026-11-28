@@ -455,3 +455,105 @@ test('historial con por igual al correo del acceso, frase y deshecho', async () 
     assert.equal((await handleHistorial(get(`/historial${q}`), env, d)).status, 400, q);
   }
 });
+
+// ─── Avisos en Google Calendar ───
+
+// Un Google falso en memoria con lo que usan los avisos. `cae` hace fallar todo.
+function googleAvisos() {
+  const eventos = new Map();
+  const g = {
+    eventos, cae: false,
+    vivos: () => [...eventos.values()].filter((e) => !e.cancelado),
+    listarEventos: async () => [],
+    crearAviso: async (a) => {
+      if (g.cae) throw new Error('Google events.insert (aviso) 500');
+      if (eventos.has(a.id)) return { id: a.id, existia: true };
+      eventos.set(a.id, { ...a, cancelado: false });
+      return { id: a.id, existia: false };
+    },
+    leerAviso: async (id) => {
+      const e = eventos.get(id);
+      return e ? { cancelado: e.cancelado, titulo: e.titulo, panel: true, cambioId: e.cambioId } : null;
+    },
+    actualizarAviso: async (id, { titulo }) => { eventos.get(id).titulo = titulo; return { id }; },
+    eliminarEvento: async (id) => {
+      if (g.cae) throw new Error('Google events.delete 500');
+      const e = eventos.get(id);
+      if (!e) return 'no-existe';
+      if (e.cancelado) return 'ya-borrado';
+      e.cancelado = true;
+      return 'borrado';
+    },
+  };
+  return g;
+}
+// Lo que el handler deja en segundo plano (en producción, ctx.waitUntil).
+const segundoPlano = () => {
+  const tareas = [];
+  const f = (p) => { tareas.push(p); };
+  f.tareas = tareas;
+  f.esperar = () => Promise.all(tareas);
+  return f;
+};
+
+test('guardar escribe el aviso en Google en segundo plano; el mes dice si queda alguno pendiente', async () => {
+  const google = googleAvisos();
+  const enSegundoPlano = segundoPlano();
+  const d = deps({ google, enSegundoPlano });
+  assert.equal((await mes(d)).body.avisosPendientes, false);
+  const { status } = await leer(await handleGuardar(post('/guardar', { cambios: [PAOLA], base: {} }), env, d));
+  assert.equal(status, 200);
+  assert.equal(enSegundoPlano.tareas.length, 1);
+  assert.equal((await mes(d)).body.avisosPendientes, true);
+  await enSegundoPlano.esperar();
+  assert.deepStrictEqual(google.vivos().map((e) => [e.fecha, e.titulo]), [[SAB, 'Paola · solo video 10–16 (panel)']]);
+  assert.equal((await mes(d)).body.avisosPendientes, false);
+});
+
+test('deshacer borra el aviso en segundo plano', async () => {
+  const google = googleAvisos();
+  const enSegundoPlano = segundoPlano();
+  const d = deps({ google, enSegundoPlano });
+  const { body } = await leer(await handleGuardar(post('/guardar', { cambios: [PAOLA], base: {} }), env, d));
+  await enSegundoPlano.esperar();
+  assert.equal((await handleDeshacer(post('/deshacer', { lote: body.lote }), env, d)).status, 200);
+  assert.equal(enSegundoPlano.tareas.length, 2);
+  await enSegundoPlano.esperar();
+  assert.equal(google.vivos().length, 0);
+  assert.equal((await mes(d)).body.avisosPendientes, false);
+});
+
+test('si Google falla, el cambio se guarda igual y el aviso queda pendiente', async () => {
+  const google = googleAvisos();
+  google.cae = true;
+  const enSegundoPlano = segundoPlano();
+  const d = deps({ google, enSegundoPlano });
+  const r = await leer(await handleGuardar(post('/guardar', { cambios: [PAOLA], base: {} }), env, d));
+  assert.equal(r.status, 200);
+  assert.equal(r.body.ok, true);
+  await enSegundoPlano.esperar(); // no rechaza
+  assert.equal((await mes(d)).body.avisosPendientes, true);
+  assert.equal(diaDe((await mes(d)).body, SAB).nutris.find((x) => x.id === 'paola').cambio, true);
+});
+
+test('si los avisos fallan del todo (ni D1), guardar y deshacer responden igual', async () => {
+  const enSegundoPlano = segundoPlano();
+  const d = deps({ google: googleAvisos(), enSegundoPlano });
+  const real = d.db.prepare.bind(d.db);
+  d.db.prepare = (sql) => (sql.includes('google_pendiente = 1 ') ? { bind: () => ({ all: async () => { throw new Error('D1 caído'); } }) } : real(sql));
+  const { status, body } = await leer(await handleGuardar(post('/guardar', { cambios: [PAOLA], base: {} }), env, d));
+  assert.equal(status, 200);
+  assert.equal((await handleDeshacer(post('/deshacer', { lote: body.lote }), env, d)).status, 200);
+  await enSegundoPlano.esperar();
+  // Sin segundo plano (scripts, pruebas) no se intenta nada y tampoco falla.
+  const sin = deps();
+  assert.equal((await handleGuardar(post('/guardar', { cambios: [PAOLA], base: {} }), env, sin)).status, 200);
+});
+
+test('guardar sin nada que cambiar no dispara los avisos', async () => {
+  const enSegundoPlano = segundoPlano();
+  const d = deps({ google: googleAvisos(), enSegundoPlano });
+  const r = await leer(await handleGuardar(post('/guardar', { cambios: [{ tipo: 'dia-nutri-quitar', fecha: SAB, nutricionistaId: 'paola' }], base: {} }), env, d));
+  assert.equal(r.body.lote, null);
+  assert.equal(enSegundoPlano.tareas.length, 0);
+});

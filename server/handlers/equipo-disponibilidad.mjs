@@ -19,6 +19,7 @@ import {
   claveDeFila, VALE_MIN, CLAVES_AJUSTE,
 } from '../reservas/cambios-disponibilidad.mjs';
 import { guardarCambios, deshacerLote, historial, ultimoCambio } from '../reservas/repo-disponibilidad.mjs';
+import { sincronizarAvisos, hayAvisosPendientes } from '../reservas/avisos-disponibilidad.mjs';
 import { fechaLima, sumarDias, diaSemana, diasEntre, inicioUtcMin } from '../reservas/tiempo.mjs';
 import { HASTA_DIAS } from '../reservas/constantes.mjs';
 
@@ -139,9 +140,10 @@ export async function handleDisponibilidad(request, env, deps) {
   // resolverDia no resuelve antes de la siembra: esos días (la grilla de enero de 2026) van sin datos.
   const leerDesde = desde < VALE_MIN ? VALE_MIN : desde;
   try {
-    const [ctx, ultimo] = await Promise.all([
+    const [ctx, ultimo, avisosPendientes] = await Promise.all([
       contexto(deps, leerDesde, diasEntre(leerDesde, hasta) + 1),
       ultimoCambio(deps.db),
+      hayAvisosPendientes(deps.db, deps.nutricionistas),
     ]);
     const resueltos = fechas(desde, hasta).map((fecha) => {
       if (fecha < VALE_MIN) return { fecha };
@@ -166,10 +168,27 @@ export async function handleDisponibilidad(request, env, deps) {
       nutricionistas: deps.nutricionistas.map(({ id, nombre, color }) => ({ id, nombre, color })),
       semana: semanaDe(ctx.config, deps.nutricionistas, hoy),
       ultimoCambio: ultimo ? { por: ultimo.por, en: ultimo.en } : null,
+      // «Aviso en el calendario pendiente.»: algún cambio de un día todavía no está en Google.
+      avisosPendientes,
     });
   } catch (e) {
     console.error('disponibilidad/mes', e);
     return bad(503, MSJ_LEER);
+  }
+}
+
+// ─── Avisos en Google Calendar ───
+
+// Tras guardar o deshacer, los avisos se escriben en segundo plano (ctx.waitUntil):
+// la respuesta no espera a Google y un fallo de Google nunca hace fallar el cambio.
+// Lo que no se escriba aquí lo retoma la sincronización del calendario (cada 10 min).
+function escribirAvisos(deps) {
+  if (!deps.enSegundoPlano) return;
+  try {
+    deps.enSegundoPlano(Promise.resolve().then(() => sincronizarAvisos(deps))
+      .catch((e) => console.error('disponibilidad/avisos', e)));
+  } catch (e) {
+    console.error('disponibilidad/avisos', e);
   }
 }
 
@@ -292,6 +311,7 @@ export async function handleGuardar(request, env, deps) {
     const { fuera } = await simularCambios(deps, cambios);
     const res = await guardarCambios(deps.db, { cambios, base, por: acceso.email, ahora: deps.ahora() });
     if (!res.ok) return bad(409, MSJ_CAMBIADO);
+    if (res.lote) escribirAvisos(deps);
     return json(200, { ok: true, lote: res.lote, fuera: res.lote ? fuera : [] });
   } catch (e) {
     console.error('disponibilidad/guardar', e);
@@ -308,7 +328,10 @@ export async function handleDeshacer(request, env, deps) {
   if (typeof lote !== 'string' || !lote) return bad(400, 'Datos inválidos');
   try {
     const res = await deshacerLote(deps.db, { lote, por: acceso.email, ahora: deps.ahora() });
-    if (res.ok) return json(200, { ok: true });
+    if (res.ok) {
+      escribirAvisos(deps);
+      return json(200, { ok: true });
+    }
     return res.motivo === 'reemplazado' ? bad(409, MSJ_REEMPLAZADO) : bad(404, MSJ_NO_EXISTE);
   } catch (e) {
     console.error('disponibilidad/deshacer', e);
