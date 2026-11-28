@@ -191,3 +191,32 @@ test('si falta un ajuste vigente, lanza y dice cuál', () => {
 test('un ajuste que aún no vale no cuenta como presente', () => {
   assert.throws(() => resolverDia(config(), '2025-12-31'), /falta el ajuste/);
 });
+
+test('sin fila del consultorio para ese día de la semana, lanza', () => {
+  const c = config({ dias: [diaEquipo('2026-12-05', { consultorio: [480, 720] })] });
+  c.semana = c.semana.filter((s) => !(s.alcance === 'consultorio' && s.dia === 6));
+  // Tampoco lo salva un cambio de un día del equipo con horario propio.
+  assert.throws(() => resolverDia(c, '2026-12-05'),
+    /^Error: configuración de disponibilidad: falta el horario del consultorio para el 2026-12-05$/);
+  assert.deepStrictEqual(resolverDia(c, '2026-12-07').clinica, [600, 1200]);
+});
+
+test('con la semana vacía lanza en vez de dar el día por cerrado', () => {
+  const c = config();
+  c.semana = [];
+  assert.throws(() => resolverDia(c, '2026-12-05'), /^Error: configuración de disponibilidad.*consultorio.*2026-12-05/);
+});
+
+test('una fila del consultorio que aún no vale no cuenta como presente', () => {
+  const c = config();
+  c.semana = c.semana.map((s) => (s.alcance === 'consultorio' ? { ...s, vale_desde: '2026-12-12' } : s));
+  assert.throws(() => resolverDia(c, '2026-12-05'), /consultorio.*2026-12-05/);
+  assert.deepStrictEqual(resolverDia(c, '2026-12-12').clinica, [540, 1140]);
+});
+
+test('sin fila de una nutri, simplemente no viene', () => {
+  const c = config();
+  c.semana = c.semana.filter((s) => s.alcance === 'consultorio');
+  const dia = resolverDia(c, '2026-12-05');
+  assert.deepStrictEqual([dia.clinica, dia.nutris], [[540, 1140], {}]);
+});
