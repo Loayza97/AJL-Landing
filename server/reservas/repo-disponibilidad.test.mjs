@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { d1DePrueba } from './d1-prueba.mjs';
-import { cargarConfig } from './repo-disponibilidad.mjs';
+import { cargarConfig, guardarCambios, deshacerLote, historial } from './repo-disponibilidad.mjs';
+import { aplicarCambios } from './cambios-disponibilidad.mjs';
 import { resolverDia } from './config-disponibilidad.mjs';
 
 // La base de prueba trae la siembra de la migración 0023.
@@ -110,3 +111,276 @@ test('con la semana sin sembrar, el día no se da por cerrado', async () => {
   const config = await cargarConfig(db, DICIEMBRE);
   assert.throws(() => resolverDia(config, '2026-12-05'), /consultorio.*2026-12-05/);
 });
+
+// ─── Guardar, deshacer e historial (Tarea 7) ───
+
+const AHORA = (min = 0) => new Date(Date.UTC(2026, 10, 28, 15, min));
+const PAOLA = { tipo: 'dia-nutri', fecha: '2026-12-05', nutricionistaId: 'paola', tramos: [[600, 960]], modalidad: 'video' };
+const NICO = { tipo: 'dia-nutri', fecha: '2026-12-05', nutricionistaId: 'nico', tramos: [], modalidad: null };
+const CERRAR = { tipo: 'dia-equipo', fecha: '2026-12-05', cerrado: true };
+
+const activasDia = (db, fecha) => db.prepare(
+  'SELECT * FROM disp_dia WHERE fecha = ?1 AND anulado_en IS NULL ORDER BY alcance, nutricionista_id',
+).bind(fecha).all().then((r) => r.results);
+const fila = (db, id) => db.prepare('SELECT * FROM disp_dia WHERE id = ?1').bind(id).first();
+const contarFilas = async (db) => {
+  const n = async (t) => (await db.prepare(`SELECT COUNT(*) n, COUNT(anulado_en) a FROM ${t}`).first());
+  return [await n('disp_semana'), await n('disp_ajustes'), await n('disp_dia')];
+};
+// La base que el panel recibe con el mes (R7): las filas activas de esas fechas.
+const baseActual = async (db, ...fechas) => Object.fromEntries((await Promise.all(fechas.map((f) => activasDia(db, f))))
+  .flat().map((f) => [`${f.fecha}|${f.alcance}|${f.nutricionista_id ?? ''}`, f.id]));
+const guardar = async (db, cambios, { por = 'irene@ejemplo.pe', ahora = AHORA(), base } = {}) => guardarCambios(db, {
+  cambios, por, ahora, base: base ?? await baseActual(db, ...new Set(cambios.map((c) => c.fecha).filter(Boolean))),
+});
+
+test('guardar un día anula el anterior del mismo día y nutri', async () => {
+  const db = d1DePrueba();
+  const a = await guardar(db, [PAOLA]);
+  assert.equal(a.ok, true);
+  const [primera] = await activasDia(db, '2026-12-05');
+  assert.deepStrictEqual([primera.lote, primera.creado_por, primera.creado_en, primera.tramos, primera.modalidad],
+    [a.lote, 'irene@ejemplo.pe', AHORA().toISOString(), '[[600,960]]', 'video']);
+
+  const b = await guardar(db, [{ ...PAOLA, tramos: [[660, 720]] }], { por: 'romi@ejemplo.pe', ahora: AHORA(5) });
+  const vieja = await fila(db, primera.id);
+  assert.deepStrictEqual([vieja.anulado_lote, vieja.anulado_por, vieja.anulado_en],
+    [b.lote, 'romi@ejemplo.pe', AHORA(5).toISOString()]);
+  const activas = await activasDia(db, '2026-12-05');
+  assert.deepStrictEqual(activas.map((f) => [f.lote, f.tramos]), [[b.lote, '[[660,720]]']]);
+});
+
+test('cerrar el día anula los cambios de nutri de ese día en el mismo lote', async () => {
+  const db = d1DePrueba();
+  await guardar(db, [PAOLA, NICO]);
+  const cierre = await guardar(db, [CERRAR], { ahora: AHORA(5) });
+  const activas = await activasDia(db, '2026-12-05');
+  assert.deepStrictEqual(activas.map((f) => [f.alcance, f.cerrado, f.lote]), [['equipo', 1, cierre.lote]]);
+  const anuladas = await db.prepare("SELECT nutricionista_id FROM disp_dia WHERE anulado_lote = ?1 ORDER BY 1")
+    .bind(cierre.lote).all();
+  assert.deepStrictEqual(anuladas.results.map((f) => f.nutricionista_id), ['nico', 'paola']);
+
+  // Cambiar el tope de un día cerrado no anula «Abrir solo para una nutri».
+  await guardar(db, [PAOLA], { ahora: AHORA(6) });
+  await guardar(db, [{ tipo: 'dia-equipo', fecha: '2026-12-05', topeEquipoMin: 300 }], { ahora: AHORA(7) });
+  const dia = resolverDia(await cargarConfig(db, DICIEMBRE), '2026-12-05');
+  assert.deepStrictEqual([dia.cerrado, dia.topeEquipoMin, Object.keys(dia.nutris)], [true, 300, ['paola']]);
+});
+
+test('base distinta → cambiado, sin escribir nada', async () => {
+  const db = d1DePrueba();
+  const baseVieja = await baseActual(db, '2026-12-05');
+  await guardar(db, [PAOLA], { por: 'romi@ejemplo.pe' });
+  const antes = await contarFilas(db);
+  assert.deepStrictEqual(await guardar(db, [{ ...PAOLA, modalidad: 'ambas' }], { base: baseVieja, ahora: AHORA(5) }),
+    { ok: false, motivo: 'cambiado' });
+  // Otra nutri el mismo día también: «Alguien acaba de cambiar este día».
+  assert.deepStrictEqual(await guardar(db, [NICO], { base: baseVieja, ahora: AHORA(5) }), { ok: false, motivo: 'cambiado' });
+  // Una base que nombra una fila que ya no está activa, igual.
+  assert.deepStrictEqual(await guardar(db, [NICO], { base: { ...(await baseActual(db, '2026-12-05')), '2026-12-05|equipo|': 'x' } }),
+    { ok: false, motivo: 'cambiado' });
+  assert.deepStrictEqual(await contarFilas(db), antes);
+});
+
+// Un D1 donde otra persona guarda justo entre la lectura y la escritura.
+const conIntruso = (db, intruso) => {
+  let pendiente = true;
+  return {
+    prepare: (sql) => db.prepare(sql),
+    batch: async (sentencias) => {
+      if (pendiente) { pendiente = false; await intruso(); }
+      return db.batch(sentencias);
+    },
+  };
+};
+
+test('la comprobación de base va dentro de la transacción', async () => {
+  const db = d1DePrueba();
+  const base = await baseActual(db, '2026-12-05');
+  const intruso = () => guardar(db, [NICO], { por: 'romi@ejemplo.pe' });
+  assert.deepStrictEqual(await guardarCambios(conIntruso(db, intruso), { cambios: [PAOLA], base, por: 'irene@ejemplo.pe', ahora: AHORA(1) }),
+    { ok: false, motivo: 'cambiado' });
+  const activas = await activasDia(db, '2026-12-05');
+  assert.deepStrictEqual(activas.map((f) => f.nutricionista_id), ['nico']);
+
+  // Dos versiones de la semana con el mismo «vale desde» a la vez: la segunda no pisa a la primera.
+  const viernes = { tipo: 'semana-nutri', nutricionistaId: 'nico', dia: 5, valeDesde: '2026-12-11', tramos: [[660, 1080]], modalidad: 'video' };
+  const otro = () => guardar(db, [{ ...viernes, tramos: [[600, 720]] }], { por: 'romi@ejemplo.pe' });
+  assert.deepStrictEqual(await guardarCambios(conIntruso(db, otro), { cambios: [viernes], base: {}, por: 'irene@ejemplo.pe', ahora: AHORA(1) }),
+    { ok: false, motivo: 'cambiado' });
+  const semana = await db.prepare("SELECT tramos FROM disp_semana WHERE nutricionista_id = 'nico' AND dia = 5 AND anulado_en IS NULL ORDER BY vale_desde").all();
+  assert.deepStrictEqual(semana.results.map((f) => f.tramos), ['[[660,1200]]', '[[600,720]]']);
+});
+
+test('deshacer revive lo anulado', async () => {
+  const db = d1DePrueba();
+  const a = await guardar(db, [PAOLA, NICO]);
+  const [nico, paola] = await activasDia(db, '2026-12-05');
+  const cierre = await guardar(db, [CERRAR], { ahora: AHORA(5) });
+  assert.deepStrictEqual(await deshacerLote(db, { lote: cierre.lote, por: 'romi@ejemplo.pe', ahora: AHORA(6) }), { ok: true });
+  assert.deepStrictEqual((await activasDia(db, '2026-12-05')).map((f) => f.id), [nico.id, paola.id]);
+  const equipo = await db.prepare("SELECT * FROM disp_dia WHERE lote = ?1").bind(cierre.lote).first();
+  assert.deepStrictEqual([equipo.anulado_lote, equipo.anulado_por, equipo.anulado_en],
+    [cierre.lote, 'romi@ejemplo.pe', AHORA(6).toISOString()]);
+  // Deshacer dos veces no hace nada.
+  assert.deepStrictEqual(await deshacerLote(db, { lote: cierre.lote, por: 'romi@ejemplo.pe', ahora: AHORA(7) }),
+    { ok: false, motivo: 'no-existe' });
+  // Y el primero, que ahora vuelve a ser el último del día, también se deshace.
+  assert.deepStrictEqual(await deshacerLote(db, { lote: a.lote, por: 'romi@ejemplo.pe', ahora: AHORA(8) }), { ok: true });
+  assert.deepStrictEqual(await activasDia(db, '2026-12-05'), []);
+});
+
+test('deshacer un lote reemplazado → reemplazado', async () => {
+  const db = d1DePrueba();
+  const a = await guardar(db, [PAOLA]);
+  const [deA] = await activasDia(db, '2026-12-05');
+  const b = await guardar(db, [{ ...PAOLA, tramos: [[660, 720]] }], { ahora: AHORA(5) });
+  const antes = await contarFilas(db);
+  assert.deepStrictEqual(await deshacerLote(db, { lote: a.lote, por: 'irene@ejemplo.pe', ahora: AHORA(6) }),
+    { ok: false, motivo: 'reemplazado' });
+  assert.deepStrictEqual(await contarFilas(db), antes);
+  assert.equal((await fila(db, deA.id)).anulado_lote, b.lote);
+  assert.deepStrictEqual((await activasDia(db, '2026-12-05')).map((f) => f.lote), [b.lote]);
+
+  // Otro lote posterior sobre el mismo día, aunque sea de otra nutri, también: se deshace primero el más reciente.
+  const db2 = d1DePrueba();
+  const x = await guardar(db2, [PAOLA]);
+  const y = await guardar(db2, [NICO], { ahora: AHORA(5) });
+  assert.deepStrictEqual(await deshacerLote(db2, { lote: x.lote, por: 'r', ahora: AHORA(6) }), { ok: false, motivo: 'reemplazado' });
+  assert.deepStrictEqual(await deshacerLote(db2, { lote: y.lote, por: 'r', ahora: AHORA(7) }), { ok: true });
+  assert.deepStrictEqual(await deshacerLote(db2, { lote: x.lote, por: 'r', ahora: AHORA(8) }), { ok: true });
+
+  // «Volver a su horario» y después cerrar: deshacer la vuelta no revive el cambio sobre el día cerrado.
+  const db3 = d1DePrueba();
+  await guardar(db3, [PAOLA]);
+  const vuelta = await guardar(db3, [{ tipo: 'dia-nutri-quitar', fecha: '2026-12-05', nutricionistaId: 'paola' }], { ahora: AHORA(5) });
+  await guardar(db3, [CERRAR], { ahora: AHORA(6) });
+  assert.deepStrictEqual(await deshacerLote(db3, { lote: vuelta.lote, por: 'r', ahora: AHORA(7) }), { ok: false, motivo: 'reemplazado' });
+});
+
+test('deshacer: el lote reemplazado entre la lectura y la escritura tampoco revive', async () => {
+  const db = d1DePrueba();
+  const a = await guardar(db, [PAOLA]);
+  const intruso = () => guardar(db, [NICO], { ahora: AHORA(5) });
+  assert.deepStrictEqual(await deshacerLote(conIntruso(db, intruso), { lote: a.lote, por: 'r', ahora: AHORA(6) }),
+    { ok: false, motivo: 'reemplazado' });
+  assert.deepStrictEqual((await activasDia(db, '2026-12-05')).map((f) => f.nutricionista_id), ['nico', 'paola']);
+});
+
+test('del sáb 5 al lun 7: un lote con 3 fechas; deshacer quita las 3', async () => {
+  const db = d1DePrueba();
+  const fechas = ['2026-12-05', '2026-12-06', '2026-12-07'];
+  const { lote } = await guardar(db, fechas.map((fecha) => ({ ...PAOLA, fecha })));
+  for (const f of fechas) assert.deepStrictEqual((await activasDia(db, f)).map((x) => x.lote), [lote]);
+  assert.deepStrictEqual(await deshacerLote(db, { lote, por: 'r', ahora: AHORA(5) }), { ok: true });
+  for (const f of fechas) assert.deepStrictEqual(await activasDia(db, f), []);
+});
+
+test('«volver a su horario» solo anula, sale en el historial y se deshace', async () => {
+  const db = d1DePrueba();
+  await guardar(db, [PAOLA]);
+  const [paola] = await activasDia(db, '2026-12-05');
+  const quitar = await guardar(db, [{ tipo: 'dia-nutri-quitar', fecha: '2026-12-05', nutricionistaId: 'paola' }],
+    { por: 'romi@ejemplo.pe', ahora: AHORA(5) });
+  assert.deepStrictEqual(await activasDia(db, '2026-12-05'), []);
+  let [ultimo] = await historial(db);
+  assert.deepStrictEqual([ultimo.lote, ultimo.por, ultimo.en, ultimo.deshecho], [quitar.lote, 'romi@ejemplo.pe', AHORA(5).toISOString(), false]);
+  assert.deepStrictEqual(ultimo.cambios.map((f) => [f.tabla, f.rol, f.id]), [['dias', 'anulada', paola.id]]);
+
+  assert.deepStrictEqual(await deshacerLote(db, { lote: quitar.lote, por: 'irene@ejemplo.pe', ahora: AHORA(6) }), { ok: true });
+  assert.deepStrictEqual((await activasDia(db, '2026-12-05')).map((f) => f.id), [paola.id]);
+  [ultimo] = await historial(db);
+  assert.deepStrictEqual([ultimo.lote, ultimo.por, ultimo.en, ultimo.deshecho], [quitar.lote, 'romi@ejemplo.pe', AHORA(5).toISOString(), true]);
+});
+
+test('historial ordenado del más nuevo al más viejo, sin la siembra', async () => {
+  const db = d1DePrueba();
+  assert.deepStrictEqual(await historial(db), []);
+  const a = await guardar(db, [PAOLA], { ahora: AHORA(1) });
+  const b = await guardar(db, [{ tipo: 'ajuste', clave: 'tope_equipo_sabado', valor: 420, valeDesde: '2026-01-01' }],
+    { por: 'romi@ejemplo.pe', ahora: AHORA(2) });
+  const c = await guardar(db, [{ tipo: 'semana-consultorio', dia: 1, valeDesde: '2026-12-07', tramos: [[600, 1140]] }],
+    { ahora: AHORA(3) });
+  await deshacerLote(db, { lote: c.lote, por: 'romi@ejemplo.pe', ahora: AHORA(4) });
+
+  const lista = await historial(db);
+  assert.deepStrictEqual(lista.map((h) => [h.lote, h.en, h.deshecho]), [
+    [c.lote, AHORA(3).toISOString(), true], [b.lote, AHORA(2).toISOString(), false], [a.lote, AHORA(1).toISOString(), false],
+  ]);
+  // El ajuste anuló el de la siembra: el lote lo lista como anulado, con su valor ya decodificado.
+  assert.deepStrictEqual(lista[1].cambios.map((f) => [f.tabla, f.rol, f.id, f.valor]).sort(),
+    [['ajustes', 'anulada', 's-tope_equipo_sabado', 480], ['ajustes', 'creada', lista[1].cambios.find((f) => f.rol === 'creada').id, 420]]);
+  assert.equal(lista[0].cambios[0].tabla, 'semana');
+  assert.deepStrictEqual(lista[0].cambios[0].tramos, [[600, 1140]]);
+
+  assert.deepStrictEqual((await historial(db, { limite: 1 })).map((h) => h.lote), [c.lote]);
+  assert.deepStrictEqual((await historial(db, { antes: AHORA(3).toISOString() })).map((h) => h.lote), [b.lote, a.lote]);
+});
+
+test('la siembra no se deshace', async () => {
+  const db = d1DePrueba();
+  const antes = await contarFilas(db);
+  assert.deepStrictEqual(await deshacerLote(db, { lote: 'siembra-2026-11', por: 'r', ahora: AHORA() }), { ok: false, motivo: 'no-existe' });
+  assert.deepStrictEqual(await deshacerLote(db, { lote: 'no-hay', por: 'r', ahora: AHORA() }), { ok: false, motivo: 'no-existe' });
+  assert.deepStrictEqual(await contarFilas(db), antes);
+});
+
+test('la semana y los ajustes: reemplazan el mismo «vale desde» y deshacer devuelve el de antes', async () => {
+  const db = d1DePrueba();
+  const lunes = { tipo: 'semana-consultorio', dia: 1, valeDesde: '2026-01-01', tramos: [[540, 1200]] };
+  const { lote } = await guardar(db, [lunes]);
+  let config = await cargarConfig(db, DICIEMBRE);
+  assert.deepStrictEqual(config.semana.filter((s) => s.alcance === 'consultorio' && s.dia === 1).map((s) => s.tramos), [[[540, 1200]]]);
+  assert.deepStrictEqual(await deshacerLote(db, { lote, por: 'r', ahora: AHORA(5) }), { ok: true });
+  config = await cargarConfig(db, DICIEMBRE);
+  assert.deepStrictEqual(config.semana.filter((s) => s.alcance === 'consultorio' && s.dia === 1).map((s) => s.id), ['s-consultorio-1']);
+});
+
+test('guardar sin nada que cambiar no escribe', async () => {
+  const db = d1DePrueba();
+  const antes = await contarFilas(db);
+  assert.deepStrictEqual(await guardar(db, [{ tipo: 'dia-nutri-quitar', fecha: '2026-12-05', nutricionistaId: 'paola' }]),
+    { ok: true, lote: null });
+  assert.deepStrictEqual(await contarFilas(db), antes);
+  await assert.rejects(guardar(db, [{ ...PAOLA, tramos: [[960, 600]] }]), /16:00 a 10:00/);
+});
+
+// Simular y guardar dan lo mismo: se compara el contenido de las filas activas,
+// sin ids ni columnas de auditoría.
+const CONTENIDO = {
+  semana: ['alcance', 'nutricionista_id', 'dia', 'vale_desde', 'tramos', 'modalidad', 'cada_dos_semanas'],
+  ajustes: ['clave', 'valor', 'vale_desde'],
+  dias: ['fecha', 'alcance', 'nutricionista_id', 'tramos', 'modalidad', 'cerrado', 'consultorio', 'almuerzo_abierto',
+    'tope_equipo_min', 'sin_tope'],
+};
+const contenido = (config) => Object.fromEntries(Object.entries(CONTENIDO).map(([tabla, cols]) => [tabla,
+  config[tabla].map((f) => JSON.stringify(cols.map((c) => f[c] ?? null))).sort()]));
+
+const CASOS = {
+  'dia-nutri': [[PAOLA], [{ ...PAOLA, tramos: [[840, 960], [540, 660]], modalidad: 'presencial' }]],
+  'dia-nutri «no viene»': [[NICO]],
+  'dia-nutri-quitar': [[PAOLA], [{ tipo: 'dia-nutri-quitar', fecha: '2026-12-05', nutricionistaId: 'paola' }]],
+  'dia-equipo cerrar': [[PAOLA, NICO], [CERRAR]],
+  'dia-equipo heredar': [[{ tipo: 'dia-equipo', fecha: '2026-12-05', consultorio: [480, 1140] }],
+    [{ tipo: 'dia-equipo', fecha: '2026-12-05', almuerzoAbierto: true, topeEquipoMin: 420 }]],
+  'dia-equipo por defecto': [[{ tipo: 'dia-equipo', fecha: '2026-11-28', sinTope: false }]],
+  'semana-nutri': [[{ tipo: 'semana-nutri', nutricionistaId: 'paolo', dia: 3, valeDesde: '2026-12-09', tramos: [[600, 720]],
+    modalidad: 'ambas', cadaDosSemanas: '2026-12-09' }], [{ tipo: 'semana-nutri', nutricionistaId: 'nico', dia: 5,
+    valeDesde: '2026-01-01', tramos: [], modalidad: undefined }]],
+  'semana-consultorio': [[{ tipo: 'semana-consultorio', dia: 0, valeDesde: '2026-12-06', tramos: [[540, 780]] }]],
+  ajuste: [[{ tipo: 'ajuste', clave: 'almuerzo', valor: null, valeDesde: '2026-12-01' },
+    { tipo: 'ajuste', clave: 'tope_nutri_semana', valor: 270, valeDesde: '2026-01-01' }]],
+};
+
+for (const [nombre, lotes] of Object.entries(CASOS)) {
+  test(`simular y guardar dan lo mismo: ${nombre}`, async () => {
+    const db = d1DePrueba();
+    const rango = { desde: '2026-11-28', hasta: '2026-12-31' };
+    for (const [i, cambios] of lotes.entries()) {
+      const simulado = aplicarCambios(await cargarConfig(db, rango), cambios);
+      const r = await guardar(db, cambios, { ahora: AHORA(i) });
+      assert.equal(r.ok, true);
+      assert.deepStrictEqual(contenido(await cargarConfig(db, rango)), contenido(simulado));
+    }
+  });
+}
