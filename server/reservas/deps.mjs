@@ -10,8 +10,9 @@ export function makeReservasDeps(env, ctx) {
     db: env.DB,
     sendEmail: crearSendEmail(env),
     google: crearGoogle(env),
-    // Si la pestaña «Disponibilidad» puede escribir en el calendario (solo producción).
-    calendarioAvisos: calendarioDeEnv(env),
+    // Si la pestaña «Disponibilidad» puede escribir en el calendario: solo producción,
+    // y solo si el pedido (ctx.request) llegó a su dominio. Sin ctx, nunca.
+    calendarioAvisos: calendarioDeEnv(env, ctx?.request),
     mp: crearMp(env),
     nutricionistas,
     ahora: () => new Date(),

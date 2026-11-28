@@ -23,8 +23,9 @@
 //     corrida siguiente lo borra.
 //   - Solo se borran ids con la forma de los del panel: nunca un evento que el panel no creó.
 //
-// Solo producción escribe el calendario (DISPONIBILIDAD_CALENDARIO, abajo): la versión
-// de prueba usa el mismo Google Calendar con otra base, y la web real leería sus avisos.
+// Solo producción escribe el calendario (DISPONIBILIDAD_CALENDARIO y el dominio del
+// pedido, abajo): la versión de prueba y una copia local usan el mismo Google Calendar
+// con otra base, y la web real leería sus avisos.
 import { filaDia } from './repo-disponibilidad.mjs';
 import { TIMEOUT_AVISO_MS } from './google.mjs';
 import { leerSync, guardarSync } from './repo.mjs';
@@ -60,10 +61,25 @@ const MAX_FALLOS_POR_CORRIDA = 2;
 
 // ─── Permiso para escribir en el calendario ───
 
-// Variable DISPONIBILIDAD_CALENDARIO = "1", declarada solo en las [vars] de producción
-// de wrangler.toml. Falla cerrada: con cualquier otra cosa, el panel no crea, cambia ni
-// borra eventos (ni aquí ni en la migración de los eventos). Las filas quedan pendientes.
-export const calendarioDeEnv = (env) => env?.DISPONIBILIDAD_CALENDARIO === '1';
+// Hacen falta las dos cosas (R34 y R37):
+//   - la variable DISPONIBILIDAD_CALENDARIO = "1", declarada solo en las [vars] de
+//     producción de wrangler.toml;
+//   - y que el pedido haya llegado al dominio de producción (www.ajlnutricion.com o
+//     ajlnutricion.com). `wrangler pages dev` lee las [vars] de producción, así que en
+//     local la variable sí está; localhost, 127.0.0.1 y *.pages.dev no escriben.
+// Falla cerrada: sin pedido, con otro dominio o con otro valor, el panel no crea,
+// cambia ni borra eventos (ni aquí ni en la migración de los eventos). Las filas
+// quedan pendientes.
+export const DOMINIOS_CALENDARIO = Object.freeze(['www.ajlnutricion.com', 'ajlnutricion.com']);
+function hostDe(request) {
+  try {
+    return new URL(request.url).hostname;
+  } catch {
+    return null;
+  }
+}
+export const calendarioDeEnv = (env, request) => env?.DISPONIBILIDAD_CALENDARIO === '1'
+  && request != null && DOMINIOS_CALENDARIO.includes(hostDe(request));
 export const escribeCalendario = (deps) => deps.calendarioAvisos === true;
 
 // ─── Título ───

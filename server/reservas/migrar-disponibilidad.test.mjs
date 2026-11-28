@@ -10,6 +10,7 @@ import { normalizarEvento, eventoParaMigrar, crearGoogle, _limpiarCachesGoogle }
 import { inicioUtcMin, sumarDias, diasEntre } from './tiempo.mjs';
 import { planMigracion, candidatosMigracion, huellaDe, MAX_BORRADOS_POR_CORRIDA } from './migrar-disponibilidad.mjs';
 import { handleMigrar, handleDeshacer } from '../handlers/equipo-disponibilidad.mjs';
+import { makeEquipoDeps } from '../equipo/deps.mjs';
 
 // Lunes 30-nov-2026, 7:00 en Lima. La migración mira del 30-nov-2026 al 4-ene-2028.
 const AHORA = new Date('2026-11-30T12:00:00Z');
@@ -614,11 +615,31 @@ for (const [nombre, valor] of [['apagado', false], ['sin definir', undefined], [
     const r = await migrar(d, { aplicar: true, huella: l.body.huella });
     assert.equal(r.status, 403);
     assert.deepStrictEqual(r.body, { ok: false, error: 'Aquí no se puede aplicar la migración: esta versión no escribe en el calendario '
-      + '(es la de prueba, o falta DISPONIBILIDAD_CALENDARIO en producción). Solo se puede pedir la lista, con «aplicar: false». '
+      + '(es la de prueba o una copia local, no se abrió desde www.ajlnutricion.com, o falta DISPONIBILIDAD_CALENDARIO en producción). '
+      + 'Solo se puede pedir la lista, con «aplicar: false». '
       + 'No se guardó ni se borró nada.' });
     assert.equal(await conteo(d.db, 'disp_lotes'), 0);
     assert.equal((await cargarConfig(d.db, { desde: HOY, hasta: HASTA })).ajustes.filter((a) => a.clave === 'palabras_clave').at(-1).valor, true);
     assert.equal(cal.borrados.length, 0);
     assert.equal(cal.vivos.size, 2);
+  });
+}
+
+// ─── R37: con la variable prendida (como en `wrangler pages dev`), solo el dominio de producción aplica ───
+
+for (const [url, puede] of [['https://www.ajlnutricion.com/api/equipo/disponibilidad/migrar', true],
+  ['https://ajlnutricion.com/api/equipo/disponibilidad/migrar', true],
+  ['http://localhost:8788/api/equipo/disponibilidad/migrar', false], ['http://127.0.0.1:8788/api/equipo/disponibilidad/migrar', false],
+  ['https://reservas-pago.ajl-landing.pages.dev/api/equipo/disponibilidad/migrar', false], [null, false]]) {
+  test(`migración con DISPONIBILIDAD_CALENDARIO = "1" pedida en ${url ?? 'ningún pedido'}: ${puede ? 'aplica' : 'se rechaza sin tocar nada'}`, async () => {
+    const cal = calendario([dia('feriado', '2026-12-25')]);
+    const real = makeEquipoDeps({ DB: null, DISPONIBILIDAD_CALENDARIO: '1' }, url ? { request: new Request(url) } : undefined);
+    const d = deps(cal, { calendarioAvisos: real.calendarioAvisos });
+    const l = await lista(d);
+    assert.equal(l.status, 200);
+    const r = await migrar(d, { aplicar: true, huella: l.body.huella });
+    assert.equal(r.status, puede ? 200 : 403);
+    assert.equal(cal.borrados.length, puede ? 1 : 0);
+    assert.equal(await conteo(d.db, 'disp_lotes'), puede ? 1 : 0);
   });
 }

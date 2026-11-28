@@ -31,8 +31,11 @@ import { fechaLima, sumarDias, diaSemana, diasEntre, inicioUtcMin, inicioUtc } f
 import { HASTA_DIAS } from '../reservas/constantes.mjs';
 
 // Un guardado tiene a lo sumo esta cantidad de cambios: «del sáb 5 al…» de unos
-// cuatro meses. Cabe holgado en un db.batch de D1 (cuenta como una sola consulta;
-// ~6 sentencias por fecha y menos de 30 parámetros por sentencia).
+// cuatro meses. Va en un solo db.batch de D1 (~6 sentencias por fecha y menos de 30
+// parámetros por sentencia), todo o nada. No está comprobado si en el plan gratis el
+// batch cuenta como una consulta o como una por sentencia (límite de 50 por pedido):
+// por eso la puesta en marcha prueba un rango de 30 fechas en la versión de prueba
+// antes de publicar, y si falla se baja este número (R38).
 export const MAX_CAMBIOS = 120;
 // Ni un día ni un «vale desde» más allá de esto (lo que mira la migración, R8).
 const MAX_DIAS_ADELANTE = 400;
@@ -395,15 +398,18 @@ export async function handleHistorial(request, env, deps) {
 //     las palabras clave (un solo lote, «migracion-<fecha>»), y recién entonces borra de
 //     Google los eventos convertidos, de a MAX_BORRADOS_POR_CORRIDA. Si quedan o alguno
 //     falla, se vuelve a pedir la lista y a aplicarla: lo ya guardado no se repite.
-//     Solo donde el panel puede escribir en el calendario (DISPONIBILIDAD_CALENDARIO).
+//     Solo donde el panel puede escribir en el calendario (DISPONIBILIDAD_CALENDARIO y un
+//     pedido que llegó a www.ajlnutricion.com o ajlnutricion.com: calendarioDeEnv).
 // En ningún momento la web vende un día que hoy está bloqueado: con las palabras clave
 // apagadas, un evento sin borrar ya no cuenta, y los cambios ya están guardados.
 const MSJ_LISTA_CAMBIO = 'La lista cambió desde que la revisaste (alguien tocó el calendario o el panel). '
   + 'Vuelve a pedirla con «aplicar: false», revísala y aplica esa.';
 const MSJ_HUELLA = 'Falta la huella de la lista que aprobaste: primero pídela con «aplicar: false».';
-// La versión de prueba usa el mismo calendario con otra base: aplicar allí borraría eventos reales.
+// La versión de prueba (y una copia local) usa el mismo calendario con otra base: aplicar allí
+// borraría eventos reales.
 const MSJ_SIN_CALENDARIO = 'Aquí no se puede aplicar la migración: esta versión no escribe en el calendario '
-  + '(es la de prueba, o falta DISPONIBILIDAD_CALENDARIO en producción). Solo se puede pedir la lista, con «aplicar: false». '
+  + '(es la de prueba o una copia local, no se abrió desde www.ajlnutricion.com, o falta DISPONIBILIDAD_CALENDARIO en producción). '
+  + 'Solo se puede pedir la lista, con «aplicar: false». '
   + 'No se guardó ni se borró nada.';
 
 async function soloAdmin(request, env, deps) {
