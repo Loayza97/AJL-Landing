@@ -8,7 +8,7 @@ const leerJson = (texto) => (texto == null ? null : JSON.parse(texto));
 
 const filaSemana = (f) => ({ ...f, tramos: leerJson(f.tramos) });
 const filaAjuste = (f) => ({ ...f, valor: leerJson(f.valor) });
-const filaDia = (f) => ({
+export const filaDia = (f) => ({
   ...f,
   tramos: leerJson(f.tramos),
   consultorio: leerJson(f.consultorio),
@@ -65,8 +65,16 @@ const COLUMNAS = {
     id: f.id, fecha: f.fecha, alcance: f.alcance, nutricionista_id: f.nutricionista_id, tramos: json(f.tramos),
     modalidad: f.modalidad, cerrado: bit(f.cerrado), consultorio: json(f.consultorio),
     almuerzo_abierto: bit(f.almuerzo_abierto), tope_equipo_min: f.tope_equipo_min, sin_tope: bit(f.sin_tope),
+    // Su aviso en Google Calendar lo escribe después sincronizarAvisos (avisos-disponibilidad.mjs).
+    google_pendiente: 1,
   }),
 };
+
+// Anular o revivir una fila de un día también deja pendiente su aviso de Google:
+// al anularla, si tiene evento (o puede estar por tenerlo), hay que borrarlo; al
+// revivirla, hay que volver a tenerlo. Las de la semana y los ajustes no tienen aviso.
+const PENDIENTE_AL_ANULAR = { dias: ', google_pendiente = (google_evento_id IS NOT NULL OR google_pendiente = 1)' };
+const PENDIENTE_AL_REVIVIR = { dias: ', google_pendiente = 1' };
 
 function insertar(db, tabla, fila, { lote, por, en }) {
   const cols = { ...COLUMNAS[tabla](fila), lote, creado_por: por, creado_en: en };
@@ -170,7 +178,8 @@ export async function guardarCambios(db, { cambios, base = {}, por, ahora }) {
     ...versiones.map((clave) => guarda(db, ...condicionVersion(clave, vista(clave)))),
     ...plan.anular.map(({ tabla, id }) => guarda(db, activa(tabla), [id])),
     ...plan.anular.map(({ tabla, id }) => db.prepare(
-      `UPDATE ${TABLA[tabla]} SET anulado_por = ?, anulado_en = ?, anulado_lote = ? WHERE id = ? AND anulado_en IS NULL`,
+      `UPDATE ${TABLA[tabla]} SET anulado_por = ?, anulado_en = ?, anulado_lote = ?${PENDIENTE_AL_ANULAR[tabla] ?? ''}
+       WHERE id = ? AND anulado_en IS NULL`,
     ).bind(por, en, lote, id)),
     // Una versión de la semana o un ajuste con el mismo «vale desde» que otro guardó
     // mientras tanto choca con el índice único: también es 'cambiado'.
@@ -248,11 +257,12 @@ export async function deshacerLote(db, { lote, por, ahora }) {
       AND anulado_en IS NOT NULL)`, [f.id, lote])),
     guarda(db, `NOT ${POSTERIOR}`, [fechas, lote]),
     ...creadas.map((f) => db.prepare(
-      `UPDATE ${TABLA[f.tabla]} SET anulado_por = ?, anulado_en = ?, anulado_lote = ? WHERE id = ? AND anulado_en IS NULL`,
+      `UPDATE ${TABLA[f.tabla]} SET anulado_por = ?, anulado_en = ?, anulado_lote = ?${PENDIENTE_AL_ANULAR[f.tabla] ?? ''}
+       WHERE id = ? AND anulado_en IS NULL`,
     ).bind(por, ahoraIso, lote, f.id)),
     // Revivir una fila donde otro ya puso una activa choca con el índice único: 'reemplazado'.
     ...anuladas.map((f) => db.prepare(
-      `UPDATE ${TABLA[f.tabla]} SET anulado_en = NULL, anulado_por = NULL, anulado_lote = NULL
+      `UPDATE ${TABLA[f.tabla]} SET anulado_en = NULL, anulado_por = NULL, anulado_lote = NULL${PENDIENTE_AL_REVIVIR[f.tabla] ?? ''}
        WHERE id = ? AND anulado_lote = ? AND anulado_en IS NOT NULL`,
     ).bind(f.id, lote)),
     db.prepare('UPDATE disp_lotes SET deshecho_por = ?, deshecho_en = ? WHERE lote = ? AND deshecho_en IS NULL')
