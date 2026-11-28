@@ -68,9 +68,9 @@ test('quedan 1 h o menos: ámbar, con una línea por nutri y el pie', () => {
     cabecera: 'quedan 1 h',
     pie: '7 de 8 h agendadas',
     lineas: [
-      { id: 'nico', nombre: 'Nico', color: '#2F6FB0', tramos: '9–18', video: false, cambio: false, horas: '4' },
-      { id: 'paola', nombre: 'Paola', color: '#B0487A', tramos: '10–19', video: true, cambio: true, horas: '2' },
-      { id: 'jussara', nombre: 'Jussara', color: '#3F8F5A', tramos: '9–13', video: false, cambio: false, horas: '1' },
+      { id: 'nico', nombre: 'Nico', color: '#2F6FB0', tramos: '9–18', video: false, presencial: false, cambio: false, horas: '4' },
+      { id: 'paola', nombre: 'Paola', color: '#B0487A', tramos: '10–19', video: true, presencial: false, cambio: true, horas: '2' },
+      { id: 'jussara', nombre: 'Jussara', color: '#3F8F5A', tramos: '9–13', video: false, presencial: false, cambio: false, horas: '1' },
     ],
     rojo: null,
     nota: null,
@@ -99,9 +99,10 @@ test('las nutris salen en el orden de la lista, con tramos cortos, medias horas 
     [['nico', '9–11 y 14–17', '1,5'], ['paolo', '9:30–17:30', '0']]);
 });
 
-test('«solo presencial» no lleva la V', () => {
+test('«solo presencial» no lleva la V y va marcada aparte', () => {
   const c = celda(base({ nutris: [nutri('nico', [[540, 1080]], 0, { modalidad: 'presencial' })] }));
   assert.equal(c.lineas[0].video, false);
+  assert.equal(c.lineas[0].presencial, true);
 });
 
 test('bloqueado todo el día: rayado, con quién y qué tramo', () => {
@@ -298,6 +299,69 @@ test('más allá de la ventana de venta: quedan y desde cuándo se vende', () =>
 test('un día sin datos es una celda vacía', () => {
   const r = { fecha: '2025-12-29', sinDatos: true, pasado: true, base: {}, seVendeDesde: null, fuera: [] };
   assert.deepEqual(celda(r), VACIA);
+});
+
+test('día pasado bloqueado con citas: muestra lo agendado, con evento de día completo o con hora', () => {
+  const ahora = new Date('2026-12-10T12:00:00Z');
+  for (const evento of [
+    diaCompleto('feriado', '2026-12-05', '2026-12-06'),
+    conHora('bloqueo', '2026-12-05', hhmm(9), hhmm(19)),
+  ]) {
+    const r = resumen('2026-12-05', { eventos: [evento], reservas: [cita('nico', '2026-12-05', hhmm(9))], ahora });
+    assert.equal(r.bloqueadoTodoElDia, true);
+    const c = celda(r);
+    assert.deepEqual([c.clase, c.cabecera, c.pie, c.nota], ['', '', '1 de 8 h agendadas', null], evento.titulo);
+    assert.deepEqual(c.lineas.map((l) => [l.id, l.horas]), [['nico', '1'], ['paola', '0'], ['jussara', '0']]);
+  }
+});
+
+test('día pasado bloqueado sin citas: sigue rayado', () => {
+  const r = resumen('2026-12-05', {
+    eventos: [diaCompleto('feriado', '2026-12-05', '2026-12-06')], ahora: new Date('2026-12-10T12:00:00Z'),
+  });
+  assert.equal(celda(r).clase, 'bq');
+});
+
+test('día pasado: quien tiene citas sale aunque una palabra clave diga que no venía', () => {
+  const r = resumen('2026-12-05', {
+    eventos: [diaCompleto('Nico y Paola no viene', '2026-12-05', '2026-12-06')],
+    reservas: [cita('nico', '2026-12-05', hhmm(9))], ahora: new Date('2026-12-10T12:00:00Z'),
+  });
+  assert.deepEqual(celda(r).lineas.map((l) => [l.id, l.horas]), [['nico', '1'], ['jussara', '0']]);
+});
+
+test('la nota no toma un evento con hora que no toca el horario de nadie que viene', () => {
+  const eventos = [
+    conHora('Nico médico', '2026-12-05', hhmm(9), hhmm(18), 'Irene'),
+    conHora('Paola médico', '2026-12-05', hhmm(10), hhmm(19), 'Irene'),
+    conHora('Jussara médico', '2026-12-05', hhmm(9), hhmm(13), 'Irene'),
+    conHora('cena', '2026-12-05', hhmm(20), hhmm(24), 'Romi'),
+  ];
+  assert.equal(celda(resumen('2026-12-05', { eventos })).nota, 'Google Calendar · 9:00–18:00 · Irene');
+});
+
+test('la nota no toma un evento con nombre de quien no está en las horas que tapa', () => {
+  const r = base({ quedanMin: 0, agendadoMin: 0, bloqueos: [
+    bloqueo(1200, 1440, 'Romi', { nutris: ['jussara'] }),
+    bloqueo(480, 1200, 'Irene', { nutris: ['nico', 'paola', 'jussara'] }),
+  ] });
+  assert.equal(celda(r).nota, 'Google Calendar · 8:00–20:00 · Irene');
+});
+
+test('el evento que cubre el consultorio explica la nota aunque quien viene atienda fuera de él', () => {
+  const dias = [diaNutri('2026-12-05', 'paola', [[480, 540]], 'video'), ...noViene('2026-12-05', ['nico', 'jussara'])];
+  const eventos = [
+    conHora('bloqueo', '2026-12-05', hhmm(9), hhmm(19)),
+    conHora('cena', '2026-12-05', hhmm(19), hhmm(24), 'Irene'),
+  ];
+  const c = celda(resumen('2026-12-05', { dias, eventos }));
+  assert.equal(c.cabecera, 'quedan 1 h');
+  assert.equal(c.nota, 'Google Calendar · 9:00–19:00 · Romi');
+  const sinNadie = celda(resumen('2026-12-05', {
+    dias: noViene('2026-12-05', ['nico', 'paola', 'jussara']), eventos,
+  }));
+  assert.equal(sinNadie.clase, 'bq');
+  assert.equal(sinNadie.nota, 'Google Calendar · 9:00–19:00 · Romi');
 });
 
 // semana.porNutri[id] tal como lo manda el GET del mes.

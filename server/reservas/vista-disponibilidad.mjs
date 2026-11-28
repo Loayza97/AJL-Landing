@@ -45,6 +45,12 @@ function tapado([desde, hasta], intervalos) {
 }
 
 const leToca = (bloqueo, id) => !bloqueo.nutris || bloqueo.nutris.includes(id);
+// Un evento con hora, sin nombre, que tapa todo el horario del consultorio.
+const cubreClinica = (b, clinica) => Boolean(clinica) && !b.todoElDia && !b.nutris
+  && b.desde <= clinica[0] && b.hasta >= clinica[1];
+// ¿Un evento con hora cae en algún tramo de alguien a quien le toca?
+const pisaA = (b, presentes) => presentes
+  .some((n) => leToca(b, n.id) && n.tramos.some(([desde, hasta]) => b.desde < hasta && b.hasta > desde));
 
 // Los eventos con hora (más el almuerzo) tapan todo el horario de cada una.
 function tapadasPorHoras(presentes, bloqueos, almuerzo) {
@@ -64,7 +70,7 @@ function notaDeBloqueo(bloqueos, clinica) {
   const rango = (b) => {
     if (b.todoElDia) return b.nutris ? 2 : 0;
     if (b.nutris) return 4;
-    return clinica && b.desde <= clinica[0] && b.hasta >= clinica[1] ? 1 : 3;
+    return cubreClinica(b, clinica) ? 1 : 3;
   };
   const largo = (b) => (b.desde === null || b.hasta === null ? DIA_MIN : b.hasta - b.desde);
   const [b] = [...bloqueos].sort((x, y) => rango(x) - rango(y) || largo(y) - largo(x));
@@ -84,22 +90,29 @@ export function celdaMes(resumen, { ocultas = [], nutricionistas = [] } = {}) {
   const { pasado, quedanMin, agendadoMin, topeEquipoMin, bloqueos, nutris } = resumen;
   const rojo = textoRojo(resumen.fuera, nutricionistas);
 
+  // De un día pasado con citas se muestra lo agendado, no que estuvo cerrado o bloqueado.
+  const pasadoConCitas = pasado && agendadoMin > 0;
+
   // Sin nadie en un día cerrado desde el panel o sin consultorio (el domingo).
-  if ((resumen.cerrado || !resumen.clinica) && !nutris.length && !(pasado && agendadoMin > 0)) {
+  if ((resumen.cerrado || !resumen.clinica) && !nutris.length && !pasadoConCitas) {
     return celda({ clase: 'do', cabecera: 'cerrado', rojo });
   }
 
-  // Quien no viene por una palabra clave de día completo sigue en `nutris`.
-  const presentes = nutris.filter((n) => !bloqueos.some((b) => b.todoElDia && b.nutris?.includes(n.id)));
+  // Quien no viene por una palabra clave de día completo sigue en `nutris`. En un
+  // día pasado, quien tiene citas sale igual.
+  const presentes = nutris.filter((n) => (pasado && n.agendadoMin > 0)
+    || !bloqueos.some((b) => b.todoElDia && b.nutris?.includes(n.id)));
   const delDia = bloqueos.filter((b) => !b.nutris || nutris.some((n) => b.nutris.includes(n.id)));
+  // Los que pueden explicar el día en la nota: los de día completo, los que caen en
+  // el horario de alguien que viene y el que tiene tapado el consultorio.
+  const causas = delDia.filter((b) => b.todoElDia || pisaA(b, presentes)
+    || (resumen.bloqueadoTodoElDia && cubreClinica(b, resumen.clinica)));
 
   // Nada que vender sin que lo expliquen las citas: bloqueado, no «lleno».
   const sinNadaPorBloqueo = quedanMin === 0 && agendadoMin < topeEquipoMin
     && (!presentes.length || tapadasPorHoras(presentes, bloqueos, resumen.almuerzo));
   // `bloqueadoTodoElDia` con horas por vender: un cambio de un día abre fuera del consultorio.
-  if (sinNadaPorBloqueo || (resumen.bloqueadoTodoElDia && !(quedanMin > 0))) {
-    // Sin nadie y sin cierre de Google, un evento con hora no es la causa.
-    const causas = presentes.length || resumen.bloqueadoTodoElDia ? delDia : delDia.filter((b) => b.todoElDia);
+  if (sinNadaPorBloqueo || (resumen.bloqueadoTodoElDia && !(quedanMin > 0) && !pasadoConCitas)) {
     return celda({
       clase: 'bq', cabecera: 'bloqueado', rojo,
       nota: notaDeBloqueo(causas, resumen.clinica) ?? 'Nadie viene',
@@ -117,8 +130,8 @@ export function celdaMes(resumen, { ocultas = [], nutricionistas = [] } = {}) {
   const lineas = nutricionistas.filter((n) => !ocultas.includes(n.id)).flatMap(({ id, nombre, color }) => {
     const suya = presentes.find((n) => n.id === id);
     return suya ? [{
-      id, nombre, color, tramos: tramosCortos(suya.tramos), video: suya.modalidad === 'video', cambio: suya.cambio,
-      horas: horasTexto(suya.agendadoMin),
+      id, nombre, color, tramos: tramosCortos(suya.tramos), video: suya.modalidad === 'video',
+      presencial: suya.modalidad === 'presencial', cambio: suya.cambio, horas: horasTexto(suya.agendadoMin),
     }] : [];
   });
 
@@ -127,7 +140,7 @@ export function celdaMes(resumen, { ocultas = [], nutricionistas = [] } = {}) {
   const pie = ocultas.length ? `${agendadas} · incluye a las ocultas` : agendadas;
 
   let nota = null;
-  if (resumen.bloqueadoTodoElDia && quedanMin > 0) nota = notaDeBloqueo(delDia, resumen.clinica);
+  if (resumen.bloqueadoTodoElDia && quedanMin > 0) nota = notaDeBloqueo(causas, resumen.clinica);
   else if (resumen.seVendeDesde && quedanMin !== null) nota = `se vende desde el ${fechaConMes(resumen.seVendeDesde)}`;
 
   return { clase, cabecera, pie, lineas, rojo, nota };
