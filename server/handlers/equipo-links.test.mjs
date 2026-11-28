@@ -403,3 +403,15 @@ test('agendados: editable, nutricionista_id, duracion_min y marca de edición de
   f = (await (await handleAgendados(get('/api/equipo/agendados'), env, d)).json()).filas[0];
   assert.equal(f.editable, false);
 });
+
+test('agendados ?id=: una sola cita por su id, sin mirar el periodo ni el tramo (el cajón de «Disponibilidad» abre «Editar cita»)', async () => {
+  const d = deps({ ahora: () => new Date('2026-10-20T20:00:00Z') }); // la cita del 14-oct ya pasó
+  await sembrar(d);
+  const r = await (await handleAgendados(get('/api/equipo/agendados?id=r-lucia&periodo=7'), env, d)).json();
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.filas.map((f) => [f.id, f.editable, f.nutricionista_id]), [['r-lucia', true, 'nico']]);
+  assert.equal(r.total, 1);
+  const nada = await (await handleAgendados(get('/api/equipo/agendados?id=no-existe'), env, d)).json();
+  assert.deepEqual([nada.ok, nada.filas, nada.total], [true, [], 0]);
+  assert.equal((await handleAgendados(get('/api/equipo/agendados?id=r-lucia'), env, deps({ acceso: fuera }))).status, 401);
+});

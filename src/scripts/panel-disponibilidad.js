@@ -7,7 +7,8 @@
 // en sus propios archivos:
 //   abrirDia(fecha) / cerrarDia()       abre o cierra el cajón de ese día
 //   alAbrirDia(fn)                      fn({ fecha, dia, datos, cuerpo, recarga }) llena #dp-cajon-cuerpo
-//   alCerrarDia(fn)                     fn() antes de cerrar o de cambiar de día; si devuelve false, no se cierra
+//   alCerrarDia(fn)                     fn(seguir) antes de cerrar o de cambiar de día o de mes; si devuelve false, no se
+//                                       cierra, y el cajón puede llamar a seguir() más tarde (p. ej., tras «Descartar y seguir»)
 //   alEditarHorario(fn)                 fn(nutricionistaId), del botón «editar horario»
 //   alEditarConsultorio(fn)             fn(), del botón «Editar» del consultorio
 //   recargarMes()                       vuelve a pedir el mes (después de guardar, o ante un 409)
@@ -159,7 +160,7 @@ export function refrescarDisponibilidad() {
 }
 
 function irAMes(mes) {
-  if (disp.abierto && !cerrarDia()) return;
+  if (disp.abierto && !cerrarDia({ seguir: () => irAMes(mes) })) return;
   cargarMes(mes);
 }
 
@@ -197,7 +198,7 @@ function subtitulo(dia) {
 export function abrirDia(fecha, { recarga = false } = {}) {
   const dia = diaDe(fecha);
   if (!dia || dia.sinDatos) return false;
-  if (!recarga && disp.abierto && disp.abierto !== fecha && ganchos.cerrar?.() === false) return false;
+  if (!recarga && disp.abierto && disp.abierto !== fecha && ganchos.cerrar?.(() => abrirDia(fecha)) === false) return false;
   const nuevo = disp.abierto !== fecha;
   disp.abierto = fecha;
   marcarAbierto($('#dp-mes'), fecha);
@@ -212,9 +213,9 @@ export function abrirDia(fecha, { recarga = false } = {}) {
   return true;
 }
 
-export function cerrarDia({ forzar = false } = {}) {
+export function cerrarDia({ forzar = false, seguir = () => cerrarDia() } = {}) {
   if (!disp.abierto) return true;
-  if (!forzar && ganchos.cerrar?.() === false) return false;
+  if (!forzar && ganchos.cerrar?.(seguir) === false) return false;
   const fecha = disp.abierto;
   disp.abierto = null;
   disp.borrador = false;
