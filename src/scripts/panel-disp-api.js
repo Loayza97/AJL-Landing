@@ -17,6 +17,9 @@ async function enviar(url, cuerpo) {
   if (r.ok && d?.ok) return { ...d, ok: true, status: r.status };
   // Un 200 sin cuerpo legible: el servidor pudo hacerlo. Se trata como respuesta perdida (status 0).
   if (r.ok) return { ok: false, status: 0, error: MSJ_RED };
+  // Un 5xx sin JSON (un proxy, un corte): tampoco se sabe si llegó a hacerse. Un 503 con el
+  // error del servidor en JSON sí dice que no se hizo, y queda como está.
+  if (r.status >= 500 && !d) return { ok: false, status: 0, error: MSJ_RED };
   return { ok: false, status: r.status, error: d?.error || MSJ_RED };
 }
 
