@@ -39,14 +39,14 @@ export async function cargarConfig(db, { desde, hasta }) {
 
 // ─── Guardar, deshacer e historial (spec 2026-11-27, «Guardar, deshacer e historial») ───
 //
-// Un lote es un guardado: todas sus filas llevan el mismo `lote`, y las que
-// reemplazó quedan anuladas con `anulado_lote` = ese lote. Una fila está activa
-// mientras `anulado_en` sea NULL.
-// Deshacer un lote:
-//   - anula sus filas con `anulado_lote` = el propio lote (así se sabe que se deshizo);
-//   - revive las que anuló: `anulado_en` vuelve a NULL y `anulado_por` y
-//     `anulado_lote` quedan como rastro, para que el historial siga mostrando
-//     un lote que solo anulaba («Volver a su horario»).
+// Un lote es un guardado: una fila en disp_lotes (quién, cuándo y, si se
+// deshizo, quién y cuándo) y una en disp_lote_filas por cada fila que creó o
+// anuló. Las filas creadas llevan `lote`; las que reemplazó quedan anuladas con
+// `anulado_lote` = ese lote. Una fila está activa mientras `anulado_en` sea NULL.
+// Deshacer un lote anula sus filas (con `anulado_lote` = el propio lote), revive
+// las que anuló (sus columnas `anulado_*` vuelven a NULL) y marca el lote como
+// deshecho. El historial y «Deshacer» leen qué filas son de cada lote en
+// disp_lote_filas, nunca en `anulado_lote`, que una fila revivida pierde.
 
 export const LOTE_SIEMBRA = 'siembra-2026-11';
 const TABLA = { semana: 'disp_semana', ajustes: 'disp_ajustes', dias: 'disp_dia' };
@@ -102,6 +102,10 @@ function condicionDia(fecha, esperadas) {
 
 const lista = (pares) => pares.map(([clave, id]) => `${clave}=${id}`).sort().join(',');
 
+const enlace = (db, lote, tabla, id, rol) => db.prepare(
+  'INSERT INTO disp_lote_filas (lote, tabla, fila_id, rol) VALUES (?, ?, ?, ?)',
+).bind(lote, tabla, id, rol);
+
 const nuevoLote = (en) => `${en}-${crypto.randomUUID().slice(0, 8)}`;
 const RANGO_VACIO = { desde: '9999-12-31', hasta: '0000-01-01' };
 
@@ -150,6 +154,9 @@ export async function guardarCambios(db, { cambios, base = {}, por, ahora }) {
     // Una versión de la semana o un ajuste con el mismo «vale desde» que otro guardó
     // mientras tanto choca con el índice único: también es 'cambiado'.
     ...plan.crear.map(({ tabla, fila }) => insertar(db, tabla, fila, { lote, por, en })),
+    db.prepare('INSERT INTO disp_lotes (lote, por, en) VALUES (?, ?, ?)').bind(lote, por, en),
+    ...plan.crear.map(({ tabla, fila }) => enlace(db, lote, tabla, fila.id, 'creada')),
+    ...plan.anular.map(({ tabla, id }) => enlace(db, lote, tabla, id, 'anulada')),
   ];
   try {
     await db.batch(sentencias);
@@ -160,16 +167,26 @@ export async function guardarCambios(db, { cambios, base = {}, por, ahora }) {
   return { ok: true, lote };
 }
 
-const filasDeLote = async (db, lote) => (await Promise.all(Object.entries(TABLA).map(async ([tabla, t]) => {
-  const { results } = await db.prepare(`SELECT * FROM ${t} WHERE lote = ?1 OR anulado_lote = ?1`).bind(lote).all();
-  return results.map((f) => ({ tabla, ...f }));
-}))).flat();
+// Las filas de esos lotes, con la tabla y el papel que tuvieron en cada uno.
+async function filasDeLotes(db, lotes) {
+  const ids = JSON.stringify(lotes);
+  return (await Promise.all(Object.entries(TABLA).map(async ([tabla, t]) => {
+    const { results } = await db.prepare(
+      `SELECT lf.lote AS lote_de, lf.rol AS rol, f.* FROM disp_lote_filas lf JOIN ${t} f ON f.id = lf.fila_id
+       WHERE lf.tabla = ?1 AND lf.lote IN (SELECT value FROM json_each(?2)) ORDER BY f.id`,
+    ).bind(tabla, ids).all();
+    return results.map((f) => ({ tabla, ...f }));
+  }))).flat();
+}
 
-// Otro lote, que no se deshizo, creó o anuló filas de esas fechas en `en` o después.
-// La siembra nunca es posterior.
-const POSTERIOR = `EXISTS (SELECT 1 FROM disp_dia WHERE fecha IN (SELECT value FROM json_each(?1)) AND (
-  (lote <> ?2 AND lote <> '${LOTE_SIEMBRA}' AND creado_en >= ?3 AND (anulado_lote IS NULL OR anulado_lote <> lote))
-  OR (anulado_lote <> ?2 AND anulado_lote <> lote AND anulado_en IS NOT NULL AND anulado_en >= ?3)))`;
+// Otro lote, guardado después (rowid de disp_lotes mayor) y sin deshacer, creó o
+// anuló filas de alguna de esas fechas. La siembra no tiene lote: nunca cuenta.
+const POSTERIOR = `EXISTS (SELECT 1 FROM disp_lotes l
+  JOIN disp_lote_filas lf ON lf.lote = l.lote AND lf.tabla = 'dias'
+  JOIN disp_dia d ON d.id = lf.fila_id
+  WHERE l.lote <> ?2 AND l.deshecho_en IS NULL
+    AND l.rowid > (SELECT rowid FROM disp_lotes WHERE lote = ?2)
+    AND d.fecha IN (SELECT value FROM json_each(?1)))`;
 
 // Deshace un lote entero, en una sola transacción.
 //   'reemplazado': otro lote posterior anuló alguna de sus filas, tocó alguno de
@@ -179,16 +196,15 @@ const POSTERIOR = `EXISTS (SELECT 1 FROM disp_dia WHERE fecha IN (SELECT value F
 //   -> { ok: true } | { ok: false, motivo: 'reemplazado' | 'no-existe' }
 export async function deshacerLote(db, { lote, por, ahora }) {
   if (!lote || lote === LOTE_SIEMBRA) return { ok: false, motivo: 'no-existe' };
-  const filas = await filasDeLote(db, lote);
-  const creadas = filas.filter((f) => f.lote === lote);
-  const anuladas = filas.filter((f) => f.lote !== lote && f.anulado_en != null && f.anulado_lote === lote);
-  if (!creadas.length && !anuladas.length) return { ok: false, motivo: 'no-existe' };
-  if (creadas.some((f) => f.anulado_lote === lote)) return { ok: false, motivo: 'no-existe' };
+  const cabeza = await db.prepare('SELECT * FROM disp_lotes WHERE lote = ?1').bind(lote).first();
+  if (!cabeza || cabeza.deshecho_en) return { ok: false, motivo: 'no-existe' };
+  const filas = await filasDeLotes(db, [lote]);
+  const creadas = filas.filter((f) => f.rol === 'creada');
+  const anuladas = filas.filter((f) => f.rol === 'anulada');
   if (creadas.some((f) => f.anulado_en != null)) return { ok: false, motivo: 'reemplazado' };
 
-  const en = creadas[0]?.creado_en ?? anuladas[0].anulado_en;
-  const fechas = JSON.stringify([...new Set([...creadas, ...anuladas].filter((f) => f.tabla === 'dias').map((f) => f.fecha))]);
-  const posterior = await db.prepare(`SELECT ${POSTERIOR} AS hay`).bind(fechas, lote, en).first();
+  const fechas = JSON.stringify([...new Set(filas.filter((f) => f.tabla === 'dias').map((f) => f.fecha))]);
+  const posterior = await db.prepare(`SELECT ${POSTERIOR} AS hay`).bind(fechas, lote).first();
   if (posterior.hay) return { ok: false, motivo: 'reemplazado' };
 
   // Nunca dejar la web sin un ajuste o sin el horario del consultorio.
@@ -203,15 +219,21 @@ export async function deshacerLote(db, { lote, por, ahora }) {
 
   const ahoraIso = ahora.toISOString();
   const sentencias = [
+    guarda(db, 'EXISTS (SELECT 1 FROM disp_lotes WHERE lote = ? AND deshecho_en IS NULL)', [lote]),
     ...creadas.map((f) => guarda(db, activa(f.tabla), [f.id])),
-    guarda(db, `NOT ${POSTERIOR}`, [fechas, lote, en]),
+    ...anuladas.map((f) => guarda(db, `EXISTS (SELECT 1 FROM ${TABLA[f.tabla]} WHERE id = ? AND anulado_lote = ?
+      AND anulado_en IS NOT NULL)`, [f.id, lote])),
+    guarda(db, `NOT ${POSTERIOR}`, [fechas, lote]),
     ...creadas.map((f) => db.prepare(
       `UPDATE ${TABLA[f.tabla]} SET anulado_por = ?, anulado_en = ?, anulado_lote = ? WHERE id = ? AND anulado_en IS NULL`,
     ).bind(por, ahoraIso, lote, f.id)),
     // Revivir una fila donde otro ya puso una activa choca con el índice único: 'reemplazado'.
     ...anuladas.map((f) => db.prepare(
-      `UPDATE ${TABLA[f.tabla]} SET anulado_en = NULL WHERE id = ? AND anulado_lote = ? AND anulado_en IS NOT NULL`,
+      `UPDATE ${TABLA[f.tabla]} SET anulado_en = NULL, anulado_por = NULL, anulado_lote = NULL
+       WHERE id = ? AND anulado_lote = ? AND anulado_en IS NOT NULL`,
     ).bind(f.id, lote)),
+    db.prepare('UPDATE disp_lotes SET deshecho_por = ?, deshecho_en = ? WHERE lote = ? AND deshecho_en IS NULL')
+      .bind(por, ahoraIso, lote),
   ];
   try {
     await db.batch(sentencias);
@@ -222,40 +244,23 @@ export async function deshacerLote(db, { lote, por, ahora }) {
   return { ok: true };
 }
 
-// Los lotes del más nuevo al más viejo, sin la siembra.
+// Los lotes del más nuevo al más viejo (la siembra no está en disp_lotes).
 //   antes: ISO; solo los lotes de antes de ese momento (para paginar con el `en` del último).
-//   -> [{ lote, por, en, cambios: Fila[], deshecho }]
-//   Fila: la fila como la entrega cargarConfig (JSON decodificado, booleanos), más
-//     tabla: 'semana' | 'ajustes' | 'dias' y rol: 'creada' (la escribió el lote) o
-//     'anulada' (el lote la reemplazó o la quitó).
+//   -> [{ lote, por, en, deshecho, deshechoPor, deshechoEn, cambios: Fila[] }]
+//   Fila: la fila como la entrega cargarConfig (JSON decodificado, booleanos), en su
+//     estado de hoy, más tabla: 'semana' | 'ajustes' | 'dias' y rol: 'creada' (la
+//     escribió el lote) o 'anulada' (el lote la reemplazó o la quitó).
 export async function historial(db, { antes = null, limite = 50 } = {}) {
-  const partes = Object.values(TABLA).flatMap((t) => [
-    `SELECT lote, creado_por AS por, creado_en AS en FROM ${t}`,
-    `SELECT anulado_lote AS lote, anulado_por AS por, anulado_en AS en FROM ${t}
-     WHERE anulado_lote IS NOT NULL AND anulado_lote <> lote`,
-  ]);
-  // Un lote que solo anulaba y se deshizo no conserva su `en` en las filas: el id del lote empieza con él.
-  const enLote = 'COALESCE(MIN(en), substr(lote, 1, 24))';
   const { results: lotes } = await db.prepare(
-    `SELECT lote, MIN(por) AS por, ${enLote} AS en FROM (${partes.join(' UNION ALL ')})
-     WHERE lote <> ?1 GROUP BY lote HAVING ?2 IS NULL OR ${enLote} < ?2
-     ORDER BY en DESC, lote DESC LIMIT ?3`,
-  ).bind(LOTE_SIEMBRA, antes, limite).all();
+    `SELECT lote, por, en, deshecho_por, deshecho_en FROM disp_lotes WHERE ?1 IS NULL OR en < ?1
+     ORDER BY en DESC, rowid DESC LIMIT ?2`,
+  ).bind(antes, limite).all();
   if (!lotes.length) return [];
-
-  const ids = JSON.stringify(lotes.map((l) => l.lote));
-  const filas = (await Promise.all(Object.entries(TABLA).map(async ([tabla, t]) => {
-    const { results } = await db.prepare(
-      `SELECT * FROM ${t} WHERE lote IN (SELECT value FROM json_each(?1)) OR anulado_lote IN (SELECT value FROM json_each(?1))
-       ORDER BY id`,
-    ).bind(ids).all();
-    return results.map((f) => ({ tabla, ...LEER[tabla](f) }));
-  }))).flat();
-
-  return lotes.map(({ lote, por, en }) => {
-    const creadas = filas.filter((f) => f.lote === lote).map((f) => ({ ...f, rol: 'creada' }));
-    const anuladas = filas.filter((f) => f.lote !== lote && f.anulado_lote === lote).map((f) => ({ ...f, rol: 'anulada' }));
-    const deshecho = creadas.length ? creadas.every((f) => f.anulado_lote === lote) : anuladas.every((f) => f.anulado_en == null);
-    return { lote, por, en, cambios: [...creadas, ...anuladas], deshecho };
-  });
+  const filas = await filasDeLotes(db, lotes.map((l) => l.lote));
+  return lotes.map((l) => ({
+    lote: l.lote, por: l.por, en: l.en,
+    deshecho: l.deshecho_en != null, deshechoPor: l.deshecho_por, deshechoEn: l.deshecho_en,
+    cambios: ['creada', 'anulada'].flatMap((rol) => filas.filter((f) => f.lote_de === l.lote && f.rol === rol))
+      .map(({ lote_de: _, tabla, rol, ...f }) => ({ tabla, rol, ...LEER[tabla](f) })),
+  }));
 }
