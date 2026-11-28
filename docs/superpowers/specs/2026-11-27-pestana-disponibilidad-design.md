@@ -2,6 +2,8 @@
 
 Fecha: 2026-11-27 · Pedido de Alejandro · Rama `reservas-pago`
 
+Estado (28-nov-2026): construido en la rama `disponibilidad-panel`, sin publicar ni probar con Google real. Falta la puesta en marcha: ver «Puesta en marcha de Disponibilidad» en `DESARROLLO.md`.
+
 ## Problema
 
 Hoy la disponibilidad está repartida entre el código y Google Calendar:
