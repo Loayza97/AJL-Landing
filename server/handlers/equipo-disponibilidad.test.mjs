@@ -594,3 +594,27 @@ test('simular avisa cuando una palabra clave de Google (mientras se lean) manda 
     { tipo: 'dia-nutri', fecha: SAB, nutricionistaId: 'paola', tramos: [[h(10), h(16)]], modalidad: 'video' }] }), env, deps())).json();
   assert.deepEqual(sin.avisos, []);
 });
+
+test('simular de la semana tipo: avisa de las palabras clave de Google en sus fechas siguientes (hasta la ventana de venta)', async () => {
+  const eventos = [
+    { titulo: 'Nico no viene', todoElDia: true, desde: '2026-12-18', hasta: '2026-12-19', creador: 'Irene', propio: false, bloquea: true, panel: false },
+    { titulo: 'Feriado', todoElDia: true, desde: '2026-12-25', hasta: '2026-12-26', creador: 'Irene', propio: false, bloquea: true, panel: false },
+  ];
+  const cambio = { tipo: 'semana-nutri', nutricionistaId: 'nico', dia: 5, valeDesde: '2026-12-11', tramos: [[h(11), h(18)]], modalidad: 'video', cadaDosSemanas: null };
+  const pedidos = [];
+  const d = deps({ eventos });
+  d.google = { listarEventos: async (a, b) => { pedidos.push([a, b]); return eventos; } };
+  const r = await (await handleSimular(post('/simular', { cambios: [cambio] }), env, d)).json();
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.frases, ['Al guardar, desde el vie 11-dic la web ofrecerá a Nico los viernes de 11:00 a 18:00, solo por video.']);
+  // El feriado del 25 no se avisa: manda sobre la semana tipo, como siempre.
+  assert.deepEqual(r.avisos, ['Google Calendar saca a Nico el vie 18 («Nico no viene»): mientras siga en el calendario, la web no la ofrece ese día aunque guardes.']);
+  // Lo leído llega hasta el fin de la ventana de venta (hoy + 42 días), no solo hasta el «vale desde».
+  assert.ok(pedidos.at(-1)[1] >= inicioUtcMin(sumarDias('2026-11-30', 42), 0), JSON.stringify(pedidos));
+  // Un cambio de un día de Nico el 18 manda sobre la semana: ahí ya no hay nada que avisar.
+  const otro = deps({ eventos });
+  await handleGuardar(post('/guardar', { cambios: [{ tipo: 'dia-nutri', fecha: '2026-12-18', nutricionistaId: 'nico', tramos: [[h(11), h(13)]], modalidad: 'video' }],
+    base: await baseDelMes(otro, ['2026-12-18']) }), env, otro);
+  const r2 = await (await handleSimular(post('/simular', { cambios: [cambio] }), env, otro)).json();
+  assert.deepEqual(r2.avisos, []);
+});

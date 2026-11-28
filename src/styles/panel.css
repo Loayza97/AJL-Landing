@@ -347,6 +347,44 @@ a.dp-b2 { display: inline-flex; align-items: center; justify-content: center; te
 .dp-pie-t--rojo { color: var(--alerta-t); }
 .dp-cajon-cuerpo[inert] { opacity: .7; }
 
+/* «Todas las semanas»: el editor de la semana tipo de una nutri o del consultorio (estado A, Tarea 13) */
+.dp-sem { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; font-size: .8rem; overflow-anchor: none; }
+.dp-sem[hidden] { display: none; }
+.dp-sem-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.dp-sem-h { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 1rem; font-weight: 800; }
+.dp-sem-h:focus { outline: none; }
+.dp-sem-otras { align-self: flex-start; max-width: 100%; flex-wrap: wrap; }
+.dp-sem-tabla { display: flex; flex-direction: column; }
+.dp-sem-f, .dp-sem-cab { display: grid; grid-template-columns: 96px minmax(0, 1.55fr) minmax(0, .75fr) minmax(0, 1.35fr); column-gap: 12px; align-items: start; }
+.dp-sem-f--cons, .dp-sem-cab:has(> :nth-child(2):last-child) { grid-template-columns: 96px minmax(0, 1fr); }
+.dp-sem-f { padding: 8px; border-top: 1px solid var(--hair); }
+.dp-sem-cab { padding: 0 8px 6px; font-size: .75rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.dp-sem-f--ed { background: var(--gold-pale); border-radius: 8px; }
+.dp-sem-dia { font-weight: 700; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-height: 40px; justify-content: center; }
+.dp-sem-trc { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.dp-sem-tr { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.dp-sem-t1 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dp-sem-t1 .dp-sel { width: 96px; }
+.dp-sem-t1 .dp-txt { min-width: 44px; text-align: center; }
+.dp-sem-guion { color: var(--muted); }
+.dp-sem-no { min-height: 40px; display: inline-flex; align-items: center; }
+.dp-sem-notas { display: flex; flex-direction: column; gap: 2px; font-size: .75rem; }
+.dp-sem-notas:empty { display: none; }
+.dp-sem-notas .dp-cs-prog { padding: 0; }
+.dp-sem-mod .dp-sel, .dp-sem-rep .dp-sel { width: 100%; }
+.dp-sem-rep { display: flex; flex-direction: column; gap: 3px; }
+.dp-sem-topes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.dp-sem-topes .dp-campo { font-weight: 700; }
+.dp-sem-nota, .dp-sem-topes .dp-cs-prog { font-size: .75rem; font-weight: 500; padding: 0; }
+.dp-sem .dp-sec { margin: 4px 0 -4px; }
+.dp-sem-vale { max-width: 340px; }
+.dp-sem-pie { position: sticky; bottom: 0; z-index: 3; display: flex; flex-direction: column; gap: 6px; margin: 0 -14px -12px; padding: 10px 14px 12px;
+              background: #fff; border-top: 1px solid var(--hair); border-radius: 0 0 12px 12px; }
+.dp-sem-pie .dp-pie-acc .dp-b1 { flex: 0 1 auto; min-width: 220px; }
+.dp-sem-pie .dp-pie-resumen { justify-content: flex-start; }
+.dp-sem[inert] { opacity: .7; }
+.dp-sem .dp-vista-caja, .dp-sem .dp-fuera { scroll-margin-bottom: 140px; }
+
 /* Bajo 900 px: el mes pasa a una lista de días, una tarjeta por día con los mismos datos de la celda */
 @media (max-width: 899px) {
   .dp-mesnav { width: 100%; justify-content: space-between; }
@@ -366,4 +404,9 @@ a.dp-b2 { display: inline-flex; align-items: center; justify-content: center; te
   .dp-cuerpo--cajon { grid-template-columns: minmax(0, 1fr); }
   .dp-cajon, .dp-cuerpo--cajon .dp-cajon { position: fixed; inset: 0; z-index: 20; border-radius: 0; overflow-y: auto; max-height: none; }
   .dp-pie { border-radius: 0; }
+  .dp-sem-cab { display: none; }
+  .dp-sem-f, .dp-sem-f--cons { grid-template-columns: minmax(0, 1fr); row-gap: 6px; }
+  .dp-sem-dia { flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; min-height: 0; }
+  .dp-sem-topes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .dp-sem-pie .dp-pie-acc .dp-b1 { flex: 1; min-width: 0; }
 }

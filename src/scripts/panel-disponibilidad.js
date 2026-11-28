@@ -11,6 +11,9 @@
 //                                       cierra, y el cajón puede llamar a seguir() más tarde (p. ej., tras «Descartar y seguir»)
 //   alEditarHorario(fn)                 fn(nutricionistaId), del botón «editar horario»
 //   alEditarConsultorio(fn)             fn(), del botón «Editar» del consultorio
+//   antesDeAbrirDia(fn)                 fn(seguir) antes de abrir el cajón de un día; si devuelve false no se abre
+//                                       (el editor de la semana con cambios sin guardar pregunta y llama a seguir())
+//   alCargarMes(fn)                     fn(datos) después de pintar cada mes que llegó bien
 //   recargarMes()                       vuelve a pedir el mes (después de guardar, o ante un 409)
 //   diaDe(fecha), disp                  el día del último GET y el estado (disp.datos es la respuesta entera)
 //   disp.borrador = true                mientras haya cambios sin guardar: no se recarga solo al volver a la pestaña
@@ -32,11 +35,13 @@ const MSJ_CARGA = 'No pudimos cargar. Revisa tu conexión y recarga la página.'
 const CLAVE_OCULTAS = 'panel-disp-ocultas';
 
 export const disp = { mes: null, datos: null, abierto: null, borrador: false, cargando: false, seq: 0 };
-const ganchos = { dia: null, cerrar: null, horario: null, consultorio: null };
+const ganchos = { dia: null, cerrar: null, horario: null, consultorio: null, antesDia: null, cargado: null };
 export const alAbrirDia = (fn) => { ganchos.dia = fn; };
 export const alCerrarDia = (fn) => { ganchos.cerrar = fn; };
 export const alEditarHorario = (fn) => { ganchos.horario = fn; };
 export const alEditarConsultorio = (fn) => { ganchos.consultorio = fn; };
+export const antesDeAbrirDia = (fn) => { ganchos.antesDia = fn; };
+export const alCargarMes = (fn) => { ganchos.cargado = fn; };
 export const diaDe = (fecha) => disp.datos?.dias.find((d) => d.fecha === fecha) ?? null;
 
 const hoy = () => fechaLima(new Date());
@@ -146,6 +151,7 @@ export async function cargarMes(mes = disp.mes ?? mesDe(hoy())) {
   avisar();
   disp.datos = d;
   pintar();
+  ganchos.cargado?.(d);
   if (disp.abierto && diaDe(disp.abierto) && !diaDe(disp.abierto).sinDatos) abrirDia(disp.abierto, { recarga: true });
   else if (disp.abierto) cerrarDia({ forzar: true });
   return true;
@@ -201,6 +207,7 @@ export function abrirDia(fecha, { recarga = false } = {}) {
   // Volver a tocar el día que ya está abierto no lo rehace: el borrador, un guardado o un
   // «Pasar a video» en curso siguen tal cual. Solo se lleva el foco al cajón.
   if (!recarga && disp.abierto === fecha && !$('#dp-cajon').hidden) { $('#dp-cajon-t').focus(); return true; }
+  if (!recarga && ganchos.antesDia?.(() => abrirDia(fecha)) === false) return false;
   if (!recarga && disp.abierto && disp.abierto !== fecha && ganchos.cerrar?.(() => abrirDia(fecha)) === false) return false;
   const nuevo = disp.abierto !== fecha;
   disp.abierto = fecha;

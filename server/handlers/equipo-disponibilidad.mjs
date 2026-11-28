@@ -233,6 +233,10 @@ async function simularCambios(deps, cambios) {
     ).bind(vale, ahora.toISOString()).first();
     if (ultima?.fecha && ultima.fecha > hasta) hasta = ultima.fecha;
   }
+  // La semana tipo de una nutri también mira las palabras clave de Google de sus fechas
+  // siguientes (avisosPalabrasClave): se lee hasta el fin de la ventana de venta.
+  const horizonte = sumarDias(fechaLima(ahora), HASTA_DIAS);
+  if (cambios.some((c) => c.tipo === 'semana-nutri') && horizonte > hasta) hasta = horizonte;
   if (desde > hasta) desde = hasta;
   const ctx = await contexto(deps, desde, diasEntre(desde, hasta) + 1);
   const despues = planear(ctx.config, cambios).config;
@@ -257,7 +261,7 @@ async function simularCambios(deps, cambios) {
       pacientes.get(r.id));
     return { reservaId: r.id, inicio, hora, modalidad, paciente, nutricionista: r.nutricionista_id, whatsapp, pasarAVideo };
   });
-  return { ctx, fuera, diaDespues };
+  return { ctx, fuera, diaDespues, despues };
 }
 
 export async function handleSimular(request, env, deps) {
@@ -267,13 +271,14 @@ export async function handleSimular(request, env, deps) {
   const error = errorDeCambios(cambios, deps);
   if (error) return bad(400, error);
   try {
-    const { ctx, fuera, diaDespues } = await simularCambios(deps, cambios);
+    const { ctx, fuera, diaDespues, despues } = await simularCambios(deps, cambios);
     return json(200, {
       ok: true,
       frases: frasesDe(cambios, ctx.config, deps.nutricionistas),
       // Además, las palabras clave de Google que (mientras se lean) mandan sobre el panel.
       avisos: [...avisosDe(cambios, ctx.config, deps.nutricionistas),
-        ...avisosPalabrasClave({ cambios, eventos: ctx.eventos, diaDe: diaDespues, nutricionistas: deps.nutricionistas })],
+        ...avisosPalabrasClave({ cambios, eventos: ctx.eventos, diaDe: diaDespues, nutricionistas: deps.nutricionistas,
+          hasta: ctx.hasta, config: despues })],
       fuera,
     });
   } catch (e) {
