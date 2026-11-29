@@ -11,15 +11,14 @@
 //     (Alejandro, 22-nov-2026); sigue existiendo y cuenta en la agenda (`firstMonthEval`).
 //   - «El que recomendamos» aparece una sola vez (2 sesiones).
 //   - Sin tachados, sin porcentajes, sin ahorro (el ahorro se muestra solo en /reservar). Sin recargo por tarjeta.
-//     EXCEPCIÓN TEMPORAL: Black Friday (29-nov al 1-dic-2026). Los elementos `bf` (tachado, porcentaje, «Hasta X%», banda
-//     y estrella) se ven solo durante la campaña (src/styles/blackfriday.css). El Plan Parejas no lleva descuento.
+//     EXCEPCIÓN TEMPORAL: Black Friday (29-nov al 1-dic-2026). Los elementos `bf` (tachado, porcentaje y «Hasta X%»; sin banda,
+//     estrella ni nota: repetían la franja de arriba, Alejandro, 29-nov-2026) se ven solo durante la campaña (src/styles/blackfriday.css). El Plan Parejas no lleva descuento.
 //   - Cada duración muestra lo que se paga al mes (banner «Cuánto pagas al mes», Joaquín 2026-10-30).
 //   - La sesión única es «Compra única», nunca «/mes».
 //   - Clases pbtn / data-section / data-pkg / aria-label: las usa la medición.
 //   - Tipografía Montserrat 400–800 (reemplazo web de Gilroy), sin serifas.
 import { monthlyPlans, singlePlan, includedInAll, paymentMethods, planParejas } from '../data/plans.js';
-import BfEstrella from './BfEstrella.astro';
-import { descuentoDe, descuentoMaxDe, descuentoMaxGlobal, precioMesBf, BF_FIN_TEXTO } from '../data/blackfriday.js';
+import { descuentoDe, descuentoMaxDe, precioMesBf } from '../data/blackfriday.js';
 import '../styles/blackfriday.css';
 
 // Detalle del ícono «i» (mismo `checkoutSummary` que el checkout).
@@ -37,8 +36,6 @@ const alMes = (prog) => prog.perMes.replace(/^S\/|\s*al mes$/g, '');
   </defs></svg>
 
   <div class="ap-inner">
-    <div class="bf bf-band"><b>Black Friday</b><span>Descuento en todos los planes mensuales</span><span class="bf-timer"></span></div>
-    <BfEstrella class="bf-star--planes" pct={descuentoMaxGlobal()} />
     <p class="ap-eyebrow">Planes</p>
     <h2 class="ap-hl">Estamos contigo durante todo el proceso</h2>
 
@@ -116,8 +113,6 @@ const alMes = (prog) => prog.perMes.replace(/^S\/|\s*al mes$/g, '');
         </div>
       ))}
     </div>
-
-    <p class="bf ap-nota"><b>Black Friday:</b> el precio tachado es el mes regular y cada precio lleva su porcentaje de descuento. El mes suelto con descuento es un solo pago. Hasta el {BF_FIN_TEXTO}.</p>
 
     <!-- Aquí va el Plan Parejas (index.astro): «Una sola sesión» queda debajo (Alejandro, 29-nov-2026) -->
     <slot />

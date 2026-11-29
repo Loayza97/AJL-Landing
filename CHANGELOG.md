@@ -2,6 +2,13 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## Pendiente de publicar (limpieza de la portada, 29-nov-2026)
+
+- Planes: fuera la tarjeta de Black Friday, su estrella y la nota explicativa (repetían la franja de arriba). Los tachados y porcentajes siguen; en `/reservar/` la nota se mantiene.
+- Evaluación: el texto termina en «Empieza por acá.» y se quita el recuadro de «Los S/80 se descuentan…».
+- Preguntas frecuentes: «Resuelve tus dudas antes de escribirnos.» Ubicación: «Nos encontramos en Lince».
+- Pedido por Alejandro (29-nov-2026).
+
 ## 2026-11-29 · publicado («Una sola sesión» debajo del Plan Parejas en la portada)
 
 - Portada: el orden de la sección de planes queda como en `/reservar/`: planes con acompañamiento → Plan Parejas → una sola sesión → formas de pago. Dentro de la tarjeta de Parejas ya no se repiten las formas de pago (siguen en `/reservar/`).

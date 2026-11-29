@@ -39,14 +39,9 @@ const { boton = false } = Astro.props;
         u[j].firstElementChild.textContent = v[k];
         if (k === 'd') { u[j].hidden = v.d === 0; u[j].lastElementChild.textContent = v.d === 1 ? 'día' : 'días'; }
       }
-      var t = v.d + ' d ' + v.h + ' h ' + v.m + ' m ' + v.s + ' s';
-      var e = document.querySelectorAll('.bf-timer');
-      for (var i = 0; i < e.length; i++) e[i].textContent = t;
       return true;
     }
     if (pintar()) {
-      // los contadores de más abajo (planes) todavía no existen: se vuelven a pintar al cargar
-      document.addEventListener('DOMContentLoaded', pintar);
       iv = setInterval(pintar, 1000);
     }
   })();
