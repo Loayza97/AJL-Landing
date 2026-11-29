@@ -4,6 +4,8 @@ Cambios visibles del sitio y de la reserva web, del más reciente al más antigu
 
 ## Pendiente de publicar (cambios y cancelación de paquetes en las condiciones)
 
+- Mover una cita con menos de 48 horas cuesta S/80 (antes S/40), en condiciones y en el resumen del paso 4. Quien compró antes aceptó S/40.
+- `CONDICIONES_VERSION` final: 2026-11-29.3.
 - Condiciones, punto 3c: la política de cambios y cancelación aprobada el 11-nov-2026. Resumen del paso 4 y preguntas frecuentes dicen lo mismo. `CONDICIONES_VERSION` 2026-11-29.2.
 
 ## 2026-11-29 · publicado (limpieza de la portada, evaluación sin descuento y preguntas frecuentes)
