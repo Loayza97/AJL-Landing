@@ -11,7 +11,7 @@ import { json, readJson, siteUrl, clientIp } from '../http.mjs';
 import { randomToken } from '../tokens.mjs';
 import { inicioUtc, sumarDias, fechaLima, etiquetaLima, finDeReserva } from '../reservas/tiempo.mjs';
 import { horasLibres, topeMinutosDia } from '../reservas/disponibilidad.mjs';
-import { cotizar } from '../reservas/catalogo.mjs';
+import { cotizar, cotizarConOferta } from '../reservas/catalogo.mjs';
 import { tipoDeReserva } from '../agenda/tipos.mjs';
 import { correoResumenNoPagadas } from '../reservas/correos.mjs';
 import { sincronizarCalendario, alertarFallidos } from '../reservas/sincronizar.mjs';
@@ -141,9 +141,9 @@ export async function handleApartar(request, env, deps) {
   if (forma === 'mensual' && !suscripcionesAbiertas(env)) return bad(400, 'El pago mensual todavía no está disponible.');
   // El mes a mes se paga una sola vez: el cobro automático sin fin quedó fuera (Alejandro, 2026-11-06).
   if (forma === 'mensual' && Number(d.duracion) === 1) return bad(400, 'El plan de 1 mes se paga una sola vez, sin cobro automático.');
-  const precio = cotizar(d.producto, Number(d.duracion), forma);
-  if (!precio || !MODALIDADES.has(d.modalidad) || !INICIO.test(d.inicio || '') || !nutriValida(deps, d.nutricionista)) return bad(400, 'Datos inválidos');
   const ahora = deps.ahora();
+  const precio = cotizarConOferta(d.producto, Number(d.duracion), forma, ahora);
+  if (!precio || !MODALIDADES.has(d.modalidad) || !INICIO.test(d.inicio || '') || !nutriValida(deps, d.nutricionista)) return bad(400, 'Datos inválidos');
   const fecha = fechaLima(new Date(d.inicio));
   try {
     // Si eligió otra hora en la misma visita, primero se suelta la anterior.

@@ -1,0 +1,38 @@
+---
+// Franja fija de Black Friday: «Hasta X% de descuento», cuenta regresiva y, en la
+// portada, «Ver ofertas». Va como primer elemento de la página: su script enciende la
+// campaña (<html data-bf="on">) antes de pintar el resto y la apaga al llegar BF_FIN.
+import '../styles/blackfriday.css';
+import { BF_INICIO, BF_FIN, descuentoMaxGlobal } from '../data/blackfriday.js';
+const { boton = false } = Astro.props;
+---
+<div class="bf bf-franja" role="region" aria-label="Oferta Black Friday">
+  <strong>Black Friday</strong>
+  <span>Hasta {descuentoMaxGlobal()}% de descuento</span>
+  <span class="bf-reloj"><span>Termina en</span> <span class="bf-timer" role="timer" aria-live="off"></span></span>
+  {boton && <a href="#section-packages">Ver ofertas</a>}
+</div>
+<script is:inline define:vars={{ inicio: BF_INICIO, fin: BF_FIN }}>
+  (function () {
+    var desde = Date.parse(inicio), hasta = Date.parse(fin), raiz = document.documentElement, iv = null;
+    function dos(n) { return (n < 10 ? '0' : '') + n; }
+    function pintar() {
+      var ahora = Date.now(), s = Math.ceil((hasta - ahora) / 1000);
+      if (ahora < desde || s <= 0) {
+        raiz.removeAttribute('data-bf');
+        if (iv) clearInterval(iv);
+        return false;
+      }
+      raiz.setAttribute('data-bf', 'on');
+      var t = Math.floor(s / 86400) + ' d ' + dos(Math.floor(s % 86400 / 3600)) + ' h ' + dos(Math.floor(s % 3600 / 60)) + ' m ' + dos(s % 60) + ' s';
+      var e = document.querySelectorAll('.bf-timer');
+      for (var i = 0; i < e.length; i++) e[i].textContent = t;
+      return true;
+    }
+    if (pintar()) {
+      // los contadores de más abajo (planes) todavía no existen: se vuelven a pintar al cargar
+      document.addEventListener('DOMContentLoaded', pintar);
+      iv = setInterval(pintar, 1000);
+    }
+  })();
+</script>

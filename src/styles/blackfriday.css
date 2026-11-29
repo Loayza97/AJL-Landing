@@ -1,0 +1,67 @@
+/* Black Friday (29 y 30-nov-2026). La campaña nace apagada: BfFranja.astro marca
+   <html data-bf="on"> dentro de la ventana. `.bf` solo se ve encendida y `.bf-no`
+   solo apagada. En /reservar se oculta desde el paso 3 (reservar.js marca
+   <body data-rs-paso>). Para quitarla: borrar este archivo, BfFranja/BfEstrella,
+   src/data/blackfriday.js, cotizarConOferta y los elementos `bf`. */
+:root { --bf-negro: #0B0B0B; --bf-oro: #D9B45A; --bf-oro-osc: #9C7A2B; }
+html:not([data-bf="on"]) .bf, html[data-bf="on"] .bf-no { display: none !important; }
+body[data-rs-paso="p3"] .bf, body[data-rs-paso="p3"] .bf-franja,
+body[data-rs-paso="p4"] .bf, body[data-rs-paso="p4"] .bf-franja { display: none !important; }
+
+/* Franja fija arriba, con contador */
+.bf-franja { position: sticky; top: 0; z-index: 900; background: var(--bf-negro); color: #fff; border-bottom: 2px solid var(--bf-oro); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 16px; padding: 9px clamp(12px, 4vw, 32px); font-size: .85rem; line-height: 1.3; text-align: center; }
+.bf-franja strong { color: var(--bf-oro); font-weight: 800; letter-spacing: .12em; text-transform: uppercase; font-size: .75rem; }
+.bf-franja .bf-timer { border: 1px solid var(--bf-oro); color: var(--bf-oro); border-radius: 999px; padding: 2px 12px; }
+.bf-franja a { background: var(--bf-oro); color: var(--bf-negro); font-weight: 800; border-radius: 999px; padding: 6px 16px; text-decoration: none; }
+.bf-franja a:focus-visible { outline: 2px solid var(--bf-oro); outline-offset: 2px; }
+.bf-timer { font-variant-numeric: tabular-nums; font-weight: 700; }
+
+/* Estrella «Hasta X% de descuento» */
+.bf-star { flex: none; aspect-ratio: 1; display: grid; place-items: center; text-align: center; background: var(--bf-oro); color: var(--bf-negro); transform: rotate(9deg); font-family: var(--font-head);
+  clip-path: polygon(50% 0%, 61% 8%, 75% 4%, 80% 18%, 94% 23%, 91% 38%, 100% 50%, 91% 62%, 94% 77%, 80% 82%, 75% 96%, 61% 92%, 50% 100%, 39% 92%, 25% 96%, 20% 82%, 6% 77%, 9% 62%, 0% 50%, 9% 38%, 6% 23%, 20% 18%, 25% 4%, 39% 8%); }
+.bf-star > div { display: grid; line-height: 1; }
+.bf-star small { font-family: var(--font); font-size: .55em; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+.bf-star b { font-weight: 900; font-size: 3.4em; line-height: .95; letter-spacing: -.03em; }
+.bf-star b sup { font-size: .5em; vertical-align: top; position: relative; top: .1em; }
+@media (prefers-reduced-motion: no-preference) { .bf-star { animation: bf-pulso 2.8s ease-in-out infinite; } }
+@keyframes bf-pulso { 50% { transform: rotate(9deg) scale(1.05); } }
+
+/* Hero */
+.bf-star--hero { position: absolute; z-index: 2; right: clamp(.75rem, 5vw, 4rem); top: clamp(5.5rem, 9vw, 7rem); width: clamp(7rem, 19vw, 14rem); font-size: clamp(.6rem, 1.6vw, 1rem); }
+@media (max-width: 768px) {
+  html[data-bf="on"] .hero { padding-top: 8.5rem; }
+  .bf-star--hero { top: 1rem; width: 6.5rem; font-size: .62rem; }
+}
+
+/* Planes de la portada */
+html[data-bf="on"] .ajl-planes .ap-inner { position: relative; gap: 12px; }
+.bf-band { background: var(--bf-negro); color: var(--bf-oro); border-radius: 12px; padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; justify-content: space-between; font-size: 14px; }
+.bf-band b { font-weight: 800; letter-spacing: .1em; text-transform: uppercase; font-size: 12px; }
+.bf-star--planes { position: absolute; top: 118px; right: 20px; width: clamp(5.25rem, 11vw, 7.25rem); font-size: clamp(.4rem, .9vw, .55rem); }
+@media (max-width: 640px) { .bf-star--planes { position: static; align-self: center; width: 5.75rem; font-size: .4rem; } }
+.bf-hasta { background: var(--bf-negro); color: var(--bf-oro); border-radius: 99px; padding: 5px 13px; font-size: 13px; font-weight: 800; white-space: nowrap; box-shadow: 0 4px 12px rgba(0, 0, 0, .25); }
+.bf-was { font-size: 15px; color: #6B6B6B; text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: var(--bf-oro-osc); font-variant-numeric: tabular-nums; white-space: nowrap; display: block; }
+.bf-chip { display: inline-block; background: var(--bf-negro); color: var(--bf-oro); border-radius: 99px; padding: 5px 13px; font-size: 15px; font-weight: 800; white-space: nowrap; box-shadow: 0 4px 12px rgba(0, 0, 0, .25); margin-top: 2px; }
+html[data-bf="on"] .ajl-planes .ap-tabla { gap: 8px; }
+html[data-bf="on"] .ajl-planes .ap-fila { padding: 12px 14px; }
+html[data-bf="on"] .ajl-planes .ap-fila--star { padding-top: 20px; }
+html[data-bf="on"] .ajl-planes .ap-fila .ap-precio { padding-top: 0; }
+html[data-bf="on"] .ajl-planes .ap-plan { gap: 4px; align-items: flex-start; }
+html[data-bf="on"] .ajl-planes .ap-incluye { gap: 8px; }
+
+/* /reservar: título con estrella, tarjetas con insignia */
+.rs-titlebar { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
+.rs-titlebar > div:first-child { min-width: 0; flex: 1; }
+.bf-star--rs { width: clamp(5.25rem, 12vw, 8.25rem); font-size: clamp(.4rem, .95vw, .58rem); margin-top: 2px; }
+.bf-dscto { position: absolute; top: -16px; right: 14px; z-index: 3; background: var(--bf-negro); color: var(--bf-oro); border-radius: 12px; padding: 6px 12px 7px; text-align: center; font-weight: 800; font-size: 24px; line-height: 1; letter-spacing: -.02em; box-shadow: 0 8px 18px rgba(0, 0, 0, .35); transform: rotate(3deg); font-variant-numeric: tabular-nums; }
+.bf-dscto small { display: block; font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase; margin-bottom: 3px; font-weight: 800; }
+html[data-bf="on"] .rs-plan, html[data-bf="on"] .rs-dur { position: relative; }
+html[data-bf="on"] .rs-planes, html[data-bf="on"] .rs-duraciones { padding-top: 14px; }
+html[data-bf="on"] .rs-plan header { padding-right: 100px; flex-wrap: wrap; }
+html[data-bf="on"] .rs-dur .rs-badge { margin-right: 96px; }
+
+/* Ajustes de espacio para que la estrella no tape el título */
+@media (min-width: 641px) { html[data-bf="on"] .ajl-planes .ap-hl { padding-inline: 8rem; } }
+html[data-bf="on"] .rs-titlebar { margin-bottom: 22px; }
+
+.bf-reloj { display: inline-flex; align-items: center; gap: 8px; }

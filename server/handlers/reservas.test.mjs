@@ -621,6 +621,21 @@ test('plan de 1 mes: sin cobro automático (400); pago único del mismo plan sí
   }
 });
 
+test('Black Friday: el mes se aparta y se cobra con 10 % menos; a las 00:00 del 1-dic vuelve el regular', async () => {
+  for (const [hora, monto] of [['2026-11-30T23:59:00-05:00', 39600], ['2026-12-01T00:00:00-05:00', 44000]]) {
+    let pedido;
+    const d = deps({ ahora: () => new Date(hora), mp: { crearPreferencia: async (p) => { pedido = p; return { id: 'pref', init_point: 'https://mp/pagar' }; } } });
+    const r = await apartar(d, { duracion: 1, inicio: '2026-12-03T17:00:00Z' });
+    const a = await r.json();
+    assert.equal(r.status, 200, JSON.stringify(a));
+    assert.equal(a.monto_centimos, monto, hora);
+    // Quien apartó antes de medianoche paga ese monto aunque pague unos minutos después.
+    const despues = { ...d, ahora: () => new Date(Date.parse(hora) + 5 * 60000) };
+    assert.equal((await handlePagar(post('/api/reservas/pagar', { ...datos, token: a.token }), env, despues)).status, 200);
+    assert.equal(pedido.montoCentimos, monto, hora);
+  }
+});
+
 test('pagar para otra persona: a Mercado Pago van los datos de quien paga; la ficha guarda al paciente y a quien paga', async () => {
   let pedido;
   const d = deps({ mp: { crearPreferencia: async (p) => { pedido = p; return { id: 'pref', init_point: 'https://mp/pagar' }; } } });

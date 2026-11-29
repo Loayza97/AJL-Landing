@@ -1,5 +1,6 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import BfFranja from '../components/BfFranja.astro';
 import Hero from '../components/Hero.astro';
 import VideoComoTrabajamos from '../components/VideoComoTrabajamos.astro';
 // «Así funciona» (HowItWorks.astro) salió de la portada el 2026-11-22: en su lugar va
@@ -21,6 +22,7 @@ import FloatingWhatsApp from '../components/FloatingWhatsApp.astro';
 <Layout>
   <!-- Distribución:
        Hero → Video «cómo trabajamos» → Planes → Plan Parejas (Nuevo) → Testimonios → Evaluación → FAQ → Ubicación → CTA final → Footer -->
+  <BfFranja boton />
   <Hero />
   <VideoComoTrabajamos />
   <Plans />

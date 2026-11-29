@@ -2,6 +2,12 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## Pendiente de publicar (Black Friday, 29 y 30-nov-2026)
+
+- Portada y `/reservar/` (pasos 1 y 2): franja con cuenta regresiva, estrella «Hasta 26 %», precios tachados y porcentajes, en negro y dorado. El Plan Parejas, la sesión única y la evaluación no llevan descuento.
+- Mes a mes: 10 % menos (S/288, S/396, S/540) en el pago único; el servidor cobra ese monto. Paquetes de 3 y 6 meses, pago mensual y penalidad, sin cambios. Los links del panel que no pasan por «apartar» no cambian.
+- Termina solo el 1-dic a las 00:00 (Lima). Pedido por Alejandro (29-nov-2026).
+
 ## 2026-11-27 · publicado («Por agendar»: conteo solo, aviso de pago nuevo y vistas)
 
 - Panel, «Por agendar»: ya no pide «Revisar». Las citas usadas se cuentan solas a partir de las agendadas en la web para ese paciente y plan; «Ajustar» queda para lo que no se reconozca.

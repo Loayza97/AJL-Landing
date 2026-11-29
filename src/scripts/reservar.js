@@ -7,6 +7,7 @@ import { formatoSoles } from '../data/duraciones.js';
 import { validarDatos, hoyEnLima, pideConsentimientoTutor } from '../data/validar-datos.js';
 import { telefonoCompleto, placeholderTelefono } from '../data/telefono.js';
 import { destinoLink } from '../data/links-reserva.js';
+import { bfActivo, descuentoDe, precioMesBf } from '../data/blackfriday.js';
 
 const catalogo = JSON.parse(document.getElementById('catalogo').textContent);
 const $ = (s) => document.querySelector(s);
@@ -28,11 +29,23 @@ function tarjetaDuracion(o, precioMes) {
   const b = h('button', o.meses === 3 ? 'rs-dur rs-dur--star' : 'rs-dur');
   b.type = 'button';
   b.dataset.duracion = String(o.meses);
+  // Black Friday: insignia con el % y, en el mes suelto, el precio con descuento. Van los dos
+  // precios (`bf` y `bf-no`) para que al vencer se vea el regular sin recargar.
+  const oferta = bfActivo();
+  const precioOferta = oferta && o.meses === 1 ? precioMesBf(estado.producto) : null;
+  if (oferta) {
+    const d = h('span', 'bf bf-dscto');
+    d.append(h('small', null, 'Black Friday'), `−${descuentoDe(estado.producto, o.meses)}%`);
+    b.append(d);
+  }
   if (o.meses === 3) b.append(h('span', 'rs-badge', 'Recomendado'));
   b.append(h('b', 'rs-dur-t', o.meses === 1 ? 'Mes a mes' : `${o.meses} meses`));
   const precio = h('span', 'rs-dur-p');
   if (o.ahorro) precio.append(h('s', null, formatoSoles(precioMes)));
-  precio.append(h('strong', null, formatoSoles(o.porMes)), h('small', null, 'al mes'));
+  if (precioOferta) {
+    precio.append(h('s', 'bf', formatoSoles(precioMes)), h('strong', 'bf', formatoSoles(precioOferta)),
+      h('strong', 'bf-no', formatoSoles(o.porMes)), h('small', null, 'al mes'));
+  } else precio.append(h('strong', null, formatoSoles(o.porMes)), h('small', null, 'al mes'));
   b.append(precio);
   if (o.meses === 1) {
     b.append(h('span', 'rs-dur-d', 'Pagas cada mes, sin compromiso'));
@@ -48,6 +61,8 @@ function tarjetaDuracion(o, precioMes) {
 
 function irA(paso) {
   document.querySelectorAll('.rs-paso').forEach((s) => { s.hidden = s.dataset.paso !== paso; });
+  // Black Friday solo se ve en los pasos 1 y 2 (src/styles/blackfriday.css).
+  if (document.body) document.body.dataset.rsPaso = paso;
   window.scrollTo(0, 0);
 }
 
