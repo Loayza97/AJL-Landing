@@ -180,6 +180,8 @@ th[aria-sort=descending] .lk-orden::after { content: ' ↓'; opacity: 1; }
 .dp-error { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; background: var(--alerta-bg); color: var(--alerta-t); border-radius: 10px; padding: 8px 12px; font-size: .85rem; font-weight: 600; }
 .dp-error[hidden] { display: none; }
 .dp-cargando { color: var(--muted); font-size: .85rem; }
+.dp-prueba { margin: 0; color: var(--muted); font-size: .85rem; font-weight: 600; }
+.dp-prueba[hidden] { display: none; }
 
 /* La grilla: lunes primero; el domingo angosto porque el consultorio cierra */
 .dp-mes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)) 64px; grid-template-rows: auto; grid-auto-rows: minmax(150px, auto);
