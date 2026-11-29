@@ -13,7 +13,6 @@ export const plans = {
     checkoutSummary: [
       'Evaluación personalizada de 30 minutos con el equipo de nutricionistas',
       'Diagnóstico completo de hábitos y composición corporal',
-      'Los S/80 se descuentan de cualquier plan que adquieras el mismo día de tu evaluación',
     ],
   },
   // ─── Modelo C (18-sep-2026) ─────────────────────────────────────────────────

@@ -2,12 +2,14 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
-## Pendiente de publicar (limpieza de la portada, 29-nov-2026)
+## 2026-11-29 · publicado (limpieza de la portada, evaluación sin descuento y preguntas frecuentes)
 
 - Planes: fuera la tarjeta de Black Friday, su estrella y la nota explicativa (repetían la franja de arriba). Los tachados y porcentajes siguen; en `/reservar/` la nota se mantiene.
 - Evaluación: el texto termina en «Empieza por acá.» y se quita el recuadro de «Los S/80 se descuentan…».
 - Preguntas frecuentes: «Resuelve tus dudas antes de escribirnos.» Ubicación: «Nos encontramos en Lince».
-- Pedido por Alejandro (29-nov-2026).
+- **La evaluación ya no se descuenta de ningún plan:** fuera de `/reservar/` («30 minutos con el equipo»), del resumen del checkout y de las condiciones del servicio. `CONDICIONES_VERSION` sube a 2026-11-29; quien compró antes aceptó la versión anterior.
+- Preguntas frecuentes: «decides con tu nutricionista» y la respuesta sobre cancelar ahora dice lo mismo que las condiciones (pago mensual con diferencia; sesión única y evaluación, hasta 48 horas antes).
+- Pedido y aprobado por Alejandro (29-nov-2026).
 
 ## 2026-11-29 · publicado («Una sola sesión» debajo del Plan Parejas en la portada)
 
