@@ -2,6 +2,12 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## Pendiente de publicar (botón de WhatsApp para dudas dentro de la reserva)
+
+- `/reservar/`: botón flotante de WhatsApp con la etiqueta «¿Dudas? Escríbenos». Hasta ahora la reserva no tenía ninguno. En computadora la etiqueta queda fija; en celular entra solo el círculo y la etiqueta sale unos segundos si la persona lleva 15 s en el mismo paso. En el paso 1 aparece cuando el primer precio ya estuvo en pantalla. No sale en el detalle del Plan Parejas ni mientras se escribe en el formulario (celular).
+- Mensaje: «Hola, vengo de la web y tengo una duda sobre los planes.» (decisión del 22-nov-2026: mismo comienzo, final por botón). Sección `reservar_dudas`. La portada no cambia.
+- Idea de Alejandro (29-nov-2026). Rama `wsp-dudas-reservar`; publicar cuando él lo apruebe. Diseño: `docs/superpowers/specs/2026-11-29-whatsapp-dudas-reservar-design.md`.
+
 ## 2026-11-30 · publicado (cambios y devoluciones, titular RUC 10; requisitos de Culqi)
 
 - Condiciones, punto 7b «Cambios y devoluciones» (requisito de Culqi para aprobar el comercio): qué datos mandar (DNI, nombres completos, correo, servicio, fecha de pago y de cita), por WhatsApp o ajlnutricion@gmail.com, devolución procesada en 72 horas por el medio que prefiera el paciente, y horario de atención. Pie de página con «Términos y condiciones» (el enlace «Cambios y devoluciones» se quitó el mismo día a pedido de Joaquín). Titular legal: de FJ INVESTMENTS S.A.C. (RUC 20609894963) a Alejandro Juan Loayza Jordan (RUC 10745825694) en condiciones, privacidad (versión 1.11), Libro de Reclamaciones y schema, porque la cuenta Culqi es de su RUC 10. `CONDICIONES_VERSION` 2026-11-30. Pedido de Joaquín y Alejandro (30-nov-2026).

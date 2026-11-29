@@ -7,6 +7,8 @@
   max-width: 1040px; margin: 0 auto; padding: 24px 16px 64px;
 }
 .rs * { box-sizing: border-box; }
+/* En celular, aire al final para que el botón de dudas (WhatsAppDudas.astro) no tape la última opción del paso. */
+@media (max-width: 640px) { .rs { padding-bottom: 96px; } }
 .rs-paso[hidden] { display: none; }
 .rs-paso[data-paso="p3"] { max-width: 920px; margin: 0 auto; }
 .rs-paso[data-paso="p4"] { max-width: 560px; margin: 0 auto; }
