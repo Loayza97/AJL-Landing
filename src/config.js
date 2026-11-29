@@ -43,6 +43,14 @@ export const EVALUACION_NAME = EVALUACION.name;
 export const WA_DEFAULT_MESSAGE = 'Hola, vengo de la web y quiero agendar una cita.';
 export const WA_FALLBACK_URL = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(WA_DEFAULT_MESSAGE)}`;
 
+// Mensaje de los botones que están junto a los planes y sus precios (hoy, el de dudas de
+// /reservar/). Decisión 5 del 22-nov-2026 (Alejandro), opción C: el COMIENZO es el mismo en
+// todos, «Hola, vengo de la web y…», que es la marca de origen; el FINAL dice desde qué botón
+// escribió la persona. No es rotar redacciones, que es lo que se descartó arriba: cada botón
+// manda siempre la suya, idéntica. Quien manda esta ya tuvo los precios en pantalla, así que
+// el equipo no tiene que empezar de cero. Fijada en server/reservas/whatsapp-mensajes.test.mjs.
+export const WA_DUDA_PLANES_MESSAGE = 'Hola, vengo de la web y tengo una duda sobre los planes.';
+
 export const SITE_TITLE = 'AJL Nutrición · Nutricionista en Lince, Lima · Sin dietas rígidas';
 export const SITE_DESCRIPTION =
   `Nutricionista en Lince, Lima. Planes personalizados para comer sin renunciar a tu vida: tus restaurantes, delivery y cenas de trabajo, sin restricciones absurdas ni culpa. Evaluación nutricional desde S/${EVALUACION.price}.`;

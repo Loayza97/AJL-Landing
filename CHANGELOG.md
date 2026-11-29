@@ -2,6 +2,12 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## Pendiente de publicar (botón de WhatsApp para dudas dentro de la reserva)
+
+- `/reservar/`: botón flotante de WhatsApp con la etiqueta «¿Dudas? Escríbenos». Hasta ahora la reserva no tenía ninguno. En computadora la etiqueta queda fija; en celular entra solo el círculo y la etiqueta sale unos segundos si la persona lleva 15 s en el mismo paso. En el paso 1 aparece cuando el primer precio ya estuvo en pantalla. No sale en el detalle del Plan Parejas ni mientras se escribe en el formulario (celular).
+- Mensaje: «Hola, vengo de la web y tengo una duda sobre los planes.» (decisión del 22-nov-2026: mismo comienzo, final por botón). Sección `reservar_dudas`. La portada no cambia.
+- Idea de Alejandro (29-nov-2026). Rama `wsp-dudas-reservar`; publicar cuando él lo apruebe. Diseño: `docs/superpowers/specs/2026-11-29-whatsapp-dudas-reservar-design.md`.
+
 ## 2026-11-29 · publicado (video en el paso 1 de la reserva)
 
 - `/reservar/`, paso 1: el video «cómo trabajamos» entra solo y en silencio, en el lugar del recuadro «Todos incluyen». Se maneja con los controles normales del navegador al tocarlo; encima solo lleva un ícono para activar el sonido (arriba a la derecha) y los subtítulos van debajo. Sin el fondo crema alrededor de los planes.

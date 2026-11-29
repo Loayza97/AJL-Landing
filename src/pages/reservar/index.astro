@@ -3,6 +3,7 @@ import Layout from '../../layouts/Layout.astro';
 import { plans, monthlyPlans, planParejas, planParejasDesde } from '../../data/plans.js';
 import PlanParejas from '../../components/PlanParejas.astro';
 import VideoPaso1 from '../../components/VideoPaso1.astro';
+import WhatsAppDudas from '../../components/WhatsAppDudas.astro';
 import { duracionesDe, formatoSoles } from '../../data/duraciones.js';
 import { condicionesSuscripcion } from '../../../server/suscripciones/calculo.mjs';
 import { PAISES } from '../../data/telefono.js';
@@ -253,6 +254,7 @@ const VENTANAS = [
     <!-- Device ID de Mercado Pago (recomendación de soporte, 10-nov-2026): crea MP_DEVICE_SESSION_ID para el antifraude. -->
     <script is:inline src="https://www.mercadopago.com/v2/security.js" view="checkout" async></script>
   </main>
+  <WhatsAppDudas />
 </Layout>
 
 <script>
