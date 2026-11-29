@@ -6,11 +6,18 @@ import '../styles/blackfriday.css';
 import { BF_INICIO, BF_FIN, descuentoMaxGlobal } from '../data/blackfriday.js';
 const { boton = false } = Astro.props;
 ---
-<div class="bf bf-franja" role="region" aria-label="Oferta Black Friday">
-  <strong>Black Friday</strong>
-  <span>Hasta {descuentoMaxGlobal()}% de descuento</span>
-  <span class="bf-reloj"><span>Termina en</span> <span class="bf-timer" role="timer" aria-live="off"></span></span>
-  {boton && <a href="#section-packages">Ver ofertas</a>}
+<div class:list={['bf', 'bf-franja', { 'bf-franja--sin-boton': !boton }]} role="region" aria-label="Oferta Black Friday">
+  <p class="bf-marca"><strong translate="no">Black Friday</strong><span>Hasta {descuentoMaxGlobal()}% de descuento</span></p>
+  <div class="bf-accion">
+    <span class="bf-termina">Termina en</span>
+    <div class="bf-reloj" role="timer" aria-live="off" aria-label="Tiempo que queda de la oferta">
+      <span class="bf-u" data-u="d"><b></b><small>días</small></span>
+      <span class="bf-u" data-u="h"><b></b><small>horas</small></span>
+      <span class="bf-u" data-u="m"><b></b><small>min</small></span>
+      <span class="bf-u" data-u="s"><b></b><small>seg</small></span>
+    </div>
+    {boton && <a href="#section-packages">Ver ofertas</a>}
+  </div>
 </div>
 <script is:inline define:vars={{ inicio: BF_INICIO, fin: BF_FIN }}>
   (function () {
@@ -24,7 +31,15 @@ const { boton = false } = Astro.props;
         return false;
       }
       raiz.setAttribute('data-bf', 'on');
-      var t = Math.floor(s / 86400) + ' d ' + dos(Math.floor(s % 86400 / 3600)) + ' h ' + dos(Math.floor(s % 3600 / 60)) + ' m ' + dos(s % 60) + ' s';
+      var v = { d: Math.floor(s / 86400), h: dos(Math.floor(s % 86400 / 3600)), m: dos(Math.floor(s % 3600 / 60)), s: dos(s % 60) };
+      // Bloques de la franja: el de días desaparece el último día.
+      var u = document.querySelectorAll('.bf-u');
+      for (var j = 0; j < u.length; j++) {
+        var k = u[j].getAttribute('data-u');
+        u[j].firstElementChild.textContent = v[k];
+        if (k === 'd') { u[j].hidden = v.d === 0; u[j].lastElementChild.textContent = v.d === 1 ? 'día' : 'días'; }
+      }
+      var t = v.d + ' d ' + v.h + ' h ' + v.m + ' m ' + v.s + ' s';
       var e = document.querySelectorAll('.bf-timer');
       for (var i = 0; i < e.length; i++) e[i].textContent = t;
       return true;

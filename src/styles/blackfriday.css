@@ -8,22 +8,58 @@ html:not([data-bf="on"]) .bf, html[data-bf="on"] .bf-no { display: none !importa
 body[data-rs-paso="p3"] .bf, body[data-rs-paso="p3"] .bf-franja,
 body[data-rs-paso="p4"] .bf, body[data-rs-paso="p4"] .bf-franja { display: none !important; }
 
-/* Franja fija arriba, con contador */
-.bf-franja { position: sticky; top: 0; z-index: 900; background: var(--bf-negro); color: #fff; border-bottom: 2px solid var(--bf-oro); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 16px; padding: 9px clamp(12px, 4vw, 32px); font-size: .85rem; line-height: 1.3; text-align: center; }
-.bf-franja strong { color: var(--bf-oro); font-weight: 800; letter-spacing: .12em; text-transform: uppercase; font-size: .75rem; }
-.bf-franja .bf-timer { border: 1px solid var(--bf-oro); color: var(--bf-oro); border-radius: 999px; padding: 2px 12px; }
-.bf-franja a { background: var(--bf-oro); color: var(--bf-negro); font-weight: 800; border-radius: 999px; padding: 6px 16px; text-decoration: none; }
-.bf-franja a:focus-visible { outline: 2px solid var(--bf-oro); outline-offset: 2px; }
+/* Franja fija arriba con la cuenta regresiva en bloques (29-nov-2026: la primera era muy chica) */
+.bf-franja { position: sticky; top: 0; z-index: 900; background: var(--bf-oro); color: var(--bf-negro); border-bottom: 3px solid var(--bf-negro); display: flex; align-items: center; justify-content: center; gap: 36px; min-height: 80px; padding: 10px 24px; }
+.bf-marca { margin: 0; display: flex; flex-direction: column; line-height: 1.15; }
+.bf-marca strong { font-size: 26px; font-weight: 900; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; }
+.bf-marca span { font-size: 17px; font-weight: 600; }
+.bf-accion { display: flex; align-items: center; gap: 16px; }
+.bf-termina { font-size: 14px; font-weight: 700; line-height: 1.2; text-align: right; max-width: 5em; }
+.bf-reloj { display: flex; gap: 6px; }
+.bf-u { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 60px; height: 58px; background: var(--bf-negro); color: var(--bf-oro); border-radius: 8px; }
+.bf-u[hidden] { display: none; }
+.bf-u b { font-size: 30px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.bf-u small { font-size: 11px; font-weight: 700; line-height: 1; }
+.bf-franja a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 24px; background: var(--bf-negro); color: var(--bf-oro); font-size: 16px; font-weight: 800; white-space: nowrap; border-radius: 999px; text-decoration: none; touch-action: manipulation; }
+.bf-franja a:hover { background: #fff; color: var(--bf-negro); }
+.bf-franja a:focus-visible { outline: 3px solid var(--bf-negro); outline-offset: 2px; }
 .bf-timer { font-variant-numeric: tabular-nums; font-weight: 700; }
+/* La franja fija no debe tapar el destino de «Ver ofertas» ni el elemento enfocado */
+html[data-bf="on"] { scroll-padding-top: 82px; }
+
+/* Celular: dos filas (~99 px). Al bajar, la primera se va y quedan fijos el reloj y el botón (~63 px). */
+@media (max-width: 760px) {
+  .bf-franja { flex-direction: column; gap: 0; min-height: 0; padding: 0 12px 10px; top: -36px; }
+  .bf-marca { flex-direction: row; align-items: center; justify-content: center; gap: 10px; height: 36px; }
+  .bf-marca strong { font-size: 19px; }
+  .bf-marca span { font-size: 15px; white-space: nowrap; }
+  .bf-accion { width: 100%; max-width: 420px; justify-content: space-between; gap: 8px; }
+  .bf-termina { display: none; }
+  .bf-reloj { gap: 5px; }
+  .bf-u { width: clamp(42px, 12vw, 50px); height: 50px; border-radius: 7px; }
+  .bf-u b { font-size: 25px; }
+  .bf-franja a { padding: 0 16px; font-size: 15px; }
+  .bf-franja--sin-boton .bf-accion { justify-content: center; gap: 12px; }
+  .bf-franja--sin-boton .bf-termina { display: block; }
+  html[data-bf="on"] { scroll-padding-top: 63px; }
+}
+@media (max-width: 359px) {
+  .bf-franja { padding-inline: 8px; }
+  .bf-marca strong { font-size: 16px; }
+  .bf-marca span { font-size: 13px; }
+  .bf-u { width: 38px; }
+  .bf-u b { font-size: 21px; }
+  .bf-franja a { padding: 0 10px; font-size: 14px; }
+}
 
 /* Estrella «Hasta X% de descuento» */
 .bf-star { flex: none; aspect-ratio: 1; display: grid; place-items: center; text-align: center; background: var(--bf-oro); color: var(--bf-negro); transform: rotate(9deg); font-family: var(--font-head);
   clip-path: polygon(50% 0%, 61% 8%, 75% 4%, 80% 18%, 94% 23%, 91% 38%, 100% 50%, 91% 62%, 94% 77%, 80% 82%, 75% 96%, 61% 92%, 50% 100%, 39% 92%, 25% 96%, 20% 82%, 6% 77%, 9% 62%, 0% 50%, 9% 38%, 6% 23%, 20% 18%, 25% 4%, 39% 8%); }
 .bf-star > div { display: grid; line-height: 1; }
 .bf-star small { font-family: var(--font); font-size: .55em; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
-.bf-star b { font-weight: 900; font-size: 3.4em; line-height: .95; letter-spacing: -.03em; }
+.bf-star b { font-weight: 900; font-size: 3.4em; line-height: 1.05; letter-spacing: -.03em; }
 .bf-star b sup { font-size: .5em; vertical-align: top; position: relative; top: .1em; }
-@media (prefers-reduced-motion: no-preference) { .bf-star { animation: bf-pulso 2.8s ease-in-out infinite; } }
+@media (prefers-reduced-motion: no-preference) { .bf-star { animation: bf-pulso 1.6s ease-in-out 3; } }
 @keyframes bf-pulso { 50% { transform: rotate(9deg) scale(1.05); } }
 
 /* Hero */
@@ -32,6 +68,8 @@ body[data-rs-paso="p4"] .bf, body[data-rs-paso="p4"] .bf-franja { display: none 
   html[data-bf="on"] .hero { padding-top: 8.5rem; }
   .bf-star--hero { top: 1rem; width: 6.5rem; font-size: .62rem; }
 }
+/* El texto de campaña del botón es más largo: en pantallas angostas pasa a dos líneas */
+@media (max-width: 380px) { html[data-bf="on"] #hero-cta { white-space: normal; text-align: center; max-width: 100%; } }
 
 /* Planes de la portada */
 html[data-bf="on"] .ajl-planes .ap-inner { position: relative; gap: 12px; }
@@ -64,4 +102,4 @@ html[data-bf="on"] .rs-dur .rs-badge { margin-right: 96px; }
 @media (min-width: 641px) { html[data-bf="on"] .ajl-planes .ap-hl { padding-inline: 8rem; } }
 html[data-bf="on"] .rs-titlebar { margin-bottom: 22px; }
 
-.bf-reloj { display: inline-flex; align-items: center; gap: 8px; }
+.ajl-planes p.bf.ap-nota { max-width: 75ch; }

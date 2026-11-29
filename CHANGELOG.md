@@ -4,7 +4,7 @@ Cambios visibles del sitio y de la reserva web, del más reciente al más antigu
 
 ## Pendiente de publicar (Black Friday, 29 y 30-nov-2026)
 
-- Portada y `/reservar/` (pasos 1 y 2): franja con cuenta regresiva, estrella «Hasta 26 %», precios tachados y porcentajes, en negro y dorado. El Plan Parejas, la sesión única y la evaluación no llevan descuento.
+- Portada y `/reservar/` (pasos 1 y 2): franja dorada con la cuenta regresiva en bloques grandes, estrella «Hasta 26 %», precios tachados y porcentajes, en negro y dorado. El Plan Parejas, la sesión única y la evaluación no llevan descuento.
 - Mes a mes: 10 % menos (S/288, S/396, S/540) en el pago único; el servidor cobra ese monto. Paquetes de 3 y 6 meses, pago mensual y penalidad, sin cambios. Los links del panel que no pasan por «apartar» no cambian.
 - Termina solo el 1-dic a las 00:00 (Lima). Pedido por Alejandro (29-nov-2026).
 
