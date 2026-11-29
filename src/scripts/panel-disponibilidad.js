@@ -150,6 +150,8 @@ export async function cargarMes(mes = disp.mes ?? mesDe(hoy())) {
   if (!r?.ok || !d?.ok) { avisar(d?.error || MSJ_CARGA); return true; }
   avisar();
   disp.datos = d;
+  // Fuera de producción (versión de prueba, local) el panel no escribe avisos en Google: se dice.
+  $('#dp-prueba').hidden = d.avisosCalendario !== false;
   pintar();
   ganchos.cargado?.(d);
   if (disp.abierto && diaDe(disp.abierto) && !diaDe(disp.abierto).sinDatos) abrirDia(disp.abierto, { recarga: true });

@@ -323,11 +323,18 @@ async function confirmarVideo(f) {
   // vieja no ofrezca otra vez «Pasar a video».
   const mismoDia = st.fecha === mio.fecha;
   if (!r.ok) {
+    const texto = r.status === 401 ? 'Vuelve a entrar e inténtalo otra vez.'
+      : r.status === 0 ? 'No sabemos si se pasó a video (se cortó la conexión). Revisa la cita antes de volver a intentarlo.' : r.error;
     if (st === mio) {
       st.confirmandoVideo = null;
-      st.mensajesCita = { [f.reservaId]: r.status === 401 ? 'Vuelve a entrar e inténtalo otra vez.'
-        : r.status === 0 ? 'No sabemos si se pasó a video (se cortó la conexión). Revisa la cita antes de volver a intentarlo.' : r.error };
+      st.mensajesCita = { [f.reservaId]: texto };
       pintar(`video-${f.reservaId}`);
+    } else if (mismoDia) {
+      // El cajón se rehízo en el mismo día: la cita puede no estar en la caja roja nueva, así que
+      // el error va arriba, como el de éxito.
+      st.confirmandoVideo = null;
+      st.mensaje = { tipo: 'error', texto: `La cita de las ${f.hora} no pasó a video: ${texto}` };
+      pintar();
     }
     if (r.status === 0 || st !== mio) await refrescarTrasCita();
     return;
