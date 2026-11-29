@@ -119,6 +119,9 @@ const alMes = (prog) => prog.perMes.replace(/^S\/|\s*al mes$/g, '');
 
     <p class="bf ap-nota"><b>Black Friday:</b> el precio tachado es el mes regular y cada precio lleva su porcentaje de descuento. El mes suelto con descuento es un solo pago. Hasta el {BF_FIN_TEXTO}.</p>
 
+    <!-- Aquí va el Plan Parejas (index.astro): «Una sola sesión» queda debajo (Alejandro, 29-nov-2026) -->
+    <slot />
+
     <div class="ap-sola">
       <div>
         <span class="ap-nom">

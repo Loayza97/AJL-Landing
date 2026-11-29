@@ -2,8 +2,9 @@
 // ─── Plan Parejas: producto de lanzamiento (22-nov-2026) ────────────────────
 // Réplica web del banner aprobado «banner-parejas» (banner-precios-v2), con la
 // misma paleta blanco y oro de Plans.astro. Va en la portada justo después de
-// los planes individuales; arriba de esos planes hay un aviso «Nuevo» que trae
-// hasta acá (#section-parejas).
+// los planes con acompañamiento, dentro de la sección de Plans.astro y antes de
+// «Una sola sesión» (29-nov-2026); arriba de esos planes hay un aviso «Nuevo»
+// que trae hasta acá (#section-parejas).
 //
 // Reglas que no se deben romper:
 //   - Textos iguales al banner. Lo único que no está en el banner es el botón
@@ -205,6 +206,10 @@ const waHref = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(pp.waMensaj
   .pp-btw li { font-size: 14.5px; }
   .pp-btw svg { width: 26px; height: 26px; }
 }
+/* En la portada va dentro de Plans.astro: sin márgenes propios, y sin repetir las formas de pago, que salen justo debajo */
+:global(.ap-inner) .pp-inner { padding: 14px 0 0; }
+:global(.ap-inner) .pp-pago { display: none; }
+
 @media (prefers-reduced-motion: reduce) {
   .pp-btn { transition: none; }
   .pp-btn:hover { transform: none; }

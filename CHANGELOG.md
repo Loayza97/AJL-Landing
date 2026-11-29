@@ -2,6 +2,11 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## 2026-11-29 · publicado («Una sola sesión» debajo del Plan Parejas en la portada)
+
+- Portada: el orden de la sección de planes queda como en `/reservar/`: planes con acompañamiento → Plan Parejas → una sola sesión → formas de pago. Dentro de la tarjeta de Parejas ya no se repiten las formas de pago (siguen en `/reservar/`).
+- Pedido y aprobado por Alejandro (29-nov-2026). No depende de la campaña.
+
 ## 2026-11-29 · publicado (Black Friday, hasta el 1-dic-2026)
 
 - Portada y `/reservar/` (pasos 1 y 2): franja dorada con la cuenta regresiva en bloques grandes, estrella «Hasta 26 %», precios tachados y porcentajes, en negro y dorado. El Plan Parejas, la sesión única y la evaluación no llevan descuento.
