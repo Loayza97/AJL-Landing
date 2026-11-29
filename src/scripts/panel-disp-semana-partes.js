@@ -81,6 +81,7 @@ export function filaNutri(ctx, dia) {
   }
   const notas = el('div', 'dp-sem-notas');
   if (st.descartes.has(dia)) notas.append(el('span', 'dp-sem-desc', 'Se descartó el horario que pusiste: no encaja con el de esta fecha.'));
+  if (st.sinEfecto?.has(dia)) notas.append(el('span', 'dp-sem-desc', 'Desde esta fecha no viene: lo que cambiaste no cambia nada.'));
   if (cambiada) notas.append(el('span', 'dp-mut', `antes: ${textoVersionNutri(orig)}`));
   notas.append(...notasProgramadas(ctx, filas, dia, textoVersionNutri));
 
@@ -110,9 +111,9 @@ export function filaConsultorio(ctx, dia) {
   if (t) {
     const valores = horasDeLista(t);
     tramo.append(el('div', 'dp-sem-t1',
-      selector(`${DIAS_CORTOS[dia]}, abre`, valores, t[0], (v) => act.consultorio(dia, [Number(v), t[1]]), { foco: `c-${dia}-0`, texto: hora }),
+      selector(`${DIAS_CORTOS[dia]}, abre`, valores, t[0], (v) => act.consultorio(dia, [Number(v), t[1]], 0), { foco: `c-${dia}-0`, texto: hora }),
       el('span', 'dp-sem-guion', '–'),
-      selector(`${DIAS_CORTOS[dia]}, cierra`, valores, t[1], (v) => act.consultorio(dia, [t[0], Number(v)]), { foco: `c-${dia}-1`, texto: hora }),
+      selector(`${DIAS_CORTOS[dia]}, cierra`, valores, t[1], (v) => act.consultorio(dia, [t[0], Number(v)], 1), { foco: `c-${dia}-1`, texto: hora }),
       boton('cerrar ese día', 'dp-txt', () => act.consultorio(dia, null), { foco: `cc-${dia}`, 'aria-label': `Cerrar el consultorio los ${DIAS_PLURAL[dia]}` })));
   } else {
     tramo.append(el('span', 'dp-mut dp-sem-no', 'Cerrado'),
@@ -143,9 +144,9 @@ export function almuerzo(ctx) {
   if (v) {
     const valores = horasDeLista(v);
     cuerpo.append(el('div', 'dp-sem-t1',
-      selector('Almuerzo, desde', valores, v[0], (x) => act.almuerzo([Number(x), v[1]]), { foco: 'alm-0', texto: hora }),
+      selector('Almuerzo, desde', valores, v[0], (x) => act.almuerzo([Number(x), v[1]], 0), { foco: 'alm-0', texto: hora }),
       el('span', 'dp-sem-guion', '–'),
-      selector('Almuerzo, hasta', valores, v[1], (x) => act.almuerzo([v[0], Number(x)]), { foco: 'alm-1', texto: hora }),
+      selector('Almuerzo, hasta', valores, v[1], (x) => act.almuerzo([v[0], Number(x)], 1), { foco: 'alm-1', texto: hora }),
       boton('no bloquearlo', 'dp-txt', () => act.almuerzo(null), { foco: 'alm-x', 'aria-label': 'No bloquear el almuerzo' })));
   } else {
     cuerpo.append(el('span', 'dp-mut dp-sem-no', 'Sin bloquear: se vende a la hora del almuerzo'),
