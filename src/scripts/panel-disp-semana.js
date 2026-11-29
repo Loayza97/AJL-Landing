@@ -45,7 +45,9 @@ const nuevo = () => ({
   // Lo tocado, campo por campo (parches): al cambiar «Vale desde» se mezcla sobre lo que vale
   // en esa fecha, así lo no tocado nunca sale de otra versión.
   dias: new Map(), almuerzo: undefined, topes: {},
-  descartes: new Map(), // dia | 'almuerzo' -> por qué se descartó lo tocado al cambiar «Vale desde»
+  // Avisos del último cambio de «Vale desde» (se borran en el siguiente o al recargar sin borrador):
+  descartes: new Map(), // dia | 'almuerzo' -> por qué se descartó lo tocado
+  sinEfecto: new Map(), // dia -> lo tocado (modalidad o «se repite») no cambia nada: ese día no viene
   guardando: false, deshaciendo: false, guardado: null, mensaje: null, salir: null, sucio: false,
   incierto: false, confirmandoVideo: null, abriendoCita: false, mensajesCita: {},
 });
@@ -66,6 +68,7 @@ function limpiarBorrador() {
   st.almuerzo = undefined;
   st.topes = {};
   st.descartes = new Map();
+  st.sinEfecto = new Map();
   st.salir = null;
   st.sucio = false;
   disp.borrador = false;
@@ -166,7 +169,7 @@ function pintar(foco) {
     for (const v of [...st.semana.consultorio, ...st.semana.ajustes.filter((a) => a.clave !== 'palabras_clave')]) if (v.valeDesde > c.hoy) programadoEn.add(v.valeDesde);
   }
   hijos.push(partes.valeDesde(c, programadoEn));
-  for (const t of st.descartes.values()) { const p = el('p', 'dp-aviso', t); p.setAttribute('role', 'status'); hijos.push(p); }
+  for (const t of [...st.descartes.values(), ...st.sinEfecto.values()]) { const p = el('p', 'dp-aviso', t); p.setAttribute('role', 'status'); hijos.push(p); }
   hijos.push(vistaEl, fueraEl);
   const ultimo = ultimoCambio(disp.datos);
   if (ultimo) hijos.push(ultimo);
@@ -235,22 +238,29 @@ const origNutri = (dia) => originalDeNutri(st.semana.porNutri[st.id] ?? [], dia,
 const filaNutri = (dia) => filaNutriEditada(st.dias.get(dia), origNutri(dia)).fila;
 const origCons = () => originalesConsultorio(st.semana, st.valeDesde);
 function fijar(mapa, clave, p) { if (p) mapa.set(clave, p); else mapa.delete(clave); }
-function editarNutri(dia, campos, foco) {
-  fijar(st.dias, dia, editarFilaNutri(st.dias.get(dia), origNutri(dia), campos));
+// `como`: { tocado: [i, j] } al cambiar una hora; { estructura: true } al quitar o agregar un tramo.
+function editarNutri(dia, campos, foco, como) {
+  fijar(st.dias, dia, editarFilaNutri(st.dias.get(dia), origNutri(dia), campos, como));
   st.descartes.delete(dia);
+  st.sinEfecto.delete(dia);
   cambio(foco);
 }
 
 // Al cambiar «Vale desde»: lo tocado se mezcla sobre lo que vale en la fecha nueva; lo que no
 // se puede mezclar (p. ej., se agregó un tramo y esa fecha tiene otro horario) se descarta y se dice.
+// Los avisos de la fecha anterior se borran: hablan de otra fecha.
 function rebasar(fecha) {
-  const antes = st.descartes.size;
+  st.descartes = new Map();
+  st.sinEfecto = new Map();
   const desde = `desde el ${fechaConMes(fecha)}`;
   if (st.tipo === 'nutri') {
     const r = rebasarNutri(st.dias, st.semana.porNutri[st.id] ?? [], fecha);
     st.dias = r.ediciones;
     for (const dia of r.descartados) {
       st.descartes.set(dia, `Los ${DIAS_PLURAL[dia]}: el horario que pusiste no encaja con el que vale ${desde}, así que se descartó. Vuelve a ponerlo si hace falta.`);
+    }
+    for (const dia of r.sinEfecto) {
+      st.sinEfecto.set(dia, `Los ${DIAS_PLURAL[dia]}: ${desde} ${nombre()} no viene, así que lo que cambiaste (modalidad o «se repite») no cambia nada. Para que venga, agrega un tramo.`);
     }
   } else {
     const r = rebasarConsultorio({ dias: st.dias, almuerzo: st.almuerzo }, st.semana, fecha);
@@ -262,33 +272,34 @@ function rebasar(fecha) {
         : `El consultorio los ${DIAS_PLURAL[d]}: lo que pusiste no encaja con lo que vale ${desde}, así que se descartó. Vuelve a ponerlo si hace falta.`);
     }
   }
-  return st.descartes.size > antes;
+  return st.descartes.size + st.sinEfecto.size > 0;
 }
 
 const act = {
   tramo(dia, i, j, valor) {
     const tramos = filaNutri(dia).tramos.map((t) => [...t]);
     tramos[i][j] = valor;
-    editarNutri(dia, { tramos }, `t-${dia}-${i}-${j}`);
+    editarNutri(dia, { tramos }, `t-${dia}-${i}-${j}`, { tocado: [i, j] });
   },
   quitarTramo(dia, i) {
     const tramos = filaNutri(dia).tramos.filter((_, k) => k !== i).map((t) => [...t]);
-    editarNutri(dia, { tramos }, tramos.length ? `q-${dia}-${Math.min(i, tramos.length - 1)}` : `mas-${dia}`);
+    editarNutri(dia, { tramos }, tramos.length ? `q-${dia}-${Math.min(i, tramos.length - 1)}` : `mas-${dia}`, { estructura: true });
   },
   agregarTramo(dia) {
     const tramos = filaNutri(dia).tramos.map((t) => [...t]);
     const nuevo = tramos.length ? otroTramo(tramos) : tramoNuevo(st.semana.consultorio, dia, st.valeDesde);
     if (!nuevo) return;
     tramos.push(nuevo);
-    editarNutri(dia, { tramos }, `t-${dia}-${tramos.length - 1}-0`);
+    editarNutri(dia, { tramos }, `t-${dia}-${tramos.length - 1}-0`, { estructura: true });
   },
   modalidad(dia, v) { editarNutri(dia, { modalidad: v }, `m-${dia}`); },
   repite(dia, v) { editarNutri(dia, { cadaDosSemanas: v === 'cada' ? null : v }, `r-${dia}`); },
   // La fila del consultorio que se ve ese día (el parche encima de lo que vale).
   consultorioDe(dia) { return mezclarUno(st.dias.get(dia), origCons().dias[dia]).valor; },
   almuerzoDe() { return mezclarUno(st.almuerzo, origCons().almuerzo).valor; },
-  consultorio(dia, tramo) {
-    fijar(st.dias, dia, editarUno(origCons().dias[dia], tramo));
+  // `tocado`: la hora que se cambió (0 abre, 1 cierra), para no perderla al cambiar «Vale desde».
+  consultorio(dia, tramo, tocado = null) {
+    fijar(st.dias, dia, editarUno(origCons().dias[dia], tramo, { antes: st.dias.get(dia), tocado }));
     st.descartes.delete(dia);
     cambio(tramo ? `c-${dia}-0` : `cc-${dia}`);
   },
@@ -296,8 +307,8 @@ const act = {
   tramoParaAbrir(dia) {
     return origCons().dias[dia] ?? ORDEN_DIAS.map((d) => act.consultorioDe(d)).find(Boolean) ?? [540, 1140];
   },
-  almuerzo(v) {
-    st.almuerzo = editarUno(origCons().almuerzo, v) ?? undefined;
+  almuerzo(v, tocado = null) {
+    st.almuerzo = editarUno(origCons().almuerzo, v, { antes: st.almuerzo, tocado }) ?? undefined;
     st.descartes.delete('almuerzo');
     cambio(v ? 'alm-0' : 'alm-x');
   },
@@ -463,5 +474,8 @@ alCargarMes((datos) => {
   st.dias = new Map();
   st.almuerzo = undefined;
   st.topes = {};
+  // Y los avisos de un «Vale desde» anterior ya no dicen nada de lo que se ve.
+  st.descartes = new Map();
+  st.sinEfecto = new Map();
   pintar();
 });

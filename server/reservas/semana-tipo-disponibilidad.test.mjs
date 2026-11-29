@@ -67,7 +67,7 @@ const parche = (filas, dia, fecha, campos, p = null) => editarFilaNutri(p, origi
 
 test('cambiosDeSemanaNutri: solo los días que cambiaron, válidos para la API (Éxito 2)', () => {
   const vie = parche(nico(), 5, HOY, { tramos: [[h(11), h(18)]] });
-  assert.deepEqual(vie, { tramos: { base: [[h(11), h(20)]], valor: [[h(11), h(18)]] } }, 'solo el campo tocado');
+  assert.deepEqual(vie, { tramos: { base: [[h(11), h(20)]], valor: [[h(11), h(18)]], tocados: ['0,1'] } }, 'solo el campo tocado');
   // Tocar y volver a lo que vale no deja parche.
   assert.equal(parche(nico(), 1, HOY, { modalidad: 'ambas' }), null);
   const ediciones = new Map([[5, vie]]);
@@ -123,6 +123,65 @@ test('mezclarTramos: cada hora tocada sobre la versión de la fecha; si no se pu
   assert.deepEqual(rb.descartados, [5]);
   assert.deepEqual(rb.ediciones.get(5), { modalidad: 'ambas' });
   assert.deepEqual(rb.ediciones.get(1), ediciones.get(1));
+});
+
+// Ola final (T13): lo que el editor hace al cambiar «Vale desde» y volver.
+test('una hora tocada no se pierde al volver a una fecha anterior, aunque coincida con la de otra fecha', () => {
+  // Viernes: hoy 11–20; desde el 18-dic, 12–18. Hoy se toca «desde 12:00» (igual a la del 18).
+  const o = (f) => originalDeNutri(nico(), 5, f);
+  let p = editarFilaNutri(null, o(HOY), { tramos: [[h(12), h(20)]] }, { tocado: [0, 0] });
+  // En el 18-dic la fila queda 12–18 y ahí se toca «hasta 17:00».
+  const fila18 = filaNutriEditada(p, o('2026-12-18')).fila.tramos;
+  assert.deepEqual(fila18, [[h(12), h(18)]]);
+  p = editarFilaNutri(p, o('2026-12-18'), { tramos: [[h(12), h(17)]] }, { tocado: [0, 1] });
+  assert.deepEqual(p.tramos.tocados, ['0,0', '0,1']);
+  // De vuelta a hoy: las dos horas tocadas (12:00 y 17:00), no las 11:00 de hoy.
+  assert.deepEqual(filaNutriEditada(p, o(HOY)).fila.tramos, [[h(12), h(17)]]);
+  const [c] = cambiosDeSemanaNutri({ id: 'nico', valeDesde: HOY, ediciones: new Map([[5, p]]), filas: nico() });
+  assert.deepEqual(c.tramos, [[h(12), h(17)]]);
+});
+
+// Miércoles con dos tramos: hoy 9–12 y 14–18; desde el 16-dic, 10–13 y 15–19.
+const conDosTramos = () => [...nico(),
+  { id: 's-nico-3', claveBase: 'semana|nutri|nico|3|2026-01-01', dia: 3, valeDesde: '2026-01-01', vigente: true, tramos: [[h(9), h(12)], [h(14), h(18)]], modalidad: 'ambas', cadaDosSemanas: null },
+  { id: 'v-nico-3', claveBase: 'semana|nutri|nico|3|2026-12-16', dia: 3, valeDesde: '2026-12-16', vigente: false, tramos: [[h(10), h(13)], [h(15), h(19)]], modalidad: 'ambas', cadaDosSemanas: null }];
+
+test('quitar un tramo y agregar otro en un día de dos tramos no se mezcla en otra fecha: se descarta y se dice', () => {
+  const filas = conDosTramos();
+  const o = (f) => originalDeNutri(filas, 3, f);
+  // Quitar el de la mañana y agregar uno a la noche: siguen siendo dos.
+  let p = editarFilaNutri(null, o(HOY), { tramos: [[h(14), h(18)]] }, { estructura: true });
+  p = editarFilaNutri(p, o(HOY), { tramos: [[h(14), h(18)], [h(19), h(21)]] }, { estructura: true });
+  assert.equal(p.tramos.estructura, true);
+  assert.deepEqual(filaNutriEditada(p, o(HOY)).fila.tramos, [[h(14), h(18)], [h(19), h(21)]], 'en su fecha, lo editado');
+  const r = filaNutriEditada(p, o('2026-12-16'));
+  assert.equal(r.ok, false);
+  assert.deepEqual(r.fila.tramos, [[h(10), h(13)], [h(15), h(19)]]);
+  const rb = rebasarNutri(new Map([[3, p]]), filas, '2026-12-16');
+  assert.deepEqual(rb.descartados, [3]);
+  assert.equal(rb.ediciones.has(3), false);
+  // Solo cambiar horas (sin quitar ni agregar) sí se mezcla.
+  const horas = editarFilaNutri(null, o(HOY), { tramos: [[h(9), h(11)], [h(14), h(18)]] }, { tocado: [0, 1] });
+  assert.deepEqual(filaNutriEditada(horas, o('2026-12-16')), { fila: { tramos: [[h(10), h(11)], [h(15), h(19)]], modalidad: 'ambas', cadaDosSemanas: null }, ok: true });
+});
+
+test('modalidad o «se repite» tocados en una fecha en que no viene: el parche queda y se avisa', () => {
+  // Lunes: hoy 11–20; desde el 14-dic, no viene.
+  const filas = [...nico(), { id: 'v-nico-1', claveBase: 'semana|nutri|nico|1|2026-12-14', dia: 1, valeDesde: '2026-12-14', vigente: false, tramos: [], modalidad: 'ambas', cadaDosSemanas: null }];
+  const p = editarFilaNutri(null, originalDeNutri(filas, 1, HOY), { modalidad: 'video' });
+  const sab = editarFilaNutri(null, originalDeNutri(filas, 6, HOY), { cadaDosSemanas: '2026-12-05' });
+  const rb = rebasarNutri(new Map([[1, p], [6, sab]]), filas, '2026-12-14');
+  assert.deepEqual(rb.sinEfecto, [1]);
+  assert.deepEqual(rb.descartados, []);
+  assert.deepEqual(rb.ediciones.get(1), { modalidad: 'video' });
+  assert.deepEqual(cambiosDeSemanaNutri({ id: 'nico', valeDesde: '2026-12-14', ediciones: rb.ediciones, filas }).map((c) => c.dia), [6]);
+  // De vuelta a hoy, vuelve a contar.
+  const hoy = rebasarNutri(rb.ediciones, filas, HOY);
+  assert.deepEqual(hoy.sinEfecto, []);
+  assert.deepEqual(cambiosDeSemanaNutri({ id: 'nico', valeDesde: HOY, ediciones: hoy.ediciones, filas }).map((c) => [c.dia, c.modalidad]), [[1, 'video'], [6, 'ambas']]);
+  // Si ella puso «no viene» (tramos tocados), no hay aviso: lo eligió.
+  const no = editarFilaNutri(p, originalDeNutri(filas, 1, HOY), { tramos: [] }, { estructura: true });
+  assert.deepEqual(rebasarNutri(new Map([[1, no]]), filas, '2026-12-14').sinEfecto, []);
 });
 
 test('tramoNuevo y otroTramo', () => {
@@ -224,6 +283,20 @@ test('consultorio y almuerzo: lo tocado sobre la versión de la fecha; lo que no
   s2.ajustes.push({ id: 'v-a', claveBase: 'ajuste|almuerzo|2026-12-14', clave: 'almuerzo', valor: [h(12), h(13)], valeDesde: '2026-12-14', vigente: false });
   const rb2 = rebasarConsultorio({ dias: new Map(), almuerzo: editarUno(null, [h(13), h(14)]), topes: {} }, s2, '2026-12-14');
   assert.deepEqual([rb2.almuerzo, rb2.descartados], [undefined, ['almuerzo']]);
+});
+
+test('consultorio: una hora tocada no se pierde al volver a una fecha anterior, aunque coincida con la de otra fecha', () => {
+  // Lunes: hoy 10–20; desde el 14-dic, 9–19 programado.
+  const s = { ...semana(), consultorio: [...semana().consultorio,
+    { id: 'v-consultorio-1', claveBase: 'semana|consultorio||1|2026-12-14', dia: 1, valeDesde: '2026-12-14', vigente: false, tramos: [[h(9), h(19)]] }] };
+  const o = (f) => originalesConsultorio(s, f).dias[1];
+  let p = editarUno(o(HOY), [h(9), h(20)], { tocado: 0 }); // hoy: abre 9:00 (igual que el 14-dic)
+  assert.deepEqual(mezclarUno(p, o('2026-12-14')).valor, [h(9), h(19)]);
+  p = editarUno(o('2026-12-14'), [h(9), h(18)], { antes: p, tocado: 1 }); // en el 14-dic: cierra 18:00
+  assert.deepEqual(p.tocados, [0, 1]);
+  assert.deepEqual(mezclarUno(p, o(HOY)).valor, [h(9), h(18)], 'las dos horas tocadas, no las 10:00 de hoy');
+  const [c] = cambiosDeConsultorio({ valeDesde: HOY, semana: s, ed: { dias: new Map([[1, p]]), topes: {} } });
+  assert.deepEqual(c.tramos, [[h(9), h(18)]]);
 });
 
 test('topes: solo el tocado va, con el valor elegido; los otros siguen a la versión de la fecha', () => {

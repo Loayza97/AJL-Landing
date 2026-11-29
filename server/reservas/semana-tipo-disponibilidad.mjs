@@ -69,24 +69,37 @@ export function filaCambiada(ed, orig) {
 
 // ─── Lo editado se guarda campo por campo ───
 // Una fila de nutri editada es un parche: solo los campos que la persona tocó.
-//   { tramos?: { base, valor }, modalidad?, cadaDosSemanas? }
-// `tramos.base` es la lista que valía cuando se editó. Al cambiar «Vale desde», el parche se
+//   { tramos?: { base, valor, tocados, estructura? }, modalidad?, cadaDosSemanas? }
+// `tramos.base` es la lista que valía cuando se editó; `tocados`, las horas que la persona
+// tocó («i,j»: tramo i, 0 desde / 1 hasta), que se acumulan aunque una coincida con la de otra
+// fecha; `estructura`, que quitó o agregó un tramo. Al cambiar «Vale desde», el parche se
 // mezcla sobre lo que vale en la nueva fecha: lo no tocado sale de esa versión (nunca de otra).
+
+// Las horas en que `valor` difiere de `base` (mismo número de tramos), como «i,j».
+const distintas = (base, valor) => {
+  const b = ordenar(base);
+  const fuera = [];
+  if (b.length !== valor.length) return fuera;
+  valor.forEach((t, i) => t.forEach((x, j) => { if (x !== b[i][j]) fuera.push(`${i},${j}`); }));
+  return fuera;
+};
 
 // Los tramos editados sobre los de `orig`:
 //   - «no viene» (lista vacía) sigue siendo «no viene»;
 //   - si `orig` es la lista sobre la que se editó, la lista editada;
-//   - con el mismo número de tramos, cada hora tocada sobre la de `orig` (las otras, de `orig`);
-//   - si no (se agregó o quitó un tramo y la otra versión tiene otros), no se puede mezclar: ok false.
+//   - con el mismo número de tramos y sin quitar ni agregar ninguno, cada hora tocada sobre
+//     la de `orig` (las otras, de `orig`);
+//   - si no (se quitó o agregó un tramo, aunque después queden tantos como antes, y la otra
+//     versión tiene otros), no se puede mezclar: ok false.
 export function mezclarTramos(p, orig) {
   if (!p) return { tramos: copia(orig), ok: true };
   const { base, valor } = p;
   if (!valor.length) return { tramos: [], ok: true };
   if (mismo(ordenar(base), ordenar(orig))) return { tramos: copia(valor), ok: true };
-  if (base.length === valor.length && base.length === orig.length) {
-    const b = ordenar(base);
+  if (!p.estructura && base.length === valor.length && base.length === orig.length) {
+    const tocados = new Set(p.tocados ?? distintas(base, valor));
     const o = ordenar(orig);
-    return { tramos: valor.map((t, i) => t.map((x, j) => (x !== b[i][j] ? x : o[i][j]))), ok: true };
+    return { tramos: valor.map((t, i) => t.map((x, j) => (tocados.has(`${i},${j}`) ? x : o[i][j]))), ok: true };
   }
   return { tramos: copia(orig), ok: false };
 }
@@ -102,11 +115,19 @@ export function filaNutriEditada(p, orig) {
 
 // El parche después de tocar `campos` ({ tramos } | { modalidad } | { cadaDosSemanas }), con lo
 // que vale ahora en `orig`. Un campo que vuelve a lo que vale deja de estar tocado. null: nada tocado.
-export function editarFilaNutri(p, orig, campos) {
+// `como` (desde el editor): { tocado: [i, j] } al cambiar una hora, { estructura: true } al
+// quitar o agregar un tramo.
+export function editarFilaNutri(p, orig, campos, como = {}) {
   const n = { ...(p ?? {}) };
   if ('tramos' in campos) {
     if (mismo(ordenar(campos.tramos), ordenar(orig.tramos))) delete n.tramos;
-    else n.tramos = { base: copia(orig.tramos), valor: copia(campos.tramos) };
+    else {
+      const antes = p?.tramos;
+      const tocados = new Set([...(antes?.tocados ?? []), ...distintas(orig.tramos, campos.tramos)]);
+      if (como.tocado) tocados.add(como.tocado.join(','));
+      n.tramos = { base: copia(orig.tramos), valor: copia(campos.tramos), tocados: [...tocados].sort() };
+      if (antes?.estructura || como.estructura) n.tramos.estructura = true;
+    }
   }
   for (const k of ['modalidad', 'cadaDosSemanas']) {
     if (!(k in campos)) continue;
@@ -116,17 +137,22 @@ export function editarFilaNutri(p, orig, campos) {
 }
 
 // Al cambiar «Vale desde»: los tramos que ya no se pueden mezclar se descartan (el resto del
-// parche queda). -> { ediciones, descartados: [dia] }
+// parche queda). `sinEfecto`: los días con modalidad o «se repite» tocados (y los tramos no)
+// en que, desde esa fecha, no viene: lo tocado se queda, pero no cambia nada (se dice).
+//   -> { ediciones, descartados: [dia], sinEfecto: [dia] }
 export function rebasarNutri(ediciones, filas, valeDesde) {
   const nuevas = new Map();
   const descartados = [];
+  const sinEfecto = [];
   for (const [dia, p] of ediciones) {
-    const { ok } = filaNutriEditada(p, originalDeNutri(filas, dia, valeDesde));
+    const orig = originalDeNutri(filas, dia, valeDesde);
+    const { ok } = filaNutriEditada(p, orig);
     const q = { ...p };
     if (!ok) { delete q.tramos; descartados.push(dia); }
+    else if (!q.tramos && ('modalidad' in q || 'cadaDosSemanas' in q) && !orig.tramos.length) sinEfecto.push(dia);
     if (Object.keys(q).length) nuevas.set(dia, q);
   }
-  return { ediciones: nuevas, descartados };
+  return { ediciones: nuevas, descartados, sinEfecto };
 }
 
 // Los `semana-nutri` del lote: uno por día que cambió, de lunes a domingo.
@@ -233,16 +259,30 @@ export function originalesConsultorio(semana, fecha) {
 //   - si los dos tienen horario, cada hora tocada sobre la de `orig`;
 //   - si no (se abrió un día cerrado y en la otra fecha abre a otra hora, o se cerró en la otra
 //     fecha), no se puede mezclar: ok false.
+// `tocados` (0 abre / 1 cierra) son las horas que la persona tocó, acumuladas: una que coincide
+// con la de otra fecha no se pierde al volver.
 export function mezclarUno(p, orig) {
   if (!p) return { valor: orig ? [...orig] : null, ok: true };
   if (!p.valor) return { valor: null, ok: true };
   if (mismo(p.base ?? null, orig ?? null)) return { valor: [...p.valor], ok: true };
-  if (p.base && orig) return { valor: p.valor.map((x, j) => (x !== p.base[j] ? x : orig[j])), ok: true };
+  if (p.base && orig) {
+    const tocados = new Set(p.tocados ?? p.valor.map((x, j) => (x !== p.base[j] ? j : null)).filter((j) => j !== null));
+    return { valor: p.valor.map((x, j) => (tocados.has(j) ? x : orig[j])), ok: true };
+  }
   return { valor: orig ? [...orig] : null, ok: false };
 }
-// El parche al elegir `valor` cuando vale `orig` (null si vuelve a lo que vale).
-export const editarUno = (orig, valor) => (mismo(valor ?? null, orig ?? null) ? null
-  : { base: orig ? [...orig] : null, valor: valor ? [...valor] : null });
+// El parche al elegir `valor` cuando vale `orig` (null si vuelve a lo que vale). `antes`: el
+// parche que había; `tocado`: la hora que se cambió (0 o 1), desde el editor.
+export function editarUno(orig, valor, { antes = null, tocado = null } = {}) {
+  if (mismo(valor ?? null, orig ?? null)) return null;
+  const p = { base: orig ? [...orig] : null, valor: valor ? [...valor] : null };
+  if (orig && valor) {
+    const tocados = new Set([...(antes?.tocados ?? []), ...valor.map((x, j) => (x !== orig[j] ? j : null)).filter((j) => j !== null)]);
+    if (tocado !== null) tocados.add(tocado);
+    p.tocados = [...tocados].sort();
+  }
+  return p;
+}
 
 // Los cambios del consultorio: los días que cambiaron (`semana-consultorio`) y los
 // ajustes que cambiaron (`ajuste`), con el mismo «vale desde».
