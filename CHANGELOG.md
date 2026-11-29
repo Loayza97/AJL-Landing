@@ -2,18 +2,20 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
-## Pendiente de publicar (Black Friday, 29 y 30-nov-2026)
+## 2026-11-29 · publicado (Black Friday, hasta el 30-nov-2026)
 
 - Portada y `/reservar/` (pasos 1 y 2): franja dorada con la cuenta regresiva en bloques grandes, estrella «Hasta 26 %», precios tachados y porcentajes, en negro y dorado. El Plan Parejas, la sesión única y la evaluación no llevan descuento.
 - Mes a mes: 10 % menos (S/288, S/396, S/540) en el pago único; el servidor cobra ese monto. Paquetes de 3 y 6 meses, pago mensual y penalidad, sin cambios. Los links del panel que no pasan por «apartar» no cambian.
-- Termina solo el 1-dic a las 00:00 (Lima). Pedido por Alejandro (29-nov-2026).
+- Termina solo el 1-dic a las 00:00 (Lima): la campaña deja de verse y el servidor vuelve a cobrar el precio regular, sin publicar nada. Después queda retirar su código (a mano; ver `docs/superpowers/plans/2026-11-29-black-friday.md`).
+- Pedido y aprobado por Alejandro (29-nov-2026). Sin migraciones ni secretos nuevos.
 
-## Pendiente de publicar (ajustes de WhatsApp, Plan Parejas y paso 2, 29-nov-2026)
+## 2026-11-29 · publicado (WhatsApp en círculo, Plan Parejas en el paso 1 y orden del paso 2)
 
 - Botón flotante de WhatsApp: queda solo el círculo con el ícono, sin «Escribir ahora» (Alejandro, 29-nov-2026).
 - `/reservar/`, paso 1: el Plan Parejas va antes de la sesión única y la evaluación, muestra «desde S/275 al mes, cada uno» y abre su detalle (paquetes, precios y botón a WhatsApp) en vez de mandar directo a WhatsApp. Link directo: `/reservar/?plan=parejas`. Sigue sin checkout para dos personas. Ojo: el 22-nov se había quitado el «desde S/275» del aviso de la portada; ese aviso no cambia.
 - `/reservar/`, paso 2: las duraciones van de la más barata al mes a la más cara (6 meses, 3 meses, mes a mes) y ninguna lleva «Recomendado» (decisiones de Alejandro del 23-nov-2026, que solo habían llegado a la versión de prueba). Los paquetes dicen «Puedes pagarlo mes a mes o en cuotas» mientras el pago mensual esté abierto.
 - Textos: el cobro mensual automático es solo con tarjeta de crédito o débito, sin Yape (decisión del 23-nov-2026); `CONDICIONES_VERSION` sube a 2026-11-23.
+- Pedido y aprobado por Alejandro (29-nov-2026). Estos cambios no dependen de la campaña: se quedan cuando termine.
 
 ## 2026-11-27 · publicado («Por agendar»: conteo solo, aviso de pago nuevo y vistas)
 
