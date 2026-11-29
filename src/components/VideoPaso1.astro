@@ -16,6 +16,10 @@
 //     Con sonido no se reanuda solo. Con «reducir movimiento», ahorro de datos o si el
 //     teléfono bloquea el arranque, queda la portada con el play normal, ya con sonido.
 //   - Medición anónima en ab_eventos (server/handlers/ab.mjs): `play` es quien activó el sonido.
+//   - En una campaña se puede cambiar el video (Alejandro, 29-nov-2026). Hoy usa el mismo archivo que
+//     la portada; para uno propio: otras rutas en <source>, `poster` y <track>, y la DURACION de abajo.
+//     Antes, mirar sus cuadros: la esquina superior derecha debe quedar libre (ahí va el ícono) y el
+//     1.7 de `vp-sonido--chico` es el segundo en que este video empieza a mostrar gráficos.
 const DURACION = '1:24';
 ---
 <div class="vp">
@@ -73,10 +77,11 @@ const DURACION = '1:24';
       enviados.add(clave);
       const w = window as unknown as { gtag?: (...a: unknown[]) => void };
       if (typeof w.gtag === 'function') w.gtag('event', experimento, { video_evento: evento });
+      if (revision) return;
+      // Versión del botón de la portada que vio esta persona; «-» si entró directo a /reservar/ y no vio ninguna.
       let variante: string | null = null;
       try { variante = localStorage.getItem('ajl_ab_hero'); } catch {}
-      if (revision || (variante !== 'a' && variante !== 'b')) return;
-      const cuerpo = JSON.stringify({ experimento, evento, variante });
+      const cuerpo = JSON.stringify({ experimento, evento, variante: variante === 'a' || variante === 'b' ? variante : '-' });
       if (navigator.sendBeacon) navigator.sendBeacon('/api/ab', cuerpo);
       else fetch('/api/ab', { method: 'POST', body: cuerpo, keepalive: true }).catch(() => {});
     };

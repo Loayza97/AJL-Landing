@@ -110,3 +110,18 @@ test('ab: el video del paso 1 de /reservar/ cuenta aparte lo visto con sonido y 
     assert.equal((await handleAb(post({ experimento, evento, variante: 'b' }), {}, deps)).status, 400, `${experimento} ${evento}`);
   }
 });
+
+test('ab: quien entra directo a /reservar/ no tiene versión del botón y aun así cuenta en el video del paso 1', async () => {
+  const deps = { db: d1DePrueba(), ahora: () => t0 };
+  assert.equal((await handleAb(post({ experimento: 'video_reservar', evento: 'vista', variante: '-' }), {}, deps)).status, 204);
+  assert.equal((await handleAb(post({ experimento: 'video_reservar_silencio', evento: 'p50', variante: '-' }), {}, deps)).status, 204);
+  // El botón y el video de la portada siguen exigiendo versión: ahí siempre hay una.
+  const malos = [{ evento: 'vista', variante: '-' }, { experimento: 'video_como_trabajamos', evento: 'play', variante: '-' },
+    { experimento: 'video_reservar', evento: 'vista', variante: 'c' }, { experimento: 'video_reservar', evento: 'vista' }];
+  for (const cuerpo of malos) assert.equal((await handleAb(post(cuerpo), {}, deps)).status, 400, JSON.stringify(cuerpo));
+  const { results } = await deps.db.prepare('SELECT experimento, variante, evento FROM ab_eventos ORDER BY id').all();
+  assert.deepEqual(results, [
+    { experimento: 'video_reservar', variante: '-', evento: 'vista' },
+    { experimento: 'video_reservar_silencio', variante: '-', evento: 'p50' },
+  ]);
+});
