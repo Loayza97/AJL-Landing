@@ -98,3 +98,15 @@ test('resultadosAb: vistas, clics y reservas pagadas por versión', async () => 
     { variante: 'b', vistas: 5, clics: 2, reservas_pagadas: 1 },
   ]);
 });
+
+test('ab: el video del paso 1 de /reservar/ cuenta aparte lo visto con sonido y en silencio (29-nov-2026)', async () => {
+  const deps = { db: d1DePrueba(), ahora: () => t0 };
+  const bien = [['video_reservar', 'vista'], ['video_reservar', 'play'], ['video_reservar', 'p50'], ['video_reservar', 'p100'],
+    ['video_reservar_silencio', 'p50'], ['video_reservar_silencio', 'p100']];
+  for (const [experimento, evento] of bien) {
+    assert.equal((await handleAb(post({ experimento, evento, variante: 'b' }), {}, deps)).status, 204, `${experimento} ${evento}`);
+  }
+  for (const [experimento, evento] of [['video_reservar', 'click'], ['video_reservar_silencio', 'play'], ['video_reservar_silencio', 'vista']]) {
+    assert.equal((await handleAb(post({ experimento, evento, variante: 'b' }), {}, deps)).status, 400, `${experimento} ${evento}`);
+  }
+});

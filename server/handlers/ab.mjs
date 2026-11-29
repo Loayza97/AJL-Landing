@@ -6,11 +6,16 @@
 //   Cuenta cuántas veces se da play al video «cómo trabajamos» de la portada y
 //   cuántas llegan a la mitad y al final. La variante es la del botón que vio
 //   esa persona, para cruzar ambas cosas. Necesita la migración 0020.
+// POST /api/ab  { experimento: 'video_reservar' | 'video_reservar_silencio', evento, variante }
+//   El mismo video en el paso 1 de /reservar/: vistas, activaciones de sonido y avance, con y sin sonido.
 import { json, empty, readJson } from '../http.mjs';
 
 const EXPERIMENTOS = {
   hero_cta: new Set(['vista', 'click']),
   video_como_trabajamos: new Set(['play', 'p50', 'p100']),
+  // Video del paso 1 de /reservar/ (29-nov-2026). Arranca solo y en silencio, así que «play» es quien activó el sonido.
+  video_reservar: new Set(['vista', 'play', 'p50', 'p100']),
+  video_reservar_silencio: new Set(['p50', 'p100']),
 };
 const VARIANTES = new Set(['a', 'b']);
 

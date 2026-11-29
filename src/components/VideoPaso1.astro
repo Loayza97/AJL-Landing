@@ -1,0 +1,133 @@
+---
+// ─── Video «cómo trabajamos» en el paso 1 de /reservar/ (Alejandro, 29-nov-2026) ───────────
+// Quien toca «Ver los planes» se saltaba el video de la portada. Aquí entra solo y en
+// SILENCIO (con sonido los navegadores lo bloquean), en el lugar del recuadro «Todos
+// incluyen». Los subtítulos van debajo para no tapar los gráficos del video, y los
+// botones también. Sin tarjeta alrededor.
+//   - Arranca cuando se ve en pantalla (en otros pasos no baja nada) y se pausa al salir.
+//   - Con «reducir movimiento» o ahorro de datos no arranca solo.
+//   - Medición anónima en ab_eventos: ver server/handlers/ab.mjs.
+const DURACION = '1:24';
+---
+<div class="vp">
+  <div class="vp-marco">
+    <video id="vp-video" muted playsinline preload="none" poster="/video/como-trabajamos-poster.jpg" width="1280" height="720"
+      aria-label={`Video: así es nuestro asesoramiento (${DURACION})`}>
+      <source src="/video/como-trabajamos.mp4" type="video/mp4" />
+      <track kind="captions" src="/video/como-trabajamos.es.vtt" srclang="es" label="Español" />
+    </video>
+  </div>
+  <div class="vp-lado">
+    <p class="vp-titulo">Así funciona nuestro asesoramiento <span>{DURACION}</span></p>
+    <p class="vp-sub" id="vp-sub" aria-hidden="true"></p>
+    <div class="vp-botones">
+      <button type="button" class="vp-sonido" id="vp-sonido">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4zM16 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+        <span id="vp-sonido-t">Activar sonido</span>
+      </button>
+      <button type="button" class="vp-pausa" id="vp-pausa" hidden>Pausar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const video = document.getElementById('vp-video') as HTMLVideoElement | null;
+  const sonido = document.getElementById('vp-sonido') as HTMLButtonElement | null;
+  const pausa = document.getElementById('vp-pausa') as HTMLButtonElement | null;
+  const texto = document.getElementById('vp-sonido-t');
+  const sub = document.getElementById('vp-sub');
+
+  if (video && sonido && pausa && texto && sub) {
+    const conexion = (navigator as unknown as { connection?: { saveData?: boolean } }).connection;
+    const solo = !matchMedia('(prefers-reduced-motion: reduce)').matches && !conexion?.saveData;
+    let conSonido = false;
+    let pausadoPorPersona = false;
+    if (!solo) texto.textContent = 'Ver el video';
+
+    // Subtítulos propios, debajo del video: la pista queda oculta y se lee desde aquí.
+    const pista = video.textTracks[0];
+    if (pista) {
+      pista.mode = 'hidden';
+      pista.addEventListener('cuechange', () => {
+        const cue = pista.activeCues?.[0] as VTTCue | undefined;
+        sub.textContent = cue ? cue.text.replace(/\n/g, ' ') : '';
+      });
+    }
+
+    // ── Medición, una vez por carga: igual que el video de la portada ──
+    const forzada = new URLSearchParams(location.search).get('version');
+    const revision = forzada === 'a' || forzada === 'b';
+    const enviados = new Set<string>();
+    const registrar = (experimento: string, evento: string) => {
+      const clave = `${experimento}:${evento}`;
+      if (enviados.has(clave)) return;
+      enviados.add(clave);
+      const w = window as unknown as { gtag?: (...a: unknown[]) => void };
+      if (typeof w.gtag === 'function') w.gtag('event', experimento, { video_evento: evento });
+      let variante: string | null = null;
+      try { variante = localStorage.getItem('ajl_ab_hero'); } catch {}
+      if (revision || (variante !== 'a' && variante !== 'b')) return;
+      const cuerpo = JSON.stringify({ experimento, evento, variante });
+      if (navigator.sendBeacon) navigator.sendBeacon('/api/ab', cuerpo);
+      else fetch('/api/ab', { method: 'POST', body: cuerpo, keepalive: true }).catch(() => {});
+    };
+
+    sonido.addEventListener('click', () => {
+      conSonido = true;
+      pausadoPorPersona = false;
+      video.muted = false;
+      video.currentTime = 0;
+      sonido.hidden = true;
+      registrar('video_reservar', 'play');
+      video.play().catch(() => { sonido.hidden = false; });
+    });
+    pausa.addEventListener('click', () => {
+      if (video.paused) { pausadoPorPersona = false; video.play().catch(() => {}); }
+      else { pausadoPorPersona = true; video.pause(); }
+    });
+    video.addEventListener('play', () => { pausa.hidden = false; pausa.textContent = 'Pausar'; });
+    video.addEventListener('pause', () => { pausa.textContent = 'Seguir'; });
+    video.addEventListener('ended', () => {
+      registrar(conSonido ? 'video_reservar' : 'video_reservar_silencio', 'p100');
+      pausa.hidden = true;
+      pausadoPorPersona = true; // no vuelve a arrancar solo
+      sonido.hidden = false;
+      texto.textContent = 'Ver otra vez con sonido';
+    });
+    video.addEventListener('timeupdate', () => {
+      if (video.duration && video.currentTime / video.duration >= 0.5) registrar(conSonido ? 'video_reservar' : 'video_reservar_silencio', 'p50');
+    });
+
+    // Solo se mueve mientras se ve: en los pasos 2 a 4 el paso 1 está oculto y nada se descarga.
+    new IntersectionObserver(([e]) => {
+      if (e.isIntersecting && e.intersectionRatio >= 0.5) {
+        registrar('video_reservar', 'vista');
+        if ((solo || conSonido) && !pausadoPorPersona) video.play().catch(() => { texto.textContent = 'Ver el video'; });
+      } else if (!video.paused) {
+        video.pause();
+      }
+    }, { threshold: [0, 0.5] }).observe(video);
+  }
+</script>
+
+<style>
+.vp { display: flex; flex-direction: column; gap: 10px; margin: 0 0 8px; }
+.vp-marco { aspect-ratio: 16 / 9; background: #0B0B0B; border-radius: 12px; overflow: hidden; }
+.vp video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.vp-lado { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.vp-titulo { margin: 0; font-weight: 800; font-size: 1rem; line-height: 1.3; }
+.vp-titulo span { font-weight: 600; color: #6B6B6B; font-size: .85rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Alto fijo de dos líneas: el contenido de abajo no salta con cada subtítulo. */
+.vp-sub { margin: 0; min-height: 2.8em; font-size: .92rem; line-height: 1.4; color: #2B2B2B; }
+.vp-botones { display: flex; flex-wrap: wrap; gap: 8px; }
+.vp-botones button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1.5px solid #111; font: inherit; font-weight: 700; font-size: .92rem; cursor: pointer; touch-action: manipulation; }
+.vp-botones button[hidden] { display: none; }
+.vp-sonido { background: #111; color: #fff; }
+.vp-pausa { background: #fff; color: #111; }
+/* En celular el título se quita: la pantalla ya tiene el suyo y así los precios quedan más arriba. */
+@media (max-width: 760px) { .vp-titulo { display: none; } }
+@media (min-width: 761px) {
+  .vp { display: grid; grid-template-columns: 480px minmax(0, 1fr); align-items: center; gap: 24px; }
+  .vp-titulo { font-size: 1.2rem; }
+}
+</style>

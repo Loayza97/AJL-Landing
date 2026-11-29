@@ -2,6 +2,12 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## Pendiente de publicar (video en el paso 1 de la reserva)
+
+- `/reservar/`, paso 1: el video «cómo trabajamos» entra solo y en silencio, con subtítulos y botones debajo, en el lugar del recuadro «Todos incluyen». Sin el fondo crema alrededor de los planes.
+- Medición anónima nueva en `ab_eventos` (`video_reservar`, `video_reservar_silencio`); sin migración.
+- Pedido por Alejandro (29-nov-2026). Publicar cuando él lo apruebe (propuesto: 2-dic, al terminar Black Friday).
+
 ## 2026-11-29 · publicado (planes: las sesiones primero y «+ acompañamiento continuo» debajo)
 
 - Portada, tabla de planes: cada fila dice primero «N sesiones al mes» y debajo «+ acompañamiento continuo»; antes era un rótulo en mayúsculas encima. Nombre, precio y botón quedan alineados (también durante Black Friday). Sin cambios de precios ni de enlaces.

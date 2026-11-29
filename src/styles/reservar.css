@@ -26,12 +26,6 @@
 .rs-error { color: #b00020; font-size: .9rem; min-height: 1.2em; margin-top: 8px; }
 
 /* Pantalla 1 */
-.rs-bloque { background: var(--gold-pale); border-radius: 14px; padding: 4px 16px 16px; }
-.rs-bloque > .rs-k { margin-top: 14px; }
-.rs-incluye { background: var(--paper); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
-.rs-incluye ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-.rs-incluye li b { display: block; font-size: .9rem; }
-.rs-incluye li span { font-size: .82rem; color: var(--muted); }
 .rs-planes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .rs-plan { background: var(--paper); border: 1px solid var(--hair); border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
 .rs-plan--star { border: 1.5px solid var(--gold); }
