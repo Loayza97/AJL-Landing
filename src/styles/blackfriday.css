@@ -27,7 +27,7 @@ body[data-rs-paso="p4"] .bf, body[data-rs-paso="p4"] .bf-franja { display: none 
 @keyframes bf-pulso { 50% { transform: rotate(9deg) scale(1.05); } }
 
 /* Hero */
-.bf-star--hero { position: absolute; z-index: 2; right: clamp(.75rem, 5vw, 4rem); top: clamp(5.5rem, 9vw, 7rem); width: clamp(7rem, 19vw, 14rem); font-size: clamp(.6rem, 1.6vw, 1rem); }
+.bf-star--hero { position: absolute; z-index: 2; right: clamp(.5rem, 3vw, 4rem); top: clamp(5.5rem, 9vw, 7rem); width: clamp(7rem, 15vw, 14rem); font-size: clamp(.6rem, 1.6vw, 1rem); }
 @media (max-width: 768px) {
   html[data-bf="on"] .hero { padding-top: 8.5rem; }
   .bf-star--hero { top: 1rem; width: 6.5rem; font-size: .62rem; }
