@@ -2,55 +2,64 @@
 // ─── Video «cómo trabajamos» en el paso 1 de /reservar/ (Alejandro, 29-nov-2026) ───────────
 // Quien toca «Ver los planes» se saltaba el video de la portada. Aquí entra solo y en
 // SILENCIO (con sonido los navegadores lo bloquean), en el lugar del recuadro «Todos
-// incluyen». Los subtítulos van debajo para no tapar los gráficos del video, y los
-// botones también. Sin tarjeta alrededor.
+// incluyen», sin tarjeta alrededor.
+//   - Se maneja como cualquier video: al tocarlo salen los controles del navegador
+//     (pausa, barra, sonido, pantalla completa). No hay botones aparte (Alejandro, 29-nov).
+//   - Mientras está en silencio hay un único botón encima, arriba a la derecha: un ícono
+//     de 36 px, la única zona que el video deja libre de principio a fin (revisado cuadro
+//     por cuadro: los rótulos quemados van abajo al centro y los títulos de los gráficos
+//     ocupan el centro y la izquierda de arriba). Dice «Activar sonido» solo mientras
+//     Alejandro habla a cámara (antes de 1,7 s y al terminar); con texto taparía el
+//     título «Asesoramiento AJL». Al tocarlo, el video reinicia con audio.
+//   - Los subtítulos van debajo, fuera del cuadro, para no encimarse con los rótulos.
 //   - Arranca cuando se ve en pantalla (en otros pasos no baja nada) y se pausa al salir.
-//   - Con «reducir movimiento» o ahorro de datos no arranca solo.
-//   - Medición anónima en ab_eventos: ver server/handlers/ab.mjs.
+//     Con sonido no se reanuda solo. Con «reducir movimiento», ahorro de datos o si el
+//     teléfono bloquea el arranque, queda la portada con el play normal, ya con sonido.
+//   - Medición anónima en ab_eventos (server/handlers/ab.mjs): `play` es quien activó el sonido.
 const DURACION = '1:24';
 ---
 <div class="vp">
   <div class="vp-marco">
-    <video id="vp-video" muted playsinline preload="none" poster="/video/como-trabajamos-poster.jpg" width="1280" height="720"
+    <video id="vp-video" controls playsinline preload="none" poster="/video/como-trabajamos-poster.jpg" width="1280" height="720"
       aria-label={`Video: así es nuestro asesoramiento (${DURACION})`}>
       <source src="/video/como-trabajamos.mp4" type="video/mp4" />
       <track kind="captions" src="/video/como-trabajamos.es.vtt" srclang="es" label="Español" />
     </video>
+    <button type="button" class="vp-sonido" id="vp-sonido" aria-label="Activar el sonido del video" hidden>
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4zM16 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+      <span>Activar sonido</span>
+    </button>
   </div>
   <div class="vp-lado">
     <p class="vp-titulo">Así funciona nuestro asesoramiento <span>{DURACION}</span></p>
     <p class="vp-sub" id="vp-sub" aria-hidden="true"></p>
-    <div class="vp-botones">
-      <button type="button" class="vp-sonido" id="vp-sonido">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4zM16 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>
-        <span id="vp-sonido-t">Activar sonido</span>
-      </button>
-      <button type="button" class="vp-pausa" id="vp-pausa" hidden>Pausar</button>
-    </div>
   </div>
 </div>
 
 <script>
   const video = document.getElementById('vp-video') as HTMLVideoElement | null;
   const sonido = document.getElementById('vp-sonido') as HTMLButtonElement | null;
-  const pausa = document.getElementById('vp-pausa') as HTMLButtonElement | null;
-  const texto = document.getElementById('vp-sonido-t');
   const sub = document.getElementById('vp-sub');
 
-  if (video && sonido && pausa && texto && sub) {
+  if (video && sonido && sub) {
     const conexion = (navigator as unknown as { connection?: { saveData?: boolean } }).connection;
-    const solo = !matchMedia('(prefers-reduced-motion: reduce)').matches && !conexion?.saveData;
-    let conSonido = false;
-    let pausadoPorPersona = false;
-    if (!solo) texto.textContent = 'Ver el video';
+    let solo = !matchMedia('(prefers-reduced-motion: reduce)').matches && !conexion?.saveData;
+    let conSonido = false;       // alguien lo oyó: desde ahí ya no se mueve solo
+    let detenido = false;        // lo pausó la persona o terminó: no se reanuda solo
+    let pausaNuestra = false;    // la pausa que ponemos al salir de pantalla
+    const seOye = () => !video.muted && video.volume > 0;
 
-    // Subtítulos propios, debajo del video: la pista queda oculta y se lee desde aquí.
+    // ── Subtítulos propios, debajo del video. Si la persona prende los del navegador, se usan esos. ──
     const pista = video.textTracks[0];
     if (pista) {
       pista.mode = 'hidden';
       pista.addEventListener('cuechange', () => {
         const cue = pista.activeCues?.[0] as VTTCue | undefined;
         sub.textContent = cue ? cue.text.replace(/\n/g, ' ') : '';
+      });
+      video.textTracks.addEventListener('change', () => {
+        if (pista.mode === 'showing') { sub.textContent = ''; return; }
+        if (pista.mode === 'disabled') pista.mode = 'hidden';
       });
     }
 
@@ -71,39 +80,57 @@ const DURACION = '1:24';
       if (navigator.sendBeacon) navigator.sendBeacon('/api/ab', cuerpo);
       else fetch('/api/ab', { method: 'POST', body: cuerpo, keepalive: true }).catch(() => {});
     };
-
-    sonido.addEventListener('click', () => {
+    const yaSeOye = () => {
+      if (!seOye()) return;
       conSonido = true;
-      pausadoPorPersona = false;
-      video.muted = false;
-      video.currentTime = 0;
       sonido.hidden = true;
-      registrar('video_reservar', 'play');
-      video.play().catch(() => { sonido.hidden = false; });
+      if (!video.paused) registrar('video_reservar', 'play');
+    };
+
+    // «Activar sonido»: desde el principio y con audio. El toque de la persona es lo que lo permite.
+    sonido.addEventListener('click', () => {
+      video.muted = false;
+      video.removeAttribute('muted');
+      video.currentTime = 0;
+      detenido = false;
+      video.play().catch(() => {});
     });
-    pausa.addEventListener('click', () => {
-      if (video.paused) { pausadoPorPersona = false; video.play().catch(() => {}); }
-      else { pausadoPorPersona = true; video.pause(); }
+    // También vale prender el sonido o dar play con los controles del navegador.
+    video.addEventListener('volumechange', yaSeOye);
+    video.addEventListener('play', () => { detenido = false; yaSeOye(); });
+    video.addEventListener('pause', () => {
+      if (!pausaNuestra && !video.ended) detenido = true;
+      pausaNuestra = false;
     });
-    video.addEventListener('play', () => { pausa.hidden = false; pausa.textContent = 'Pausar'; });
-    video.addEventListener('pause', () => { pausa.textContent = 'Seguir'; });
     video.addEventListener('ended', () => {
       registrar(conSonido ? 'video_reservar' : 'video_reservar_silencio', 'p100');
-      pausa.hidden = true;
-      pausadoPorPersona = true; // no vuelve a arrancar solo
-      sonido.hidden = false;
-      texto.textContent = 'Ver otra vez con sonido';
+      detenido = true;
+      sonido.classList.remove('vp-sonido--chico'); // terminó en silencio: vuelve la invitación entera
     });
     video.addEventListener('timeupdate', () => {
       if (video.duration && video.currentTime / video.duration >= 0.5) registrar(conSonido ? 'video_reservar' : 'video_reservar_silencio', 'p50');
+      sonido.classList.toggle('vp-sonido--chico', video.currentTime > 1.7 && !video.ended);
     });
+
+    const arrancarEnSilencio = () => {
+      video.muted = true;
+      video.setAttribute('muted', '');
+      video.play().then(() => { sonido.hidden = false; }).catch(() => {
+        // El teléfono no deja arrancar solo: queda la portada, y el play normal ya suena.
+        solo = false;
+        video.muted = false;
+        video.removeAttribute('muted');
+        sonido.hidden = true;
+      });
+    };
 
     // Solo se mueve mientras se ve: en los pasos 2 a 4 el paso 1 está oculto y nada se descarga.
     new IntersectionObserver(([e]) => {
       if (e.isIntersecting && e.intersectionRatio >= 0.5) {
         registrar('video_reservar', 'vista');
-        if ((solo || conSonido) && !pausadoPorPersona) video.play().catch(() => { texto.textContent = 'Ver el video'; });
+        if (solo && !conSonido && !detenido && video.paused) arrancarEnSilencio();
       } else if (!video.paused) {
+        pausaNuestra = true;
         video.pause();
       }
     }, { threshold: [0, 0.5] }).observe(video);
@@ -112,18 +139,22 @@ const DURACION = '1:24';
 
 <style>
 .vp { display: flex; flex-direction: column; gap: 10px; margin: 0 0 8px; }
-.vp-marco { aspect-ratio: 16 / 9; background: #0B0B0B; border-radius: 12px; overflow: hidden; }
+.vp-marco { position: relative; aspect-ratio: 16 / 9; background: #0B0B0B; border-radius: 12px; overflow: hidden; }
 .vp video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.vp-sonido { position: absolute; top: 8px; right: 8px; display: inline-flex; align-items: center; justify-content: center; height: 36px; min-width: 36px; padding: 0 9px; border: 0; border-radius: 999px; background: rgba(11, 11, 11, .88); color: #fff; font: inherit; font-weight: 700; font-size: .84rem; cursor: pointer; touch-action: manipulation; }
+/* El botón se ve de 36 px y se toca en 44. */
+.vp-sonido::before { content: ""; position: absolute; inset: -4px; }
+.vp-sonido[hidden] { display: none; }
+.vp-sonido svg { flex: none; }
+.vp-sonido span { max-width: 9em; margin-left: 7px; margin-right: 4px; overflow: hidden; white-space: nowrap; transition: max-width .35s cubic-bezier(.16, 1, .3, 1), margin .35s cubic-bezier(.16, 1, .3, 1), opacity .2s ease-out; }
+.vp-sonido--chico span { max-width: 0; margin-left: 0; margin-right: 0; opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .vp-sonido span { transition: none; } }
+.vp-sonido:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .vp-lado { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .vp-titulo { margin: 0; font-weight: 800; font-size: 1rem; line-height: 1.3; }
 .vp-titulo span { font-weight: 600; color: #6B6B6B; font-size: .85rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Alto fijo de dos líneas: el contenido de abajo no salta con cada subtítulo. */
 .vp-sub { margin: 0; min-height: 2.8em; font-size: .92rem; line-height: 1.4; color: #2B2B2B; }
-.vp-botones { display: flex; flex-wrap: wrap; gap: 8px; }
-.vp-botones button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1.5px solid #111; font: inherit; font-weight: 700; font-size: .92rem; cursor: pointer; touch-action: manipulation; }
-.vp-botones button[hidden] { display: none; }
-.vp-sonido { background: #111; color: #fff; }
-.vp-pausa { background: #fff; color: #111; }
 /* En celular el título se quita: la pantalla ya tiene el suyo y así los precios quedan más arriba. */
 @media (max-width: 760px) { .vp-titulo { display: none; } }
 @media (min-width: 761px) {

@@ -4,7 +4,7 @@ Cambios visibles del sitio y de la reserva web, del más reciente al más antigu
 
 ## Pendiente de publicar (video en el paso 1 de la reserva)
 
-- `/reservar/`, paso 1: el video «cómo trabajamos» entra solo y en silencio, con subtítulos y botones debajo, en el lugar del recuadro «Todos incluyen». Sin el fondo crema alrededor de los planes.
+- `/reservar/`, paso 1: el video «cómo trabajamos» entra solo y en silencio, en el lugar del recuadro «Todos incluyen». Se maneja con los controles normales del navegador al tocarlo; encima solo lleva un ícono para activar el sonido (arriba a la derecha) y los subtítulos van debajo. Sin el fondo crema alrededor de los planes.
 - Medición anónima nueva en `ab_eventos` (`video_reservar`, `video_reservar_silencio`); sin migración.
 - Pedido por Alejandro (29-nov-2026). Publicar cuando él lo apruebe (propuesto: 2-dic, al terminar Black Friday).
 
