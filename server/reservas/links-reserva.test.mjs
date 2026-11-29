@@ -51,3 +51,8 @@ test('links de reserva: &forma=mensual en el mes a mes abre el pago único', () 
   assert.deepEqual(destinoLink('constancia', '1', 'mensual'), { paso: 'p3', plan: 'constancia', meses: 1, forma: 'completo' });
   assert.equal(destinoLink('constancia', '6', 'mensual').forma, 'mensual');
 });
+
+test('?plan=parejas abre el detalle del Plan Parejas (se compra por WhatsApp, no pasa al calendario)', () => {
+  assert.deepEqual(destinoLink('parejas'), { paso: 'pp' });
+  assert.deepEqual(destinoLink('parejas', '3', 'mensual'), { paso: 'pp' });
+});

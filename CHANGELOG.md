@@ -8,6 +8,13 @@ Cambios visibles del sitio y de la reserva web, del más reciente al más antigu
 - Mes a mes: 10 % menos (S/288, S/396, S/540) en el pago único; el servidor cobra ese monto. Paquetes de 3 y 6 meses, pago mensual y penalidad, sin cambios. Los links del panel que no pasan por «apartar» no cambian.
 - Termina solo el 1-dic a las 00:00 (Lima). Pedido por Alejandro (29-nov-2026).
 
+## Pendiente de publicar (ajustes de WhatsApp, Plan Parejas y paso 2, 29-nov-2026)
+
+- Botón flotante de WhatsApp: queda solo el círculo con el ícono, sin «Escribir ahora» (Alejandro, 29-nov-2026).
+- `/reservar/`, paso 1: el Plan Parejas muestra «desde S/275 al mes, cada uno» y abre su detalle (paquetes, precios y botón a WhatsApp) en vez de mandar directo a WhatsApp. Link directo: `/reservar/?plan=parejas`. Sigue sin checkout para dos personas. Ojo: el 22-nov se había quitado el «desde S/275» del aviso de la portada; ese aviso no cambia.
+- `/reservar/`, paso 2: las duraciones van de la más barata al mes a la más cara (6 meses, 3 meses, mes a mes) y ninguna lleva «Recomendado» (decisiones de Alejandro del 23-nov-2026, que solo habían llegado a la versión de prueba). Los paquetes dicen «Puedes pagarlo mes a mes o en cuotas» mientras el pago mensual esté abierto.
+- Textos: el cobro mensual automático es solo con tarjeta de crédito o débito, sin Yape (decisión del 23-nov-2026); `CONDICIONES_VERSION` sube a 2026-11-23.
+
 ## 2026-11-27 · publicado («Por agendar»: conteo solo, aviso de pago nuevo y vistas)
 
 - Panel, «Por agendar»: ya no pide «Revisar». Las citas usadas se cuentan solas a partir de las agendadas en la web para ese paciente y plan; «Ajustar» queda para lo que no se reconozca.

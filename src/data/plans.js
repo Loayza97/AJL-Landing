@@ -186,6 +186,9 @@ export const planParejas = {
   waMensaje: 'Hola, vengo de la web y quiero el Plan Parejas.',
 };
 
+// La cuota mensual más baja por persona: el «desde» del paso 1 de /reservar/ (Alejandro, 29-nov-2026).
+export const planParejasDesde = () => Math.min(...planParejas.paquetes.map((o) => o.cadaUno));
+
 // Formas de pago. Sin recargo por tarjeta en ningún canal (D7.1, 30-sep-2026).
 export const paymentMethods = [
   { id: 'yape',          label: 'Yape',          icon: '📱', note: null },

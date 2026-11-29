@@ -3,7 +3,7 @@
 // el servidor; esta página solo guía.
 import { NOMBRE_MODALIDAD, nodoDonde } from './donde.js';
 import { montarSelector } from './selector-horas.js';
-import { formatoSoles } from '../data/duraciones.js';
+import { formatoSoles, ordenDuraciones } from '../data/duraciones.js';
 import { validarDatos, hoyEnLima, pideConsentimientoTutor } from '../data/validar-datos.js';
 import { telefonoCompleto, placeholderTelefono } from '../data/telefono.js';
 import { destinoLink } from '../data/links-reserva.js';
@@ -92,8 +92,13 @@ function elegirProducto(id) {
   const plan = catalogo[id];
   if (plan.mensual) {
     $('#p2-plan').textContent = `${plan.nombre}, con tu plan y tu seguimiento entre sesiones.`;
-    const precioMes = plan.duraciones[0].porMes;
-    $('#p2-opciones').replaceChildren(...plan.duraciones.map((o) => tarjetaDuracion(o, precioMes)));
+    const precioMes = plan.duraciones.find((o) => o.meses === 1).porMes;
+    // De la más barata al mes a la más cara (Alejandro, 23-nov-2026).
+    $('#p2-opciones').replaceChildren(...ordenDuraciones(plan.duraciones).map((o) => tarjetaDuracion(o, precioMes)));
+    // Con el pago mensual abierto, los paquetes también se pueden pagar mes a mes (Alejandro, 29-nov-2026).
+    suscripcionesAbiertas.then((abiertas) => {
+      if (abiertas) document.querySelectorAll('.rs-dur-cuotas').forEach((e) => { e.textContent = 'Puedes pagarlo mes a mes o en cuotas'; });
+    });
     const caja = $('#p2-consultas');
     const lista = h('ul', 'rs-incluye-lista');
     lista.append(...plan.incluye.map((t) => h('li', null, t)));
@@ -304,7 +309,7 @@ document.addEventListener('click', (e) => {
   if (abrir) { e.preventDefault(); document.getElementById(`ventana-${abrir.dataset.ventana}`).showModal(); return; }
   const cerrar = e.target.closest('[data-cerrar]');
   if (cerrar) { cerrar.closest('dialog').close(); return; }
-  const b = e.target.closest('[data-producto],[data-duracion],[data-volver]');
+  const b = e.target.closest('[data-producto],[data-duracion],[data-volver],[data-ver]');
   if (!b) return;
   if (b.dataset.producto) elegirProducto(b.dataset.producto);
   else if (b.dataset.duracion) {
@@ -318,6 +323,8 @@ document.addEventListener('click', (e) => {
       else { estado.forma = 'completo'; marcarUrl(estado.producto, estado.duracion, 'completo'); abrirP3(); }
     });
   }
+  // Detalle del Plan Parejas: la barra de direcciones queda con ?plan=parejas, para poder compartirlo.
+  else if (b.dataset.ver) { marcarUrl(b.dataset.plan); irA(b.dataset.ver); }
   else if (b.dataset.volver) {
     if (b.dataset.volver === 'p1') marcarUrl(null);
     irA(b.dataset.volver);
@@ -356,6 +363,7 @@ function leerGuardado(clave) {
   // ?plan=constancia abre las duraciones; con &meses=3, directo al calendario.
   const d = destinoLink(params.get('plan'), params.get('meses'), params.get('forma'));
   if (d.forma === 'mensual' && !(await suscripcionesAbiertas)) d.forma = 'completo'; // apagado: se ignora &forma=mensual
+  if (d.paso === 'pp') { irA('pp'); return; }
   if (!d.plan || !catalogo[d.plan]) { irA('p1'); return; }
   elegirProducto(d.plan);
   if (d.meses) { estado.duracion = d.meses; estado.forma = d.forma ?? 'completo'; marcarUrl(d.plan, d.meses, estado.forma); abrirP3(); }

@@ -1,10 +1,11 @@
 /* Black Friday (29 y 30-nov-2026). La campaña nace apagada: BfFranja.astro marca
    <html data-bf="on"> dentro de la ventana. `.bf` solo se ve encendida y `.bf-no`
-   solo apagada. En /reservar se oculta desde el paso 3 (reservar.js marca
-   <body data-rs-paso>). Para quitarla: borrar este archivo, BfFranja/BfEstrella,
+   solo apagada. En /reservar se oculta desde el paso 3 y en el detalle del Plan
+   Parejas, que no lleva descuento (reservar.js marca <body data-rs-paso>). Para quitarla: borrar este archivo, BfFranja/BfEstrella,
    src/data/blackfriday.js, cotizarConOferta y los elementos `bf`. */
 :root { --bf-negro: #0B0B0B; --bf-oro: #D9B45A; --bf-oro-osc: #9C7A2B; }
 html:not([data-bf="on"]) .bf, html[data-bf="on"] .bf-no { display: none !important; }
+body[data-rs-paso="pp"] .bf, body[data-rs-paso="pp"] .bf-franja,
 body[data-rs-paso="p3"] .bf, body[data-rs-paso="p3"] .bf-franja,
 body[data-rs-paso="p4"] .bf, body[data-rs-paso="p4"] .bf-franja { display: none !important; }
 

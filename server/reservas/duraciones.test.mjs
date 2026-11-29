@@ -29,3 +29,12 @@ test('sin duraciones para sesión única, evaluación o ids raros', () => {
   assert.equal(duracionesDe('__proto__'), null);
   assert.equal(duracionesDe('inventado'), null);
 });
+
+test('el paso 2 ordena las duraciones de la más barata al mes a la más cara: 6, 3 y 1 (Alejandro, 23-nov-2026)', async () => {
+  const { ordenDuraciones } = await import('../../src/data/duraciones.js');
+  for (const id of ['acompanamiento', 'constancia', 'transformacion']) {
+    const original = duracionesDe(id);
+    assert.deepEqual(ordenDuraciones(original).map((d) => d.meses), [6, 3, 1], id);
+    assert.deepEqual(original.map((d) => d.meses), [1, 3, 6], 'no cambia el arreglo que recibe');
+  }
+});

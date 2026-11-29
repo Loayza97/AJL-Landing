@@ -36,3 +36,8 @@ test('solo el de 7 sesiones lleva «Recomendado» y el mensaje lleva la marca de
   assert.match(planParejas.waMensaje, /vengo de la web/);
   assert.match(planParejas.waMensaje, /Plan Parejas/);
 });
+
+test('el «desde» del paso 1 de /reservar/ es la cuota más baja por persona: S/275', async () => {
+  const { planParejasDesde } = await import('../../src/data/plans.js');
+  assert.equal(planParejasDesde(), 275);
+});

@@ -21,3 +21,6 @@ export function duracionesDe(id) {
     };
   })];
 }
+
+// Orden del paso 2 de /reservar/: de la más barata al mes a la más cara (Alejandro, 23-nov-2026).
+export const ordenDuraciones = (durs) => [...durs].sort((a, b) => a.porMes - b.porMes);

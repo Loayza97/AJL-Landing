@@ -10,4 +10,6 @@ por el plazo (cierra el 30-nov) la revisión de Alejandro es sobre la versión d
 Producción (`main`) solo con aprobación de Alejandro.
 
 ## Para retirar la campaña
-Revertir el commit de la campaña salvo CHANGELOG y docs.
+Quitar a mano lo marcado `bf` (lista en la cabecera de `src/styles/blackfriday.css`) y `cotizarConOferta`.
+No revertir los commits: después de la campaña entraron cambios que no son de Black Friday
+(botón de WhatsApp, Plan Parejas en el paso 1, orden del paso 2).

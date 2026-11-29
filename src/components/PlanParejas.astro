@@ -17,6 +17,8 @@
 import { planParejas as pp, paymentMethods } from '../data/plans.js';
 import { WA_NUMBER } from '../config.js';
 
+// `seccion` nombra el origen del toque a WhatsApp en la medición: 'parejas' en la portada, 'reservar_parejas' en /reservar/.
+const { seccion = 'parejas' } = Astro.props;
 const waHref = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(pp.waMensaje)}`;
 ---
 
@@ -78,7 +80,7 @@ const waHref = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(pp.waMensaj
       <a
         href={waHref}
         class="pp-btn"
-        data-wa-section="parejas"
+        data-wa-section={seccion}
         data-wa-pkg={pp.name}
         data-wa-msg={pp.waMensaje}
         target="_blank"
