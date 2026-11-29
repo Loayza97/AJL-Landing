@@ -11,7 +11,7 @@ Cambios visibles del sitio y de la reserva web, del más reciente al más antigu
 ## Pendiente de publicar (ajustes de WhatsApp, Plan Parejas y paso 2, 29-nov-2026)
 
 - Botón flotante de WhatsApp: queda solo el círculo con el ícono, sin «Escribir ahora» (Alejandro, 29-nov-2026).
-- `/reservar/`, paso 1: el Plan Parejas muestra «desde S/275 al mes, cada uno» y abre su detalle (paquetes, precios y botón a WhatsApp) en vez de mandar directo a WhatsApp. Link directo: `/reservar/?plan=parejas`. Sigue sin checkout para dos personas. Ojo: el 22-nov se había quitado el «desde S/275» del aviso de la portada; ese aviso no cambia.
+- `/reservar/`, paso 1: el Plan Parejas va antes de la sesión única y la evaluación, muestra «desde S/275 al mes, cada uno» y abre su detalle (paquetes, precios y botón a WhatsApp) en vez de mandar directo a WhatsApp. Link directo: `/reservar/?plan=parejas`. Sigue sin checkout para dos personas. Ojo: el 22-nov se había quitado el «desde S/275» del aviso de la portada; ese aviso no cambia.
 - `/reservar/`, paso 2: las duraciones van de la más barata al mes a la más cara (6 meses, 3 meses, mes a mes) y ninguna lleva «Recomendado» (decisiones de Alejandro del 23-nov-2026, que solo habían llegado a la versión de prueba). Los paquetes dicen «Puedes pagarlo mes a mes o en cuotas» mientras el pago mensual esté abierto.
 - Textos: el cobro mensual automático es solo con tarjeta de crédito o débito, sin Yape (decisión del 23-nov-2026); `CONDICIONES_VERSION` sube a 2026-11-23.
 
