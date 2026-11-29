@@ -66,7 +66,6 @@ const alMes = (prog) => prog.perMes.replace(/^S\/|\s*al mes$/g, '');
         <div class:list={['ap-fila', { 'ap-fila--star': p.highlight }]} role="row">
           {p.badge && <span class="ap-tag">✦ {p.badge}</span>}
           <div class="ap-plan" role="rowheader">
-            <span class="ap-k">Acompañamiento continuo</span>
             <span class="ap-nom">
               <b>{p.name}</b>
               <span class="ap-info">
@@ -77,6 +76,7 @@ const alMes = (prog) => prog.perMes.replace(/^S\/|\s*al mes$/g, '');
                 </span>
               </span>
             </span>
+            <span class="ap-mas">+ acompañamiento continuo</span>
             <span class="bf bf-hasta">Hasta −{descuentoMaxDe(p.id)}% en Black Friday</span>
           </div>
           <div class="ap-precio" role="cell">
@@ -231,12 +231,12 @@ const alMes = (prog) => prog.perMes.replace(/^S\/|\s*al mes$/g, '');
 .ap-fila--star { border: 1.5px solid var(--gold); margin-top: 10px; padding-top: 24px; }
 .ap-tag { position: absolute; top: 0; left: 14px; transform: translateY(-50%); font-size: 12px; font-weight: 700; color: #fff; background: var(--gold-ink); border-radius: 99px; padding: 4px 11px; white-space: nowrap; }
 .ap-plan { display: flex; flex-direction: column; gap: 4px; }
-.ap-k { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--gold-ink); }
+.ap-mas { font-size: 13px; font-weight: 600; letter-spacing: -.01em; line-height: 1.3; color: var(--gold-ink); }
 .ap-plan b { font-size: 17px; font-weight: 700; letter-spacing: -.02em; }
 .ap-precio { text-align: center; }
-.ap-fila .ap-precio { padding-top: 22px; }
+.ap-fila .ap-precio { padding-top: 0; }
 /* El botón se centra en la línea de los números, no en la fila. */
-.ap-fila .ap-cta { align-self: start; margin-top: 12px; }
+.ap-fila .ap-cta { align-self: start; margin-top: -9px; }
 .ap-sola .ap-cta { align-self: center; }
 .ap-lbl { display: none; font-size: 12px; color: var(--muted); font-weight: 600; }
 .ap-pr { display: block; font-weight: 800; font-size: 27px; letter-spacing: -.02em; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }

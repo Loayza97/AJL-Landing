@@ -81,6 +81,8 @@ html[data-bf="on"] .ajl-planes .ap-fila { padding: 12px 14px; }
 html[data-bf="on"] .ajl-planes .ap-fila--star { padding-top: 20px; }
 html[data-bf="on"] .ajl-planes .ap-fila .ap-precio { padding-top: 0; }
 html[data-bf="on"] .ajl-planes .ap-plan { gap: 4px; align-items: flex-start; }
+/* En escritorio el nombre baja hasta la línea del precio, que aquí lleva el tachado encima */
+@media (min-width: 641px) { html[data-bf="on"] .ajl-planes .ap-plan { padding-top: 23px; } html[data-bf="on"] .ajl-planes .ap-fila .ap-cta { margin-top: 14px; } }
 html[data-bf="on"] .ajl-planes .ap-incluye { gap: 8px; }
 
 /* /reservar: título con estrella, tarjetas con insignia */

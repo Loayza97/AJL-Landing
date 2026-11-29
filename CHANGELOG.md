@@ -2,6 +2,11 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## 2026-11-29 · publicado (planes: las sesiones primero y «+ acompañamiento continuo» debajo)
+
+- Portada, tabla de planes: cada fila dice primero «N sesiones al mes» y debajo «+ acompañamiento continuo»; antes era un rótulo en mayúsculas encima. Nombre, precio y botón quedan alineados (también durante Black Friday). Sin cambios de precios ni de enlaces.
+- Pedido y aprobado por Alejandro (29-nov-2026).
+
 ## 2026-11-29 · publicado (cambios y cancelación de paquetes, y S/80 por mover tarde)
 
 - Mover una cita con menos de 48 horas cuesta S/80 (antes S/40), en condiciones, en el paso 4 de la reserva y en su resumen. Quien compró antes aceptó S/40.
