@@ -50,7 +50,7 @@ const trust = [
           }
           var boton = document.getElementById('hero-cta');
           boton.textContent = V[v][0];
-          // Black Friday (29 y 30-nov-2026): mientras dure, las dos versiones dicen lo mismo.
+          // Black Friday (29-nov al 1-dic-2026): mientras dure, las dos versiones dicen lo mismo.
           // La variante se sigue anotando, pero el texto no compara nada esos días.
           if (document.documentElement.getAttribute('data-bf') === 'on') boton.textContent = 'Ver los planes con descuento →';
           boton.setAttribute('data-variante', v);

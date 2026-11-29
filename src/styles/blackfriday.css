@@ -1,4 +1,4 @@
-/* Black Friday (29 y 30-nov-2026). La campaña nace apagada: BfFranja.astro marca
+/* Black Friday (29-nov al 1-dic-2026). La campaña nace apagada: BfFranja.astro marca
    <html data-bf="on"> dentro de la ventana. `.bf` solo se ve encendida y `.bf-no`
    solo apagada. En /reservar se oculta desde el paso 3 y en el detalle del Plan
    Parejas, que no lleva descuento (reservar.js marca <body data-rs-paso>). Para quitarla: borrar este archivo, BfFranja/BfEstrella,

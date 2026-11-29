@@ -2,11 +2,12 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
-## 2026-11-29 · publicado (Black Friday, hasta el 30-nov-2026)
+## 2026-11-29 · publicado (Black Friday, hasta el 1-dic-2026)
 
 - Portada y `/reservar/` (pasos 1 y 2): franja dorada con la cuenta regresiva en bloques grandes, estrella «Hasta 26 %», precios tachados y porcentajes, en negro y dorado. El Plan Parejas, la sesión única y la evaluación no llevan descuento.
 - Mes a mes: 10 % menos (S/288, S/396, S/540) en el pago único; el servidor cobra ese monto. Paquetes de 3 y 6 meses, pago mensual y penalidad, sin cambios. Los links del panel que no pasan por «apartar» no cambian.
-- Termina solo el 1-dic a las 00:00 (Lima): la campaña deja de verse y el servidor vuelve a cobrar el precio regular, sin publicar nada. Después queda retirar su código (a mano; ver `docs/superpowers/plans/2026-11-29-black-friday.md`).
+- **Extendida un día el mismo 29-nov (Alejandro): cierra el martes 1-dic a las 11:59 p. m.**, no el lunes 30.
+- Termina sola el 2-dic a las 00:00 (Lima): la campaña deja de verse y el servidor vuelve a cobrar el precio regular, sin publicar nada. Después queda retirar su código (a mano; ver `docs/superpowers/plans/2026-11-29-black-friday.md`).
 - Pedido y aprobado por Alejandro (29-nov-2026). Sin migraciones ni secretos nuevos.
 
 ## 2026-11-29 · publicado (WhatsApp en círculo, Plan Parejas en el paso 1 y orden del paso 2)

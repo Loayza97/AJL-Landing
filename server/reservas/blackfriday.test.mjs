@@ -1,14 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BF_INICIO, BF_FIN, bfActivo, descuentoDe, descuentoMaxDe, descuentoMaxGlobal, precioMesBf } from '../../src/data/blackfriday.js';
+import { BF_INICIO, BF_FIN, BF_FIN_TEXTO, bfActivo, descuentoDe, descuentoMaxDe, descuentoMaxGlobal, precioMesBf } from '../../src/data/blackfriday.js';
 import { cotizar, cotizarConOferta } from './catalogo.mjs';
 
-const dentro = new Date('2026-11-30T12:00:00-05:00');
-const ultimo = new Date('2026-11-30T23:59:59-05:00');
-const medianoche = new Date('2026-12-01T00:00:00-05:00');
+const dentro = new Date('2026-12-01T12:00:00-05:00'); // el día que se añadió al extender la campaña
+const ultimo = new Date('2026-12-01T23:59:59-05:00');
+const medianoche = new Date('2026-12-02T00:00:00-05:00');
 
-test('la campaña termina exactamente a las 00:00 del 1-dic, hora de Lima', () => {
-  assert.equal(BF_FIN, '2026-12-01T00:00:00-05:00');
+test('la campaña termina exactamente a las 00:00 del 2-dic, hora de Lima (extendida un día el 29-nov-2026)', () => {
+  assert.equal(BF_FIN, '2026-12-02T00:00:00-05:00');
+  assert.match(BF_FIN_TEXTO, /^martes 1 de diciembre, 11:59 p\. m\./);
   assert.equal(bfActivo(Date.parse(BF_INICIO) - 1), false);
   assert.equal(bfActivo(dentro.getTime()), true);
   assert.equal(bfActivo(ultimo.getTime()), true);

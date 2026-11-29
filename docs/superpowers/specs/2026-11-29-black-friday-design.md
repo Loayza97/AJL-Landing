@@ -1,10 +1,10 @@
-# Black Friday en la web (29 y 30-nov-2026)
+# Black Friday en la web (29-nov al 1-dic-2026)
 
 Pedido de Alejandro (29-nov-2026): volver a poner los descuentos del Cyber Wow con tema Black Friday,
 cuenta regresiva y fin automático; además, 10 % en el mes a mes.
 
 ## Intención
-Vender más hasta el cierre de noviembre. Debe terminar solo al marcar las 00:00 del 1-dic (hora de Lima),
+Vender más hasta el cierre de noviembre. **Extendida un día el 29-nov-2026 (Alejandro): cierra el martes 1-dic a las 11:59 p. m.** Debe terminar solo al marcar las 00:00 del 2-dic (hora de Lima; antes, del 1-dic),
 sin publicar nada. («31 de noviembre» no existe; se aprobó el 30.)
 
 ## Qué se ve

@@ -621,8 +621,8 @@ test('plan de 1 mes: sin cobro automático (400); pago único del mismo plan sí
   }
 });
 
-test('Black Friday: el mes se aparta y se cobra con 10 % menos; a las 00:00 del 1-dic vuelve el regular', async () => {
-  for (const [hora, monto] of [['2026-11-30T23:59:00-05:00', 39600], ['2026-12-01T00:00:00-05:00', 44000]]) {
+test('Black Friday: el mes se aparta y se cobra con 10 % menos; a las 00:00 del 2-dic vuelve el regular', async () => {
+  for (const [hora, monto] of [['2026-12-01T23:59:00-05:00', 39600], ['2026-12-02T00:00:00-05:00', 44000]]) {
     let pedido;
     const d = deps({ ahora: () => new Date(hora), mp: { crearPreferencia: async (p) => { pedido = p; return { id: 'pref', init_point: 'https://mp/pagar' }; } } });
     const r = await apartar(d, { duracion: 1, inicio: '2026-12-03T17:00:00Z' });

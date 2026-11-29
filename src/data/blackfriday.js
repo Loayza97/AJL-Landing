@@ -1,4 +1,4 @@
-// Black Friday (29 y 30-nov-2026). Todo lo de la campaña sale de acá: la ventana y
+// Black Friday (29-nov al 1-dic-2026; el 29-nov Alejandro la extendió un día: antes cerraba el 30-nov). Todo lo de la campaña sale de acá: la ventana y
 // los porcentajes. La usan la portada, /reservar y el cobro, para que no se contradigan.
 //   - 1 mes: BF_PCT_MES de descuento en el pago único (el servidor cobra ese monto).
 //   - 3 y 6 meses: el precio no cambia; el porcentaje es el ahorro frente al mes regular.
@@ -9,10 +9,10 @@
 import { plans, monthlyPlans } from './plans.js';
 import { duracionesDe } from './duraciones.js';
 
-// BF_FIN es excluyente: al marcar las 00:00 del 1 de diciembre (Lima, UTC-5) ya terminó.
+// BF_FIN es excluyente: al marcar las 00:00 del miércoles 2 de diciembre (Lima, UTC-5) ya terminó.
 export const BF_INICIO = '2026-11-29T00:00:00-05:00';
-export const BF_FIN = '2026-12-01T00:00:00-05:00';
-export const BF_FIN_TEXTO = 'lunes 30 de noviembre, 11:59 p. m. (hora de Lima)';
+export const BF_FIN = '2026-12-02T00:00:00-05:00';
+export const BF_FIN_TEXTO = 'martes 1 de diciembre, 11:59 p. m. (hora de Lima)';
 export const BF_PCT_MES = 10;
 
 export const bfActivo = (ahora = Date.now()) => ahora >= Date.parse(BF_INICIO) && ahora < Date.parse(BF_FIN);
