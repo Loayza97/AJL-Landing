@@ -1,6 +1,6 @@
 // Versiones de los textos que el paciente acepta en el paso 4. Se guardan con
 // cada reserva: si el texto cambia, sube la versión.
-export const CONDICIONES_VERSION = '2026-11-23'; // 2026-11-23: el cobro mensual automático es solo con tarjeta (sin Yape). 2026-11-06: el plan de 1 mes ya no tiene cobro automático
+export const CONDICIONES_VERSION = '2026-11-30'; // 2026-11-30: el titular pasa a Alejandro Juan Loayza Jordan (RUC 10). 2026-11-23: el cobro mensual automático es solo con tarjeta (sin Yape). 2026-11-06: el plan de 1 mes ya no tiene cobro automático
 export const NOVEDADES_TEXTO =
   'Quiero recibir novedades y promociones de AJL Nutrición por correo. (v2026-10-01)';
 

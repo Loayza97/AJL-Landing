@@ -8,6 +8,10 @@ import { contacto } from '../data/contacto.js';
       <p class="footer__logo">AJL Nutrición</p>
       <p class="footer__tagline">Nutricionista en Lince, Lima · Sin renunciar a tu vida.</p>
       <p class="footer__location">{contacto.direccion}</p>
+      <p class="footer__location">
+        <a href={`tel:${contacto.telefono}`} class="footer__legal-link">+51 919 151 237</a> ·
+        <a href="mailto:ajlnutricion@gmail.com" class="footer__legal-link">ajlnutricion@gmail.com</a>
+      </p>
     </div>
 
     <div class="footer__legal">
@@ -15,6 +19,8 @@ import { contacto } from '../data/contacto.js';
         © {new Date().getFullYear()} AJL Nutrición. Todos los derechos reservados.
       </p>
       <p class="footer__privacy">
+        <a href="/condiciones/" class="footer__legal-link">Términos y condiciones</a>
+        <a href="/devoluciones/" class="footer__legal-link">Cambios y devoluciones</a>
         <a href="/privacidad/" class="footer__legal-link">Política de privacidad</a>
         <a href="#" id="cookie-preferences" class="footer__legal-link">Preferencias de cookies</a>
       </p>
@@ -97,7 +103,8 @@ import { contacto } from '../data/contacto.js';
   font-size: 0.78rem;
   color: rgba(255, 255, 255, 0.5);
   display: flex;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
   justify-content: flex-end;
 }
 
