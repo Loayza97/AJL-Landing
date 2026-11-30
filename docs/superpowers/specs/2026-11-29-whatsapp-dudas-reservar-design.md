@@ -8,8 +8,10 @@
 
 - Hasta hoy `/reservar/` no tiene ningún botón de WhatsApp (solo el del Plan Parejas). El círculo flotante vive en la
   portada y en testimonios.
-- Del 12-oct al 29-nov-2026 la web apartó 151 horas: 27 se pagaron y 121 vencieron (106 sin dejar ningún dato). Quien
-  duda en la reserva hoy no tiene a quién preguntar desde ahí.
+- Del 11-oct al 29-nov-2026 la web apartó 156 horas: 29 se pagaron y 124 vencieron. De las vencidas, 33 son la misma
+  persona cambiando de hora (la anterior se suelta y queda como vencida); 79 se fueron sin enviar el formulario y 12 lo
+  enviaron y no pagaron. Quien duda en la reserva hoy no tiene a quién preguntar desde ahí. (Corregido el 29-nov-2026:
+  la primera cuenta, «121 vencidas, 106 sin dejar datos», incluía los cambios de hora.)
 - En la portada, 109 de 113 toques a WhatsApp salieron del botón flotante (12-oct a 20-nov-2026): los enlaces dentro
   del contenido casi no se tocan. Por eso es flotante y no una línea de texto bajo los botones.
 - No reemplaza al botón de la portada, que trae chats que compran 17 % (12 de 69, 28-ago a 24-oct-2026).
