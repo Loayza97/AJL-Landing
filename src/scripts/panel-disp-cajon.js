@@ -129,13 +129,13 @@ function pintar(foco) {
   }
   const ultimo = ultimoCambio(disp.datos);
   if (ultimo) hijos.push(ultimo);
-  if (!soloLectura() && !st.cierre) hijos.push(pie());
+  if (!soloLectura() && !st.cierre) hijos.unshift(pie()); // arriba: se ve sin bajar
   cuerpo.replaceChildren(...hijos);
   cuerpo.inert = st.guardando;
   pintarPrevia();
   const objetivo = foco ?? activo;
   if (objetivo) cuerpo.querySelector(`[data-foco="${CSS.escape(objetivo)}"]`)?.focus();
-  if (st.salir) cuerpo.querySelector('[data-foco="salir-no"]')?.scrollIntoView({ block: 'nearest' });
+  if (st.salir) cuerpo.querySelector('[role="alertdialog"]')?.scrollIntoView({ block: 'nearest' }); // entero, bajo la barra
 }
 
 let pieEl = null;
@@ -143,7 +143,7 @@ function pie() {
   const g = boton('Guardar', 'dp-b1', guardarBorrador, { foco: 'guardar' });
   const d = boton('Descartar', 'dp-b2', descartar, { foco: 'descartar' });
   const resumen = el('div', 'dp-pie-resumen');
-  pieEl = el('div', 'dp-pie', resumen, el('div', 'dp-pie-acc', g, d));
+  pieEl = el('div', 'dp-pie', el('div', 'dp-pie-acc', g, d), resumen);
   pieEl.guardar = g;
   pieEl.descartar = d;
   pieEl.resumen = resumen;
@@ -161,8 +161,8 @@ async function descartar() {
   if (incierto) await recargarMes();
 }
 
-// Junto al pie fijo, lo que dice la vista previa en una línea (sin mover el cajón): quien va a
-// tocar «Guardar» ve si quedan citas fuera; «Ver» lleva a la vista previa o a la caja roja.
+// En la barra fija, lo que dice la vista previa en una línea (sin mover el cajón): quien va a
+// tocar «Guardar» ve que falta guardar y si quedan citas fuera; «Ver» lleva a la vista previa o a la caja roja.
 function pintarResumen(falta, cambios) {
   const { v } = vista;
   const nodo = pieEl.resumen;
@@ -173,7 +173,7 @@ function pintarResumen(falta, cambios) {
   else if (v.estado === 'cargando') texto = 'Calculando cómo queda…';
   else if (v.estado === 'invalido' || v.estado === 'error') { texto = v.error; clase += ' dp-pie-t--rojo'; }
   else if (v.estado === 'listo') {
-    texto = v.fuera.length ? `${tituloFuera(v.fuera.length)}.` : 'Ninguna cita queda fuera.';
+    texto = `Sin guardar. ${v.fuera.length ? tituloFuera(v.fuera.length) : 'Ninguna cita queda fuera'}.`;
     if (v.fuera.length) clase += ' dp-pie-t--rojo';
   }
   if (!texto) { nodo.replaceChildren(); nodo.hidden = true; return; }
@@ -194,7 +194,7 @@ function pintarPrevia() {
     vistaEl.replaceChildren(p);
   } else pintarVista(vistaEl, vista);
   pintarFuera(fueraEl, !falta && v.estado === 'listo' ? v.fuera : [], { titulo: tituloFuera(v.fuera.length), ...act.fuera() });
-  // El cajón no se mueve solo: el pie fijo dice en una línea cómo queda (pintarResumen), con «Ver».
+  // El cajón no se mueve solo: la barra fija dice en una línea cómo queda (pintarResumen), con «Ver».
   if (!pieEl) return;
   const cambios = cambiosActuales();
   pintarResumen(falta, cambios);
