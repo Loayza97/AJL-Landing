@@ -2,9 +2,9 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
-## Pendiente de publicar
+## 2026-11-30 · publicado (cambios y devoluciones, titular RUC 10; requisitos de Culqi)
 
-- Condiciones, punto 7b «Cambios y devoluciones» (requisito de Culqi para aprobar el comercio): qué datos mandar (DNI, nombres completos, correo, servicio, fecha de pago y de cita), por WhatsApp o ajlnutricion@gmail.com, devolución procesada en 72 horas por el medio que prefiera el paciente, y horario de atención. Pie de página con «Términos y condiciones» y «Cambios y devoluciones». `CONDICIONES_VERSION` 2026-11-30. Pedido de Joaquín y Alejandro (30-nov-2026). Rama `politica-devoluciones`.
+- Condiciones, punto 7b «Cambios y devoluciones» (requisito de Culqi para aprobar el comercio): qué datos mandar (DNI, nombres completos, correo, servicio, fecha de pago y de cita), por WhatsApp o ajlnutricion@gmail.com, devolución procesada en 72 horas por el medio que prefiera el paciente, y horario de atención. Pie de página con «Términos y condiciones» y «Cambios y devoluciones». Titular legal: de FJ INVESTMENTS S.A.C. (RUC 20609894963) a Alejandro Juan Loayza Jordan (RUC 10745825694) en condiciones, privacidad (versión 1.11), Libro de Reclamaciones y schema, porque la cuenta Culqi es de su RUC 10. `CONDICIONES_VERSION` 2026-11-30. Pedido de Joaquín y Alejandro (30-nov-2026).
 
 ## 2026-11-30 · publicado («Por agendar»: documento y correo de quien paga)
 
