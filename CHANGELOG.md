@@ -2,10 +2,10 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
-## Pendiente de publicar
+## 2026-11-30 · publicado («Por agendar»: documento y correo de quien paga)
 
 - Panel, «Por agendar»: las suscripciones hechas a mano en Mercado Pago que siguen «sin asignar» muestran el documento y el correo de quien paga y a nombre de quién está la tarjeta, para reconocer de qué paciente son. El buscador también encuentra por DNI o correo. Los datos salen del pago (la suscripción solo trae el nombre de la cuenta) y se guardan con cada cobro; los cobros anteriores se completan solos, de a 3 por revisión de cada 15 min. No une a nadie: asignar sigue siendo con «Agendar». Migración `0024_quien_paga.sql` (solo agrega columnas).
-- Pedido por Alejandro (30-nov-2026).
+- Pedido y aprobado por Alejandro (30-nov-2026).
 
 ## 2026-11-30 · publicado (pestaña «Disponibilidad» del panel)
 
