@@ -2,9 +2,10 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
-## Pendiente de publicar
+## 2026-11-30 · publicado (pestaña «Disponibilidad» del panel)
 
 - Panel: pestaña nueva «Disponibilidad». Quien entra al panel cambia sin código ni publicación cuándo vende horas la web: un día o desde una fecha, por nutri (no viene, solo video, solo presencial, otras horas, segundo tramo) y para el equipo (cerrar el día, consultorio, almuerzo, topes). El mes muestra cuánto queda por vender cada día, y antes de guardar se ven las citas que quedan fuera; nada se mueve ni se cancela solo y no se avisa a nadie. Se puede deshacer lo recién guardado y hay historial. Los cambios de un día (de una nutri, cierre o consultorio) dejan un evento de aviso «(panel)» en el Google Calendar, solo en producción (variable `DISPONIBILIDAD_CALENDARIO`): la versión de prueba no escribe en el calendario ni permite aplicar la migración de eventos. Horarios, consultorio, almuerzo y topes salen del código y pasan a D1 (migración `0023`): si la web no puede leerlos, no muestra horas y avisa. Los eventos con hora de Google siguen bloqueando como antes; los de día completo con palabras clave («no viene», «solo virtual», «feriado») dejan de contar cuando se corra la migración de los eventos. Pedido de Alejandro (26 a 28-nov-2026). **Antes de publicar, seguir «Puesta en marcha de Disponibilidad» en `DESARROLLO.md`.** Todavía sin publicar ni probar con Google real.
+- Pedido y aprobado por Alejandro (30-nov-2026); pidió publicarlo sin esperar al cierre de Black Friday. Pendiente: migrar los eventos de Google (paso 6 de la puesta en marcha).
 
 ## 2026-11-29 · publicado (video en el paso 1 de la reserva)
 
