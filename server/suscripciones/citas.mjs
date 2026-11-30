@@ -48,6 +48,12 @@ async function filasWeb(db) {
   }));
 }
 
+// En los cobros de suscripción, Mercado Pago pone en `payer.identification` el RUC de una empresa (el mismo en todos
+// los pagos, visto el 30-nov-2026): no dice quién es el paciente. El documento que sirve es el del titular de la tarjeta.
+export const documentoDePersona = (doc) => { const d = String(doc ?? '').trim(); return !d || /^20\d{9}$/.test(d) ? null : d; };
+// Lo ya guardado puede traer el RUC de empresa que Mercado Pago pone como documento de quien paga.
+const sinEmpresa = (q) => ({ ...q, documento: documentoDePersona(q.documento) });
+
 async function filasMano(db) {
   const { results } = await db.prepare(
     `SELECT x.preapproval_id, x.pagador, x.reason, x.estado_mp, x.monto_centimos AS monto_plan, cs.cliente_id, cs.plan, cs.citas_por_cobro, cs.citas_previas,
@@ -73,7 +79,7 @@ async function filasMano(db) {
         cobros: x.cobros, cobros_total: meses > 1 ? meses : null, monto_centimos: x.monto_centimos ?? x.monto_plan, cobrado_en: x.cobrado_en, sugerido,
         proximo: x.estado_mp === 'authorized' ? x.proximo : null,
         // Del último cobro leído: documento y correo de quien paga, y a nombre de quién está la tarjeta.
-        quien_paga: x.quien_paga ? JSON.parse(x.quien_paga) : null,
+        quien_paga: x.quien_paga ? sinEmpresa(JSON.parse(x.quien_paga)) : null,
       },
       // «otro» no dice qué producto es: solo cuentan los links de su fila.
       paciente: asignada && x.plan !== 'otro'

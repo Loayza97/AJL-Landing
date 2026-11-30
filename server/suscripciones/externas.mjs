@@ -4,7 +4,7 @@ import { PREFIJO_PLAN } from '../reservas/mercadopago.mjs';
 import { avisarFijas } from '../reservas/aviso-equipo.mjs';
 import { leerSync } from '../reservas/repo.mjs';
 import { etiquetaPlan } from '../agenda/opciones.mjs';
-import { filaPorClave } from './citas.mjs';
+import { filaPorClave, documentoDePersona } from './citas.mjs';
 import { correoCobroEquipo } from './correos.mjs';
 
 export const CLAVE_DESDE = 'citas_por_cobro_desde';
@@ -32,7 +32,7 @@ export async function guardarExterna(db, pre, ahora) {
 const texto = (v) => String(v ?? '').trim() || null;
 export function quienPaga(pago) {
   return {
-    documento: texto(pago?.payer?.identification?.number), correo: texto(pago?.payer?.email)?.toLowerCase() ?? null,
+    documento: documentoDePersona(pago?.payer?.identification?.number), correo: texto(pago?.payer?.email)?.toLowerCase() ?? null,
     titular: texto(pago?.card?.cardholder?.name), titularDocumento: texto(pago?.card?.cardholder?.identification?.number),
   };
 }

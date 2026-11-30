@@ -288,3 +288,11 @@ test('quién paga: si Mercado Pago falla al completar, los cobros no se pierden 
   assert.equal((await revisarCobros(d, env)).errores, 0);
   assert.equal((await quienes(d))[0].doc, '00000001');
 });
+
+test('quién paga: el RUC de empresa que Mercado Pago pone como documento no se guarda', async () => {
+  const d = armar({ aa: { cobros: 1 } });
+  d.mp.obtenerPago = async (id) => ({ id, status: 'approved', payer: { email: 'pagador01@correo.pe', identification: { type: 'RUC', number: '20000000001' } },
+    card: { cardholder: { name: 'ANA EJEMPLO', identification: { type: 'DNI', number: '00000002' } } } });
+  await revisarCobros(d, env);
+  assert.deepEqual((await quienes(d)).map((c) => [c.doc, c.tdoc]), [[null, '00000002']]);
+});

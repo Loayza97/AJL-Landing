@@ -336,3 +336,12 @@ test('hecha a mano: la fila trae lo que el último cobro leído dice de quien pa
     pagador_en = ?1 WHERE mp_payment_id = 'abc-p1'`).bind(t0.toISOString()).run();
   assert.deepEqual((await de(db, 'x:abc')).quien_paga, { documento: '00000001', correo: 'pagador01@correo.pe', titular: 'ANA EJEMPLO', titular_documento: null });
 });
+
+test('hecha a mano: un RUC de empresa como documento de quien paga no se muestra; queda el del titular', async () => {
+  const db = d1DePrueba();
+  await externa(db);
+  await db.prepare(`UPDATE sus_externa_cobros SET pagador_documento = '20000000001', titular_nombre = 'ANA EJEMPLO', titular_documento = '00000002',
+    pagador_en = ?1 WHERE mp_payment_id = 'abc-p1'`).bind(t0.toISOString()).run();
+  assert.deepEqual((await de(db, 'x:abc')).quien_paga, { documento: null, correo: null, titular: 'ANA EJEMPLO', titular_documento: '00000002' });
+  assert.equal(citas.documentoDePersona('10000000019'), '10000000019'); // RUC de persona natural: se queda
+});
