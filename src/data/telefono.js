@@ -16,6 +16,14 @@ export function telefonoCompleto(codigo, escrito) {
   return `+${codigo}${numero.replace(/^0+/, '')}`;
 }
 
+// ¿El WhatsApp ya está escrito entero? Solo sirve para contar (medición del paso 4 de /reservar/):
+// en Perú, los 9 dígitos; con otro código, lo mismo que acepta el formulario (validar-datos.js).
+export function whatsappCompleto(codigo, escrito) {
+  const texto = String(escrito || '').trim();
+  if (codigo === '51' && !texto.startsWith('+')) return texto.replace(/\D/g, '').replace(/^0+/, '').length >= 9;
+  return /^\+?\d{9,15}$/.test(telefonoCompleto(codigo, texto));
+}
+
 export const placeholderTelefono = (codigo) => (codigo === '51' ? '9__ ___ ___' : (codigo ? 'Tu número' : '+código y número'));
 
 // País según el código del número (+51… es Perú), para la columna PAÍS de la base

@@ -9,6 +9,9 @@
 // POST /api/ab  { experimento: 'video_reservar' | 'video_reservar_silencio', evento, variante: 'a' | 'b' | '-' }
 //   El mismo video en el paso 1 de /reservar/: vistas, activaciones de sonido y avance, con y sin sonido.
 //   La variante es «-» cuando la persona entró directo a /reservar/ y nunca vio el botón de la portada.
+// POST /api/ab  { experimento: 'reservar_p4' | 'reservar_p4_escribe' | 'reservar_p4_contacto' | 'reservar_p4_enviado', evento, variante }
+//   Hasta dónde llega cada hora apartada en el paso 4 (el formulario de datos y pago). Una vez por hora
+//   apartada. No viaja nada de lo escrito: solo que ocurrió.
 import { json, empty, readJson } from '../http.mjs';
 
 const EXPERIMENTOS = {
@@ -17,12 +20,20 @@ const EXPERIMENTOS = {
   // Video del paso 1 de /reservar/ (29-nov-2026). Arranca solo y en silencio, así que «play» es quien activó el sonido.
   video_reservar: new Set(['vista', 'play', 'p50', 'p100']),
   video_reservar_silencio: new Set(['p50', 'p100']),
+  // Paso 4 de /reservar/ (29-nov-2026): para saber dónde se detiene quien aparta una hora y no paga, antes de
+  // decidir si conviene pedir nombre y WhatsApp en una pantalla previa. Cada hito es un «experimento» para no
+  // tocar el CHECK de la tabla. Se comparan con las filas de `reservas` (horas apartadas y pagadas).
+  reservar_p4: new Set(['vista', 'click']),   // llegó al paso 4 · tocó «Pagar» (con o sin errores)
+  reservar_p4_escribe: new Set(['vista']),    // escribió algo en un campo de texto
+  reservar_p4_contacto: new Set(['vista']),   // dejó escritos el nombre y un WhatsApp completo
+  reservar_p4_enviado: new Set(['vista']),    // el servidor aceptó los datos: sale a Mercado Pago
 };
 const VARIANTES = new Set(['a', 'b']);
 // Quien entra directo a /reservar/ (un link, un favorito) nunca vio el botón de la portada: no tiene
 // versión. Se cuenta igual, con «-», para que el video del paso 1 mida a todos y no solo a quien pasó por la portada.
 const SIN_VERSION = '-';
-const ADMITEN_SIN_VERSION = new Set(['video_reservar', 'video_reservar_silencio']);
+const ADMITEN_SIN_VERSION = new Set(['video_reservar', 'video_reservar_silencio',
+  'reservar_p4', 'reservar_p4_escribe', 'reservar_p4_contacto', 'reservar_p4_enviado']);
 
 export async function handleAb(request, env, deps) {
   if (request.method !== 'POST') return json(405, { ok: false, error: 'Método no permitido' });

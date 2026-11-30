@@ -5,7 +5,7 @@ import { NOMBRE_MODALIDAD, nodoDonde } from './donde.js';
 import { montarSelector } from './selector-horas.js';
 import { formatoSoles, ordenDuraciones } from '../data/duraciones.js';
 import { validarDatos, validarDatosPareja, hoyEnLima, pideConsentimientoTutor } from '../data/validar-datos.js';
-import { telefonoCompleto, placeholderTelefono } from '../data/telefono.js';
+import { telefonoCompleto, placeholderTelefono, whatsappCompleto } from '../data/telefono.js';
 import { destinoLink } from '../data/links-reserva.js';
 
 const catalogo = JSON.parse(document.getElementById('catalogo').textContent);
@@ -76,6 +76,31 @@ function medir(evento, extra = {}) {
   try {
     if (typeof window.gtag === 'function') window.gtag('event', evento.ga, extra.ga || {});
     if (typeof window.fbq === 'function') window.fbq('track', evento.meta, extra.meta || {});
+  } catch {}
+}
+
+// ─── Medición anónima del paso 4 (29-nov-2026) ───────────────────────────────
+// Hasta dónde llega cada hora apartada: llegó al formulario · escribió algo · dejó nombre y
+// WhatsApp · tocó «Pagar» · datos aceptados. Sirve para decidir con datos si conviene pedir nombre
+// y WhatsApp en una pantalla previa. Una vez por hora apartada (también si recarga la página).
+// No viaja nada de lo escrito, solo que ocurrió; la cuenta vive en ab_eventos (server/handlers/ab.mjs).
+const p4Contados = new Set();
+function medirPaso4(experimento, evento = 'vista') {
+  const token = estado.reserva?.token;
+  if (!token) return;
+  const clave = `ajl_p4:${String(token).slice(0, 8)}:${experimento}:${evento}`;
+  if (p4Contados.has(clave)) return;
+  p4Contados.add(clave);
+  try {
+    if (sessionStorage.getItem(clave)) return;
+    sessionStorage.setItem(clave, '1');
+  } catch {}
+  let version = null;
+  try { version = localStorage.getItem('ajl_ab_hero'); } catch {}
+  const cuerpo = JSON.stringify({ experimento, evento, variante: version === 'a' || version === 'b' ? version : '-' });
+  try {
+    if (navigator.sendBeacon) navigator.sendBeacon('/api/ab', cuerpo);
+    else fetch('/api/ab', { method: 'POST', body: cuerpo, keepalive: true }).catch(() => {});
   } catch {}
 }
 
@@ -249,6 +274,7 @@ function abrirP4(reserva) {
   tick();
   estado.reloj = setInterval(tick, 1000);
   irA('p4');
+  medirPaso4('reservar_p4');
   medir({ ga: 'begin_checkout', meta: 'InitiateCheckout' }, {
     ga: { currency: 'PEN', value: reserva.monto_centimos / 100, items: [{ item_name: reserva.titulo }] },
     meta: { currency: 'PEN', value: reserva.monto_centimos / 100, content_name: reserva.titulo },
@@ -260,6 +286,15 @@ for (const pre of ['#f', '#f-p1', '#f-p2', '#f-pg']) {
     $(`${pre}-whatsapp`).placeholder = placeholderTelefono($(`${pre}-pais`).value);
   });
 }
+
+// Medición del paso 4: «escribió algo» y «dejó nombre y WhatsApp». `change` cubre el autocompletado
+// de los navegadores que no avisan con `input`.
+function alEscribirP4(e) {
+  if (e.target.matches('input[type="text"], input[type="tel"], input[type="email"]')) medirPaso4('reservar_p4_escribe');
+  if ($('#f-nombres').value.trim().length >= 2 && whatsappCompleto($('#f-pais').value, $('#f-whatsapp').value)) medirPaso4('reservar_p4_contacto');
+}
+$('#p4-form').addEventListener('input', alEscribirP4);
+$('#p4-form').addEventListener('change', alEscribirP4);
 
 // AAAA-MM-DD a partir de las tres listas; vacío si falta alguna (el validador
 // lo rechaza, y también un 31 de febrero).
@@ -351,6 +386,7 @@ async function pagar(e) {
   const boton = $('#p4-pagar');
   boton.disabled = true;
   $('#p4-error').textContent = '';
+  medirPaso4('reservar_p4', 'click');
   if (estado.pareja) return enviarPago(datosPareja(), validarDatosPareja);
   const datos = {
     token: estado.reserva.token, nombres: $('#f-nombres').value, apellido_paterno: $('#f-paterno').value,
@@ -389,6 +425,7 @@ async function enviarPago(datos, validar) {
     // Con penalidad pendiente el servidor no da link: el aviso va por correo.
     if (r.status === 409 && d.motivo === 'penalidad') { $('#p4-error').textContent = d.error; boton.disabled = false; return; }
     if (!r.ok) { $('#p4-error').textContent = d.error || 'Revisa tus datos.'; boton.disabled = false; marcarCampo(d.campo); return; }
+    medirPaso4('reservar_p4_enviado');
     location.href = d.url;
   } catch {
     $('#p4-error').textContent = 'No pudimos conectar con Mercado Pago. Intenta de nuevo.';

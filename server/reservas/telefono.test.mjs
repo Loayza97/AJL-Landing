@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PAISES, telefonoCompleto, paisDeTelefono, numeroParaPegar } from '../../src/data/telefono.js';
+import { PAISES, telefonoCompleto, paisDeTelefono, numeroParaPegar, whatsappCompleto } from '../../src/data/telefono.js';
 
 test('Perú es la primera opción y el número se arma con +51', () => {
   assert.deepEqual(PAISES[0], ['🇵🇪', 'Perú', '51']);
@@ -25,4 +25,15 @@ test('número para pegar en la base: Perú sin +51; otros con código y espacio 
   assert.equal(numeroParaPegar('+593991234567'), '+593 991234567');
   assert.equal(numeroParaPegar('+81312345678'), '+81312345678');
   assert.equal(numeroParaPegar(null), '');
+});
+
+test('whatsappCompleto: en Perú hacen falta los 9 dígitos; en otros países, lo que acepta el formulario', () => {
+  assert.equal(whatsappCompleto('51', '987 654 321'), true);
+  assert.equal(whatsappCompleto('51', '987 654'), false);        // a medio escribir
+  assert.equal(whatsappCompleto('51', ''), false);
+  assert.equal(whatsappCompleto('51', '+1 305 555 0100'), true); // escribió su propio código
+  assert.equal(whatsappCompleto('34', '612345678'), true);
+  assert.equal(whatsappCompleto('34', '6123'), false);
+  assert.equal(whatsappCompleto('', '+44 7700 900123'), true);
+  assert.equal(whatsappCompleto('', '7700'), false);
 });

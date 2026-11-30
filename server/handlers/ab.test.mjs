@@ -125,3 +125,24 @@ test('ab: quien entra directo a /reservar/ no tiene versión del botón y aun as
     { experimento: 'video_reservar_silencio', variante: '-', evento: 'p50' },
   ]);
 });
+
+test('ab: el paso 4 de /reservar/ cuenta hasta dónde llega cada hora apartada, con o sin versión del botón (29-nov-2026)', async () => {
+  const deps = { db: d1DePrueba(), ahora: () => t0 };
+  const bien = [['reservar_p4', 'vista'], ['reservar_p4_escribe', 'vista'], ['reservar_p4_contacto', 'vista'],
+    ['reservar_p4', 'click'], ['reservar_p4_enviado', 'vista']];
+  for (const [experimento, evento] of bien) {
+    assert.equal((await handleAb(post({ experimento, evento, variante: '-' }), {}, deps)).status, 204, `${experimento} ${evento} -`);
+    assert.equal((await handleAb(post({ experimento, evento, variante: 'a' }), {}, deps)).status, 204, `${experimento} ${evento} a`);
+  }
+  for (const [experimento, evento] of [['reservar_p4', 'play'], ['reservar_p4_escribe', 'click'], ['reservar_p4_contacto', 'p50'], ['reservar_p4_enviado', 'click'], ['reservar_p4_otro', 'vista']]) {
+    assert.equal((await handleAb(post({ experimento, evento, variante: '-' }), {}, deps)).status, 400, `${experimento} ${evento}`);
+  }
+  const { results } = await deps.db.prepare("SELECT experimento, evento, COUNT(*) AS n FROM ab_eventos GROUP BY 1, 2 ORDER BY 1, 2").all();
+  assert.deepEqual(results, [
+    { experimento: 'reservar_p4', evento: 'click', n: 2 },
+    { experimento: 'reservar_p4', evento: 'vista', n: 2 },
+    { experimento: 'reservar_p4_contacto', evento: 'vista', n: 2 },
+    { experimento: 'reservar_p4_enviado', evento: 'vista', n: 2 },
+    { experimento: 'reservar_p4_escribe', evento: 'vista', n: 2 },
+  ]);
+});

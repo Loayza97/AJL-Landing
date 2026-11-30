@@ -2,6 +2,13 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## 2026-12-05 · publicado (medición del paso 4 de la reserva)
+
+- `/reservar/`, paso 4: cuenta anónima de hasta dónde llega cada hora apartada: llegó al formulario, escribió algo, dejó nombre y WhatsApp, tocó «Pagar», datos aceptados. No cambia nada a la vista y no viaja nada de lo escrito. Experimentos `reservar_p4`, `reservar_p4_escribe`, `reservar_p4_contacto` y `reservar_p4_enviado` en `ab_eventos`; sin migración.
+- Para qué: decidir con datos si conviene pedir nombre y WhatsApp en una pantalla previa al formulario de pago. Del 11-oct al 29-nov-2026, 79 horas apartadas vencieron sin que se enviara el formulario y no se sabe si esas personas llegaron a escribir.
+- Con el Plan Parejas no cuenta «dejó nombre y WhatsApp» (ese formulario tiene otros campos); hoy su venta está cerrada.
+- Aprobado por Alejandro («publicala», 5-dic-2026).
+
 ## 2026-12-04 · publicado (condiciones del Plan Parejas)
 
 - Condiciones, 3d «Plan Parejas»: quién paga; la penalidad por mes con su monto (S/145 Acompañamiento, S/95 Constancia; 0 desde el tercer cobro); si sale una persona, la otra sigue con una membresía propia, que hay que autorizar hasta 24 h antes del siguiente cobro o el plan termina sin otra penalidad; antes del primer cobro o a menos de 24 h solo se cancela a las dos; un cobro fallido o la cancelación desde Mercado Pago cancela a las dos. El resumen del paso 4 suma el punto «Plan Parejas». `CONDICIONES_VERSION` 2026-12-04.2. Pedido por Alejandro (4-dic-2026).
