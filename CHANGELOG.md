@@ -2,6 +2,10 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## Pendiente de publicar
+
+- Condiciones, punto 7b «Cambios y devoluciones» (requisito de Culqi para aprobar el comercio): qué datos mandar (DNI, nombres completos, correo, servicio, fecha de pago y de cita), por WhatsApp o ajlnutricion@gmail.com, devolución procesada en 72 horas por el medio que prefiera el paciente, y horario de atención. Pie de página con «Términos y condiciones» y «Cambios y devoluciones». `CONDICIONES_VERSION` 2026-11-30. Pedido de Joaquín y Alejandro (30-nov-2026). Rama `politica-devoluciones`.
+
 ## 2026-11-30 · publicado («Por agendar»: documento y correo de quien paga)
 
 - Panel, «Por agendar»: las suscripciones hechas a mano en Mercado Pago que siguen «sin asignar» muestran el documento y el correo de quien paga y a nombre de quién está la tarjeta, para reconocer de qué paciente son. El buscador también encuentra por DNI o correo. Los datos salen del pago (la suscripción solo trae el nombre de la cuenta) y se guardan con cada cobro; los cobros anteriores se completan solos, de a 3 por revisión de cada 15 min. No une a nadie: asignar sigue siendo con «Agendar». Migración `0024_quien_paga.sql` (solo agrega columnas).
