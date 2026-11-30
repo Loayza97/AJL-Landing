@@ -290,7 +290,7 @@ test('sin configuración de disponibilidad: horas y confirmar dan 503 y el link 
   assert.equal(h.status, 503);
   assert.equal((await h.json()).error, 'No pudimos consultar la agenda. Intenta en un momento.');
   assert.equal((await confirmar(d, l)).status, 503);
-  assert.equal((await agenda.linkPorId(d.db, 'L-c30v')).usado_en, null);
+  assert.equal((await d.db.prepare("SELECT usado_en FROM links_agenda WHERE id = 'L-c30v'").first()).usado_en, null);
   assert.equal((await d.db.prepare('SELECT COUNT(*) AS n FROM reservas').first()).n, 0);
 });
 
