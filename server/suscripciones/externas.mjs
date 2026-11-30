@@ -27,6 +27,29 @@ export async function guardarExterna(db, pre, ahora) {
     pre.date_created ?? null, ahora.toISOString()).run();
 }
 
+// Quién pagó, según el pago (la suscripción solo trae el nombre de la cuenta, que suele ser un usuario). Sirve para
+// reconocer al paciente de una «sin asignar»; quien paga no siempre es el paciente.
+const texto = (v) => String(v ?? '').trim() || null;
+export function quienPaga(pago) {
+  return {
+    documento: texto(pago?.payer?.identification?.number), correo: texto(pago?.payer?.email)?.toLowerCase() ?? null,
+    titular: texto(pago?.card?.cardholder?.name), titularDocumento: texto(pago?.card?.cardholder?.identification?.number),
+  };
+}
+
+// Los cobros guardados antes de leer esos datos: se completan de a pocos en cada revisión, una sola vez por cobro.
+export const POR_COMPLETAR = 3;
+export async function completarQuienPaga(deps, pedir, quedaCupo) {
+  const { results } = await deps.db.prepare(
+    'SELECT mp_payment_id AS id FROM sus_externa_cobros WHERE pagador_en IS NULL ORDER BY cobrado_en DESC LIMIT ?1').bind(POR_COMPLETAR).all();
+  for (const c of results) {
+    if (!quedaCupo()) return;
+    const q = quienPaga(await pedir(() => deps.mp.obtenerPago(c.id)));
+    await deps.db.prepare(`UPDATE sus_externa_cobros SET pagador_documento = ?2, pagador_correo = ?3, titular_nombre = ?4, titular_documento = ?5,
+      pagador_en = ?6 WHERE mp_payment_id = ?1`).bind(c.id, q.documento, q.correo, q.titular, q.titularDocumento, deps.ahora().toISOString()).run();
+  }
+}
+
 // Solo cuenta lo que la API de pagos confirma como aprobado. Quien inserta la fila (una sola vez por
 // número de pago) es quien avisa.
 export async function registrarCobroExterno(deps, env, pre, ap, pago) {
@@ -35,11 +58,13 @@ export async function registrarCobroExterno(deps, env, pre, ap, pago) {
   await guardarExterna(deps.db, pre, ahora);
   const cobradoEn = new Date(pago.date_approved ?? ap.debit_date ?? ap.date_created ?? ahora).toISOString();
   const monto = Math.round(Number(ap.transaction_amount) * 100);
+  const q = quienPaga(pago);
   const r = await deps.db.prepare(
-    `INSERT INTO sus_externa_cobros (mp_payment_id, preapproval_id, numero, monto_centimos, cobrado_en, creado_en)
-     SELECT ?1, ?2, (SELECT COUNT(*) FROM sus_externa_cobros WHERE preapproval_id = ?2) + 1, ?3, ?4, ?5 WHERE true
+    `INSERT INTO sus_externa_cobros (mp_payment_id, preapproval_id, numero, monto_centimos, cobrado_en, creado_en,
+       pagador_documento, pagador_correo, titular_nombre, titular_documento, pagador_en)
+     SELECT ?1, ?2, (SELECT COUNT(*) FROM sus_externa_cobros WHERE preapproval_id = ?2) + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?5 WHERE true
      ON CONFLICT (mp_payment_id) DO NOTHING`,
-  ).bind(String(pago.id), String(pre.id), monto, cobradoEn, ahora.toISOString()).run();
+  ).bind(String(pago.id), String(pre.id), monto, cobradoEn, ahora.toISOString(), q.documento, q.correo, q.titular, q.titularDocumento).run();
   if (r.meta.changes !== 1) return { nuevo: false };
   // Los cobros anteriores a la publicación entran sin correo (carga inicial).
   const desde = await leerSync(deps.db, CLAVE_DESDE);

@@ -326,3 +326,13 @@ test('quitar paciente: la hecha a mano vuelve a «sin asignar», conserva sus co
   assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM links_agenda WHERE sus_clave IS NOT NULL').first()).n, 0);
   assert.equal(await citas.quitarPaciente(db, { clave: 's:s1', ahora: t0 }), false);
 });
+
+test('hecha a mano: la fila trae lo que el último cobro leído dice de quien paga; sin leer, nada', async () => {
+  const db = d1DePrueba();
+  await externa(db);
+  assert.equal((await de(db, 'x:abc')).quien_paga, null);
+  // Datos inventados. El cobro 2 es el más reciente pero aún no se leyó: vale el 1.
+  await db.prepare(`UPDATE sus_externa_cobros SET pagador_documento = '00000001', pagador_correo = 'pagador01@correo.pe', titular_nombre = 'ANA EJEMPLO',
+    pagador_en = ?1 WHERE mp_payment_id = 'abc-p1'`).bind(t0.toISOString()).run();
+  assert.deepEqual((await de(db, 'x:abc')).quien_paga, { documento: '00000001', correo: 'pagador01@correo.pe', titular: 'ANA EJEMPLO', titular_documento: null });
+});

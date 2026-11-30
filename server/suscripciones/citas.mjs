@@ -53,7 +53,9 @@ async function filasMano(db) {
     `SELECT x.preapproval_id, x.pagador, x.reason, x.estado_mp, x.monto_centimos AS monto_plan, cs.cliente_id, cs.plan, cs.citas_por_cobro, cs.citas_previas,
        cs.actualizado_en AS asignada_en, cl.nombre, cl.whatsapp, cl.dni, p.fecha AS proximo, v.cobros AS vistos, ${DESDE},
        COUNT(c.mp_payment_id) AS cobros, MAX(c.cobrado_en) AS cobrado_en, MAX(c.creado_en) AS registrado,
-       (SELECT u.monto_centimos FROM sus_externa_cobros u WHERE u.preapproval_id = x.preapproval_id ORDER BY u.cobrado_en DESC LIMIT 1) AS monto_centimos
+       (SELECT u.monto_centimos FROM sus_externa_cobros u WHERE u.preapproval_id = x.preapproval_id ORDER BY u.cobrado_en DESC LIMIT 1) AS monto_centimos,
+       (SELECT json_object('documento', u.pagador_documento, 'correo', u.pagador_correo, 'titular', u.titular_nombre, 'titular_documento', u.titular_documento)
+         FROM sus_externa_cobros u WHERE u.preapproval_id = x.preapproval_id AND u.pagador_en IS NOT NULL ORDER BY u.cobrado_en DESC LIMIT 1) AS quien_paga
      FROM sus_externas x LEFT JOIN sus_externa_cobros c ON c.preapproval_id = x.preapproval_id
      LEFT JOIN citas_suscripcion cs ON cs.clave = 'x:' || x.preapproval_id
      LEFT JOIN clientes cl ON cl.id = cs.cliente_id
@@ -70,6 +72,8 @@ async function filasMano(db) {
         reason: x.reason, plan: asignada ? x.plan : null, citas_por_cobro: asignada ? x.citas_por_cobro : null, sin_asignar: !asignada,
         cobros: x.cobros, cobros_total: meses > 1 ? meses : null, monto_centimos: x.monto_centimos ?? x.monto_plan, cobrado_en: x.cobrado_en, sugerido,
         proximo: x.estado_mp === 'authorized' ? x.proximo : null,
+        // Del último cobro leído: documento y correo de quien paga, y a nombre de quién está la tarjeta.
+        quien_paga: x.quien_paga ? JSON.parse(x.quien_paga) : null,
       },
       // «otro» no dice qué producto es: solo cuentan los links de su fila.
       paciente: asignada && x.plan !== 'otro'

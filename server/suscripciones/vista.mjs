@@ -17,9 +17,12 @@ export const alOrdenar = (actual, campo) => (actual?.campo === campo ? { campo, 
 
 const llano = (t) => String(t ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
+// Nombre del paciente y todo lo que Mercado Pago dice de quien paga.
+const buscable = (f) => llano([f.nombre, f.pagador, ...Object.values(f.quien_paga ?? {})].filter(Boolean).join(' '));
+
 export function filasDeVista(filas, { vista, q = '', orden = ordenDeVista(vista), ahora }) {
   const palabras = llano(q).split(/\s+/).filter(Boolean);
-  const elegidas = filas.filter((f) => enVista[vista](f, ahora) && palabras.every((p) => llano(`${f.nombre ?? ''} ${f.pagador ?? ''}`).includes(p)));
+  const elegidas = filas.filter((f) => enVista[vista](f, ahora) && palabras.every((p) => buscable(f).includes(p)));
   if (!orden) return elegidas;
   const { campo, asc } = orden;
   return elegidas.sort((a, b) => {

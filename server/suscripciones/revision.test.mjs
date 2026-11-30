@@ -243,3 +243,48 @@ test('próximo cobro: con muchas suscripciones se reparte en varias vueltas sin 
   }
   assert.equal((await real.prepare('SELECT COUNT(*) AS n FROM sus_proximo').first()).n, 35);
 });
+
+// Datos inventados: el repo es público.
+const conIdentidad = (d) => {
+  d.mp.obtenerPago = async (id) => { d.pedidos.push(`pago ${id}`); return { id, status: 'approved', date_approved: '2026-11-30T10:00:00.000-05:00', transaction_amount: 360,
+    payer: { email: ' Pagador01@Correo.pe ', identification: { type: 'DNI', number: '00000001' } },
+    card: { cardholder: { name: 'ANA EJEMPLO', identification: { type: 'DNI', number: '00000002' } } } }; };
+};
+const quienes = async (d) => (await d.db.prepare(`SELECT mp_payment_id AS id, pagador_documento AS doc, pagador_correo AS correo, titular_nombre AS titular,
+  titular_documento AS tdoc, pagador_en AS leido FROM sus_externa_cobros ORDER BY mp_payment_id`).all()).results.map((c) => ({ ...c }));
+
+test('quién paga: el cobro nuevo guarda documento, correo y titular de la tarjeta, y no se vuelve a pedir', async () => {
+  const d = armar({ aa: { cobros: 1 } });
+  conIdentidad(d);
+  await revisarCobros(d, env);
+  assert.deepEqual(await quienes(d), [{ id: 'aa.p1', doc: '00000001', correo: 'pagador01@correo.pe', titular: 'ANA EJEMPLO', tdoc: '00000002', leido: t0.toISOString() }]);
+  await revisarCobros(d, env);
+  assert.equal(d.pedidos.filter((p) => p.startsWith('pago')).length, 1);
+});
+
+test('quién paga: los cobros de antes se completan de a pocos, una vez cada uno, aunque el pago no traiga datos', async () => {
+  const d = armar({ aa: { cobros: 5 } });
+  await revisarCobros(d, env); // el pago de mentira no trae identidad
+  await d.db.prepare('UPDATE sus_externa_cobros SET pagador_en = NULL').run(); // como quedaron antes de la migración
+  conIdentidad(d);
+  await revisarCobros(d, env);
+  assert.equal((await quienes(d)).filter((c) => c.doc === '00000001').length, 3);
+  d.mp.obtenerPago = async (id) => { d.pedidos.push(`pago ${id}`); return { id, status: 'approved' }; };
+  await revisarCobros(d, env);
+  const todos = await quienes(d);
+  assert.equal(todos.filter((c) => c.leido).length, 5);
+  assert.equal(todos.filter((c) => c.doc == null).length, 2);
+  await revisarCobros(d, env);
+  assert.equal(d.pedidos.filter((p) => p.startsWith('pago')).length, 5);
+});
+
+test('quién paga: si Mercado Pago falla al completar, los cobros no se pierden y se reintenta en la vuelta siguiente', async () => {
+  const d = armar({ aa: { cobros: 1 } });
+  await revisarCobros(d, env);
+  await d.db.prepare('UPDATE sus_externa_cobros SET pagador_en = NULL').run();
+  d.mp.obtenerPago = async () => { throw new Error('Mercado Pago pago 500'); };
+  assert.equal((await revisarCobros(d, env)).errores, 1);
+  conIdentidad(d);
+  assert.equal((await revisarCobros(d, env)).errores, 0);
+  assert.equal((await quienes(d))[0].doc, '00000001');
+});

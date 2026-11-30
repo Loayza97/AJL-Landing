@@ -55,3 +55,12 @@ test('día del cobro en hora de Lima: hoy, mañana, atrasado o la fecha', () => 
   assert.deepEqual(diaDeCobro('2026-11-25T15:00:00Z', ahora), { cuando: null, atrasado: true });
   assert.deepEqual(diaDeCobro('2026-12-01T15:00:00Z', ahora), { cuando: null, atrasado: false });
 });
+
+test('buscador: también encuentra por documento, correo o titular de la tarjeta de quien paga', () => {
+  const con = [...filas, f('h', { pagador: 'usuario77', quien_paga: { documento: '00000001', correo: 'pagador01@correo.pe', titular: 'ANA EJEMPLO', titular_documento: null } })];
+  const busca = (q) => filasDeVista(con, { ahora, vista: 'todas', q }).map((x) => x.clave);
+  assert.deepEqual(busca('00000001'), ['h']);
+  assert.deepEqual(busca('pagador01@correo'), ['h']);
+  assert.deepEqual(busca('ana ejemplo'), ['h']);
+  assert.deepEqual(busca('null'), []);
+});

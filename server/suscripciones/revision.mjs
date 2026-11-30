@@ -1,7 +1,7 @@
 // Revisión de cobros cada 15 min (spec 2026-11-26-citas-por-cobro), respaldo del webhook. Pide UNA lista de
 // suscripciones vigentes; solo pregunta por los cobros de las que llevan más de los que la web tiene.
 import { procesarCobro } from './procesar.mjs';
-import { esHechaAMano, guardarExterna, registrarCobroExterno } from './externas.mjs';
+import { esHechaAMano, guardarExterna, registrarCobroExterno, completarQuienPaga } from './externas.mjs';
 import { guardarProximo } from './citas.mjs';
 import { conReintento, dormir, PAUSA_MS } from './reintento.mjs';
 import { correoRevisionFallida } from './correos.mjs';
@@ -162,6 +162,14 @@ export async function revisarCobros(original, env) {
     } catch (e) {
       errores += 1;
       fallo('fechas', e);
+    }
+    // Al final: es lo menos urgente y solo gasta el cupo que sobra.
+    try {
+      await completarQuienPaga(deps, pedir, quedaCupo);
+      delete fallos.pagadores;
+    } catch (e) {
+      errores += 1;
+      fallo('pagadores', e);
     }
   }
   const despues = JSON.stringify(fallos);

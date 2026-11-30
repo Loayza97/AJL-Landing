@@ -53,6 +53,17 @@ function celdaProximo(f) {
   return celda(cuando ? `${cuando}, ${fecha(f.proximo)}` : fecha(f.proximo), atrasado ? 'Aún no se registra' : null);
 }
 
+// Lo que el pago dice de quien pagó, para reconocer al paciente de una «sin asignar». Puede pagar otra persona.
+function datosDeQuienPaga(q) {
+  if (!q) return [];
+  const otroDocumento = q.titular_documento && q.titular_documento !== q.documento ? ` · documento ${q.titular_documento}` : '';
+  return [
+    q.documento ? `Documento: ${q.documento}` : null,
+    q.correo ? `Correo: ${q.correo}` : null,
+    q.titular ? `Tarjeta a nombre de: ${q.titular}${otroDocumento}` : null,
+  ];
+}
+
 function filaDe(f) {
   const tr = document.createElement('tr');
   const acciones = document.createElement('div');
@@ -72,7 +83,7 @@ function filaDe(f) {
     acciones.append(a);
   }
   const quien = f.origen === 'web' ? 'Pagó en la web' : f.sin_asignar ? 'Nombre de quien paga en Mercado Pago' : 'Link hecho en Mercado Pago';
-  const nombre = celda(nombreDe(f), quien);
+  const nombre = celda(nombreDe(f), quien, ...(f.sin_asignar ? datosDeQuienPaga(f.quien_paga) : []));
   if (f.nuevo) {
     const chip = document.createElement('span');
     chip.className = 'lk-nueva lk-bloque'; chip.textContent = 'Nuevo pago';
