@@ -2,6 +2,10 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## 2026-12-02 · publicado (testimonio de Jesús Dueñas)
+
+- /testimonios/ y portada: se suma el video de Jesús Dueñas.
+
 ## Pendiente de publicar
 
 - Modo sombra de la agenda del robot: con `"simular": true` la entrada hace todas las comprobaciones (paciente, plan, horas libres con el Google Calendar) y dice qué hora tomaría, sin crear link, paciente, reserva, evento ni correos.
