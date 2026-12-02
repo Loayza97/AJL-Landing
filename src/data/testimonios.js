@@ -18,4 +18,5 @@ export const testimonios = [
   { slug: 'alessandra',       name: 'Alessandra Morales',    role: 'Paciente AJL Nutrición', src: '/testimonios/alessandra.mp4',      poster: '/testimonios/alessandra.jpg' },
   { slug: 'carla',            name: 'Carla Ramírez',         role: 'Paciente AJL Nutrición', src: '/testimonios/carla.mp4',           poster: '/testimonios/carla.jpg' },
   { slug: 'carolina',         name: 'Carolina Wimpón',       role: 'Paciente AJL Nutrición', src: '/testimonios/carolina.mp4',        poster: '/testimonios/carolina.jpg' },
+  { slug: 'jesus-duenas', name: 'Jesús Dueñas', role: 'Paciente AJL Nutrición', src: '/testimonios/jesus-duenas.mp4', poster: '/testimonios/jesus-duenas.jpg' },
 ];
