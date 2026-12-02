@@ -3,10 +3,9 @@
 // Hasta hoy /reservar/ no tenía botón de WhatsApp: quien dudaba ahí no tenía a quién preguntar
 // (11-oct a 29-nov-2026: 156 horas apartadas en la web, 29 pagadas; sin contar los cambios de hora,
 // 79 se fueron sin enviar sus datos y 12 los enviaron y no pagaron).
-//   - Es el mismo círculo verde de la portada, con una etiqueta blanca: «¿No sabes cuál elegir? Escríbenos» (texto del 2-dic-2026).
-//     En computadora la etiqueta queda fija. En celular entra solo el círculo, para no tapar
-//     el botón del paso; si la persona sigue 5 s en el mismo paso, la etiqueta
-//     sale 6 s y se recoge. Una vez por paso.
+//   - Es el mismo círculo verde de la portada, unido a una etiqueta verde: «¿No sabes cuál elegir?
+//     Escríbenos». Queda abierta siempre, también en celular (pedido de Alejandro, 2-dic-2026).
+//     La página gana espacio al final para que no tape el último botón del paso.
 //   - En el paso 1 aparece cuando el primer precio ya estuvo en pantalla: quien lo toca vio
 //     los precios, que es el filtro que pidió Alejandro. En los demás pasos está desde el inicio.
 //   - No sale en el detalle del Plan Parejas (tiene su propio botón) ni, en celular, mientras
@@ -27,30 +26,14 @@ const href = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(WA_DUDA_PLANE
 <script>
   const wd = document.getElementById('wd');
   if (wd) {
-    const celular = matchMedia('(max-width: 640px)');
-    let reloj: number | undefined;
     let vioPrecio = false;
 
-    // Computadora: etiqueta fija. Celular: entra el círculo y, si la persona sigue en el paso
-    // (está dudando), la etiqueta sale unos segundos y se recoge.
-    const ESPERA_DUDA = 5000;
-    const ETIQUETA_VISIBLE = 6000;
-    const presentar = () => {
-      window.clearTimeout(reloj);
-      wd.classList.toggle('wd--chico', celular.matches);
-      if (!celular.matches) return;
-      reloj = window.setTimeout(() => {
-        wd.classList.remove('wd--chico');
-        reloj = window.setTimeout(() => wd.classList.add('wd--chico'), ETIQUETA_VISIBLE);
-      }, ESPERA_DUDA);
-    };
     const alCambiarDePaso = () => {
       const paso = document.body.dataset.rsPaso;
       if (!paso) return;
       if (paso !== 'p1') vioPrecio = true; // en los demás pasos los precios ya quedaron atrás
       const mostrar = vioPrecio && paso !== 'pp';
       wd.hidden = !mostrar;
-      if (mostrar) presentar();
     };
     new MutationObserver(alCambiarDePaso).observe(document.body, { attributes: true, attributeFilter: ['data-rs-paso'] });
     alCambiarDePaso();
@@ -98,8 +81,8 @@ const href = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(WA_DUDA_PLANE
     box-shadow: 0 4px 16px rgba(37, 211, 102, .4);
     transition: transform .2s ease, box-shadow .2s ease;
   }
-  /* La etiqueta sale de detrás del círculo: blanca y con texto negro, para que se lea bien
-     y el verde siga siendo solo el círculo. */
+  /* La etiqueta sale de detrás del círculo, toda verde para que se note. El texto va casi negro:
+     blanco sobre este verde no se lee bien (contraste 1,98:1). */
   .wd-txt {
     position: absolute;
     right: 26px;
@@ -108,16 +91,13 @@ const href = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(WA_DUDA_PLANE
     display: flex;
     align-items: center;
     padding: 0 38px 0 16px;
-    border: 1px solid #E4E4E4;
     border-radius: 22px;
-    background: #ffffff;
+    background: #25D366;
     color: #111111;
     font: 700 .9rem/1 "Montserrat", "Helvetica Neue", Arial, sans-serif;
     white-space: nowrap;
     box-shadow: 0 4px 16px rgba(17, 17, 17, .14);
-    transition: opacity .2s ease, transform .2s ease;
   }
-  .wd--chico .wd-txt { opacity: 0; transform: translateX(10px); pointer-events: none; }
   .wd:hover .wd-ico { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(37, 211, 102, .5); }
   .wd:active .wd-ico { transform: translateY(0); }
   .wd:focus-visible { outline: none; }
@@ -125,6 +105,8 @@ const href = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(WA_DUDA_PLANE
   @keyframes wd-entra { from { opacity: 0; transform: translateY(8px); } }
 
   @media (max-width: 640px) {
+    /* La etiqueta está siempre abierta: este espacio deja subir el final de cada paso por encima. */
+    :global(body:has(.wd:not([hidden]))) { padding-bottom: 5.5rem; }
     /* Mientras se escribe en el formulario, el botón quedaría sobre el teclado. */
     :global(body:has(.rs :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus)) .wd { opacity: 0; pointer-events: none; }
   }
@@ -134,6 +116,6 @@ const href = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(WA_DUDA_PLANE
   }
   @media (prefers-reduced-motion: reduce) {
     .wd { animation: none; }
-    .wd-ico, .wd-txt { transition: none; }
+    .wd-ico { transition: none; }
   }
 </style>

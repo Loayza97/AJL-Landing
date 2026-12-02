@@ -2,6 +2,10 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## 2026-12-02 · publicado (cartel de WhatsApp de la reserva: verde y siempre abierto)
+
+- El cartel «¿No sabes cuál elegir? Escríbenos» es todo verde con texto casi negro, y en celular queda abierto en todos los pasos (ya no se recoge). Reemplaza lo de los 5 s de la entrada de abajo. Pedido y aprobado por Alejandro (2-dic-2026).
+
 ## 2026-12-02 · publicado (botón de la portada y WhatsApp dentro de la reserva)
 
 - El botón principal de la portada dice «Mira nuestros planes →» para todos. Termina la prueba de textos entre «Descubre tu plan» y «Mira precios aquí».
