@@ -2,11 +2,12 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
-## Pendiente de publicar (botón de WhatsApp para dudas dentro de la reserva)
+## 2026-12-02 · publicado (botón de la portada y WhatsApp dentro de la reserva)
 
-- `/reservar/`: botón flotante de WhatsApp con la etiqueta «¿Dudas? Escríbenos». Hasta ahora la reserva no tenía ninguno. En computadora la etiqueta queda fija; en celular entra solo el círculo y la etiqueta sale unos segundos si la persona lleva 15 s en el mismo paso. En el paso 1 aparece cuando el primer precio ya estuvo en pantalla. No sale en el detalle del Plan Parejas ni mientras se escribe en el formulario (celular).
-- Mensaje: «Hola, vengo de la web y tengo una duda sobre los planes.» (decisión del 22-nov-2026: mismo comienzo, final por botón). Sección `reservar_dudas`. La portada no cambia.
-- Idea de Alejandro (29-nov-2026). Rama `wsp-dudas-reservar`; publicar cuando él lo apruebe. Diseño: `docs/superpowers/specs/2026-11-29-whatsapp-dudas-reservar-design.md`.
+- El botón principal de la portada dice «Mira nuestros planes →» para todos. Termina la prueba de textos entre «Descubre tu plan» y «Mira precios aquí».
+- `/reservar/`: botón flotante de WhatsApp con la etiqueta «¿No sabes cuál elegir? Escríbenos». Hasta ahora la reserva no tenía ninguno. En computadora la etiqueta queda fija; en celular entra el círculo y la etiqueta sale a los 5 s en cada paso y se recoge. En el paso 1 aparece cuando el primer precio ya estuvo en pantalla. No sale en el detalle del Plan Parejas ni mientras se escribe en el formulario (celular).
+- Mensaje: «Hola, vengo de la web y tengo una duda sobre los planes.» (decisión del 22-nov-2026). Sección `reservar_dudas`.
+- Pedido y aprobado por Alejandro (2-dic-2026).
 
 ## 2026-11-30 · publicado (cambios y devoluciones, titular RUC 10; requisitos de Culqi)
 

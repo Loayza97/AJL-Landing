@@ -27,16 +27,18 @@ const trust = [
         id="hero-cta"
         data-cta="hero_primary"
       >
-        Descubre tu plan →
+        Mira nuestros planes →
       </a>
       <p class="hero__cta-promise" id="hero-cta-promesa">Te mostramos cuánto cuesta y cómo te acompañamos, sin compromiso.</p>
       <script is:inline>
+        // Desde el 02-dic-2026 las dos versiones dicen lo mismo (pedido de Alejandro): la
+        // prueba de textos terminó; la variante se sigue anotando porque la usan otras medidas.
         // Prueba A/B del botón: cada visitante ve siempre la misma versión, elegida
         // al azar. Corre antes de pintar para que el texto no cambie a la vista.
         (function () {
           var V = {
-            a: ['Descubre tu plan →', 'Te mostramos cuánto cuesta y cómo te acompañamos, sin compromiso.'],
-            b: ['Mira precios aquí →', 'Te mostramos tu plan y el precio antes de que decidas nada.'],
+            a: ['Mira nuestros planes →', 'Te mostramos cuánto cuesta y cómo te acompañamos, sin compromiso.'],
+            b: ['Mira nuestros planes →', 'Te mostramos cuánto cuesta y cómo te acompañamos, sin compromiso.'],
           };
           // ?version=a o ?version=b muestra esa versión para revisarla, sin guardarla
           // ni contarla en la prueba.
