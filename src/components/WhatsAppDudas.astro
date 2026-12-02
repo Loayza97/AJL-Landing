@@ -4,10 +4,10 @@
 // (11-oct a 29-nov-2026: 156 horas apartadas en la web, 29 pagadas; sin contar los cambios de hora,
 // 79 se fueron sin enviar sus datos y 12 los enviaron y no pagaron).
 //   - Es el mismo círculo verde de la portada, unido a una etiqueta verde: «¿No sabes cuál elegir?
-//     Escríbenos». Queda abierta siempre, también en celular (pedido de Alejandro, 2-dic-2026).
-//     La página gana espacio al final para que no tape el último botón del paso.
-//   - En el paso 1 aparece cuando el primer precio ya estuvo en pantalla: quien lo toca vio
-//     los precios, que es el filtro que pidió Alejandro. En los demás pasos está desde el inicio.
+//     Escríbenos». Está desde que se entra a la reserva. En computadora, con la etiqueta abierta.
+//     En celular entra solo el círculo y a los 10 s de estar en la reserva (en el paso que sea) la
+//     etiqueta se abre y ya no se recoge (pedido de Alejandro, 2-dic-2026). La página gana espacio
+//     al final para no tapar el último botón.
 //   - No sale en el detalle del Plan Parejas (tiene su propio botón) ni, en celular, mientras
 //     se escribe en el formulario (quedaría sobre el teclado, tapando los campos).
 //   - Mensaje y sección: WA_DUDA_PLANES_MESSAGE (decisión 5 del 22-nov-2026) y `reservar_dudas`.
@@ -26,32 +26,18 @@ const href = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(WA_DUDA_PLANE
 <script>
   const wd = document.getElementById('wd');
   if (wd) {
-    let vioPrecio = false;
-
+    // Celular: solo el círculo; a los 10 s de haber entrado se abre la etiqueta y queda abierta.
+    const ESPERA = 10000;
+    if (matchMedia('(max-width: 640px)').matches) {
+      wd.classList.add('wd--chico');
+      window.setTimeout(() => wd.classList.remove('wd--chico'), ESPERA);
+    }
     const alCambiarDePaso = () => {
       const paso = document.body.dataset.rsPaso;
-      if (!paso) return;
-      if (paso !== 'p1') vioPrecio = true; // en los demás pasos los precios ya quedaron atrás
-      const mostrar = vioPrecio && paso !== 'pp';
-      wd.hidden = !mostrar;
+      if (paso) wd.hidden = paso === 'pp';
     };
     new MutationObserver(alCambiarDePaso).observe(document.body, { attributes: true, attributeFilter: ['data-rs-paso'] });
     alCambiarDePaso();
-
-    // Paso 1: recién cuando el primer precio estuvo en pantalla.
-    const precio = document.querySelector('.rs-paso[data-paso="p1"] .rs-desde b');
-    if (precio && 'IntersectionObserver' in window) {
-      const io = new IntersectionObserver((entradas) => {
-        if (!entradas.some((e) => e.isIntersecting)) return;
-        vioPrecio = true;
-        io.disconnect();
-        alCambiarDePaso();
-      }, { threshold: 1 });
-      io.observe(precio);
-    } else {
-      vioPrecio = true;
-      alCambiarDePaso();
-    }
   }
 </script>
 
@@ -97,7 +83,9 @@ const href = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(WA_DUDA_PLANE
     font: 700 .9rem/1 "Montserrat", "Helvetica Neue", Arial, sans-serif;
     white-space: nowrap;
     box-shadow: 0 4px 16px rgba(17, 17, 17, .14);
+    transition: opacity .2s ease, transform .2s ease;
   }
+  .wd--chico .wd-txt { opacity: 0; transform: translateX(10px); pointer-events: none; }
   .wd:hover .wd-ico { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(37, 211, 102, .5); }
   .wd:active .wd-ico { transform: translateY(0); }
   .wd:focus-visible { outline: none; }
@@ -105,7 +93,7 @@ const href = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(WA_DUDA_PLANE
   @keyframes wd-entra { from { opacity: 0; transform: translateY(8px); } }
 
   @media (max-width: 640px) {
-    /* La etiqueta está siempre abierta: este espacio deja subir el final de cada paso por encima. */
+    /* La etiqueta queda abierta: este espacio deja subir el final de cada paso por encima. */
     :global(body:has(.wd:not([hidden]))) { padding-bottom: 5.5rem; }
     /* Mientras se escribe en el formulario, el botón quedaría sobre el teclado. */
     :global(body:has(.rs :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus)) .wd { opacity: 0; pointer-events: none; }
@@ -116,6 +104,6 @@ const href = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(WA_DUDA_PLANE
   }
   @media (prefers-reduced-motion: reduce) {
     .wd { animation: none; }
-    .wd-ico { transition: none; }
+    .wd-ico, .wd-txt { transition: none; }
   }
 </style>

@@ -2,6 +2,10 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## 2026-12-02 · publicado (cartel de WhatsApp: círculo desde la entrada, se abre a los 10 s)
+
+- El círculo está desde que se entra a la reserva (ya no espera a que se vea un precio). En celular entra solo el círculo y a los 10 s el cartel se abre y no se recoge. En computadora, abierto desde el inicio.
+
 ## 2026-12-02 · publicado (cartel de WhatsApp de la reserva: verde y siempre abierto)
 
 - El cartel «¿No sabes cuál elegir? Escríbenos» es todo verde con texto casi negro, y en celular queda abierto en todos los pasos (ya no se recoge). Reemplaza lo de los 5 s de la entrada de abajo. Pedido y aprobado por Alejandro (2-dic-2026).

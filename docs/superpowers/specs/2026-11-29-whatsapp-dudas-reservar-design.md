@@ -1,6 +1,6 @@
 # Botón de WhatsApp para dudas dentro de `/reservar/` · diseño corto
 
-**2-dic-2026:** publicado con OK de Alejandro. La etiqueta pasa a «¿No sabes cuál elegir? Escríbenos» todo en verde, y queda abierta siempre, también en celular (reemplaza lo que dice abajo).
+**2-dic-2026:** publicado con OK de Alejandro. La etiqueta pasa a «¿No sabes cuál elegir? Escríbenos» todo en verde, el círculo está desde la entrada; en celular el cartel se abre a los 10 s de entrar y ya no se recoge (reemplaza lo que dice abajo, incluido el filtro de «ver un precio»).
 
 **Estado:** construido en la rama `wsp-dudas-reservar`, **sin publicar**. Falta el OK de Alejandro.
 **Origen:** idea de Alejandro (29-nov-2026): «una vez estén en el paso 1/4 el botón de WhatsApp podría tener texto, como
