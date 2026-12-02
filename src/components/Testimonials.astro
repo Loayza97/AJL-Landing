@@ -63,6 +63,14 @@ const restantes = testimonios.length - preview.length;
     {!isPage && <p class="vt-hint" aria-hidden="true">Desliza para ver más →</p>}
 
     {!isPage && (
+      <div class="vt-all">
+        <a href="/testimonios/" class="btn-primary" data-cta="testimonios_ver">
+          Ver todos los testimonios →
+        </a>
+      </div>
+    )}
+
+    {!isPage && (
       <div class="vt-mobile">
         <a href="/testimonios/" class="vt-mobile__strip" aria-label="Ver todos los testimonios">
           {preview.map(t => (
@@ -207,6 +215,9 @@ const restantes = testimonios.length - preview.length;
   .vt-hint { display: none; }
 }
 
+/* Acceso a la cuadrícula completa (escritorio; en móvil está .vt-mobile__cta) */
+.vt-all { display: flex; justify-content: center; margin-top: 1.25rem; }
+
 /* Bloque compacto para móvil (solo en la landing) */
 .vt-mobile { display: none; }
 
@@ -241,7 +252,8 @@ const restantes = testimonios.length - preview.length;
 
   /* Landing en móvil: miniaturas + botón en vez del carrusel */
   .vt--landing .vt-scroller,
-  .vt--landing .vt-hint { display: none; }
+  .vt--landing .vt-hint,
+  .vt--landing .vt-all { display: none; }
   .vt--landing .vt-mobile { display: block; }
 }
 

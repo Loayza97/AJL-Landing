@@ -2,6 +2,11 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## 2026-12-02 · publicado (testimonio de Adriana y botón «Ver todos»)
+
+- Nuevo testimonio en video (Adriana).
+- Portada en computadora: botón «Ver todos los testimonios» bajo el carrusel, que lleva a la cuadrícula de /testimonios/.
+
 ## 2026-12-02 · publicado (testimonio de Jesús Dueñas)
 
 - /testimonios/ y portada: se suma el video de Jesús Dueñas.
