@@ -1,6 +1,6 @@
 # Plan Parejas pagable en la web, de punta a punta
 
-Fecha: 2026-12-02. Pedido por Alejandro. Estado: en revisión, nada construido.
+Fecha: 2026-12-02. Pedido por Alejandro. Estado: revisado, espera aprobación; nada construido.
 
 ## Qué se quiere y por qué
 
@@ -80,6 +80,17 @@ Una penalidad pendiente en el documento de cualquiera de los dos o de quien paga
 - La penalidad la asume siempre quien paga, salga quien salga. La deuda queda en su documento y le bloquea compras nuevas, como hoy.
 - Pago completo y mes suelto: igual que en los planes individuales.
 
+### Si quien se retira es quien paga
+
+La pantalla de cancelación ofrece, además, «me retiro y la otra persona paga lo suyo»:
+
+1. Quien paga abona su propia penalidad (o queda debiéndola).
+2. El equipo recibe un aviso y manda a la persona que sigue una membresía nueva: su cuota, los cobros que faltan, sin penalidad por el cambio y con la misma referencia de S/420.
+3. Cuando la autoriza, se cancela la original, antes del siguiente cargo.
+4. Si no la autoriza antes del siguiente cargo, la original se cancela igual y cuenta como salida de los dos: quien paga asume también la segunda penalidad. La pantalla lo advierte antes de confirmar.
+
+La otra opción sigue disponible: retirarse y seguir pagando lo de la otra persona con el cobro reducido. En esta versión la membresía nueva la arma el equipo a mano; es el mismo respaldo previsto si falla la prueba de Mercado Pago.
+
 ## Textos de la web
 
 | Hoy | Queda |
@@ -112,6 +123,7 @@ Las automatizaciones de pacientes (saludos, siguiente cita, recordatorios) está
 
 ## Decisiones de quien diseña (revisables)
 
+- Si la persona que sigue no autoriza su membresía a tiempo, cuenta como salida de los dos.
 - La web solo construye la cancelación. Cambiar de plan, congelar o mover con poco aviso sigue las reglas individuales, aplicadas a cada persona por separado y resueltas por el equipo; la referencia mes a mes es S/420. Quien pide mover tarde asume lo suyo; al otro no se le cobra.
 - El consentimiento del Paciente 2 es una declaración de quien compra («tengo su autorización»), junto a la aceptación de condiciones. Los avisos de novedades solo van a quien los marca para sí.
 - «Por agendar» sigue mostrando solo suscripciones. El link de pareja se puede generar desde la compra en el panel, sea cual sea la forma de pago.
