@@ -2,6 +2,11 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## 2026-12-02 · publicado (play blanco y brillo del «Nuevo»)
+
+- Testimonios (portada y /testimonios/): el botón de reproducir pasa a blanco, para que el terracota quede solo en los botones que llevan a los planes.
+- /testimonios/: el testimonio «Nuevo» tiene un halo que late en el borde, un reflejo que cruza la portada (se apaga al reproducir) y la estrella destella.
+
 ## 2026-12-02 · publicado (testimonio de Frank Hurtado, «Nuevo» y botón a planes en /testimonios/)
 
 - Nuevo testimonio en video (Frank Hurtado).
