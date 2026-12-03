@@ -1,6 +1,6 @@
 # Plan Parejas pagable en la web, de punta a punta
 
-Fecha: 2026-12-02. Pedido por Alejandro. Estado: revisado, espera aprobación; nada construido.
+Fecha: 2026-12-02. Pedido por Alejandro. Estado: aprobado por Alejandro el 03-dic-2026; plan en `docs/superpowers/plans/2026-12-03-parejas-compra-web.md`. Nada construido.
 
 ## Qué se quiere y por qué
 
@@ -32,7 +32,7 @@ Fuente de precios: `planParejas` en `src/data/plans.js`. El servidor cotiza; nun
 | 5 sesiones | 60 min + control 30 + evaluación 30 | 60 | 60 |
 | Mes suelto | 60 min + control 30 + evaluación 30 | | |
 
-El control de 30 min es virtual, como en los planes individuales. Reemplaza lo decidido el 22-nov («sesiones de 1 h para los dos juntos»).
+El control de 30 min es virtual, como en los planes individuales. El link de pareja ofrece los mismos tipos que los links individuales de hoy (c30v o c30p); el equipo elige, como hoy. Reemplaza lo decidido el 22-nov («sesiones de 1 h para los dos juntos»).
 
 ## Reglas de agenda
 
