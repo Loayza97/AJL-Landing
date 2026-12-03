@@ -2,7 +2,7 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
-## Pendiente de publicar
+## 2026-12-03 · publicado (fin de Black Friday)
 
 - Termina Black Friday: se quitan de la portada y de /reservar/ la franja con cuenta regresiva, la estrella, los tachados, los porcentajes, la nota y el texto «Ver los planes con descuento», también del código (ya estaban ocultos desde el 02-dic a medianoche). El servidor deja de tener el 10 % del mes suelto: cobra siempre el precio regular. Los precios no cambian. Se queda lo que llegó en la misma rama y no era de la campaña (WhatsApp en círculo, Plan Parejas en el paso 1, paso 2 ordenado, video en el paso 1). Pedido por Alejandro (3-dic-2026). Para reusar el diseño: tag `black-friday-hasta-1dic-2026-11-29`.
 
