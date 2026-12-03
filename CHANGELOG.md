@@ -2,6 +2,13 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## 2026-12-02 · publicado (testimonio de Frank Hurtado, «Nuevo» y botón a planes en /testimonios/)
+
+- Nuevo testimonio en video (Frank Hurtado).
+- /testimonios/: el último testimonio subido sale primero, con borde de color y la etiqueta «Nuevo».
+- /testimonios/: botón flotante «Ellos ya empezaron. Mira cómo empezar tú →» que lleva a los planes (evento `testimonios_planes`).
+- /testimonios/: sin el WhatsApp flotante, para que no compita con el botón a planes (sigue en la portada).
+
 ## 2026-12-02 · publicado (testimonio de Adriana y botón «Ver todos»)
 
 - Nuevo testimonio en video (Adriana).

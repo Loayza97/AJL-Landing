@@ -12,6 +12,8 @@ const { variant = 'landing' } = Astro.props;
 const isPage = variant === 'page';
 const preview = testimonios.slice(0, 3);
 const restantes = testimonios.length - preview.length;
+// El último de la lista es el recién subido: en la cuadrícula sale primero y marcado.
+const nuevo = isPage ? testimonios.at(-1)?.slug : null;
 ---
 
 <section id="section-testimonials" class:list={["section bg-gray", isPage ? "vt--page" : "vt--landing"]}>
@@ -37,8 +39,9 @@ const restantes = testimonios.length - preview.length;
 
     <div class="vt-scroller" role="list">
       {testimonios.map(t => (
-        <figure class="vt-card" role="listitem">
+        <figure class:list={["vt-card", { "vt-card--nuevo": t.slug === nuevo }]} role="listitem">
           <div class="vt-video">
+            {t.slug === nuevo && <span class="vt-badge">★ Nuevo</span>}
             <video
               class="vt-player"
               preload="none"
@@ -192,6 +195,24 @@ const restantes = testimonios.length - preview.length;
 }
 .vt-play:hover .vt-play__icon { transform: scale(1.08); }
 
+.vt-card--nuevo .vt-video { outline: 3px solid var(--gold); outline-offset: 2px; }
+.vt-badge {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.6rem;
+  z-index: 2;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  background: var(--gold);
+  color: var(--black);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  pointer-events: none;
+}
+
 .vt-cap { display: flex; flex-direction: column; text-align: center; }
 .vt-name { font-size: 0.95rem; font-weight: 800; color: var(--black); letter-spacing: -0.2px; }
 .vt-role { font-size: 0.75rem; color: var(--gray-mid); margin-top: 0.1rem; }
@@ -284,6 +305,8 @@ const restantes = testimonios.length - preview.length;
       [cards[i], cards[j]] = [cards[j], cards[i]];
     }
     cards.forEach(c => wall.appendChild(c));
+    const nueva = wall.querySelector('.vt-card--nuevo');
+    if (nueva) wall.prepend(nueva);
     const posters = cards.map(c => c.querySelector('.vt-player')?.getAttribute('poster'));
     document.querySelectorAll('.vt-mobile__thumb').forEach((img, i) => {
       if (posters[i]) img.setAttribute('src', posters[i]);

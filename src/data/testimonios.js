@@ -1,7 +1,8 @@
 // ─── Testimonios en video ───────────────────────────────────────────────────
 // Clips editados (Historias Destacadas) transcodificados a H.264 720×1280.
 // Para agregar más: transcodir a public/testimonios/<slug>.mp4 + <slug>.jpg
-// y añadir una entrada acá. El scroller horizontal admite cuantos quieras.
+// y añadir una entrada acá, al final: el último de la lista sale como «Nuevo»
+// en /testimonios/. El scroller horizontal admite cuantos quieras.
 
 export const testimonios = [
   { slug: 'belinda',          name: 'Belinda Estrada',       role: 'Paciente AJL Nutrición', src: '/testimonios/belinda.mp4',          poster: '/testimonios/belinda.jpg' },
@@ -20,4 +21,5 @@ export const testimonios = [
   { slug: 'carolina',         name: 'Carolina Wimpón',       role: 'Paciente AJL Nutrición', src: '/testimonios/carolina.mp4',        poster: '/testimonios/carolina.jpg' },
   { slug: 'jesus-duenas', name: 'Jesús Dueñas', role: 'Paciente AJL Nutrición', src: '/testimonios/jesus-duenas.mp4', poster: '/testimonios/jesus-duenas.jpg' },
   { slug: 'adriana', name: 'Adriana', role: 'Paciente AJL Nutrición', src: '/testimonios/adriana.mp4', poster: '/testimonios/adriana.jpg' },
+  { slug: 'frank-hurtado', name: 'Frank Hurtado', role: 'Paciente AJL Nutrición', src: '/testimonios/frank-hurtado.mp4', poster: '/testimonios/frank-hurtado.jpg' },
 ];
