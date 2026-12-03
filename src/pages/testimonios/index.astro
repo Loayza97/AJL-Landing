@@ -5,7 +5,6 @@
 import Layout from '../../layouts/Layout.astro';
 import Testimonials from '../../components/Testimonials.astro';
 import Footer from '../../components/Footer.astro';
-import FloatingWhatsApp from '../../components/FloatingWhatsApp.astro';
 ---
 
 <Layout
@@ -24,11 +23,59 @@ import FloatingWhatsApp from '../../components/FloatingWhatsApp.astro';
     </section>
   </main>
   <Footer />
-  <FloatingWhatsApp />
+  <a href="/#section-packages" class="tp-float" data-cta="testimonios_planes">
+    <span class="tp-float__top">Ellos ya empezaron.</span>
+    <span class="tp-float__main">Mira cómo empezar tú →</span>
+  </a>
 </Layout>
 
 <style>
   .tp-back { padding-top: 1.5rem; background: var(--gray-light); }
   .tp-back a { font-weight: 600; color: var(--verde-osc); }
   .tp-cta { text-align: center; padding-block: 2.5rem; background: var(--gray-light); }
+
+  /* Botón que acompaña el scroll. Aquí no va el WhatsApp flotante para que no compita:
+     está en los planes, a donde lleva este botón (Alejandro, 02-dic-2026). */
+  .tp-float {
+    position: fixed;
+    bottom: 1rem;
+    left: 1rem;
+    right: 1rem;
+    z-index: 999;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0.6rem 1.25rem;
+    border-radius: 999px;
+    /* Mismo «botón vivo» del inicio (Hero): brillo que lo recorre y halo que late. */
+    background: linear-gradient(110deg, var(--dorado) 0%, var(--dorado) 35%, #F0B48C 50%, var(--dorado) 65%, var(--dorado) 100%);
+    background-size: 250% 100%;
+    animation: tp-brillo 3.2s ease-in-out 1.6s infinite, tp-halo 3.2s ease-out 1.6s infinite;
+    color: #fff;
+    text-align: center;
+    text-decoration: none;
+    line-height: 1.3;
+    box-shadow: 0 10px 26px rgba(214,138,92,0.35), 0 6px 20px rgba(0,0,0,0.25);
+  }
+  .tp-float__top { font-size: 0.75rem; font-weight: 600; }
+  .tp-float__main { font-size: 1.05rem; font-weight: 800; }
+  .tp-float__top, .tp-float__main { text-shadow: 0 1px 2px rgba(23,60,44,0.35); }
+  @keyframes tp-brillo { 0% { background-position: 100% 0; } 55%, 100% { background-position: 0% 0; } }
+  @keyframes tp-halo {
+    0% { box-shadow: 0 0 0 0 rgba(214,138,92,0.55), 0 10px 26px rgba(214,138,92,0.35); }
+    60%, 100% { box-shadow: 0 0 0 14px rgba(214,138,92,0), 0 10px 26px rgba(214,138,92,0.35); }
+  }
+  @media (prefers-reduced-motion: reduce) { .tp-float { animation: none; } }
+  .tp-float:focus-visible { outline: 3px solid var(--verde-osc); outline-offset: 2px; }
+  @media (min-width: 700px) {
+    .tp-float { left: 50%; right: auto; transform: translateX(-50%); padding-inline: 2.5rem; }
+  }
+  /* Para que el botón no tape el final de la página. */
+  :global(#section-footer) { padding-bottom: 6.5rem; }
 </style>
+
+<script>
+  document.querySelector('.tp-float')?.addEventListener('click', () => {
+    if (typeof window.gtag === 'function') window.gtag('event', 'testimonios_planes');
+  });
+</script>
