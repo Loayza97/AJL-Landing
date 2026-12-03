@@ -76,7 +76,8 @@ Una penalidad pendiente en el documento de cualquiera de los dos o de quien paga
 | 5 sesiones | S/275 | S/145 | S/290 | 0 |
 | 7 sesiones | S/325 | S/95 | S/190 | 0 |
 
-- Salen los dos: el doble. La asume quien paga.
+- Salen los dos: el doble.
+- La penalidad la asume siempre quien paga, salga quien salga. La deuda queda en su documento y le bloquea compras nuevas, como hoy.
 - Pago completo y mes suelto: igual que en los planes individuales.
 
 ## Textos de la web
@@ -111,6 +112,12 @@ Las automatizaciones de pacientes (saludos, siguiente cita, recordatorios) está
 
 ## Decisiones de quien diseña (revisables)
 
+- La web solo construye la cancelación. Cambiar de plan, congelar o mover con poco aviso sigue las reglas individuales, aplicadas a cada persona por separado y resueltas por el equipo; la referencia mes a mes es S/420. Quien pide mover tarde asume lo suyo; al otro no se le cobra.
+- El consentimiento del Paciente 2 es una declaración de quien compra («tengo su autorización»), junto a la aceptación de condiciones. Los avisos de novedades solo van a quien los marca para sí.
+- «Por agendar» sigue mostrando solo suscripciones. El link de pareja se puede generar desde la compra en el panel, sea cual sea la forma de pago.
+- En esta versión el link de pareja sirve solo para parejas que compraron en la web.
+- Nombre interno del mes suelto: «Pareja 1 mes». El equipo tiene que agregar los tres nombres a la lista de productos de la Base Maestra.
+- La evaluación de cierre y los controles admiten las mismas modalidades que sus links individuales de hoy.
 - El cobro fallido o la cancelación desde la cuenta de Mercado Pago afectan a los dos, con la penalidad de cada uno.
 - La oferta de Black Friday no aplica a parejas.
 - La venta mensual respeta el mismo interruptor que las suscripciones individuales (`SUSCRIPCIONES_ABIERTAS`).
