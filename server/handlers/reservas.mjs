@@ -13,7 +13,7 @@ import { inicioUtc, sumarDias, fechaLima, etiquetaLima, finDeReserva, diasEntre 
 import { horasLibres } from '../reservas/disponibilidad.mjs';
 import { resolverDia } from '../reservas/config-disponibilidad.mjs';
 import { cargarConfig } from '../reservas/repo-disponibilidad.mjs';
-import { cotizar, cotizarConOferta } from '../reservas/catalogo.mjs';
+import { cotizar } from '../reservas/catalogo.mjs';
 import { tipoDeReserva } from '../agenda/tipos.mjs';
 import { correoResumenNoPagadas } from '../reservas/correos.mjs';
 import { sincronizarCalendario, alertarFallidos } from '../reservas/sincronizar.mjs';
@@ -172,9 +172,9 @@ export async function handleApartar(request, env, deps) {
   if (forma === 'mensual' && !suscripcionesAbiertas(env)) return bad(400, 'El pago mensual todavía no está disponible.');
   // El mes a mes se paga una sola vez: el cobro automático sin fin quedó fuera (Alejandro, 2026-11-06).
   if (forma === 'mensual' && Number(d.duracion) === 1) return bad(400, 'El plan de 1 mes se paga una sola vez, sin cobro automático.');
-  const ahora = deps.ahora();
-  const precio = cotizarConOferta(d.producto, Number(d.duracion), forma, ahora);
+  const precio = cotizar(d.producto, Number(d.duracion), forma);
   if (!precio || !MODALIDADES.has(d.modalidad) || !INICIO.test(d.inicio || '') || !nutriValida(deps, d.nutricionista)) return bad(400, 'Datos inválidos');
+  const ahora = deps.ahora();
   const fecha = fechaLima(new Date(d.inicio));
   try {
     // Si eligió otra hora en la misma visita, primero se suelta la anterior.

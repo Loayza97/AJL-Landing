@@ -621,18 +621,17 @@ test('plan de 1 mes: sin cobro automático (400); pago único del mismo plan sí
   }
 });
 
-test('Black Friday: el mes se aparta y se cobra con 10 % menos; a las 00:00 del 2-dic vuelve el regular', async () => {
-  for (const [hora, monto] of [['2026-12-01T23:59:00-05:00', 39600], ['2026-12-02T00:00:00-05:00', 44000]]) {
+test('mes suelto: se aparta y se cobra al precio regular, también en las fechas que fueron de Black Friday', async () => {
+  // Black Friday (29-nov al 1-dic-2026) cobraba el mes con 10 % menos; se retiró el 3-dic-2026.
+  for (const hora of ['2026-12-01T23:59:00-05:00', '2026-12-02T00:00:00-05:00']) {
     let pedido;
     const d = deps({ ahora: () => new Date(hora), mp: { crearPreferencia: async (p) => { pedido = p; return { id: 'pref', init_point: 'https://mp/pagar' }; } } });
     const r = await apartar(d, { duracion: 1, inicio: '2026-12-03T17:00:00Z' });
     const a = await r.json();
     assert.equal(r.status, 200, JSON.stringify(a));
-    assert.equal(a.monto_centimos, monto, hora);
-    // Quien apartó antes de medianoche paga ese monto aunque pague unos minutos después.
-    const despues = { ...d, ahora: () => new Date(Date.parse(hora) + 5 * 60000) };
-    assert.equal((await handlePagar(post('/api/reservas/pagar', { ...datos, token: a.token }), env, despues)).status, 200);
-    assert.equal(pedido.montoCentimos, monto, hora);
+    assert.equal(a.monto_centimos, 44000, hora);
+    assert.equal((await handlePagar(post('/api/reservas/pagar', { ...datos, token: a.token }), env, d)).status, 200);
+    assert.equal(pedido.montoCentimos, 44000, hora);
   }
 });
 

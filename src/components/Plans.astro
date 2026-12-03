@@ -11,15 +11,11 @@
 //     (Alejandro, 22-nov-2026); sigue existiendo y cuenta en la agenda (`firstMonthEval`).
 //   - «El que recomendamos» aparece una sola vez (2 sesiones).
 //   - Sin tachados, sin porcentajes, sin ahorro (el ahorro se muestra solo en /reservar). Sin recargo por tarjeta.
-//     EXCEPCIÓN TEMPORAL: Black Friday (29-nov al 1-dic-2026). Los elementos `bf` (tachado, porcentaje y «Hasta X%»; sin banda,
-//     estrella ni nota: repetían la franja de arriba, Alejandro, 29-nov-2026) se ven solo durante la campaña (src/styles/blackfriday.css). El Plan Parejas no lleva descuento.
 //   - Cada duración muestra lo que se paga al mes (banner «Cuánto pagas al mes», Joaquín 2026-10-30).
 //   - La sesión única es «Compra única», nunca «/mes».
 //   - Clases pbtn / data-section / data-pkg / aria-label: las usa la medición.
 //   - Tipografía Montserrat 400–800 (reemplazo web de Gilroy), sin serifas.
 import { monthlyPlans, singlePlan, includedInAll, paymentMethods, planParejas } from '../data/plans.js';
-import { descuentoDe, descuentoMaxDe, precioMesBf } from '../data/blackfriday.js';
-import '../styles/blackfriday.css';
 
 // Detalle del ícono «i» (mismo `checkoutSummary` que el checkout).
 const detalle = (items) => items.map(t => t.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'));
@@ -77,29 +73,21 @@ const alMes = (prog) => prog.perMes.replace(/^S\/|\s*al mes$/g, '');
               </span>
             </span>
             <span class="ap-mas">+ acompañamiento continuo</span>
-            <span class="bf bf-hasta">Hasta −{descuentoMaxDe(p.id)}% en Black Friday</span>
           </div>
           <div class="ap-precio" role="cell">
             <span class="ap-lbl">1 mes</span>
-            <s class="bf bf-was">S/{p.price}</s>
-            <span class="ap-pr bf-no"><span class="ap-cu">S/</span>{p.price}</span>
-            <span class="ap-pr bf"><span class="ap-cu">S/</span>{precioMesBf(p.id)}</span>
+            <span class="ap-pr"><span class="ap-cu">S/</span>{p.price}</span>
             <span class="ap-eq">al mes</span>
-            <span class="bf bf-chip">−{descuentoDe(p.id, 1)}%</span>
           </div>
           <div class="ap-precio" role="cell">
             <span class="ap-lbl">3 meses</span>
-            <s class="bf bf-was">S/{p.price}</s>
             <span class="ap-pr"><span class="ap-cu">S/</span>{alMes(p.programs[0])}</span>
             <span class="ap-eq">al mes</span>
-            <span class="bf bf-chip">−{descuentoDe(p.id, 3)}%</span>
           </div>
           <div class="ap-precio" role="cell">
             <span class="ap-lbl">6 meses</span>
-            <s class="bf bf-was">S/{p.price}</s>
             <span class="ap-pr"><span class="ap-cu">S/</span>{alMes(p.programs[1])}</span>
             <span class="ap-eq">al mes</span>
-            <span class="bf bf-chip">−{descuentoDe(p.id, 6)}%</span>
           </div>
           <div class="ap-cta" role="cell">
             <a
