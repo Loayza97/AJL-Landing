@@ -41,7 +41,7 @@ const nuevo = isPage ? testimonios.at(-1)?.slug : null;
       {testimonios.map(t => (
         <figure class:list={["vt-card", { "vt-card--nuevo": t.slug === nuevo }]} role="listitem">
           <div class="vt-video">
-            {t.slug === nuevo && <span class="vt-badge">★ Nuevo</span>}
+            {t.slug === nuevo && <span class="vt-badge"><span class="vt-badge__star" aria-hidden="true">★</span> Nuevo</span>}
             <video
               class="vt-player"
               preload="none"
@@ -183,8 +183,9 @@ const nuevo = isPage ? testimonios.at(-1)?.slug : null;
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  background: var(--gold);
-  color: var(--black);
+  /* Blanco y no terracota: el terracota queda para los botones que llevan a los planes. */
+  background: rgba(255,255,255,0.92);
+  color: var(--verde-osc);
   font-size: 1.3rem;
   display: flex;
   align-items: center;
@@ -195,7 +196,29 @@ const nuevo = isPage ? testimonios.at(-1)?.slug : null;
 }
 .vt-play:hover .vt-play__icon { transform: scale(1.08); }
 
-.vt-card--nuevo .vt-video { outline: 3px solid var(--gold); outline-offset: 2px; }
+.vt-card--nuevo .vt-video {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+  animation: vt-nuevo-halo 2.4s ease-in-out infinite;
+}
+@keyframes vt-nuevo-halo {
+  0%, 100% { box-shadow: 0 4px 20px rgba(0,0,0,0.12), 0 0 0 0 rgba(214,138,92,0); }
+  50%      { box-shadow: 0 4px 20px rgba(0,0,0,0.12), 0 0 24px 6px rgba(214,138,92,0.6); }
+}
+/* Reflejo que cruza la portada; va en la capa del play, que se oculta al reproducir. */
+.vt-card--nuevo .vt-play::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,0.38) 50%, transparent 65%);
+  background-size: 300% 100%;
+  animation: vt-nuevo-reflejo 4s ease-in-out 1s infinite;
+  pointer-events: none;
+}
+@keyframes vt-nuevo-reflejo {
+  0%       { background-position: 100% 0; }
+  40%, 100% { background-position: 0% 0; }
+}
 .vt-badge {
   position: absolute;
   top: 0.6rem;
@@ -203,14 +226,25 @@ const nuevo = isPage ? testimonios.at(-1)?.slug : null;
   z-index: 2;
   padding: 0.3rem 0.65rem;
   border-radius: 999px;
-  background: var(--gold);
-  color: var(--black);
+  background: linear-gradient(110deg, var(--dorado) 0%, var(--dorado) 35%, #F6C9A8 50%, var(--dorado) 65%, var(--dorado) 100%);
+  background-size: 250% 100%;
+  animation: vt-badge-brillo 3.2s ease-in-out infinite;
+  color: #fff;
   font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.4px;
   text-transform: uppercase;
   box-shadow: 0 2px 8px rgba(0,0,0,0.3);
   pointer-events: none;
+}
+.vt-badge__star { display: inline-block; animation: vt-estrella 3.2s ease-in-out infinite; }
+@keyframes vt-badge-brillo { 0% { background-position: 100% 0; } 55%, 100% { background-position: 0% 0; } }
+@keyframes vt-estrella {
+  0%, 70%, 100% { transform: scale(1) rotate(0); text-shadow: none; }
+  80%           { transform: scale(1.4) rotate(18deg); text-shadow: 0 0 6px #fff, 0 0 12px #fff; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vt-card--nuevo .vt-video, .vt-card--nuevo .vt-play::after, .vt-badge, .vt-badge__star { animation: none; }
 }
 
 .vt-cap { display: flex; flex-direction: column; text-align: center; }
