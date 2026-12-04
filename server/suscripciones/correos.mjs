@@ -154,6 +154,26 @@ export function correoCobroEquipo({ quien, titulo, monto, numero, cobros, faltan
   };
 }
 
+// Cobro de una pareja: un solo correo con lo que le falta agendar a cada persona.
+export function correoCobroEquipoPareja({ titulo, monto, numero, cobros, personas }) {
+  const nombres = personas.map((p) => p.nombre ?? 'sin nombre').join(' y ');
+  const asunto = `Pago de ${nombres}: agendar sus citas`;
+  const linea = (p) => `<li>${esc(p.nombre ?? 'sin nombre')}: ${p.faltan == null ? 'mira cuántas citas faltan en su fila del panel'
+    : p.faltan > 0 ? `faltan agendar <strong>${p.faltan}</strong>` : 'sus citas de este cobro ya están agendadas'}</li>`;
+  return {
+    subject: asunto,
+    html: marco(`
+      <h2 style="color:#173C2C">${esc(asunto)}</h2>
+      <ul style="padding-left:18px">
+        ${titulo ? `<li>Plan: ${esc(titulo)}</li>` : ''}
+        <li>Pagaron ${soles(monto)}${numero ? ` · cobro ${numero}${cobros ? ` de ${cobros}` : ''}` : ''}</li>
+      </ul>
+      <p>Faltan agendar:</p>
+      <ul style="padding-left:18px">${personas.map(linea).join('')}</ul>
+      <p>Agéndalas en el panel, sección «Por agendar»: cada persona tiene su fila.</p>`),
+  };
+}
+
 export function correoPenalidadPendiente({ nombre, monto, url }) {
   return {
     subject: 'Tu penalidad pendiente · AJL Nutrición',

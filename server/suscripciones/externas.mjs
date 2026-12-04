@@ -4,8 +4,8 @@ import { PREFIJO_PLAN } from '../reservas/mercadopago.mjs';
 import { avisarFijas } from '../reservas/aviso-equipo.mjs';
 import { leerSync } from '../reservas/repo.mjs';
 import { etiquetaPlan } from '../agenda/opciones.mjs';
-import { filaPorClave, documentoDePersona } from './citas.mjs';
-import { correoCobroEquipo } from './correos.mjs';
+import { filaPorClave, filasDeSuscripcion, documentoDePersona } from './citas.mjs';
+import { correoCobroEquipo, correoCobroEquipoPareja } from './correos.mjs';
 
 export const CLAVE_DESDE = 'citas_por_cobro_desde';
 // Sin reason no se puede saber: se trata como de la web, como siempre (spec 2026-11-09).
@@ -76,10 +76,18 @@ export async function registrarCobroExterno(deps, env, pre, ap, pago) {
 // rompe el registro del cobro: si no se puede leer la cuenta, sale sin ella.
 export async function avisarCobro(deps, env, clave, { monto, reason = null, nombre = null, titulo = null, numero = null, cobros = null }) {
   let f = null;
+  let duo = [];
   try {
-    f = await filaPorClave(deps.db, clave, deps.ahora());
+    // Una pareja tiene una fila por persona: un solo correo con lo que le falta a cada una.
+    duo = clave.startsWith('s:') ? (await filasDeSuscripcion(deps.db, clave.slice(2), deps.ahora())).filter((x) => x.pareja && !x.salio) : [];
+    if (!duo.length) f = await filaPorClave(deps.db, clave, deps.ahora());
   } catch (e) {
     console.error('cuenta de citas para el aviso', clave, e);
+  }
+  if (duo.length) {
+    await avisarFijas(deps, env, correoCobroEquipoPareja({ titulo: titulo ?? etiquetaPlan(duo[0].plan) ?? reason, monto, numero: numero ?? duo[0].cobros,
+      cobros: cobros ?? duo[0].cobros_total, personas: duo.map((x) => ({ nombre: x.nombre, faltan: x.faltan })) }));
+    return;
   }
   await avisarFijas(deps, env, correoCobroEquipo({
     quien: f?.nombre ?? f?.pagador ?? nombre ?? 'sin nombre en Mercado Pago',

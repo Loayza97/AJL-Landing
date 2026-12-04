@@ -5,6 +5,7 @@ import * as agenda from '../agenda/repo.mjs';
 import * as repo from '../reservas/repo.mjs';
 import * as sus from './repo.mjs';
 import * as citas from './citas.mjs';
+import * as externas from './externas.mjs';
 
 const t0 = new Date('2026-10-05T15:00:00Z');
 const ana = { nombre: 'Ana Pérez', nombres: 'Ana', apellido_paterno: 'Pérez', whatsapp: '+51987654321', email: 'ana@x.pe', dni: '12345678', tipo_documento: 'dni', fecha_nacimiento: '1990-05-04' };
@@ -344,4 +345,113 @@ test('hecha a mano: un RUC de empresa como documento de quien paga no se muestra
     pagador_en = ?1 WHERE mp_payment_id = 'abc-p1'`).bind(t0.toISOString()).run();
   assert.deepEqual((await de(db, 'x:abc')).quien_paga, { documento: null, correo: null, titular: 'ANA EJEMPLO', titular_documento: '00000002' });
   assert.equal(citas.documentoDePersona('10000000019'), '10000000019'); // RUC de persona natural: se queda
+});
+
+// Plan Parejas (tarea 10). Datos inventados: Ana (orden 1, reserva rA) y Beto (orden 2, reserva rB); madre 'm1'.
+// `salio`: 1 o 2, la persona que salió (su hija lleva los cobros congelados).
+async function pareja(db, { cobros = 1, producto = 'pareja_constancia', salio = null, cobrosHija = cobros, confirmadas = true } = {}) {
+  const cli = (id, nombre, wsp) => db.prepare('INSERT INTO clientes (id, nombre, whatsapp, dni, creado_en) VALUES (?1, ?2, ?3, ?4, ?5)')
+    .bind(id, nombre, wsp, `4000000${id.slice(-1)}`, t0.toISOString()).run();
+  await cli('pc1', 'Ana Prueba', '+51999000001');
+  await cli('pc2', 'Beto Prueba', '+51999000002');
+  const reserva = (id, orden, cliente) => db.prepare(
+    `INSERT INTO reservas (id, token, producto, duracion_meses, monto_centimos, peso_tope, nutricionista_id, inicio_utc, fecha_lima, modalidad,
+       estado, creado_en, actualizado_en, cliente_id, pareja_id, pareja_orden, forma_pago)
+     VALUES (?1, ?2, ?3, 3, 0, 1, 'nico', ?7, '2026-10-06', 'presencial', ?8, ?4, ?4, ?5, 'rA', ?6, 'mensual')`,
+  ).bind(id, `t${id}`, producto, t0.toISOString(), cliente, orden, `2026-10-06T1${4 + orden}:00:00Z`, confirmadas ? 'confirmada' : 'apartada').run();
+  await reserva('rA', 1, 'pc1');
+  await reserva('rB', 2, 'pc2');
+  await sus.crear(db, { id: 'm1', token: 'tm', reserva_id: 'rA', nombre: 'Ana Prueba', email: 'ana@x.pe', dni: '40000001', whatsapp: '+51999000001',
+    producto, duracion_meses: 3, cuota_centimos: 65000, precio_mes_centimos: 42000, estado: 'activa', cobros_aprobados: 0,
+    mp_preapproval_id: 'pre-m1', personas: salio ? 1 : 2, creado_en: t0.toISOString() });
+  for (let k = 1; k <= cobros; k++) {
+    await sus.registrarCobro(db, { suscripcionId: 'm1', mpPaymentId: `m1-p${k}`, estado: 'approved', montoCentimos: 65000, ahora: new Date(t0.getTime() + k * 1000) });
+  }
+  if (salio) {
+    await sus.crear(db, { id: 'h1', token: 'th', reserva_id: salio === 1 ? 'rA' : 'rB', nombre: 'Ana Prueba', dni: '40000001', whatsapp: '+51999000001',
+      producto, duracion_meses: 3, cuota_centimos: 32500, precio_mes_centimos: 42000, estado: 'cancelada', cobros_aprobados: cobrosHija,
+      personas: 1, creado_en: t0.toISOString() });
+    await db.prepare("UPDATE suscripciones SET pareja_de = 'm1' WHERE id = 'h1'").run();
+  }
+}
+
+test('pareja con 1 cobro: dos filas de 3 citas cada una', async () => {
+  const db = d1DePrueba();
+  await pareja(db);
+  assert.equal(await de(db, 's:m1'), null);
+  const [a, b] = [await de(db, 's:m1:1'), await de(db, 's:m1:2')];
+  assert.deepEqual([a.nombre, a.plan, a.pareja, a.dadas, a.usadas, a.faltan, a.cobros, a.cobros_total],
+    ['Ana Prueba', 'pareja_constancia:3', { con: 'Beto Prueba' }, 3, 1, 2, 1, 3]);
+  assert.deepEqual([b.nombre, b.whatsapp, b.pareja, b.dadas, b.faltan], ['Beto Prueba', '+51999000002', { con: 'Ana Prueba' }, 3, 2]);
+  const claves = (await citas.filasPorAgendar(db, t0, { todas: true })).map((f) => f.clave).sort();
+  assert.deepEqual(claves, ['s:m1:1', 's:m1:2']);
+});
+
+test('un link usado con s:<id>:2 descuenta solo a la persona 2', async () => {
+  const db = d1DePrueba();
+  await pareja(db);
+  await agendar(db, { clave: 's:m1:2', plan: 'pareja_constancia:3', paciente: { ...luis, nombre: 'Beto Prueba' }, ahora: despues(1) });
+  assert.equal((await de(db, 's:m1:1')).faltan, 2);
+  assert.equal((await de(db, 's:m1:2')).faltan, 1);
+});
+
+test('quien salió queda con los cobros de su hija y sin pendiente; la que sigue tiene los de la madre', async () => {
+  const db = d1DePrueba();
+  // Sale Beto tras el cobro 1; la madre sigue y cobra el 2.
+  await pareja(db, { cobros: 2, salio: 2, cobrosHija: 1 });
+  const [a, b] = [await de(db, 's:m1:1'), await de(db, 's:m1:2')];
+  assert.deepEqual([a.cobros, a.dadas, a.faltan, a.salio ?? false], [2, 5, 4, false]);
+  assert.deepEqual([b.cobros, b.dadas, b.faltan, b.salio, b.nuevo, b.proximo], [1, 3, 2, true, false, null]);
+  // Con el cobro 3 de la madre, la persona que salió no se mueve.
+  await sus.registrarCobro(db, { suscripcionId: 'm1', mpPaymentId: 'm1-p3', estado: 'approved', montoCentimos: 32500, ahora: despues(1) });
+  assert.equal((await de(db, 's:m1:2')).cobros, 1);
+  assert.equal((await de(db, 's:m1:1')).cobros, 3);
+  // La hija no sale como fila propia.
+  const claves = (await citas.filasPorAgendar(db, t0, { todas: true })).map((f) => f.clave);
+  assert.equal(claves.some((c) => c === 's:h1'), false);
+  // Si ya agendó todo lo que tenía, no queda pendiente.
+  await citas.ajustar(db, { clave: 's:m1:2', cantidad: -2, motivo: 'agendó', por: 'x', ahora: t0 });
+  assert.equal((await de(db, 's:m1:2')).pendiente, false);
+});
+
+test('las individuales siguen con s:<id> y sin cambios', async () => {
+  const db = d1DePrueba();
+  await web(db, { cobros: 1 });
+  const f = await de(db, 's:s1');
+  assert.equal(f.clave, 's:s1');
+  assert.equal(f.pareja, undefined);
+  assert.equal(f.salio, undefined);
+  assert.equal(await de(db, 's:s1:1'), null);
+  assert.deepEqual([f.nombre, f.plan, f.dadas, f.faltan], ['Ana Pérez', 'constancia:3', 3, 2]);
+});
+
+test('marcar visto y ajustar funcionan con la clave de cada persona', async () => {
+  const db = d1DePrueba();
+  await pareja(db);
+  await desde(db);
+  assert.equal((await de(db, 's:m1:2')).nuevo, true);
+  await citas.marcarVisto(db, { clave: 's:m1:2', cobros: 1, por: 'x', ahora: t0 });
+  assert.equal((await de(db, 's:m1:2')).nuevo, false);
+  assert.equal((await de(db, 's:m1:1')).nuevo, true);
+  await citas.ajustar(db, { clave: 's:m1:1', cantidad: -1, motivo: 'ya', por: 'x', ahora: t0 });
+  assert.equal((await de(db, 's:m1:1')).faltan, 1);
+  assert.equal((await de(db, 's:m1:2')).faltan, 2);
+});
+
+test('aviso de cobro de pareja: un correo con las dos personas', async () => {
+  const db = d1DePrueba();
+  await pareja(db, { cobros: 2 });
+  const correos = [];
+  const env = { CORREOS_EQUIPO: JSON.stringify({ romina: 'r@x.pe', irene: 'i@x.pe', alejandro: 'a@x.pe' }) };
+  const deps = { db, ahora: () => t0, sendEmail: async (c) => { correos.push(c); return true; } };
+  await agendar(db, { clave: 's:m1:1', plan: 'pareja_constancia:3', ahora: despues(1) });
+  await externas.avisarCobro(deps, env, 's:m1', { monto: 65000, nombre: 'Ana Prueba', titulo: 'Pareja Constancia', numero: 2, cobros: 3 });
+  const paraRomina = correos.filter((c) => c.to.includes('r@x.pe'));
+  assert.equal(paraRomina.length, 1);
+  const html = paraRomina[0].html;
+  assert.match(html, /Ana Prueba/);
+  assert.match(html, /Beto Prueba/);
+  assert.match(html, /Faltan agendar/);
+  assert.match(html, /<strong>3<\/strong>/);
+  assert.match(html, /<strong>4<\/strong>/);
 });

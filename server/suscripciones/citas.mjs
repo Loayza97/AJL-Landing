@@ -25,27 +25,57 @@ const DESDE = "(SELECT valor FROM sync_estado WHERE clave = 'citas_por_cobro_des
 
 async function filasWeb(db) {
   const ultimo = (c) => `(SELECT c.${c} FROM suscripcion_cobros c WHERE c.suscripcion_id = s.id AND c.estado = 'approved' ORDER BY c.creado_en DESC LIMIT 1)`;
+  // Las filas hijas (quien salió de una pareja) no son filas propias: aparecen bajo su madre.
   const { results } = await db.prepare(
     `SELECT s.id, s.nombre, s.whatsapp, s.dni, s.creado_en, s.estado, s.producto, s.duracion_meses, s.cobros_aprobados, s.reserva_id,
-       s.ultimo_cobro_en, r.estado AS primera_estado, r.cliente_id, cl.dni AS cliente_dni, p.fecha AS proximo, v.cobros AS vistos,
+       s.ultimo_cobro_en, r.estado AS primera_estado, r.cliente_id, r.pareja_id, cl.dni AS cliente_dni, p.fecha AS proximo, v.cobros AS vistos,
        ${ultimo('monto_centimos')} AS monto_centimos, ${ultimo('creado_en')} AS cobrado_en, ${DESDE}
      FROM suscripciones s LEFT JOIN reservas r ON r.id = s.reserva_id LEFT JOIN clientes cl ON cl.id = r.cliente_id
      LEFT JOIN sus_proximo p ON p.clave = 's:' || s.id LEFT JOIN cobros_vistos v ON v.clave = 's:' || s.id
-     WHERE s.cobros_aprobados > 0 AND s.producto <> ?1`,
+     WHERE s.cobros_aprobados > 0 AND s.producto <> ?1 AND s.pareja_de IS NULL`,
   ).bind(PRODUCTO_PRUEBA).all();
-  return results.map((s) => ({
-    fila: {
-      clave: `s:${s.id}`, origen: 'web', nombre: s.nombre, pagador: null, reason: null, whatsapp: s.whatsapp, plan: `${s.producto}:${s.duracion_meses}`,
-      citas_por_cobro: null, sin_asignar: false,
-      cobros: s.cobros_aprobados, cobros_total: s.duracion_meses > 1 ? s.duracion_meses : null,
-      monto_centimos: s.monto_centimos, cobrado_en: s.cobrado_en, sugerido: null,
-      proximo: s.estado !== 'activa' ? null : s.proximo ?? (s.ultimo_cobro_en ? new Date(Date.parse(s.ultimo_cobro_en) + MES).toISOString() : null),
-    },
-    // Sus citas se reconocen por la ficha de la primera cita; sin ella, por el documento de quien se suscribió.
-    paciente: { cliente: s.cliente_id, doc: documento(s.cliente_dni) ?? documento(s.dni), nombre: documento(s.cliente_dni) ? null : s.nombre,
-      familia: familia(s.producto), inicio: Date.parse(s.creado_en), sinPrimera: !s.reserva_id },
-    previas: 0, primera: s.primera_estado === 'confirmada' ? 1 : 0, registrado: s.cobrado_en, desde: s.desde, vistos: s.vistos,
-  }));
+  const parejas = results.filter((s) => s.pareja_id);
+  const [reservas, hijas, vistas] = parejas.length ? await Promise.all([
+    db.prepare(`SELECT r.id, r.pareja_id, r.pareja_orden, r.estado, r.cliente_id, cl.nombre, cl.whatsapp, cl.dni
+      FROM reservas r LEFT JOIN clientes cl ON cl.id = r.cliente_id
+      WHERE r.pareja_id IN (SELECT r2.pareja_id FROM suscripciones s JOIN reservas r2 ON r2.id = s.reserva_id WHERE s.pareja_de IS NULL AND r2.pareja_id IS NOT NULL)
+      ORDER BY r.pareja_orden`).all(),
+    db.prepare('SELECT pareja_de, reserva_id, cobros_aprobados, creado_en FROM suscripciones WHERE pareja_de IS NOT NULL').all(),
+    db.prepare("SELECT clave, cobros FROM cobros_vistos WHERE clave LIKE 's:%:%'").all(),
+  ]) : [{ results: [] }, { results: [] }, { results: [] }];
+  const filas = [];
+  for (const s of results) {
+    const duo = s.pareja_id ? reservas.results.filter((r) => r.pareja_id === s.pareja_id) : [];
+    const comun = { origen: 'web', pagador: null, reason: null, plan: `${s.producto}:${s.duracion_meses}`, citas_por_cobro: null, sin_asignar: false,
+      cobros_total: s.duracion_meses > 1 ? s.duracion_meses : null };
+    const proximo = s.estado !== 'activa' ? null : s.proximo ?? (s.ultimo_cobro_en ? new Date(Date.parse(s.ultimo_cobro_en) + MES).toISOString() : null);
+    if (duo.length === 2) {
+      // Plan Parejas: una fila por persona. Quien salió muestra los cobros congelados en su fila hija, sin aviso ni cobro nuevo.
+      for (const r of duo) {
+        const hija = hijas.results.find((h) => h.pareja_de === s.id && h.reserva_id === r.id);
+        const otra = duo.find((o) => o !== r);
+        const clave = `s:${s.id}:${r.pareja_orden}`;
+        filas.push({
+          fila: { ...comun, clave, nombre: r.nombre, whatsapp: r.whatsapp, pareja: { con: otra.nombre }, ...(hija ? { salio: true } : {}),
+            cobros: hija ? hija.cobros_aprobados : s.cobros_aprobados, monto_centimos: s.monto_centimos,
+            cobrado_en: hija ? hija.creado_en : s.cobrado_en, sugerido: null, proximo: hija ? null : proximo },
+          paciente: { cliente: r.cliente_id, doc: documento(r.dni), nombre: null, familia: familia(s.producto), inicio: Date.parse(s.creado_en), sinPrimera: false },
+          previas: 0, primera: r.estado === 'confirmada' ? 1 : 0, registrado: hija ? null : s.cobrado_en, desde: s.desde,
+          vistos: vistas.results.find((v) => v.clave === clave)?.cobros ?? null, congelada: Boolean(hija),
+        });
+      }
+      continue;
+    }
+    filas.push({
+      fila: { ...comun, clave: `s:${s.id}`, nombre: s.nombre, whatsapp: s.whatsapp, cobros: s.cobros_aprobados,
+        monto_centimos: s.monto_centimos, cobrado_en: s.cobrado_en, sugerido: null, proximo },
+      // Sus citas se reconocen por la ficha de la primera cita; sin ella, por el documento de quien se suscribió.
+      paciente: { cliente: s.cliente_id, doc: documento(s.cliente_dni) ?? documento(s.dni), nombre: documento(s.cliente_dni) ? null : s.nombre,
+        familia: familia(s.producto), inicio: Date.parse(s.creado_en), sinPrimera: !s.reserva_id },
+      previas: 0, primera: s.primera_estado === 'confirmada' ? 1 : 0, registrado: s.cobrado_en, desde: s.desde, vistos: s.vistos,
+    });
+  }
+  return filas;
 }
 
 // En los cobros de suscripción, Mercado Pago pone en `payer.identification` el RUC de una empresa (el mismo en todos
@@ -141,7 +171,7 @@ async function todasLasFilas(db, ahora) {
   const todas = [...web, ...mano];
   const cuenta = repartir(todas, links.results, ahora);
   const porAjuste = new Map(ajustes.results.map((a) => [a.clave, a.n]));
-  return todas.map(({ fila: f, previas, primera, registrado, desde, vistos }) => {
+  return todas.map(({ fila: f, previas, primera, registrado, desde, vistos, congelada }) => {
     const c = cuenta.get(f.clave);
     const ajuste = porAjuste.get(f.clave) ?? 0;
     const dadas = f.sin_asignar ? null : citasDeCobros(f.plan, f.cobros, f.citas_por_cobro);
@@ -149,7 +179,7 @@ async function todasLasFilas(db, ahora) {
     const faltan = dadas == null ? null : dadas - usadas + ajuste;
     // Aviso «Nuevo pago»: se apaga con «Visto» o al quedar al día con una cita reservada después del cobro.
     const atendido = faltan != null && faltan <= 0 && c.ultima > Date.parse(registrado);
-    const nuevo = f.cobros > 0 && Date.parse(f.cobrado_en) > Date.parse(desde) && (vistos ?? 0) < f.cobros && !atendido;
+    const nuevo = !congelada && f.cobros > 0 && Date.parse(f.cobrado_en) > Date.parse(desde) && (vistos ?? 0) < f.cobros && !atendido;
     const pendiente = f.cobros > 0 && (f.sin_asignar || faltan == null || faltan > 0 || nuevo);
     return { ...f, dadas, usadas, ajuste, faltan, links_sin_usar: c.sin_usar, nuevo, pendiente };
   });
@@ -167,6 +197,11 @@ export async function filasPorAgendar(db, ahora, { todas = false } = {}) {
 
 export async function filaPorClave(db, clave, ahora) {
   return (await todasLasFilas(db, ahora)).find((f) => f.clave === clave) ?? null;
+}
+
+// Las filas de una suscripción de la web: una, o una por persona si es una pareja (`s:<id>:<orden>`).
+export async function filasDeSuscripcion(db, id, ahora) {
+  return (await todasLasFilas(db, ahora)).filter((f) => f.clave === `s:${id}` || f.clave.startsWith(`s:${id}:`));
 }
 
 // El equipo da por visto el aviso hasta ese número de cobro; el siguiente lo vuelve a encender.
