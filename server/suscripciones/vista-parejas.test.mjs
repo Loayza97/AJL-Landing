@@ -10,13 +10,19 @@ test('chip de pareja: con el nombre de la otra persona, o solo «Pareja»', () =
   assert.equal(chipPareja(undefined), null);
 });
 
-test('plan del link de pareja: solo desde la persona 1 de una compra de pareja que no está cancelada', () => {
-  assert.equal(planDeLinkPareja({ pareja: { orden: 1 }, producto_id: 'pareja_constancia' }), 'pareja_constancia:3');
-  assert.equal(planDeLinkPareja({ pareja: { orden: 1 }, producto_id: 'pareja_mes' }), 'pareja_mes');
-  assert.equal(planDeLinkPareja({ pareja: { orden: 2 }, producto_id: 'pareja_constancia' }), null);
-  assert.equal(planDeLinkPareja({ pareja: { orden: 1 }, producto_id: 'pareja_constancia', cancelada: true }), null);
-  assert.equal(planDeLinkPareja({ producto_id: 'constancia' }), null);
-  assert.equal(planDeLinkPareja({ pareja: { orden: 1 }, producto_id: 'inventado' }), null);
+test('plan del link de pareja: solo desde la persona 1 de una compra web de pareja que no está cancelada', () => {
+  const web = { procedencia: 'web' };
+  assert.equal(planDeLinkPareja({ ...web, pareja: { orden: 1 }, producto_id: 'pareja_constancia' }), 'pareja_constancia:3');
+  assert.equal(planDeLinkPareja({ ...web, pareja: { orden: 1 }, producto_id: 'pareja_mes' }), 'pareja_mes');
+  assert.equal(planDeLinkPareja({ ...web, pareja: { orden: 2 }, producto_id: 'pareja_constancia' }), null);
+  assert.equal(planDeLinkPareja({ ...web, pareja: { orden: 1 }, producto_id: 'pareja_constancia', cancelada: true }), null);
+  assert.equal(planDeLinkPareja({ ...web, producto_id: 'constancia' }), null);
+  assert.equal(planDeLinkPareja({ ...web, pareja: { orden: 1 }, producto_id: 'inventado' }), null);
+});
+
+test('plan del link de pareja: una cita que agendó otro link de pareja no ofrece el botón', () => {
+  assert.equal(planDeLinkPareja({ procedencia: 'link', pareja: { orden: 1 }, producto_id: 'pareja_constancia' }), null);
+  assert.equal(planDeLinkPareja({ pareja: { orden: 1 }, producto_id: 'pareja_constancia' }), null);
 });
 
 test('suscripciones: la hija va justo bajo su madre; una hija sin madre en la lista queda suelta', () => {

@@ -89,7 +89,10 @@ async function crearLinkPareja(env, deps, email, d) {
   if (!a || !b || a.id !== d.pareja_de || a.pareja_orden !== 1 || !a.cliente_id || !b.cliente_id) {
     return bad(404, 'No encontramos esa compra de pareja. Recarga la página.');
   }
+  // Solo desde una compra web (no desde las citas que agendó otro link de pareja: esas no pasan por la suscripción).
+  if (a.link_id != null) return bad(409, 'El link de pareja sale de la compra en la web, no de una cita agendada con link.');
   if (['apartada', 'pagando', 'expirada'].includes(a.estado)) return bad(409, 'Esa compra todavía no está pagada.');
+  if (!['confirmada', 'pagada_sin_hora'].includes(a.estado)) return bad(409, 'Esa compra ya no está vigente.');
   const s = await deps.db.prepare('SELECT id, producto, duracion_meses, personas FROM suscripciones WHERE reserva_id = ?1 AND pareja_de IS NULL')
     .bind(a.id).first();
   if (s && s.personas === 1) return bad(409, 'Esta pareja ya no va junta: usa links individuales.');

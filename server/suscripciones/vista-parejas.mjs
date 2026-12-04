@@ -6,10 +6,10 @@ export const chipPareja = (pareja) => (pareja ? (pareja.con ? `Pareja con ${pare
 
 const PRODUCTOS_PAREJA = ['pareja_acompanamiento', 'pareja_constancia', 'pareja_mes'];
 
-// El «Link de pareja» sale de la persona 1 de la compra (su id es `pareja_de`). Devuelve el plan de las citas
+// El «Link de pareja» sale de la persona 1 de la compra web (su id es `pareja_de`); no de las citas que agendó otro link. Devuelve el plan de las citas
 // siguientes (ej. `pareja_constancia:3`; el mes suelto es de pago único) o null si esa fila no lo ofrece.
 export function planDeLinkPareja(f) {
-  if (f.pareja?.orden !== 1 || f.cancelada || !PRODUCTOS_PAREJA.includes(f.producto_id)) return null;
+  if (f.pareja?.orden !== 1 || f.procedencia !== 'web' || f.cancelada || !PRODUCTOS_PAREJA.includes(f.producto_id)) return null;
   const [duracion] = duracionesDeProducto(f.producto_id);
   return duracion ? clavePlan(f.producto_id, duracion.id) : null;
 }

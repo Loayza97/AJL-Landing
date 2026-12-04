@@ -87,6 +87,32 @@ test('crear link de pareja: dos filas y un solo token a la vista', async () => {
   assert.equal((await crearLinkPareja(e, { pareja_de: 'rB' })).status, 404);
 });
 
+test('link de pareja desde una cita que agendó otro link de pareja: 409 y no se crea nada', async () => {
+  const d = deps();
+  await compra(d);
+  const { token } = await conLinkPareja(d);
+  assert.equal((await confirmar(d, token)).status, 200);
+  const deLink = await d.db.prepare("SELECT id FROM reservas WHERE producto = 'link_c30v' AND pareja_orden = 1").first();
+  const antes = (await links(d)).length;
+  const res = await crearLinkPareja(d, { pareja_de: deLink.id });
+  assert.equal(res.status, 409, await res.clone().text());
+  assert.match((await res.json()).error, /compra en la web/);
+  assert.equal((await links(d)).length, antes);
+});
+
+test('link de pareja desde una compra cancelada: 409; desde la confirmada o la pagada sin hora, sí', async () => {
+  const d = deps();
+  await compra(d);
+  await d.db.prepare("UPDATE reservas SET estado = 'cancelada' WHERE id IN ('rA', 'rB')").run();
+  const res = await crearLinkPareja(d);
+  assert.equal(res.status, 409);
+  assert.equal((await links(d)).length, 0);
+  await d.db.prepare("UPDATE reservas SET estado = 'pagada_sin_hora' WHERE id IN ('rA', 'rB')").run();
+  assert.equal((await crearLinkPareja(d)).status, 200);
+  await d.db.prepare("UPDATE reservas SET estado = 'confirmada' WHERE id IN ('rA', 'rB')").run();
+  assert.equal((await crearLinkPareja(d)).status, 200);
+});
+
 test('abrir link de pareja: sin paso de DNI y con los dos nombres', async () => {
   const d = deps();
   await compra(d);
