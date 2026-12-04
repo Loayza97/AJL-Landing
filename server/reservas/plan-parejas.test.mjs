@@ -58,6 +58,10 @@ test('penalidad por persona y de la pareja', () => {
   assert.equal(pena('pareja_constancia', 2, 1), 19000); assert.equal(pena('pareja_constancia', 1, 3), 0);
 });
 
+test('sin `personas`, condicionesSuscripcion cuenta a la pareja (2)', () => {
+  assert.equal(condicionesSuscripcion('pareja_constancia', 3).cuota_centimos, 65000);
+});
+
 test('Black Friday no rebaja parejas', () => {
   const ahoraBf = new Date('2026-12-01T12:00:00-05:00'); // dentro de la oferta (ver blackfriday.test.mjs)
   assert.equal(cotizarConOferta('pareja_mes', 1, 'completo', ahoraBf).monto_centimos, 84000);

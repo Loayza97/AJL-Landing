@@ -4,9 +4,8 @@
 // Penalidad (Joaquín, 28-oct): los meses pagados se recalculan al precio que les habría
 // tocado (en el paquete de 6, si ya pasaron 3 meses, esos 3 al precio del paquete de 3;
 // los demás a mes a mes) y se paga la diferencia con lo pagado. Mes a mes: 0.
-import { plans } from '../../src/data/plans.js';
+import { plans, planParejas } from '../../src/data/plans.js';
 import { duracionesDe, formatoSoles } from '../../src/data/duraciones.js';
-import { planParejas } from '../../src/data/plans.js';
 import { parejaDe } from '../reservas/pareja.mjs';
 
 const DIA = 86400000;
