@@ -311,3 +311,60 @@ test('correos: confirmación individual sin cambios; compra de pareja escapa los
   assert.match(c.html, /&lt;i&gt;Ana/);
   assert.match(c.html, /S\/1\.950/);
 });
+
+// ---- Topes reales: las citas de otros días no cuentan (corrección de la revisión, ronda 1) ----
+// Cuatro citas confirmadas de 60 min de otra nutricionista, por videollamada, en `fechas` (a las 9:00 de Lima).
+async function citasConfirmadas(db, fechas, ahora) {
+  for (const [i, fecha] of fechas.entries()) {
+    await repo.crearRetencion(db, { id: `o${i}`, token: `to${i}`, producto: 'basico', duracion_meses: 1, monto_centimos: 25000, peso_tope: 1,
+      nutricionista_id: 'paolo', inicio_utc: `${fecha}T14:00:00Z`, fecha_lima: fecha, modalidad: 'video', duracion_min: 60, tope: 9999, topeNutri: 9999, ahora });
+    await db.prepare("UPDATE reservas SET estado = 'confirmada', retencion_hasta = NULL WHERE id = ?1").bind(`o${i}`).run();
+  }
+}
+const OTROS_DIAS = ['2026-10-07', '2026-10-08', '2026-10-09', '2026-10-12'];
+
+test('confirmarPareja con la retención vencida: las citas de otros días no cuentan en el tope del día', async () => {
+  const { db, mover } = await preparar();
+  mover(40);
+  const ahora = new Date(t0.getTime() + 40 * 60000);
+  await citasConfirmadas(db, OTROS_DIAS, ahora);
+  assert.equal((await repo.reservaPorId(db, 'A')).estado, 'expirada');
+  assert.equal(await repo.confirmarPareja(db, { aId: 'A', ahora, tope: 300, topeNutri: 240 }), 'ok');
+  assert.deepEqual(await estados(db), ['confirmada', 'confirmada']);
+});
+
+test('confirmarPareja con la retención vencida: las del mismo día sí cuentan (240 + 120 > 300 → tope)', async () => {
+  const { db, mover } = await preparar();
+  mover(40);
+  const ahora = new Date(t0.getTime() + 40 * 60000);
+  for (const [i, h] of [14, 15, 16, 17].entries()) {
+    await repo.crearRetencion(db, { id: `m${i}`, token: `tm${i}`, producto: 'basico', duracion_meses: 1, monto_centimos: 25000, peso_tope: 1,
+      nutricionista_id: 'paolo', inicio_utc: `2026-10-06T${h}:00:00Z`, fecha_lima: '2026-10-06', modalidad: 'video', duracion_min: 60, tope: 9999, topeNutri: 9999, ahora });
+    await db.prepare("UPDATE reservas SET estado = 'confirmada', retencion_hasta = NULL WHERE id = ?1").bind(`m${i}`).run();
+  }
+  assert.equal(await repo.confirmarPareja(db, { aId: 'A', ahora, tope: 300, topeNutri: 240 }), 'tope');
+  assert.deepEqual(await estados(db), ['expirada', 'expirada']);
+  assert.equal(await repo.confirmarPareja(db, { aId: 'A', ahora, tope: 360, topeNutri: 240 }), 'ok');
+});
+
+test('reubicarPareja: las citas de otros días no cuentan en el tope del día', async () => {
+  const { db, deps } = await sinHora();
+  await citasConfirmadas(db, OTROS_DIAS, deps.ahora());
+  // Mismo día: jussara 60 min + el bloque 120 = 180 ≤ 300.
+  assert.equal(await repo.reubicarPareja(db, { aId: 'A', inicio: '2026-10-06T16:00:00Z', nutricionista_id: 'nico', modalidad: 'presencial',
+    ahora: deps.ahora(), tope: 300, topeNutri: 240 }), 'ok');
+  assert.deepEqual(await estados(db), ['confirmada', 'confirmada']);
+});
+
+test('crearRetencionPareja: las citas de otros días no cuentan en el tope del día', async () => {
+  const db = d1DePrueba();
+  await citasConfirmadas(db, OTROS_DIAS, t0);
+  const comun = { producto: 'pareja_constancia', duracion_meses: 3, monto_centimos: 97500, peso_tope: 1, nutricionista_id: 'nico',
+    fecha_lima: '2026-10-06', modalidad: 'presencial', duracion_min: 60, forma_pago: 'completo', pareja_id: 'A' };
+  const res = await repo.crearRetencionPareja(db, {
+    a: { ...comun, id: 'A', token: 'tokA', inicio_utc: INICIO_A, pareja_orden: 1 },
+    b: { ...comun, id: 'B', token: 'tokB', inicio_utc: INICIO_B, pareja_orden: 2 },
+    minutosBloque: 120, tope: 300, topeNutri: 240, ahora: t0,
+  });
+  assert.equal(res.ok, true);
+});

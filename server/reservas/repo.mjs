@@ -316,6 +316,8 @@ export async function confirmarReserva(db, { id, fecha_lima, tope, topeNutri, ah
 // pago no cambia nada y recibe 'ya_confirmada' (solo el que recibe 'ok' manda correos y eventos).
 // El bloque entero [inicio de A, fin de B) se revisa contra otras citas siempre; si la retención
 // venció (pagó tarde), además los topes del día con los minutos de las dos.
+// La fecha va como parámetro (?8): MINUTOS_DIA lee `reservas` sin alias, así que una columna
+// reservas.fecha_lima dentro apuntaría a la propia fila de adentro y sumaría todas las fechas.
 // Devuelve 'ok' | 'ya_confirmada' | 'ocupada' | 'tope'.
 export async function confirmarPareja(db, { aId, ahora, tope, topeNutri }) {
   exigirTopes({ tope, topeNutri });
@@ -333,9 +335,9 @@ export async function confirmarPareja(db, { aId, ahora, tope, topeNutri }) {
            AND NOT ${CRUCE({ ini: 'reservas.inicio_utc', fin: '?4', nutri: 'reservas.nutricionista_id', modalidad: 'reservas.modalidad', excluir: 'reservas.id', pareja: '?1' })}
            AND (
            estado IN ('apartada', 'pagando')
-           OR (estado = 'expirada' AND ${MINUTOS_DIA('reservas.fecha_lima', '?1')} + ?5 <= ?6
-             AND ${NUTRI_CON_CUPO({ fecha: 'reservas.fecha_lima', nutri: 'reservas.nutricionista_id', dur: '?5', tope: '?7', excluir: '?1' })}))`,
-      ).bind(aId, ahoraIso, b.id, finBloque, minutosBloque, tope, topeNutri),
+           OR (estado = 'expirada' AND ${MINUTOS_DIA('?8', '?1')} + ?5 <= ?6
+             AND ${NUTRI_CON_CUPO({ fecha: '?8', nutri: 'reservas.nutricionista_id', dur: '?5', tope: '?7', excluir: '?1' })}))`,
+      ).bind(aId, ahoraIso, b.id, finBloque, minutosBloque, tope, topeNutri, a.fecha_lima),
       db.prepare(
         `UPDATE reservas SET estado = 'confirmada', retencion_hasta = NULL, actualizado_en = ?2
          WHERE id = ?3 AND estado IN ${confirmables} AND EXISTS (SELECT 1 FROM reservas WHERE id = ?1 AND estado = 'confirmada' AND actualizado_en = ?2)`,
