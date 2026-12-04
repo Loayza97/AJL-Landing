@@ -14,6 +14,7 @@ import { horasLibres } from '../reservas/disponibilidad.mjs';
 import { resolverDia } from '../reservas/config-disponibilidad.mjs';
 import { cargarConfig } from '../reservas/repo-disponibilidad.mjs';
 import { cotizar, cotizarConOferta } from '../reservas/catalogo.mjs';
+import { esPareja } from '../reservas/pareja.mjs';
 import { tipoDeReserva } from '../agenda/tipos.mjs';
 import { correoResumenNoPagadas } from '../reservas/correos.mjs';
 import { sincronizarCalendario, alertarFallidos } from '../reservas/sincronizar.mjs';
@@ -88,6 +89,14 @@ export function libresDelDia(deps, ctx, { fecha, modalidad, filtro, duracionMin 
     duracionMin, pasoMin, margenMin: MARGEN_MIN });
 }
 
+// Horas de un bloque de dos citas seguidas (2 × minutosCadaUno), de la misma nutricionista: empiezan
+// siempre en punto y el bloque entero ha de caber libre (ventana, almuerzo, citas, eventos y topes,
+// que ya cuentan los 2 × minutosCadaUno). Un turno que empieza a y media ofrece desde la hora en punto siguiente.
+export function libresDeBloque(deps, ctx, { fecha, modalidad, filtro, minutosCadaUno }) {
+  return libresDelDia(deps, ctx, { fecha, modalidad, filtro, duracionMin: 2 * minutosCadaUno, pasoMin: 30 })
+    .filter((h) => h.hora.endsWith(':00'));
+}
+
 // Datos de la cita para el .ics y para el enlace de Google Calendar.
 export function eventoDe(r) {
   const tipo = tipoDeReserva(r);
@@ -145,9 +154,11 @@ export async function handleHoras(request, env, deps) {
   try {
     const ctx = await contexto(deps, desde, n);
     const dias = [];
+    const bloque = esPareja(q.get('producto'));
     for (let i = 0; i < n; i++) {
       const fecha = sumarDias(desde, i);
-      dias.push({ fecha, horas: libresDelDia(deps, ctx, { fecha, modalidad, filtro }) });
+      dias.push({ fecha, horas: bloque ? libresDeBloque(deps, ctx, { fecha, modalidad, filtro, minutosCadaUno: 60 })
+        : libresDelDia(deps, ctx, { fecha, modalidad, filtro }) });
     }
     return json(200, { ok: true, dias, nutricionistas: deps.nutricionistas.map(datosPublicos) });
   } catch (e) {
