@@ -14,7 +14,7 @@ import { horasLibres } from '../reservas/disponibilidad.mjs';
 import { resolverDia } from '../reservas/config-disponibilidad.mjs';
 import { cargarConfig } from '../reservas/repo-disponibilidad.mjs';
 import { cotizar, cotizarConOferta } from '../reservas/catalogo.mjs';
-import { esPareja } from '../reservas/pareja.mjs';
+import { esPareja, inicioSegunda } from '../reservas/pareja.mjs';
 import { tipoDeReserva } from '../agenda/tipos.mjs';
 import { correoResumenNoPagadas } from '../reservas/correos.mjs';
 import { sincronizarCalendario, alertarFallidos } from '../reservas/sincronizar.mjs';
@@ -186,11 +186,14 @@ export async function handleApartar(request, env, deps) {
   const ahora = deps.ahora();
   const precio = cotizarConOferta(d.producto, Number(d.duracion), forma, ahora);
   if (!precio || !MODALIDADES.has(d.modalidad) || !INICIO.test(d.inicio || '') || !nutriValida(deps, d.nutricionista)) return bad(400, 'Datos inválidos');
+  // Los bloques de pareja empiezan siempre en punto.
+  if (precio.pareja && !d.inicio.endsWith(':00:00Z')) return bad(400, 'Datos inválidos');
   const fecha = fechaLima(new Date(d.inicio));
   try {
     // Si eligió otra hora en la misma visita, primero se suelta la anterior.
     if (typeof d.liberar === 'string' && d.liberar) await repo.liberarRetencion(deps.db, d.liberar, ahora);
     const ctx = await contexto(deps, fecha, 1);
+    if (precio.pareja) return await apartarPareja(request, deps, { d, precio, forma, fecha, ctx, ahora });
     const hora = libresDelDia(deps, ctx, { fecha, modalidad: d.modalidad, filtro: d.nutricionista }).find((h) => h.inicio === d.inicio);
     if (!hora) return bad(409, MSJ_OCUPADA, { motivo: 'ocupada' });
     const token = randomToken();
@@ -218,6 +221,42 @@ export async function handleApartar(request, env, deps) {
     console.error('apartar', e);
     return bad(503, 'No pudimos apartar la hora. Intenta en un momento.');
   }
+}
+
+// Citas de cada persona de la pareja: 60 min (el bloque, 2 h). El de 30 min (bloque de 1 h) aún no se vende.
+const MINUTOS_CADA_UNO_PAREJA = 60;
+
+// Plan Parejas: aparta las dos citas seguidas del bloque, enteras o ninguna
+// (repo.crearRetencionPareja). Cada fila guarda la mitad del monto; la
+// respuesta lleva el token de la reserva 1 y el monto de la pareja.
+async function apartarPareja(request, deps, { d, precio, forma, fecha, ctx, ahora }) {
+  const minutosCadaUno = MINUTOS_CADA_UNO_PAREJA;
+  const hora = libresDeBloque(deps, ctx, { fecha, modalidad: d.modalidad, filtro: d.nutricionista, minutosCadaUno }).find((h) => h.inicio === d.inicio);
+  if (!hora) return bad(409, MSJ_OCUPADA, { motivo: 'ocupada' });
+  const id = crypto.randomUUID();
+  const comun = {
+    producto: d.producto, duracion_meses: precio.duracion_meses, monto_centimos: precio.por_persona_centimos, peso_tope: precio.peso,
+    nutricionista_id: hora.nutricionista_id, fecha_lima: fecha, modalidad: d.modalidad, duracion_min: minutosCadaUno, forma_pago: forma,
+    variante: ['hero_a', 'hero_b'].includes(d.variante) ? d.variante.slice(-1) : null, pareja_id: id,
+  };
+  const a = { ...comun, id, token: randomToken(), inicio_utc: hora.inicio, pareja_orden: 1 };
+  const b = { ...comun, id: crypto.randomUUID(), token: randomToken(), inicio_utc: inicioSegunda(hora.inicio, minutosCadaUno), pareja_orden: 2 };
+  const res = await repo.crearRetencionPareja(deps.db, {
+    a, b, minutosBloque: 2 * minutosCadaUno, ahora, ...topesDe(diaDe(ctx, fecha)),
+    huella: await huellaDe(request, fechaLima(ahora)), maxRetenciones: MAX_RETENCIONES,
+  });
+  if (!res.ok && res.motivo === 'limite') {
+    return bad(429, 'Ya tienes horas apartadas. Termina tu pago o espera unos minutos.', { motivo: 'limite' });
+  }
+  if (!res.ok) return bad(409, res.motivo === 'tope' ? MSJ_TOPE : MSJ_OCUPADA, { motivo: res.motivo });
+  deps.enSegundoPlano?.(repo.purgarNoPagadas(deps.db, ahora).catch((e) => console.error('purga', e)));
+  const n = deps.nutricionistas.find((x) => x.id === hora.nutricionista_id);
+  return json(200, {
+    ok: true, pareja: true, token: a.token, retencion_hasta: res.retencion_hasta, titulo: precio.titulo, monto_centimos: precio.monto_centimos,
+    por_persona_centimos: precio.por_persona_centimos, requiere_dni: precio.requiereDni, inicio: a.inicio_utc, inicio_segunda: b.inicio_utc,
+    etiqueta: etiquetaLima(a.inicio_utc), modalidad: d.modalidad, nutricionista: { id: n.id, nombre: n.nombre },
+    forma, precio_mes_centimos: precio.precio_mes_centimos ?? null, precio_3m_centimos: precio.precio_3m_centimos ?? null, cobros: precio.cobros ?? null,
+  });
 }
 
 // Device ID del script de seguridad de Mercado Pago (MP_DEVICE_SESSION_ID): se pasa tal cual solo si parece uno.

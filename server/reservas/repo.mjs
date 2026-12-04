@@ -63,19 +63,23 @@ const CON_CLIENTE = `SELECT r.*, c.nombre, c.whatsapp, c.email, c.dni, c.nombres
   l.plan AS link_plan, l.cita AS link_cita
   FROM reservas r LEFT JOIN clientes c ON c.id = r.cliente_id LEFT JOIN links_agenda l ON l.id = r.link_id`;
 
+// Antiabuso: nadie aparta más de N horas a la vez sin pagar. Una pareja son dos
+// filas con el mismo pareja_id y cuenta como una sola retención.
+async function sobreElLimite(db, huella, ahoraIso, max = 2) {
+  if (!huella) return false;
+  const { n } = await db.prepare(
+    `SELECT COUNT(DISTINCT COALESCE(pareja_id, id)) AS n FROM reservas
+     WHERE huella = ?1 AND estado IN ('apartada', 'pagando') AND retencion_hasta >= ?2`,
+  ).bind(huella, ahoraIso).first();
+  return n >= (max ?? 2);
+}
+
 export async function crearRetencion(db, r) {
   exigirTopes(r);
   const ahoraIso = r.ahora.toISOString();
   const hasta = new Date(r.ahora.getTime() + (r.minutos ?? 15) * MIN).toISOString();
   const huella = r.huella ?? null;
-  if (huella) {
-    // Antiabuso: nadie aparta más de N horas a la vez sin pagar.
-    const { n } = await db.prepare(
-      `SELECT COUNT(*) AS n FROM reservas
-       WHERE huella = ?1 AND estado IN ('apartada', 'pagando') AND retencion_hasta >= ?2`,
-    ).bind(huella, ahoraIso).first();
-    if (n >= (r.maxRetenciones ?? 2)) return { ok: false, motivo: 'limite' };
-  }
+  if (await sobreElLimite(db, huella, ahoraIso, r.maxRetenciones)) return { ok: false, motivo: 'limite' };
   const duracion = r.duracion_min ?? 60;
   const fin = finIso(r.inicio_utc, duracion);
   const insertar = db.prepare(
@@ -93,6 +97,60 @@ export async function crearRetencion(db, r) {
     if (res.meta.changes === 0) {
       const ocupada = await hayCruce(db, { id: r.id, nutri: r.nutricionista_id, inicio: r.inicio_utc, modalidad: r.modalidad, fin });
       return { ok: false, motivo: ocupada ? 'ocupada' : 'tope' };
+    }
+    return { ok: true, retencion_hasta: hasta };
+  } catch (e) {
+    if (UNIQUE.test(String(e?.message))) return { ok: false, motivo: 'ocupada' };
+    throw e;
+  }
+}
+
+// Plan Parejas: las dos citas seguidas del bloque se apartan enteras o ninguna.
+// Un solo batch (una transacción en D1): expirar; insertar A solo si el bloque
+// entero [a.inicio, a.inicio + minutosBloque) está libre y los topes del día
+// aguantan minutosBloque; insertar B solo si A entró. A ya revisó el cruce y los
+// topes de las dos horas, así que B no repite la guarda. Si aun así un índice
+// único salta en B, el batch entero se deshace y se responde «ocupada».
+// a y b: la forma de la r de crearRetencion, más pareja_id (= a.id) y pareja_orden.
+export async function crearRetencionPareja(db, { a, b, huella = null, maxRetenciones, minutosBloque, ahora, tope, topeNutri, minutos }) {
+  exigirTopes({ tope, topeNutri });
+  if (!Number.isFinite(minutosBloque) || minutosBloque <= 0) throw new Error('minutosBloque requerido');
+  const ahoraIso = ahora.toISOString();
+  const hasta = new Date(ahora.getTime() + (minutos ?? 15) * MIN).toISOString();
+  if (await sobreElLimite(db, huella, ahoraIso, maxRetenciones)) return { ok: false, motivo: 'limite' };
+  const finBloque = finIso(a.inicio_utc, minutosBloque);
+  const COLS = `(id, token, producto, duracion_meses, monto_centimos, peso_tope, nutricionista_id,
+       inicio_utc, fecha_lima, modalidad, estado, retencion_hasta, huella, creado_en, actualizado_en, variante, fin_utc, duracion_min, forma_pago,
+       pareja_id, pareja_orden)`;
+  const VALORES = `SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'apartada', ?11, ?12, ?13, ?13, ?14, ?15, ?16, ?17, ?18, ?19`;
+  const valores = (r) => {
+    const duracion = r.duracion_min ?? 60;
+    return [r.id, r.token, r.producto, r.duracion_meses, r.monto_centimos, r.peso_tope, r.nutricionista_id,
+      r.inicio_utc, r.fecha_lima, r.modalidad, hasta, huella, ahoraIso, r.variante ?? null, finIso(r.inicio_utc, duracion), duracion,
+      r.forma_pago ?? 'completo', r.pareja_id, r.pareja_orden];
+  };
+  const insertarA = db.prepare(
+    `INSERT INTO reservas ${COLS}
+     ${VALORES}
+     WHERE ${MINUTOS_DIA('?9')} + ?20 <= ?21
+       AND ${NUTRI_CON_CUPO({ fecha: '?9', nutri: '?7', dur: '?20', tope: '?22' })}
+       AND NOT ${CRUCE({ ini: '?8', fin: '?23', nutri: '?7', modalidad: '?10', excluir: '?1' })}`,
+  ).bind(...valores(a), minutosBloque, tope, topeNutri, finBloque);
+  const insertarB = db.prepare(
+    `INSERT INTO reservas ${COLS}
+     ${VALORES}
+     WHERE EXISTS (SELECT 1 FROM reservas WHERE id = ?20)`,
+  ).bind(...valores(b), a.id);
+  try {
+    const [, resA, resB] = await db.batch([expirar(db, ahoraIso), insertarA, insertarB]);
+    if (resA.meta.changes === 0) {
+      const ocupada = await hayCruce(db, { id: a.id, nutri: a.nutricionista_id, inicio: a.inicio_utc, modalidad: a.modalidad, fin: finBloque });
+      return { ok: false, motivo: ocupada ? 'ocupada' : 'tope' };
+    }
+    // A entró y B depende solo de que A exista: no debería quedar sin B. Si pasara, se suelta A.
+    if (resB.meta.changes !== 1) {
+      await db.prepare(`UPDATE reservas SET estado = 'expirada', huella = NULL, actualizado_en = ?2 WHERE id = ?1`).bind(a.id, ahoraIso).run();
+      throw new Error('pareja: la reserva 2 no se insertó');
     }
     return { ok: true, retencion_hasta: hasta };
   } catch (e) {
@@ -291,13 +349,15 @@ export async function marcarResumen(db, fecha, ahora) {
 export const desmarcarResumen = (db, fecha) => db.prepare('DELETE FROM resumenes_enviados WHERE fecha = ?1').bind(fecha).run();
 
 // Suelta la hora que la misma persona tenía apartada (quien tiene el token es
-// su dueño) para que cambiar de hora no gaste el límite de retenciones.
+// su dueño) para que cambiar de hora no gaste el límite de retenciones. Si es
+// de una pareja, suelta también la otra reserva del bloque.
 export async function liberarRetencion(db, token, ahora) {
   const r = await db.prepare(
     `UPDATE reservas SET estado = 'expirada', huella = NULL, actualizado_en = ?2
-     WHERE token = ?1 AND estado IN ('apartada', 'pagando')`,
+     WHERE estado IN ('apartada', 'pagando')
+       AND (token = ?1 OR pareja_id = (SELECT pareja_id FROM reservas WHERE token = ?1 AND pareja_id IS NOT NULL))`,
   ).bind(token, ahora.toISOString()).run();
-  return r.meta.changes === 1;
+  return r.meta.changes > 0;
 }
 
 // Momento del último resumen enviado: el siguiente mira desde ahí, así ningún
