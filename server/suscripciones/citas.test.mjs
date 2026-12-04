@@ -401,6 +401,8 @@ test('quien salió queda con los cobros de su hija y sin pendiente; la que sigue
   await pareja(db, { cobros: 2, salio: 2, cobrosHija: 1 });
   const [a, b] = [await de(db, 's:m1:1'), await de(db, 's:m1:2')];
   assert.deepEqual([a.cobros, a.dadas, a.faltan, a.salio ?? false], [2, 5, 4, false]);
+  assert.equal(a.junta, undefined); // tras la salida ya no va junta
+  assert.equal(b.junta, undefined);
   assert.deepEqual([b.cobros, b.dadas, b.faltan, b.salio, b.nuevo, b.proximo], [1, 3, 2, true, false, null]);
   // Con el cobro 3 de la madre, la persona que salió no se mueve.
   await sus.registrarCobro(db, { suscripcionId: 'm1', mpPaymentId: 'm1-p3', estado: 'approved', montoCentimos: 32500, ahora: despues(1) });
@@ -421,6 +423,7 @@ test('las individuales siguen con s:<id> y sin cambios', async () => {
   assert.equal(f.clave, 's:s1');
   assert.equal(f.pareja, undefined);
   assert.equal(f.salio, undefined);
+  assert.equal(f.junta, undefined);
   assert.equal(await de(db, 's:s1:1'), null);
   assert.deepEqual([f.nombre, f.plan, f.dadas, f.faltan], ['Ana Pérez', 'constancia:3', 3, 2]);
 });

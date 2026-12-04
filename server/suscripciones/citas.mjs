@@ -28,7 +28,7 @@ async function filasWeb(db) {
   // Las filas hijas (quien salió de una pareja) no son filas propias: aparecen bajo su madre.
   const { results } = await db.prepare(
     `SELECT s.id, s.nombre, s.whatsapp, s.dni, s.creado_en, s.estado, s.producto, s.duracion_meses, s.cobros_aprobados, s.reserva_id,
-       s.ultimo_cobro_en, r.estado AS primera_estado, r.cliente_id, r.pareja_id, cl.dni AS cliente_dni, p.fecha AS proximo, v.cobros AS vistos,
+       s.ultimo_cobro_en, s.personas, r.estado AS primera_estado, r.cliente_id, r.pareja_id, cl.dni AS cliente_dni, p.fecha AS proximo, v.cobros AS vistos,
        ${ultimo('monto_centimos')} AS monto_centimos, ${ultimo('creado_en')} AS cobrado_en, ${DESDE}
      FROM suscripciones s LEFT JOIN reservas r ON r.id = s.reserva_id LEFT JOIN clientes cl ON cl.id = r.cliente_id
      LEFT JOIN sus_proximo p ON p.clave = 's:' || s.id LEFT JOIN cobros_vistos v ON v.clave = 's:' || s.id
@@ -57,6 +57,8 @@ async function filasWeb(db) {
         const clave = `s:${s.id}:${r.pareja_orden}`;
         filas.push({
           fila: { ...comun, clave, nombre: r.nombre, whatsapp: r.whatsapp, pareja: { con: otra.nombre }, ...(hija ? { salio: true } : {}),
+            // Pareja intacta (las dos personas siguen): sus citas se agendan juntas, con el Link de pareja de Agendados.
+            ...(s.personas === 2 ? { junta: true } : {}),
             cobros: hija ? hija.cobros_aprobados : s.cobros_aprobados, monto_centimos: s.monto_centimos,
             cobrado_en: hija ? hija.creado_en : s.cobrado_en, sugerido: null, proximo: hija ? null : proximo },
           paciente: { cliente: r.cliente_id, doc: documento(r.dni), nombre: null, familia: familia(s.producto), inicio: Date.parse(s.creado_en), sinPrimera: false },

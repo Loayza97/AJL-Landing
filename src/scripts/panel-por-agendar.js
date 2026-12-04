@@ -74,7 +74,12 @@ function filaDe(f) {
     acciones.append(boton('Visto', () => visto(f), 'lk-btn lk-btn--mini'));
   }
   if (f.cobros) {
-    acciones.append(boton('Agendar', () => abrirAgendar(f), 'lk-btn lk-btn--mini'));
+    // Pareja intacta: sus citas van juntas, desde «Link de pareja» en Agendados (un link suelto rompería el bloque).
+    if (f.junta) {
+      const nota = document.createElement('small');
+      nota.className = 'lk-sub'; nota.textContent = 'Va junta: usa «Link de pareja» en Agendados';
+      acciones.append(nota);
+    } else acciones.append(boton('Agendar', () => abrirAgendar(f), 'lk-btn lk-btn--mini'));
     if (!f.sin_asignar) acciones.append(boton('Ajustar', () => abrirAjuste(f)));
   }
   if (esAdmin && f.origen === 'mano' && !f.sin_asignar) acciones.append(boton('Quitar paciente', () => quitar(f)));

@@ -245,3 +245,36 @@ test('lista de suscripciones: la fila hija trae el nombre de quien salió y la m
   assert.equal(hija.persona, 'Beto Prueba');
   assert.deepEqual([madre.traspaso_estado, madre.traspaso_limite, Object.hasOwn(madre, 'persona')], ['pendiente', '2026-10-20T15:00:00Z', false]);
 });
+
+// «Agendar» desde «Por agendar»: una pareja intacta no recibe links sueltos (rompería el bloque, el día y la nutricionista).
+const agendarSuelto = (d, sus, o = {}) => handleLinks(post('/api/equipo/links', { tipo: 'c30v', plan: 'pareja_constancia:3', cita: '4', sus, ...o }), env, d);
+
+test('«Agendar» de una persona de una pareja intacta: 409 y no se crea ningún link', async () => {
+  const d = deps();
+  await compra(d);
+  for (const clave of ['s:m1:1', 's:m1:2']) {
+    const res = await agendarSuelto(d, clave);
+    assert.equal(res.status, 409);
+    assert.match((await res.json()).error, /va junta.*Link de pareja/);
+  }
+  assert.equal((await links(d)).length, 0);
+});
+
+test('«Agendar» tras una salida: quien salió y quien sigue sí pueden recibir su link', async () => {
+  const d = deps();
+  await compra(d);
+  await sus.crearHija(d.db, { madreId: 'm1', id: 'h1', token: 'th1', reservaId: 'rB', cobros: 1, cuota: 10000, precioMes: 10000, precio3m: null, penalidad: 0, ahora: t0 }).run();
+  await d.db.prepare("UPDATE suscripciones SET personas = 1 WHERE id = 'm1'").run();
+  assert.equal((await agendarSuelto(d, 's:m1:1')).status, 200); // la que sigue
+  assert.equal((await agendarSuelto(d, 's:m1:2')).status, 200); // quien salió
+  assert.deepEqual((await links(d)).map((l) => l.sus_clave), ['s:m1:1', 's:m1:2']);
+});
+
+test('«Agendar» de una suscripción individual sigue igual', async () => {
+  const d = deps();
+  await compra(d);
+  await d.db.prepare("UPDATE reservas SET pareja_id = NULL, pareja_orden = NULL").run();
+  await d.db.prepare("UPDATE suscripciones SET producto = 'constancia', personas = 1 WHERE id = 'm1'").run();
+  const res = await handleLinks(post('/api/equipo/links', { tipo: 'c30v', plan: 'constancia:3', cita: '2', sus: 's:m1' }), env, d);
+  assert.equal(res.status, 200, JSON.stringify(await res.json()));
+});
