@@ -32,6 +32,40 @@ export function correoBaja({ nombre, titulo, penalidad, penalidadPagada, porCobr
   };
 }
 
+// Plan Parejas, cobro mensual: sale una persona y la otra sigue. Va a quien paga (salga quien salga).
+// nombre: quien paga; sale y sigue: los nombres de las dos personas; saleQuienPaga: quien paga es quien sale.
+export function correoSalidaUno({ nombre, titulo, sale, sigue, saleQuienPaga = false, cuota, penalidad, urlPagar }) {
+  return {
+    subject: `${saleQuienPaga ? 'Dejaste' : `${sale} dejó`} el Plan Parejas · AJL Nutrición`,
+    html: marco(`
+      <h2 style="font-family:Georgia,serif;color:#173C2C">${saleQuienPaga ? `${esc(nombre)}, dejaste el plan` : `${esc(nombre)}, ${esc(sale)} ya no sigue en el plan`}</h2>
+      <p>${esc(titulo)}. ${esc(sigue)} continúa con su plan y sus sesiones.</p>
+      <p>Desde el siguiente cobro, tu cuota mensual baja a <strong>${soles(cuota)}</strong>.</p>
+      ${penalidad > 0 ? `<p>Por la salida ${saleQuienPaga ? 'tuya' : `de ${esc(sale)}`} quedan ${soles(penalidad)} de penalidad. Si ya la pagaste, no tienes que hacer nada. Si no, puedes pagarla aquí; si vuelves a reservar con nosotros, te pediremos pagarla antes.</p>
+      ${boton(urlPagar, 'Pagar la penalidad')}` : ''}
+      <p>Si tienes dudas, escríbenos por WhatsApp.</p>`),
+  };
+}
+
+// Aviso al equipo de la salida de una persona. s: la madre (ya con la cuota de una persona).
+export function correoEquipoSalidaUno(s, { sale, sigue, penalidad }) {
+  const titulo = condicionesSuscripcion(s.producto, s.duracion_meses)?.titulo ?? s.producto;
+  const asunto = `${sale} salió del Plan Parejas · el cobro baja a ${soles(s.cuota_centimos)}${penalidad > 0 ? ` · penalidad pendiente ${soles(penalidad)}` : ''}`;
+  return {
+    subject: asunto,
+    html: marco(`
+      <h2 style="color:#173C2C">${esc(asunto)}</h2>
+      <ul style="padding-left:18px">
+        <li>Plan: ${esc(titulo)}</li>
+        <li>Sale: ${esc(sale)} · Sigue: ${esc(sigue)}</li>
+        <li>Cobros pagados: ${s.cobros_aprobados} de ${s.duracion_meses}</li>
+        <li>Quien paga: ${esc(s.nombre ?? 'sin dato')} · WhatsApp: ${esc(s.whatsapp ?? 'sin dato')} · Documento: ${esc(s.dni ?? 'sin dato')}</li>
+      </ul>
+      <p>No agendes más citas de ${esc(sale)} en este plan.${penalidad > 0 ? ' Si quien paga vuelve a reservar, la web le pedirá pagar la penalidad antes; si la paga ahora, te llega otro aviso.' : ''}</p>
+      <p>Detalle en el panel, sección «Suscripciones».</p>`),
+  };
+}
+
 const ASUNTO = {
   nueva: (s) => `Suscripción nueva: ${s.nombre}`,
   ultimo: (s) => `${s.nombre} pagó su último cobro: ofrécele seguir`,

@@ -1,6 +1,7 @@
 // ─── Suscripciones, lado del paciente ───────────────────────────────────────
 // GET  /api/suscripciones/cancelar?s=   datos de «Cancelar mi plan»
 // POST /api/suscripciones/cancelar      { s, pagar } paga la penalidad o cancela sin pagar
+//                                       En parejas, además { quien: 1 | 2 | 'ambos', traspaso? }: sale una persona o las dos
 // GET/POST /api/suscripciones/link      link de un solo uso creado en el panel
 // GET  /api/suscripciones/estado?s=     estado del plan por token (&sync=1: antes le pregunta a Mercado Pago)
 // POST /api/suscripciones/barrido       respaldo diario de cobros (cron, Authorization: Bearer RESUMEN_TOKEN)
@@ -10,10 +11,11 @@ import { penalidadAlCancelar, detallePenalidad, condicionesSuscripcion } from '.
 import { avisarBaja, avisarPenalidadPendiente, barrerSuscripciones, MSJ_DEUDA, sincronizarSuscripcion } from '../suscripciones/procesar.mjs';
 import { revisarCobros } from '../suscripciones/revision.mjs';
 import { mismoToken } from './reservas.mjs';
-import { procesarPagoPenalidad } from '../suscripciones/penalidad.mjs';
+import { procesarPagoPenalidad, urlPagoPenalidad } from '../suscripciones/penalidad.mjs';
 import { sha256Hex } from '../tokens.mjs';
-import { pagadorMp } from '../reservas/mercadopago.mjs';
 import { CONDICIONES_VERSION } from '../../src/data/condiciones.js';
+import { esPareja } from '../reservas/pareja.mjs';
+import { personasDe, cotizarSalida, salirUno } from '../suscripciones/pareja.mjs';
 
 const bad = (status, error, extra = {}) => json(status, { ok: false, error, ...extra });
 const titulo = (s) => condicionesSuscripcion(s.producto, s.duracion_meses)?.titulo ?? s.producto;
@@ -22,20 +24,27 @@ function modo(s) {
   if (['pendiente', 'activa'].includes(s.estado)) return 'activa';
   return s.penalidad_estado === 'pendiente' ? 'deuda' : 'cerrada';
 }
+// La madre de una pareja con cobro mensual (la fila hija de quien salió se trata como un plan individual).
+const esMadrePareja = (s) => esPareja(s.producto) && !s.pareja_de;
+const primerNombre = (n) => String(n ?? '').trim().split(/\s+/)[0] || null;
+
+async function datosPareja(deps, s, m, penalidad) {
+  const ps = await personasDe(deps.db, s);
+  const quienPaga = ps.find((p) => p.paga)?.orden ?? null;
+  return {
+    personas: ps.map((p) => ({ orden: p.orden, nombre: primerNombre(p.nombre), sigue: p.sigue,
+      penalidad_centimos: p.sigue && m === 'activa' ? cotizarSalida(s, p.orden).penalidad_centimos : 0 })),
+    ambos_penalidad_centimos: penalidad,
+    // Retirarse y que la otra persona pague lo suyo: solo si quien se retira es quien paga (tarea 8).
+    puede_traspaso: m === 'activa' && quienPaga !== null && ps.every((p) => p.sigue),
+    quien_paga_orden: quienPaga,
+  };
+}
+
 const penalidadDe = (s) => (modo(s) === 'deuda' ? s.penalidad_centimos : modo(s) === 'activa' ? penalidadAlCancelar(s) : 0);
 
 async function cobrarPenalidad(env, deps, s) {
-  const ahora = deps.ahora();
-  // En una activa la penalidad se calcula hoy y se guarda: el webhook valida el pago contra ese monto.
-  const monto = modo(s) === 'deuda' ? s.penalidad_centimos : penalidadAlCancelar(s);
-  if (modo(s) === 'activa') await sus.cotizarPenalidad(deps.db, s.id, monto, ahora);
-  const pref = await deps.mp.crearPreferencia({
-    reservaId: `pen-${s.id}`, titulo: `Penalidad por cancelar · ${titulo(s)}`, montoCentimos: monto,
-    pagador: pagadorMp({ nombres: s.nombre, email: s.email, whatsapp: s.whatsapp }),
-    venceEn: new Date(ahora.getTime() + 24 * 3600000), ahora, urlRetorno: `${siteUrl(env)}/suscripcion/cancelar/?s=${s.token}&pago=1`,
-    urlNotificacion: `${siteUrl(env)}/api/reservas/webhook-mp`,
-  });
-  return json(200, { ok: true, url: pref.init_point });
+  return json(200, { ok: true, url: await urlPagoPenalidad(env, deps, s) });
 }
 
 async function cancelarYa(env, deps, s) {
@@ -87,9 +96,25 @@ export async function handleSuscripcionCancelar(request, env, deps) {
   const penalidad = penalidadDe(s);
   if (request.method === 'GET') {
     return json(200, { ok: true, modo: m, titulo: titulo(s), cobros_aprobados: s.cobros_aprobados, duracion_meses: s.duracion_meses,
-      cuota_centimos: s.cuota_centimos, penalidad_centimos: penalidad, detalle: m === 'activa' ? detallePenalidad(s) : '' });
+      cuota_centimos: s.cuota_centimos, penalidad_centimos: penalidad, detalle: m === 'activa' ? detallePenalidad(s) : '',
+      ...(esMadrePareja(s) ? { pareja: await datosPareja(deps, s, m, penalidad) } : {}) });
   }
   try {
+    // Pareja: sale una persona y la otra sigue. Si ya queda una sola, se cancela la madre como siempre.
+    if (esMadrePareja(s) && d.quien !== undefined && d.quien !== 'ambos') {
+      if (![1, 2].includes(d.quien)) return bad(400, 'Elige quién deja el plan.');
+      if (m === 'activa') {
+        const ps = await personasDe(deps.db, s);
+        if (!ps.find((p) => p.orden === d.quien)?.sigue) return bad(409, 'Esa persona ya dejó el plan.');
+        if (ps.filter((p) => p.sigue).length > 1) {
+          const r = await salirUno(deps, env, s, { orden: d.quien, pagar: d.pagar === true, traspaso: d.traspaso === true });
+          if (!r.ok) return bad(r.status, r.error);
+          const madre = await sus.porId(deps.db, s.id);
+          return json(200, { ok: true, salio: d.quien, cuota_centimos: madre.cuota_centimos, penalidad_centimos: r.hija.penalidad_centimos,
+            ...(r.url ? { url: r.url } : {}) });
+        }
+      }
+    }
     if (m === 'cerrada') return bad(409, 'Tu plan ya está cerrado. No tienes nada pendiente.');
     if (m === 'deuda') return d.pagar === true ? await cobrarPenalidad(env, deps, s) : bad(409, 'Tu plan ya está cancelado. Solo queda pagar la penalidad.');
     if (d.pagar === true && penalidad > 0) return await cobrarPenalidad(env, deps, s);

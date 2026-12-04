@@ -7,6 +7,27 @@ import { avisarFijas } from '../reservas/aviso-equipo.mjs';
 import { correoEquipoSuscripcion } from './correos.mjs';
 import { correoEquipoAlerta } from '../reservas/correos.mjs';
 import { formatoSoles } from '../../src/data/duraciones.js';
+import { condicionesSuscripcion, penalidadAlCancelar } from './calculo.mjs';
+import { siteUrl } from '../http.mjs';
+import { pagadorMp } from '../reservas/mercadopago.mjs';
+
+const titulo = (s) => condicionesSuscripcion(s.producto, s.duracion_meses)?.titulo ?? s.producto;
+
+// Abre el pago de la penalidad (preferencia pen-<id>) y devuelve su url. En una activa la penalidad se calcula
+// hoy y se guarda: el webhook valida el pago contra ese monto. En una cancelada, la que quedó guardada.
+export async function urlPagoPenalidad(env, deps, s) {
+  const ahora = deps.ahora();
+  const activa = ['pendiente', 'activa'].includes(s.estado);
+  const monto = activa ? penalidadAlCancelar(s) : s.penalidad_centimos;
+  if (activa) await sus.cotizarPenalidad(deps.db, s.id, monto, ahora);
+  const pref = await deps.mp.crearPreferencia({
+    reservaId: `pen-${s.id}`, titulo: `Penalidad por cancelar · ${titulo(s)}`, montoCentimos: monto,
+    pagador: pagadorMp({ nombres: s.nombre, email: s.email, whatsapp: s.whatsapp }),
+    venceEn: new Date(ahora.getTime() + 24 * 3600000), ahora, urlRetorno: `${siteUrl(env)}/suscripcion/cancelar/?s=${s.token}&pago=1`,
+    urlNotificacion: `${siteUrl(env)}/api/reservas/webhook-mp`,
+  });
+  return pref.init_point;
+}
 
 const avisarDevolver = (deps, env, detalle) => avisarFijas(deps, env, correoEquipoAlerta({ asunto: 'Devolver pago de penalidad', detalle }));
 

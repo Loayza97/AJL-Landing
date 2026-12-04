@@ -153,6 +153,42 @@ export async function cancelar(db, { id, motivo, ahora }) {
   throw new Error('cancelar: conflicto de concurrencia');
 }
 
+// Plan Parejas (cobro mensual): la persona que sale queda en una fila hija de la madre (pareja_de).
+// Nace cancelada, con la reserva de quien sale, los datos de quien paga (de la madre), valores por persona,
+// su propio token y los cobros de la madre en ese momento, congelados. Con penalidad, queda pendiente en el
+// documento de quien paga (deudaPorDni la ve) y se paga con el flujo pen-<id> de siempre.
+// Solo entra si la madre sigue activa con las dos personas, con los mismos cobros que se usaron para la
+// penalidad, y si esa persona no salió ya.
+export const crearHija = (db, { madreId, id, token, reservaId, cobros, cuota, precioMes, precio3m, penalidad, ahora }) => db.prepare(
+  `INSERT INTO suscripciones (id, token, reserva_id, nombre, email, dni, whatsapp, producto, duracion_meses, cuota_centimos, precio_mes_centimos,
+     precio_3m_centimos, penalidad_centimos, estado, cobros_aprobados, cancelada_en, motivo_cancelacion, penalidad_estado, creado_por,
+     acepto_condiciones_version, creado_en, actualizado_en, personas, pareja_de)
+   SELECT ?1, ?2, ?3, nombre, email, dni, whatsapp, producto, duracion_meses, ?4, ?5, ?6, ?7, 'cancelada', cobros_aprobados, ?8, 'paciente_boton',
+     CASE WHEN ?7 > 0 THEN 'pendiente' ELSE 'no_aplica' END, creado_por, acepto_condiciones_version, ?8, ?8, 1, id
+   FROM suscripciones WHERE id = ?9 AND estado = 'activa' AND personas = 2 AND cobros_aprobados = ?10
+     AND NOT EXISTS (SELECT 1 FROM suscripciones WHERE pareja_de = ?9 AND reserva_id = ?3)`,
+).bind(id, token, reservaId, cuota, precioMes, precio3m, penalidad, ahora.toISOString(), madreId, cobros);
+
+// La salida de una persona, en un solo batch: la hija y la madre a valores por persona (personas = 1). La
+// madre solo cambia si la hija entró. Una penalidad cotizada antes en la madre (la de las dos) se borra, para
+// que un pago viejo por ese monto no la dé por pagada. Devuelve false si no entró (otra salida o un cobro ganó).
+export async function salidaDeUno(db, h) {
+  const [res] = await db.batch([
+    crearHija(db, h),
+    db.prepare(
+      `UPDATE suscripciones SET cuota_centimos = ?2, precio_mes_centimos = ?3, precio_3m_centimos = ?4, personas = 1, actualizado_en = ?5,
+         penalidad_centimos = CASE WHEN penalidad_estado = 'pagada' THEN penalidad_centimos ELSE 0 END
+       WHERE id = ?1 AND personas = 2 AND EXISTS (SELECT 1 FROM suscripciones WHERE id = ?6 AND pareja_de = ?1)`,
+    ).bind(h.madreId, h.cuota, h.precioMes, h.precio3m, h.ahora.toISOString(), h.id),
+  ]);
+  return res.meta.changes === 1;
+}
+
+export async function hijasDe(db, madreId) {
+  const { results } = await db.prepare('SELECT * FROM suscripciones WHERE pareja_de = ?1 ORDER BY creado_en').bind(madreId).all();
+  return results;
+}
+
 export const cotizarPenalidad = (db, id, monto, ahora) => db.prepare(
   "UPDATE suscripciones SET penalidad_centimos = ?2, actualizado_en = ?3 WHERE id = ?1 AND penalidad_estado <> 'pagada'",
 ).bind(id, monto, ahora.toISOString()).run();

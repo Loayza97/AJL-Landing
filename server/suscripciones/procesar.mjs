@@ -35,7 +35,7 @@ export async function avisarPenalidadPendiente(deps, env, deuda) {
     correoPenalidadPendiente({ nombre: deuda.nombre?.split(' ')[0], monto: deuda.penalidad_centimos, url: urlCancelar(env, deuda) }));
 }
 
-async function alPaciente(deps, env, s, correo) {
+export async function alPaciente(deps, env, s, correo) {
   if (!s.email) return;
   try {
     await deps.sendEmail({ from: remitente(env), to: s.email, ...correo });

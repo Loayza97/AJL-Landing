@@ -112,10 +112,15 @@ export function crearMp(env, fetchImpl = fetch) {
   }
   const obtenerSuscripcion = (id) => pedirSus(`/preapproval/${encodeURIComponent(id)}`);
   const cancelarSuscripcion = (id) => pedirSus(`/preapproval/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify({ status: 'cancelled' }) });
+  // Plan Parejas: al salir una persona, el cobro mensual baja a la mitad. Lanza si Mercado Pago no lo acepta.
+  async function actualizarMonto(id, centimos) {
+    await pedirSus(`/preapproval/${encodeURIComponent(id)}`, { method: 'PUT',
+      body: JSON.stringify({ auto_recurring: { transaction_amount: centimos / 100, currency_id: 'PEN' } }) });
+  }
   const obtenerCobroSuscripcion = (id) => pedirSus(`/authorized_payments/${encodeURIComponent(id)}`);
   const buscarCobrosSuscripcion = async (id) => (await pedirSus(`/authorized_payments/search?preapproval_id=${encodeURIComponent(id)}`)).results ?? [];
 
-  return { crearPreferencia, obtenerPago, crearSuscripcion, buscarSuscripcionDePlan, buscarSuscripcionesDePlan, desactivarPlan, listarSuscripcionesVigentes, obtenerSuscripcion, cancelarSuscripcion, obtenerCobroSuscripcion, buscarCobrosSuscripcion };
+  return { crearPreferencia, obtenerPago, crearSuscripcion, buscarSuscripcionDePlan, buscarSuscripcionesDePlan, desactivarPlan, listarSuscripcionesVigentes, obtenerSuscripcion, cancelarSuscripcion, actualizarMonto, obtenerCobroSuscripcion, buscarCobrosSuscripcion };
 }
 
 function iguales(a, b) {
