@@ -180,10 +180,12 @@ export async function handleHoras(request, env, deps) {
   const n = q.has('dias') ? Number(q.get('dias')) : 7;
   if (!FECHA.test(desde) || !MODALIDADES.has(modalidad) || !precio || !nutriValida(deps, filtro)
     || !Number.isInteger(n) || n < 1 || n > MAX_DIAS_CONSULTA) return bad(400, 'Parámetros inválidos');
+  const bloque = esPareja(q.get('producto'));
+  // Venta de parejas cerrada: solo reubicar un bloque ya pagado (r de su reserva pagada sin hora) ve las horas.
+  if (bloque && !parejasAbiertas(env) && !(await pagadaSinHoraDe(deps, q.get('r'), q.get('producto')))) return bad(400, MSJ_PAREJAS_CERRADO);
   try {
     const ctx = await contexto(deps, desde, n);
     const dias = [];
-    const bloque = esPareja(q.get('producto'));
     for (let i = 0; i < n; i++) {
       const fecha = sumarDias(desde, i);
       dias.push({ fecha, horas: bloque ? libresDeBloque(deps, ctx, { fecha, modalidad, filtro, minutosCadaUno: 60 })
@@ -199,16 +201,29 @@ export async function handleHoras(request, env, deps) {
 // Interruptor del pago mensual: apagado salvo que SUSCRIPCIONES_ABIERTAS sea exactamente "1".
 export const suscripcionesAbiertas = (env) => env?.SUSCRIPCIONES_ABIERTAS === '1';
 
+// Interruptor de la venta web del Plan Parejas: apagado salvo que PAREJAS_ABIERTAS sea exactamente "1". Apagado,
+// /reservar/?plan=parejas muestra el plan con el botón de WhatsApp y el servidor no aparta ni cobra parejas nuevas;
+// lo ya comprado (confirmar, reubicar, cancelar, links, panel) sigue igual.
+export const parejasAbiertas = (env) => env?.PAREJAS_ABIERTAS === '1';
+const MSJ_PAREJAS_CERRADO = 'El Plan Parejas todavía no se vende en la web. Escríbenos por WhatsApp y lo vemos contigo.';
+
+async function pagadaSinHoraDe(deps, token, producto) {
+  if (!token) return false;
+  const r = await repo.reservaPorToken(deps.db, String(token));
+  return Boolean(r?.pareja_id && r.estado === 'pagada_sin_hora' && r.producto === producto);
+}
+
 // Qué ofrece /reservar/ hoy (el navegador no ve las variables del servidor).
 export function handleOpciones(request, env) {
   if (request.method !== 'GET') return bad(405, 'Método no permitido');
-  return json(200, { ok: true, suscripciones: suscripcionesAbiertas(env) });
+  return json(200, { ok: true, suscripciones: suscripcionesAbiertas(env), parejas: parejasAbiertas(env) });
 }
 
 export async function handleApartar(request, env, deps) {
   if (request.method !== 'POST') return bad(405, 'Método no permitido');
   const d = await readJson(request);
   const forma = d.forma === 'mensual' ? 'mensual' : 'completo';
+  if (esPareja(d.producto) && !parejasAbiertas(env)) return bad(400, MSJ_PAREJAS_CERRADO);
   if (forma === 'mensual' && !suscripcionesAbiertas(env)) return bad(400, 'El pago mensual todavía no está disponible.');
   // El mes a mes se paga una sola vez: el cobro automático sin fin quedó fuera (Alejandro, 2026-11-06).
   if (forma === 'mensual' && Number(d.duracion) === 1) return bad(400, 'El plan de 1 mes se paga una sola vez, sin cobro automático.');
@@ -296,6 +311,7 @@ export async function handlePagar(request, env, deps) {
   const d = await readJson(request);
   const r = await repo.reservaPorToken(deps.db, String(d.token || ''));
   if (!r) return bad(404, 'No encontramos tu reserva. Vuelve a elegir tu hora.');
+  if (esPareja(r.producto) && !parejasAbiertas(env)) return bad(400, MSJ_PAREJAS_CERRADO);
   if (r.pareja_id) return pagarPareja(env, deps, d, r);
   const precio = cotizar(r.producto, r.duracion_meses, r.forma_pago ?? 'completo');
   const v = validarDatos(d, hoyEnLima(deps.ahora()));

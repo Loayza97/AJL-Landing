@@ -25,12 +25,13 @@ function elemento(id = '') {
 }
 
 // Documento falso: un elemento por selector, creado al vuelo y siempre el mismo.
-function documentoFalso(catalogo) {
+// grupos: lo que devuelve querySelectorAll para algunos selectores (los demás, nada).
+function documentoFalso(catalogo, grupos = {}) {
   const porSelector = new Map();
   const doc = elemento('document');
   const tomar = (s) => { if (!porSelector.has(s)) porSelector.set(s, elemento(s)); return porSelector.get(s); };
   doc.querySelector = (s) => tomar(s);
-  doc.querySelectorAll = () => [];
+  doc.querySelectorAll = (s) => grupos[s] ?? [];
   doc.getElementById = (id) => (id === 'catalogo' ? { textContent: JSON.stringify(catalogo) } : tomar(`#${id}`));
   doc.createElement = () => elemento();
   doc.createDocumentFragment = () => elemento();
@@ -54,8 +55,8 @@ const reservaApartada = (token) => ({
 
 // Carga reservar.js con un DOM, fetch y almacenamiento falsos. `responder(url, init)` decide cada fetch.
 let cargas = 0;
-async function cargarReservar({ search, responder }) {
-  const { doc, tomar } = documentoFalso({ basico: { mensual: false } });
+async function cargarReservar({ search, responder, grupos }) {
+  const { doc, tomar } = documentoFalso({ basico: { mensual: false } }, grupos);
   const llamadas = [];
   const almacen = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
   const relojes = [];
@@ -221,7 +222,7 @@ function llenarPareja(tomar, { quien = 'p1' } = {}) {
 }
 
 const rutasPareja = (extra = {}) => (url, init) => {
-  if (url.startsWith('/api/reservas/opciones')) return json(200, { ok: true, suscripciones: true });
+  if (url.startsWith('/api/reservas/opciones')) return json(200, { ok: true, suscripciones: true, parejas: true });
   if (url.startsWith('/api/reservas/horas')) return json(200, HORAS_PAREJA);
   if (extra[url.split('?')[0]]) return extra[url.split('?')[0]](url, init);
   throw new Error(`fetch inesperado: ${url}`);
@@ -389,4 +390,40 @@ test('un doble toque en un bloque manda un solo apartar', async () => {
   soltar();
   await esperar(); await esperar();
   assert.equal(tomar('#f-pareja').hidden, false);
+});
+
+// ─── Interruptor PAREJAS_ABIERTAS en el paso `pp` ────────────────────────────
+
+// Los elementos del paso `pp` como los deja PlanParejas modo="compra": compra oculta, WhatsApp a la vista.
+function pasoPp() {
+  const compra = [elemento('pp-elegir'), elemento('pp-uno'), elemento('pp-dudas')];
+  compra.forEach((e) => { e.hidden = true; });
+  const info = [elemento('pp-btn')];
+  return { compra, info, grupos: { '[data-pp-compra]': compra, '[data-pp-info]': info } };
+}
+
+test('venta de parejas cerrada (u opciones caído): ?plan=parejas se queda con «Quiero el Plan Parejas» y los botones de compra no hacen nada', async () => {
+  for (const opciones of [() => json(200, { ok: true, suscripciones: true, parejas: false }), () => json(200, { ok: true, suscripciones: true }),
+    () => { throw new Error('sin red'); }]) {
+    const pp = pasoPp();
+    const { tomar, llamadas } = await cargarReservar({
+      search: '?plan=parejas', grupos: pp.grupos,
+      responder: (url) => {
+        if (url.startsWith('/api/reservas/opciones')) return opciones();
+        throw new Error(`fetch inesperado: ${url}`);
+      },
+    });
+    assert.ok(pp.compra.every((e) => e.hidden), 'los botones de compra siguen ocultos');
+    assert.ok(pp.info.every((e) => !e.hidden), 'el botón de WhatsApp sigue a la vista');
+    await toqueCompra(tomar, { producto: 'pareja_constancia', duracion: '3', forma: 'completo' });
+    await esperar(); await esperar();
+    assert.ok(!llamadas.some((l) => l.url.startsWith('/api/reservas/horas')), 'no abre el calendario de bloques');
+  }
+});
+
+test('venta de parejas abierta: el paso `pp` muestra los botones de compra y oculta el de WhatsApp', async () => {
+  const pp = pasoPp();
+  await cargarReservar({ search: '?plan=parejas', grupos: pp.grupos, responder: rutasPareja() });
+  assert.ok(pp.compra.every((e) => !e.hidden), 'los botones de compra se ven');
+  assert.ok(pp.info.every((e) => e.hidden), '«Quiero el Plan Parejas» se oculta');
 });

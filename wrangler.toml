@@ -21,6 +21,9 @@ DISPONIBILIDAD_CALENDARIO = "1"
 # Plan Parejas: al salir una persona, bajar el cobro mensual en Mercado Pago. "0" hasta que la prueba real
 # confirme que Mercado Pago lo permite (tarea 15); mientras, la salida de una persona va por el traspaso.
 MP_CAMBIO_MONTO = "0"
+# Plan Parejas: venta en la web (/reservar/?plan=parejas con botones de compra). "0": se ve como antes, con el botón
+# de WhatsApp, y el servidor no aparta ni cobra parejas nuevas; lo ya comprado sigue igual. Se enciende al publicar.
+PAREJAS_ABIERTAS = "0"
 
 # vars no se hereda entre entornos: el preview repite todas.
 [env.preview.vars]
@@ -31,6 +34,7 @@ PUBLIC_SITE_URL = "https://reservas-pago.ajl-landing.pages.dev"
 # Interruptor del pago mensual: solo en preview. En producción NO se define (apagado) hasta que Joaquín lo decida.
 SUSCRIPCIONES_ABIERTAS = "1"
 MP_CAMBIO_MONTO = "0"
+PAREJAS_ABIERTAS = "1"
 
 # Base de reservas (Cloudflare D1). El preview usa su propia base para que las
 # pruebas nunca toquen reservas reales. Los bindings no se heredan entre entornos.

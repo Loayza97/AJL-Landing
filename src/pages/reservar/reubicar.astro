@@ -33,6 +33,8 @@ import '../../styles/reservar.css';
     }
     const selector = montarSelector(document.getElementById('selector'), {
       producto: d.producto, duracion: d.duracion_meses, bloqueMin: pareja ? BLOQUE_PAREJA_MIN : null,
+      // Con la venta de parejas cerrada (PAREJAS_ABIERTAS), /horas solo da bloques de pareja a quien ya pagó: va el token.
+      urlHoras: pareja ? (p) => { p.set('r', token); return `/api/reservas/horas?${p}`; } : undefined,
       onElegir: async (eleccion) => {
         error.textContent = 'Guardando tu hora…';
         const res = await fetch('/api/reservas/reubicar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, ...eleccion }) });

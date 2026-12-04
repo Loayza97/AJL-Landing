@@ -2,14 +2,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { d1DePrueba } from '../reservas/d1-prueba.mjs';
 import { nutricionistas } from '../../src/data/nutricionistas.js';
-import { handleHoras, handleApartar, handlePagar, contexto, libresDeBloque } from './reservas.mjs';
+import { handleHoras, handleApartar, handlePagar, handleOpciones, contexto, libresDeBloque } from './reservas.mjs';
 import * as sus from '../suscripciones/repo.mjs';
 import { MSJ_DEUDA } from '../suscripciones/procesar.mjs';
 import { MAX_RETENCIONES } from '../reservas/constantes.mjs';
 import * as repo from '../reservas/repo.mjs';
 
 const t0 = new Date('2026-10-05T15:00:00Z');
-const env = { PUBLIC_SITE_URL: 'https://www.ajlnutricion.com', NOTIFICATION_EMAIL: 'equipo@x.pe', MP_WEBHOOK_SECRET: 'sec', RESUMEN_TOKEN: 'tok', SUSCRIPCIONES_ABIERTAS: '1' };
+const env = { PUBLIC_SITE_URL: 'https://www.ajlnutricion.com', NOTIFICATION_EMAIL: 'equipo@x.pe', MP_WEBHOOK_SECRET: 'sec', RESUMEN_TOKEN: 'tok', SUSCRIPCIONES_ABIERTAS: '1',
+  PAREJAS_ABIERTAS: '1' };
 function deps(extra = {}) {
   return {
     db: d1DePrueba(), nutricionistas, ahora: () => t0, sendEmail: async () => true,
@@ -482,4 +483,59 @@ test('guardarDatosPareja: devuelve false si alguna venció por tiempo; true y la
   assert.deepEqual([a2.estado, b2.estado], ['pagando', 'pagando']);
   assert.equal(a2.retencion_hasta, b2.retencion_hasta);
   assert.ok(a2.retencion_hasta > a.retencion_hasta);
+});
+
+// ─── Interruptor PAREJAS_ABIERTAS (como SUSCRIPCIONES_ABIERTAS) ─────────────
+
+const CERRADO = [{ ...env, PAREJAS_ABIERTAS: undefined }, { ...env, PAREJAS_ABIERTAS: '0' }, { ...env, PAREJAS_ABIERTAS: 'true' }];
+const MSJ_CERRADO = /Plan Parejas todavía no se vende en la web/;
+
+test('venta de parejas cerrada: apartar pareja → 400 sin filas; una individual sigue igual', async () => {
+  for (const e of CERRADO) {
+    const d = deps();
+    const r = await apartarPareja(d, {}, e);
+    assert.equal(r.status, 400);
+    assert.match((await r.json()).error, MSJ_CERRADO);
+    assert.deepEqual(await filas(d), []);
+    const ind = await handleApartar(post('/api/reservas/apartar', { producto: 'constancia', duracion: 3, forma: 'completo', modalidad: 'presencial',
+      inicio: '2026-10-06T17:00:00Z', nutricionista: 'nico' }), e, deps());
+    assert.equal(ind.status, 200);
+  }
+});
+
+test('venta de parejas abierta: apartar pareja funciona', async () => {
+  assert.equal((await apartarPareja(deps(), {}, { ...env, PAREJAS_ABIERTAS: '1' })).status, 200);
+});
+
+test('venta de parejas cerrada: /horas de pareja → 400, salvo para reubicar un bloque ya pagado (r de una pareja pagada sin hora)', async () => {
+  const url = (extra = '') => `/api/reservas/horas?desde=2026-10-06&dias=1&modalidad=presencial&producto=pareja_constancia&duracion=3&nutricionista=nico${extra}`;
+  const [cerrado] = CERRADO;
+  const d = deps();
+  const r = await handleHoras(get(url()), cerrado, d);
+  assert.equal(r.status, 400);
+  assert.match((await r.json()).error, MSJ_CERRADO);
+  // Una individual sigue igual.
+  assert.equal((await handleHoras(get('/api/reservas/horas?desde=2026-10-06&dias=1&modalidad=presencial&producto=constancia&duracion=3'), cerrado, d)).status, 200);
+  // Una pareja apartada (aún no pagada) no abre /horas; una pagada sin hora sí.
+  const { token } = await (await apartarPareja(d)).json();
+  assert.equal((await handleHoras(get(url(`&r=${token}`)), cerrado, d)).status, 400);
+  await d.db.prepare("UPDATE reservas SET estado = 'pagada_sin_hora'").run();
+  assert.equal((await handleHoras(get(url(`&r=${token}`)), cerrado, d)).status, 200);
+  assert.equal((await handleHoras(get(url('&r=otro')), cerrado, d)).status, 400);
+});
+
+test('venta de parejas cerrada después de apartar: /pagar de la pareja → 400 sin tocar nada', async () => {
+  const d = depsMp();
+  const { token } = await (await apartarPareja(d)).json();
+  const antes = await filas(d);
+  const r = await handlePagar(post('/api/reservas/pagar', { ...CUERPO, token }), CERRADO[0], d);
+  assert.equal(r.status, 400);
+  assert.match((await r.json()).error, MSJ_CERRADO);
+  assert.deepEqual(await filas(d), antes);
+  assert.equal(d.prefs.length, 0);
+});
+
+test('opciones: dice si la venta de parejas está abierta', async () => {
+  assert.equal((await (await handleOpciones(get('/api/reservas/opciones'), { PAREJAS_ABIERTAS: '1' })).json()).parejas, true);
+  for (const e of CERRADO) assert.equal((await (await handleOpciones(get('/api/reservas/opciones'), e)).json()).parejas, false);
 });

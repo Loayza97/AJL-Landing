@@ -12,9 +12,11 @@ import { bfActivo, descuentoDe, precioMesBf } from '../data/blackfriday.js';
 const catalogo = JSON.parse(document.getElementById('catalogo').textContent);
 const $ = (s) => document.querySelector(s);
 const soles = (c) => formatoSoles(Math.round(c / 100));
-// ¿Está abierto el pago mensual? Lo decide el servidor (SUSCRIPCIONES_ABIERTAS); si no se puede saber, se asume que no.
-const suscripcionesAbiertas = fetch('/api/reservas/opciones', { cache: 'no-store' })
-  .then((r) => r.json()).then((d) => d?.suscripciones === true).catch(() => false);
+// ¿Está abierto el pago mensual (SUSCRIPCIONES_ABIERTAS) y la venta web del Plan Parejas (PAREJAS_ABIERTAS)? Lo decide
+// el servidor; si no se puede saber, se asume que no.
+const opcionesServidor = fetch('/api/reservas/opciones', { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
+const suscripcionesAbiertas = opcionesServidor.then((d) => d?.suscripciones === true);
+const parejasAbiertas = opcionesServidor.then((d) => d?.parejas === true);
 // pareja: la compra es del Plan Parejas (bloque de 2 h y formulario de dos).
 const estado = { producto: null, duracion: null, forma: 'completo', pareja: false, reserva: null, reloj: null, selector: null };
 // Plan Parejas: cada persona tiene su cita de 60 min, una tras otra; el bloque es de 2 h.
@@ -93,6 +95,7 @@ function medir(evento, extra = {}) {
 // Plan Parejas (botones de <PlanParejas modo="compra" />): el botón ya trae duración y forma de pago,
 // así que va directo al calendario de bloques. El mensual solo si el servidor lo tiene abierto.
 async function elegirPareja(id, { duracion, forma }) {
+  if (!(await parejasAbiertas)) return; // venta cerrada: los botones de compra ni se muestran
   estado.producto = id;
   estado.pareja = true;
   estado.duracion = Number(duracion) || 1;
@@ -437,6 +440,12 @@ document.addEventListener('change', (e) => {
   if (e.target.name !== 'forma') return;
   estado.forma = e.target.value;
   $('#p2-seguir').disabled = false;
+});
+// Plan Parejas: con la venta abierta, el paso `pp` pasa de «Quiero el Plan Parejas» (WhatsApp) a los botones de compra.
+parejasAbiertas.then((abiertas) => {
+  if (!abiertas) return;
+  document.querySelectorAll('[data-pp-compra]').forEach((e) => { e.hidden = false; });
+  document.querySelectorAll('[data-pp-info]').forEach((e) => { e.hidden = true; });
 });
 // Plan Parejas: el pago mensual solo se ofrece si el servidor lo tiene abierto.
 suscripcionesAbiertas.then((abiertas) => {

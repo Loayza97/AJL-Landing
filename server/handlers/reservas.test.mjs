@@ -570,9 +570,9 @@ test('apartar con el producto interno prueba desde la web: 400, aunque el pago m
 
 test('opciones: dice si el pago mensual está abierto solo con "1"', async () => {
   const pide = async (e) => (await handleOpciones(get('/api/reservas/opciones'), e)).json();
-  assert.deepEqual(await pide({ SUSCRIPCIONES_ABIERTAS: '1' }), { ok: true, suscripciones: true });
-  assert.deepEqual(await pide({}), { ok: true, suscripciones: false });
-  assert.deepEqual(await pide({ SUSCRIPCIONES_ABIERTAS: 'true' }), { ok: true, suscripciones: false });
+  assert.deepEqual(await pide({ SUSCRIPCIONES_ABIERTAS: '1' }), { ok: true, suscripciones: true, parejas: false });
+  assert.deepEqual(await pide({}), { ok: true, suscripciones: false, parejas: false });
+  assert.deepEqual(await pide({ SUSCRIPCIONES_ABIERTAS: 'true' }), { ok: true, suscripciones: false, parejas: false });
   assert.equal((await handleOpciones(post('/api/reservas/opciones', {}), {})).status, 405);
 });
 
