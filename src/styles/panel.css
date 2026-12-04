@@ -413,3 +413,9 @@ a.dp-b2 { display: inline-flex; align-items: center; justify-content: center; te
   .dp-sem-topes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .dp-sem-pie .dp-pie-acc .dp-b1 { flex: 1; min-width: 0; }
 }
+
+/* Plan Parejas */
+.lk-chip--pareja { display: block; width: fit-content; margin: 4px 0 0; }
+.lk-chip--salio { display: block; width: fit-content; margin: 4px 0 0; background: #EDEDED; color: #4A4A4A; }
+tr.lk-fila--hija td { background: #FAF8F3; }
+tr.lk-fila--hija td:first-child { padding-left: 28px; border-left: 3px solid var(--gold); }

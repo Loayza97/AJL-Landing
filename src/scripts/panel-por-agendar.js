@@ -6,6 +6,7 @@ import { cargarLinks, mostrarLogin } from './panel-links.js';
 import { TIPOS_LINK } from '../../server/agenda/tipos.mjs';
 import { productosDeTipo, productoDeTipo, duracionesDeProducto, clavePlan, citasDePlan, etiquetaPlan, etiquetaCita, MAX_CITA } from '../../server/agenda/opciones.mjs';
 import { formatoSoles } from '../data/duraciones.js';
+import { chipPareja } from '../../server/suscripciones/vista-parejas.mjs';
 import { filasDeVista, conteos, ordenDeVista, alOrdenar, diaDeCobro } from '../../server/suscripciones/vista.mjs';
 
 const $ = (s) => document.querySelector(s);
@@ -88,6 +89,17 @@ function filaDe(f) {
     const chip = document.createElement('span');
     chip.className = 'lk-nueva lk-bloque'; chip.textContent = 'Nuevo pago';
     nombre.prepend(chip);
+  }
+  // Plan Parejas: una fila por persona. Quien salió queda en su fila, sin cobro nuevo.
+  if (f.pareja) {
+    const chip = document.createElement('span');
+    chip.className = 'lk-chip lk-chip--pareja'; chip.textContent = chipPareja(f.pareja);
+    nombre.append(chip);
+  }
+  if (f.salio) {
+    const chip = document.createElement('span');
+    chip.className = 'lk-chip lk-chip--salio'; chip.textContent = 'Salió de la pareja';
+    nombre.append(chip);
   }
   tr.append(
     nombre,

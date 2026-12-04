@@ -209,6 +209,7 @@ import '../../styles/panel.css';
             <button type="button" data-filtro="terminan" aria-pressed="false">Les falta 1 cobro <span></span></button>
             <button type="button" data-filtro="fallido" aria-pressed="false">Cobro fallido <span></span></button>
             <button type="button" data-filtro="penalidad" aria-pressed="false">Penalidad pendiente <span></span></button>
+            <button type="button" data-filtro="traspaso" aria-pressed="false">Traspaso pendiente <span></span></button>
             <button type="button" data-filtro="canceladas" aria-pressed="false">Canceladas <span></span></button>
           </div>
         </div>
@@ -311,6 +312,26 @@ import '../../styles/panel.css';
           <label class="lk-nota">Link nuevo · sirve una vez · vence en 7 días<input class="lk-url" id="pg-url" readonly></label>
           <div class="lk-dos"><button type="button" class="lk-btn lk-btn--borde" id="pg-copiar">Copiar</button><a class="lk-btn lk-btn--wa" id="pg-wa" target="_blank" rel="noopener">Enviar por WhatsApp</a></div>
           <button type="button" class="lk-enlace" id="pg-listo">Listo</button>
+        </div>
+      </dialog>
+
+      <dialog id="pp-dialogo" class="lk-dialogo" aria-labelledby="pp-titulo">
+        <form id="pp-form">
+          <h3 id="pp-titulo">Link de pareja</h3>
+          <p id="pp-paciente" class="lk-sub"></p>
+          <p class="lk-sub">Un solo link para los dos: se usa una vez y agenda las dos citas juntas, el mismo día y con la misma nutricionista.</p>
+          <label>Tipo de cita <select id="pp-tipo" required></select></label>
+          <label>Qué cita es <select id="pp-cita" required></select></label>
+          <p id="pp-msg" class="lk-error" role="alert" hidden></p>
+          <div class="lk-acciones">
+            <button type="button" id="pp-cerrar" class="lk-btn lk-btn--borde">Cerrar</button>
+            <button type="submit" id="pp-crear" class="lk-btn" disabled>Crear link de pareja</button>
+          </div>
+        </form>
+        <div id="pp-creado" hidden>
+          <label class="lk-nota">Link de pareja · sirve una vez · vence en 7 días<input class="lk-url" id="pp-url" readonly></label>
+          <div class="lk-dos"><button type="button" class="lk-btn lk-btn--borde" id="pp-copiar">Copiar</button><a class="lk-btn lk-btn--wa" id="pp-wa" target="_blank" rel="noopener">Enviar por WhatsApp</a></div>
+          <button type="button" class="lk-enlace" id="pp-listo">Listo</button>
         </div>
       </dialog>
 

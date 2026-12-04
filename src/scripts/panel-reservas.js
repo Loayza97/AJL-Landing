@@ -7,6 +7,8 @@ import { filaMaestra } from './fila-maestra.js';
 import { mostrarLogin } from './panel-links.js';
 import { nutricionistas } from '../data/nutricionistas.js';
 import { motivoEquipo } from '../data/motivos-pago.js';
+import { abrirLinkPareja } from './panel-link-pareja.js';
+import { chipPareja, planDeLinkPareja } from '../../server/suscripciones/vista-parejas.mjs';
 
 const $ = (s) => document.querySelector(s);
 const MAX_CSV = 200; // el mismo tope que /api/equipo/agendados-csv
@@ -121,6 +123,13 @@ export async function cargarReservas() {
   return true;
 }
 
+// Las dos personas de una pareja llevan el chip «Pareja con <la otra>».
+const nombresCelda = (f) => {
+  const c = td(f.nombres);
+  if (f.pareja) c.append(chip(chipPareja(f.pareja), 'lk-chip lk-chip--pareja'));
+  return c;
+};
+
 function pintar() {
   const filas = est.filas;
   est.filas.forEach((f) => { if (f.cancelada) est.sel.delete(f.id); });
@@ -161,6 +170,16 @@ function pintar() {
       if (f.cancelable) acciones.append(bc);
       cita.append(acciones);
     }
+    // Plan Parejas: el «Link de pareja» sale de la persona 1; sirve para las citas siguientes de los dos.
+    if (planDeLinkPareja(f)) {
+      const bp = document.createElement('button');
+      bp.type = 'button'; bp.className = 'lk-btn lk-btn--borde lk-btn--mini'; bp.textContent = 'Link de pareja';
+      bp.setAttribute('aria-label', `Crear link de pareja de ${f.nombres} ${f.apellido_paterno ?? ''}`.trim());
+      bp.dataset.parejaLink = f.id;
+      const caja = document.createElement('div');
+      caja.className = 'lk-acciones-cita'; caja.append(bp);
+      cita.append(caja);
+    }
     if (f.revisar && !f.cancelada) {
       const cajaRevisar = document.createElement('div');
       cajaRevisar.className = 'lk-revisar';
@@ -174,7 +193,7 @@ function pintar() {
       }
       cita.append(cajaRevisar);
     }
-    tr.append(celdaCaja, td([f.apellido_paterno, f.apellido_materno].filter(Boolean).join(' ')), td(f.nombres), sinCorte(td(f.dni)), td(f.email),
+    tr.append(celdaCaja, td([f.apellido_paterno, f.apellido_materno].filter(Boolean).join(' ')), nombresCelda(f), sinCorte(td(f.dni)), td(f.email),
       sinCorte(td(f.whatsapp)), sinCorte(td(dmy(f.fecha_nacimiento))), td(f.pais), sinCorte(cita), sinCorte(td(f.plan, f.cita)), sinCorte(td(...pagoCelda(f))),
       td(f.paciente_nuevo == null ? '' : f.paciente_nuevo ? 'Nuevo' : 'Ya paciente'), td(MOD[f.modalidad]), td(f.nutricionista),
       sinCorte(td(chip(PROC[f.procedencia], `lk-proc lk-proc--${f.procedencia}`), `Agendó ${lima(f.agendado_en)}`)));
@@ -323,6 +342,7 @@ document.addEventListener('click', (e) => {
   if (b.dataset.revision) { revisar(b); return; }
   if (b.dataset.editar) { abrirEditar(est.filas.find((f) => f.id === b.dataset.editar)); return; }
   if (b.dataset.cancelar) { cancelarCita(b); return; }
+  if (b.dataset.parejaLink) { abrirLinkPareja(est.filas.find((f) => f.id === b.dataset.parejaLink)); return; }
   if (b.dataset.tramo) { est.tramo = b.dataset.tramo; est.pagina = 1; cargarReservas(); }
   else if (b.id === 'a-prev' || b.id === 'a-next') { est.pagina += b.id === 'a-next' ? 1 : -1; cargarReservas(); }
   else if (b.id === 'a-descargar' && est.sel.size > MAX_CSV) aviso(`Puedes descargar hasta ${MAX_CSV} citas a la vez. Quita algunas de la selección.`);

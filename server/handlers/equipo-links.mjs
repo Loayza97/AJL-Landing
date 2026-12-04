@@ -44,12 +44,16 @@ const pagina = (p) => Math.max(1, Math.min(1000, Number.parseInt(p, 10) || 1));
 const nombreCompleto = (r) => (r.nombres ? `${[r.apellido_paterno, r.apellido_materno].filter(Boolean).join(' ')}, ${r.nombres}` : null);
 const filtroTexto = `(?3 = '' OR ${sinTildesSql("COALESCE(c.nombre, '') || ' ' || COALESCE(c.dni, '')")} LIKE ?3 ESCAPE '\\')`;
 
+// Un link de pareja es una sola fila de la lista: la de la persona 1 (su id es el grupo); la 2 no sale ni se cuenta.
 const BASE_LINKS = `SELECT l.id, l.tipo, l.plan, l.cita AS cita_link, l.creado_en, l.vence_en, l.reactivado_en, l.usado_en,
     CASE WHEN l.usado_en IS NOT NULL THEN 'agendado' WHEN l.vence_en <= ?4 THEN 'vencido' ELSE 'sin_usar' END AS estado,
     COALESCE(l.reactivado_en, l.creado_en) AS actividad,
-    r.inicio_utc, r.modalidad, r.nutricionista_id, c.nombres, c.apellido_paterno, c.apellido_materno, c.dni
+    r.inicio_utc, r.modalidad, r.nutricionista_id, c.nombres, c.apellido_paterno, c.apellido_materno, c.dni, l.pareja_grupo,
+    (SELECT c2.nombres FROM links_agenda l2 JOIN reservas r2 ON r2.id = l2.reserva_id JOIN clientes c2 ON c2.id = r2.cliente_id
+      WHERE l.pareja_grupo IS NOT NULL AND l2.pareja_grupo = l.pareja_grupo AND l2.id <> l.id) AS pareja_con
   FROM links_agenda l LEFT JOIN reservas r ON r.id = l.reserva_id LEFT JOIN clientes c ON c.id = r.cliente_id
-  WHERE (?1 IS NULL OR COALESCE(l.reactivado_en, l.creado_en) >= ?1) AND (?2 IS NULL OR COALESCE(l.reactivado_en, l.creado_en) < ?2)
+  WHERE (l.pareja_grupo IS NULL OR l.pareja_grupo = l.id)
+    AND (?1 IS NULL OR COALESCE(l.reactivado_en, l.creado_en) >= ?1) AND (?2 IS NULL OR COALESCE(l.reactivado_en, l.creado_en) < ?2)
     AND ${filtroTexto}`;
 
 async function listarLinks(request, deps, { email, admin }) {
@@ -69,6 +73,7 @@ async function listarLinks(request, deps, { email, admin }) {
     id: r.id, tipo: r.tipo, nombre_tipo: TIPOS_LINK[r.tipo].nombre, etiqueta_tipo: TIPOS_LINK[r.tipo].etiqueta, estado: r.estado,
     creado_en: r.creado_en, vence_en: r.vence_en, reactivado_en: r.reactivado_en, paciente: nombreCompleto(r),
     cita: r.inicio_utc ? etiquetaLima(r.inicio_utc) : null, plan: etiquetaPlan(r.plan), cita_link: etiquetaCita(r.plan, r.cita_link),
+    ...(r.pareja_grupo ? { pareja: { con: r.pareja_con ?? null } } : {}),
   }));
   return json(200, { ok: true, email, admin: admin === true, filas, conteos, total: estado === 'todos' ? conteos.todos : conteos[estado], pagina: p, por_pagina: POR_PAGINA });
 }

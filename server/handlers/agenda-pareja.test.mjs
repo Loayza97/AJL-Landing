@@ -216,3 +216,32 @@ test('reactivar y borrar mueven las dos filas', async () => {
   assert.equal((await handleLinksBorrar(post('/api/equipo/links-borrar', { id: id2 }), env, d)).status, 409);
   assert.equal((await links(d)).length, 2);
 });
+
+test('lista de links del panel: la pareja es una sola fila, con el nombre de la otra persona, y se cuenta una vez', async () => {
+  const d = deps();
+  await compra(d);
+  await crearLinkPareja(d);
+  await agenda.crearLink(d.db, { id: 'solo', tokenHash: 'h-solo', tipo: 'c30v', creadoPor: 'romi@x.pe', ahora: t0, plan: 'constancia:3', cita: '2' });
+  const j = await (await handleLinks(get('/api/equipo/links?periodo=todo'), env, d)).json();
+  assert.equal(j.filas.length, 2);
+  assert.equal(j.conteos.todos, 2);
+  assert.equal(j.conteos.sin_usar, 2);
+  const par = j.filas.find((f) => f.pareja);
+  assert.ok(par);
+  assert.equal(j.filas.filter((f) => !f.pareja).length, 1);
+  assert.equal(Object.hasOwn(j.filas.find((f) => !f.pareja), 'pareja'), false);
+});
+
+test('lista de suscripciones: la fila hija trae el nombre de quien salió y la madre sus datos de traspaso', async () => {
+  const d = deps();
+  await compra(d);
+  await sus.crearHija(d.db, { madreId: 'm1', id: 'h1', token: 'th1', reservaId: 'rB', cobros: 1, cuota: 10000, precioMes: 10000, precio3m: null, penalidad: 0, ahora: t0 }).run();
+  await d.db.prepare("UPDATE suscripciones SET traspaso_estado = 'pendiente', traspaso_limite = '2026-10-20T15:00:00Z', personas = 1 WHERE id = 'm1'").run();
+  const { handleEquipoSuscripciones } = await import('./equipo-suscripciones.mjs');
+  const j = await (await handleEquipoSuscripciones(get('/api/equipo/suscripciones?filtro=todas'), env, d)).json();
+  const hija = j.filas.find((f) => f.id === 'h1');
+  const madre = j.filas.find((f) => f.id === 'm1');
+  assert.equal(hija.pareja_de, 'm1');
+  assert.equal(hija.persona, 'Beto Prueba');
+  assert.deepEqual([madre.traspaso_estado, madre.traspaso_limite, Object.hasOwn(madre, 'persona')], ['pendiente', '2026-10-20T15:00:00Z', false]);
+});

@@ -25,6 +25,7 @@ const fila = (s) => ({
   proximo_cobro: s.estado === 'activa' && s.ultimo_cobro_en ? new Date(Date.parse(s.ultimo_cobro_en) + MES).toISOString() : null,
   cancelada_en: s.cancelada_en, motivo_cancelacion: s.motivo_cancelacion,
   personas: s.personas ?? 1, pareja_de: s.pareja_de ?? null, traspaso_estado: s.traspaso_estado ?? null, traspaso_limite: s.traspaso_limite ?? null,
+  ...(s.pareja_de ? { persona: s.persona_nombre ?? null } : {}),
 });
 
 async function crearLink(request, env, deps, { email, admin }) {

@@ -73,9 +73,12 @@ export async function cargarLinks() {
     chip.className = `lk-estado lk-estado--${f.estado}`; chip.textContent = ESTADO[f.estado];
     // Plan y cita que eligió el equipo (los links viejos no los tienen).
     const planCita = [f.plan, f.cita_link].filter(Boolean).join(' · ') || null;
+    // Un link de pareja es una sola fila: sirve a las dos personas y se reactiva o se borra entero.
+    const esPareja = Boolean(f.pareja);
+    const conPareja = f.pareja?.con ? [`Pareja con ${f.pareja.con}`] : [];
     let detalle;
     if (f.estado === 'agendado') {
-      detalle = td(`${f.paciente ?? ''} · ${f.cita}`, planCita);
+      detalle = td(`${f.paciente ?? ''} · ${f.cita}`, ...conPareja, planCita);
     } else {
       // Sin usar o vencido: se puede borrar (no tiene datos del paciente).
       const acciones = document.createElement('div');
@@ -89,11 +92,11 @@ export async function cargarLinks() {
       const borra = document.createElement('button');
       borra.type = 'button'; borra.className = 'lk-btn lk-btn--chico'; borra.textContent = 'Borrar';
       borra.setAttribute('aria-label', `Borrar el link de ${f.nombre_tipo} · ${f.etiqueta_tipo} creado el ${lima(f.creado_en)}`);
-      borra.addEventListener('click', () => borrar(f.id, borra));
+      borra.addEventListener('click', () => borrar(f.id, borra, esPareja));
       acciones.append(borra);
-      detalle = f.estado === 'vencido' ? td(planCita, acciones) : td(`Esperando al paciente · vence el ${lima(f.vence_en)}`, planCita, acciones);
+      detalle = f.estado === 'vencido' ? td(planCita, ...conPareja, acciones) : td(`Esperando al paciente · vence el ${lima(f.vence_en)}`, planCita, ...conPareja, acciones);
     }
-    tr.append(td(lima(f.reactivado_en || f.creado_en)), td(`${f.nombre_tipo} · ${f.etiqueta_tipo}`), td(chip), detalle);
+    tr.append(td(lima(f.reactivado_en || f.creado_en)), td(`${f.nombre_tipo} · ${f.etiqueta_tipo}`, esPareja ? 'Link de pareja' : null), td(chip), detalle);
     return tr;
   }) : [Object.assign(document.createElement('tr'), { innerHTML: '<td colspan="4">No hay links con este filtro.</td>' })]));
   paginar('l', est.links);
@@ -110,8 +113,8 @@ async function reactivar(id, b) {
 
 // Borrado de verdad, solo de links sin usar. Si ya se usó o ya no existe, se
 // recarga la lista (que dirá cómo está) y se avisa en #l-msg.
-async function borrar(id, b) {
-  if (!window.confirm('¿Borrar este link? El paciente ya no podrá usarlo.')) return;
+async function borrar(id, b, pareja = false) {
+  if (!window.confirm(pareja ? '¿Borrar este link de pareja? Ninguno de los dos podrá usarlo.' : '¿Borrar este link? El paciente ya no podrá usarlo.')) return;
   b.disabled = true;
   const r = await fetch('/api/equipo/links-borrar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }).catch(() => null);
   if (r?.status === 401) return mostrarLogin();

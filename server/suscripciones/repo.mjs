@@ -256,6 +256,7 @@ const FILTROS = {
   terminan: "estado = 'activa' AND duracion_meses > 1 AND cobros_aprobados = duracion_meses - 1",
   fallido: "estado = 'cobro_fallido'",
   penalidad: "penalidad_estado = 'pendiente'",
+  traspaso: "estado = 'activa' AND traspaso_estado = 'pendiente'",
   canceladas: "estado IN ('cancelada', 'cobro_fallido')",
 };
 export const FILTROS_SUSCRIPCION = Object.keys(FILTROS);
@@ -265,7 +266,8 @@ export async function listar(db, { filtro }) {
   // Lo que nos dejó Mercado Pago en el último cobro aprobado, tras su comisión (2026-11-05).
   const ultimo = (campo) => `(SELECT c.${campo} FROM suscripcion_cobros c WHERE c.suscripcion_id = suscripciones.id AND c.estado = 'approved'
     ORDER BY c.creado_en DESC LIMIT 1)`;
-  const { results } = await db.prepare(`SELECT suscripciones.*, ${ultimo('neto_centimos')} AS neto_ultimo_centimos, ${ultimo('monto_centimos')} AS cobrado_ultimo_centimos
+  const { results } = await db.prepare(`SELECT suscripciones.*, ${ultimo('neto_centimos')} AS neto_ultimo_centimos, ${ultimo('monto_centimos')} AS cobrado_ultimo_centimos,
+    (SELECT cl.nombre FROM reservas r JOIN clientes cl ON cl.id = r.cliente_id WHERE r.id = suscripciones.reserva_id AND suscripciones.pareja_de IS NOT NULL) AS persona_nombre
     FROM suscripciones WHERE ${FILTROS[filtro]} ORDER BY actualizado_en DESC LIMIT 200`).all();
   return results;
 }
