@@ -63,7 +63,7 @@ test('Mercado Pago no deja bajar el monto: la salida de una persona avisa del tr
   const ops = opcionesCancelarPareja(base({ salida_por_traspaso: true, puede_traspaso: true, quien_paga_orden: 1, traspaso_limite: '2027-01-15T15:00:00.000Z' }));
   // Quien paga (Ana) no tiene «Cancelar el plan de Ana» además del traspaso: los dos irían por el mismo camino.
   assert.deepEqual(ops.map((x) => [x.quien, Boolean(x.traspaso)]), [[2, false], ['ambos', false], [1, true]]);
-  assert.equal(ops[0].aviso, 'Para bajar tu cobro, te mandamos una membresía nueva con la cuota de una persona. Si no la autorizas antes del 15 de enero, el plan se cancela y cuenta como salida de los dos: asumes también la penalidad de Ana (S/95).');
+  assert.equal(ops[0].aviso, 'Para bajar tu cobro, te mandamos una membresía nueva con la cuota de una persona. Si no la autorizas antes del 15 de enero, el plan se cancela y cuenta como salida de los dos: asumes también tu propia penalidad (S/95).');
 });
 
 test('fechaLimite: día y mes en Lima', () => {
@@ -83,5 +83,5 @@ test('introCancelarPareja: el texto dice la causa real de «solo los dos»', () 
   assert.equal(introCancelarPareja(base({ solo_ambos: true })), 'Desde aquí solo se puede cancelar el plan de los dos. Si quieres que una persona siga, escríbenos por WhatsApp y lo vemos contigo.');
   // Ya salió una persona: quien queda sigue con su plan.
   assert.equal(introCancelarPareja(base({ personas: [persona(1, 'Ana', 0, false), persona(2, 'Beto', 9500)] })),
-    'Beto sigue con su plan. Al cancelar ya no se cobra nada más.');
+    'Ana ya dejó el plan. Si cancelas el de Beto, ya no se cobra nada más.');
 });

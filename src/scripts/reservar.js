@@ -221,7 +221,8 @@ function abrirP4(reserva) {
   $('#f-pareja').hidden = !estado.pareja;
   $('#p4-titulo').textContent = estado.pareja ? 'Datos de los dos' : 'Datos de pago';
   $('#p4-resumen').append(nodoDonde(reserva.modalidad));
-  $('#p4-yape').hidden = reserva.monto_centimos <= 50000;
+  // Pago mensual: solo tarjeta, así que la nota de Yape no va (en pareja la cuota es de los dos).
+  $('#p4-yape').hidden = mensual || reserva.monto_centimos <= 50000;
   $('.rs-cuotas').hidden = mensual;
   $('#l-acepto-sus').hidden = !mensual;
   // Pago mensual: solo tarjeta (Yape no permite cobros automáticos).
@@ -232,8 +233,12 @@ function abrirP4(reserva) {
     $('#t-acepto-sus').textContent = reserva.cobros
       ? `Acepto ${reserva.cobros} cobros mensuales automáticos de ${soles(reserva.monto_centimos)} y que, si cancelo antes del último, pago la diferencia de los meses usados con el precio mes a mes${reserva.cobros === 6 ? ' (o con el paquete de 3 meses si ya usé 3)' : ''}.`
       : `Acepto el cobro mensual automático de ${soles(reserva.monto_centimos)} hasta que cancele.`;
-    // En pareja la cuota es de los dos.
-    if (estado.pareja) $('#t-acepto-sus').textContent = $('#t-acepto-sus').textContent.replace(soles(reserva.monto_centimos), `${soles(reserva.monto_centimos)} por los dos`);
+    // En pareja la cuota es de los dos y la penalidad es por persona que sale (condiciones, Plan Parejas).
+    if (estado.pareja) {
+      const cuota = soles(reserva.monto_centimos);
+      const suya = soles(reserva.monto_centimos / 2);
+      $('#t-acepto-sus').textContent = `Acepto ${reserva.cobros ?? 3} cobros mensuales automáticos de ${cuota} por los dos. Si cancelo el plan de una persona o el de las dos antes del último cobro, asumo la penalidad de cada persona que salga: la diferencia entre su cuota (${suya}) y el mes suelto (S/420) por cada mes pagado.`;
+    }
   }
   // En pareja el botón dice el total de los dos (lo cotiza el servidor; aquí solo se muestra).
   $('#p4-pagar').textContent = mensual
@@ -411,7 +416,7 @@ document.addEventListener('click', (e) => {
   if (b.dataset.producto) elegirProducto(b.dataset.producto, b.dataset);
   else if (b.dataset.duracion) {
     estado.duracion = Number(b.dataset.duracion);
-    document.querySelectorAll('[data-duracion]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    document.querySelectorAll('#p2-opciones [data-duracion]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     const d = catalogo[estado.producto].duraciones.find((x) => x.meses === estado.duracion);
     suscripcionesAbiertas.then((abiertas) => {
       if (estado.duracion !== d.meses) return; // eligió otra mientras tanto

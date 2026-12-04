@@ -119,6 +119,7 @@ test('un dato mal en un paciente dice cuál', () => {
   assert.equal(r.ok, false);
   assert.equal(r.campo, 'p2');
   assert.match(r.error, /^Paciente 2: /);
+  assert.equal(r.error, 'Paciente 2: revisa el correo.');
   assert.match(v({ p1: { ...P1, documento: '' } }).error, /^Paciente 1: /);
 });
 

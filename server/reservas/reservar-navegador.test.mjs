@@ -326,7 +326,7 @@ test('pagar en pareja: sin autorización no se manda; un error del servidor marc
     search: '?plan=parejas',
     responder: rutasPareja({
       '/api/reservas/apartar': () => json(200, apartadaPareja('tok-p')),
-      '/api/reservas/pagar': (url, init) => { pagos.push(JSON.parse(init.body)); return json(400, { error: 'Paciente 2: Revisa tu correo.', campo: 'p2.documento' }); },
+      '/api/reservas/pagar': (url, init) => { pagos.push(JSON.parse(init.body)); return json(400, { error: 'Paciente 2: revisa el correo.', campo: 'p2.documento' }); },
     }),
   });
   await toqueCompra(tomar, { producto: 'pareja_mes', duracion: '1', forma: 'completo' });
@@ -346,7 +346,7 @@ test('pagar en pareja: sin autorización no se manda; un error del servidor marc
   tomar('#f-autorizo-p2').checked = true;
   await tomar('#p4-form').disparar('submit', { preventDefault() {} });
   assert.equal(pagos.length, 1);
-  assert.equal(tomar('#p4-error').textContent, 'Paciente 2: Revisa tu correo.');
+  assert.equal(tomar('#p4-error').textContent, 'Paciente 2: revisa el correo.');
   assert.equal(enfocado, 'f-p2-doc', 'el campo del error recibe el foco');
   assert.equal(tomar('#p4-pagar').disabled, false);
 });

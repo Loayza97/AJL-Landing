@@ -135,6 +135,16 @@ const QUIEN_PAGA = ['p1', 'p2', 'otro'];
 const MENOR_PAGA = /^Quien paga tiene que ser mayor de edad/;
 const ultimos9 = (w) => w.replace(/\D/g, '').slice(-9);
 
+// Los errores de cada paciente se escriben para quien compra, no para el paciente: «Revisa tu correo»
+// pasa a «revisa el correo». Los mensajes del flujo individual no cambian.
+const TERCERA = [[/\btus nombres/, 'los nombres'], [/\btu apellido/, 'el apellido'], [/\btu fecha/, 'la fecha'], [/\btu DNI/, 'el DNI'],
+  [/\btu tipo/, 'el tipo'], [/\btu documento/, 'el documento'], [/\btu número/, 'el número'], [/\btu correo/, 'el correo']];
+const enTerceraPersona = (msg) => {
+  let t = msg;
+  for (const [re, por] of TERCERA) t = t.replace(re, por);
+  return /^[A-ZÁÉÍÓÚ][a-záéíóúñ]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t;
+};
+
 export function validarDatosPareja(d, hoyLima) {
   const quienPaga = String(d?.quien_paga ?? '');
   if (!QUIEN_PAGA.includes(quienPaga)) return { ...mal('Elige quién paga.'), campo: 'quien_paga' };
@@ -147,7 +157,7 @@ export function validarDatosPareja(d, hoyLima) {
     if (!v.ok) {
       const error = MENOR_PAGA.test(v.error)
         ? 'Quien paga tiene que ser mayor de edad. Si es menor, elige «Otra persona» en quién paga y escribe los datos de un adulto.'
-        : `Paciente ${i}: ${v.error}`;
+        : `Paciente ${i}: ${enTerceraPersona(v.error)}`;
       return { ...mal(error), campo: clave };
     }
     pacientes.push(v.cliente);

@@ -145,6 +145,7 @@ button.sel-d[aria-pressed=true] { background: var(--ink); color: #fff; }
 .rs .rs-check { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; }
 .rs .rs-check input { margin-top: 3px; accent-color: var(--gold-ink); }
 .rs .rs-check[hidden], .rs-forma[hidden] { display: none; }
+.rs-btn + .rs-link, .rs-lead + .rs-link { display: inline-block; margin-top: 20px; }
 .rs-link { border: 0; background: none; padding: 0; font: inherit; color: var(--gold-ink); text-decoration: underline; cursor: pointer; }
 .rs-cuotas { text-align: center; font-size: .88rem; font-weight: 600; color: var(--gold-ink); margin: 10px 0 0; }
 .rs-aviso { background: #FFF7E6; border-radius: 10px; padding: 10px 12px; font-size: .85rem; margin-top: 12px; }

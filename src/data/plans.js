@@ -174,12 +174,12 @@ export const planParejas = {
   // 1 mes, sin paquete.
   mesSuelto: { id: 'pareja_mes', internalName: 'Pareja 1 mes', sesiones: 3, detalle: 'Un mes de seguimiento', cadaUno: 420, losDos: 840 },
   entreSesiones: [
-    { icon: 'chat',  text: 'Un chat con nuestro equipo de nutricionistas' },
+    { icon: 'chat',  text: 'Cada uno con su chat con nuestro equipo' },
     { icon: 'group', text: '2 sesiones grupales en vivo por semana' },
     { icon: 'phone', text: 'Un plan en la app para cada uno' },
-    { icon: 'cal',   text: 'Sesiones de 1 hora en Lince o virtuales' },
+    { icon: 'cal',   text: 'Sesiones 1 a 1 en Lince o virtuales, y controles virtuales' },
   ],
-  nota: 'La primera sesión es una para cada uno; las demás, juntos.',
+  nota: 'Cada uno tiene su sesión, una después de la otra.',
   // Mensaje del botón: «vengo de la web» es la marca de origen de todos los CTA
   // (ver WA_DEFAULT_MESSAGE en src/config.js) y nombra el producto porque ya lo eligió.
   waMensaje: 'Hola, vengo de la web y quiero el Plan Parejas.',

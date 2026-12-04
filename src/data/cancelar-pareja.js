@@ -39,8 +39,10 @@ export function opcionesCancelarPareja(d) {
     if (p.salida_por_traspaso && fecha) {
       // Quien paga autoriza la membresía nueva (sea la suya o la de quien sigue, si paga otra persona).
       const sigue = otra(x.orden);
+      // Si quien sigue es quien paga, la penalidad que asume es la suya: no se nombra en tercera persona.
+      const suya = sigue?.orden === p.quien_paga_orden;
       op.aviso = `Para bajar tu cobro, te mandamos una membresía nueva con la cuota de una persona. Si no la autorizas antes del ${fecha}, el plan se cancela`
-        + (sigue?.penalidad_centimos > 0 ? ` y cuenta como salida de los dos: asumes también la penalidad de ${sigue.nombre} (${soles(sigue.penalidad_centimos)}).` : '.');
+        + (sigue?.penalidad_centimos > 0 ? ` y cuenta como salida de los dos: asumes también ${suya ? 'tu propia penalidad' : `la penalidad de ${sigue.nombre}`} (${soles(sigue.penalidad_centimos)}).` : '.');
     }
     ops.push(op);
   }
@@ -67,7 +69,10 @@ const MOTIVOS = {
 export function introCancelarPareja(d) {
   const p = d?.pareja;
   const siguen = (p?.personas ?? []).filter((x) => x.sigue);
-  if (siguen.length === 1) return `${siguen[0].nombre} sigue con su plan. Al cancelar ya no se cobra nada más.`;
+  if (siguen.length === 1) {
+    const salio = (p.personas ?? []).find((x) => !x.sigue);
+    return `${salio ? `${salio.nombre} ya dejó el plan` : 'Una persona ya dejó el plan'}. Si cancelas el de ${siguen[0].nombre}, ya no se cobra nada más.`;
+  }
   if (p?.solo_ambos) return MOTIVOS[p.motivo_solo_ambos] ?? SIN_COBRO;
   return '¿Quién deja el plan? Si sale una persona, la otra sigue con su plan y su cuota.';
 }

@@ -33,6 +33,15 @@ import { CONDICIONES_VERSION } from '../data/condiciones.js';
       <p>El cambio rige desde el mes siguiente, con meses completos y respetando las sesiones ya agendadas. Hay un cambio por paquete, salvo excepción que apruebe AJL. La diferencia se reparte en las cuotas que faltan; si cancelas un pago mensual automático, se paga como explica el punto 3b.</p>
       <p>No devolvemos dinero por un cambio o una cancelación que pidas tú: si te queda un saldo a favor, se descuenta de las cuotas que faltan o de tu renovación. Si somos nosotros quienes no podemos atenderte, te devolvemos lo que no usaste (punto 7). La evaluación y la sesión única se rigen por el punto 6.</p>
 
+      <h2>3d. Plan Parejas</h2>
+      <ul>
+        <li>Cada persona es un paciente distinto, con su historia, sus citas y su chat. Sus sesiones van seguidas, el mismo día, con la misma nutricionista y la misma modalidad.</li>
+        <li>Quien compra declara que tiene la autorización de la otra persona para compartir sus datos con AJL Nutrición y para que le escribamos por WhatsApp y correo sobre su plan.</li>
+        <li>Con pago mensual, quien paga puede cancelar el plan de una persona o el de las dos. Si una persona sale antes del último cobro, su penalidad es la diferencia entre su cuota y el precio del mes suelto por persona (S/420), por cada mes pagado. Si salen las dos, se suma la de cada una. La penalidad la asume siempre quien paga.</li>
+        <li>Si quien paga se retira y la otra persona sigue por su cuenta, le enviamos una membresía propia con su cuota y los cobros que faltan, sin penalidad por el cambio. Si no la autoriza antes del siguiente cobro, el plan se cancela y cuenta como salida de las dos personas.</li>
+        <li>Mover, congelar o cambiar de plan sigue las reglas de los planes individuales, aplicadas a cada persona por separado. Con pago completo o mes suelto rigen también las condiciones individuales.</li>
+      </ul>
+
       <h2>4. Tu primera sesión y las siguientes</h2>
       <p>Al comprar eliges tu primera sesión. Las siguientes las coordinas con tu nutricionista cuando quieras, dentro del plazo de tu plan. Buscamos que la misma nutricionista te acompañe todo el plan; si prefieres cambiar, nos lo pides.</p>
       <p>Si no agendas tu siguiente sesión, el equipo te escribe hasta 4 veces para coordinarla. Si no respondes a ninguno de esos mensajes, esa sesión se da por usada. Las sesiones de un plan pagado que no uses por esta razón no se devuelven.</p>
@@ -70,7 +79,9 @@ import { CONDICIONES_VERSION } from '../data/condiciones.js';
   .cond .container { max-width: 720px; }
   .cond h1 { font-family: var(--font-head); color: var(--verde-osc); margin-bottom: .5rem; }
   .cond h2 { font-size: 1.1rem; color: var(--verde-osc); margin: 1.6rem 0 .4rem; }
-  .cond p { line-height: 1.65; color: var(--ink); }
+  .cond p, .cond li { line-height: 1.65; color: var(--ink); }
+  .cond ul { list-style: disc; padding-left: 1.3rem; }
+  .cond li { margin-bottom: .5rem; }
   .cond-meta { color: var(--gris); font-size: .9rem; }
   .cond a { color: var(--dorado-osc); text-decoration: underline; }
 </style>

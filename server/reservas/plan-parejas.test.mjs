@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { plans, planParejas } from '../../src/data/plans.js';
 import { cotizar, cotizarConOferta } from './catalogo.mjs';
 import { condicionesSuscripcion, penalidadAlCancelar } from '../suscripciones/calculo.mjs';
+import { CONDICIONES_VERSION } from '../../src/data/condiciones.js';
 import { PRODUCTOS_PAREJA, esPareja, parejaDe, inicioSegunda } from './pareja.mjs';
 
 test('el Plan Parejas no está en `plans`, pero sus tres productos sí se cotizan', () => {
@@ -97,3 +98,12 @@ test('el «desde» del paso 1 de /reservar/ es la cuota más baja por persona: S
   const { planParejasDesde } = await import('../../src/data/plans.js');
   assert.equal(planParejasDesde(), 275);
 });
+
+test('textos de parejas al día', () => {
+  const t = JSON.stringify(planParejas);
+  assert.ok(t.includes('Cada uno tiene su sesión, una después de la otra.'));
+  assert.ok(t.includes('Sesiones 1 a 1 en Lince o virtuales, y controles virtuales'));
+  assert.ok(t.includes('Cada uno con su chat con nuestro equipo'));
+  assert.ok(!t.includes('las demás, juntos'));
+});
+test('subió la versión de las condiciones', () => assert.ok(CONDICIONES_VERSION > '2026-11-30'));
