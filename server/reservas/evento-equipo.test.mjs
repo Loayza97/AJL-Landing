@@ -71,3 +71,15 @@ test('la descripción del evento termina con los requisitos de la modalidad (202
   assert.match(p, /Requisitos para tu consulta presencial/);
   assert.doesNotMatch(p, /pesarte/);
 });
+
+test('evento del equipo: plan pareja_constancia:3, cita 1', () => {
+  const e = eventoEquipo({ ...base, producto: 'pareja_constancia', duracion_meses: 3 }, nutri);
+  assert.equal(e.titulo, 'Cecilia Chau Pérez · Pareja Constancia · 1 de 7');
+  assert.match(e.descripcion, /^Producto: Pareja Constancia · 3 meses$/m);
+  assert.match(e.descripcion, /^Cita: 1 de 7$/m);
+  const ac = eventoEquipo({ ...base, producto: 'pareja_acompanamiento', duracion_meses: 3 }, nutri);
+  assert.equal(ac.titulo, 'Cecilia Chau Pérez · Pareja Acompañamiento · 1 de 5');
+  const mes = eventoEquipo({ ...base, producto: 'pareja_mes', duracion_meses: 1 }, nutri);
+  assert.equal(mes.titulo, 'Cecilia Chau Pérez · Pareja 1 mes · 1 de 3');
+  assert.match(mes.descripcion, /^Producto: Pareja 1 mes$/m);
+});

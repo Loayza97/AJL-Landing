@@ -13,14 +13,16 @@ test('productos: los 5 del catálogo con el nombre interno del equipo, más Reno
     ['evaluacion', 'Evaluación'], ['basico', 'Básico'], ['acompanamiento', 'Acompañamiento'],
     ['control_acompanamiento', 'Control Acompañamiento'],
     ['constancia', 'Constancia'], ['renovacion_constancia', 'Renovación Constancia'], ['transformacion', 'Transformación'],
+    ['pareja_acompanamiento', 'Pareja Acompañamiento'], ['pareja_constancia', 'Pareja Constancia'], ['pareja_mes', 'Pareja 1 mes'],
   ]);
 });
 
 test('productos por tarjeta (Joaquín, 2026-10-26): los controles de 30 min no ofrecen evaluación, básico ni acompañamiento', () => {
   const ids = (tipo) => productosDeTipo(tipo).map((p) => p.id);
-  assert.deepEqual(ids('c30v'), ['constancia', 'renovacion_constancia', 'transformacion']);
-  assert.deepEqual(ids('c30p'), ['constancia', 'renovacion_constancia', 'transformacion']);
-  assert.deepEqual(ids('s60'), ['evaluacion', 'basico', 'acompanamiento', 'control_acompanamiento', 'constancia', 'renovacion_constancia', 'transformacion']);
+  const parejas = ['pareja_acompanamiento', 'pareja_constancia', 'pareja_mes'];
+  assert.deepEqual(ids('c30v'), ['constancia', 'renovacion_constancia', 'transformacion', ...parejas]);
+  assert.deepEqual(ids('c30p'), ['constancia', 'renovacion_constancia', 'transformacion', ...parejas]);
+  assert.deepEqual(ids('s60'), ['evaluacion', 'basico', 'acompanamiento', 'control_acompanamiento', 'constancia', 'renovacion_constancia', 'transformacion', ...parejas]);
   assert.deepEqual(productosDeTipo('zzz'), []);
   assert.deepEqual(productosDeTipo('__proto__'), []);
 });
@@ -112,4 +114,25 @@ test('plan sugerido a partir del nombre del plan hecho a mano en Mercado Pago', 
   assert.deepEqual(sugerirPlan('2 meses-4 sesiones mes'), { producto: 'otro', duracion: null, citasPorCobro: 4 });
   assert.equal(sugerirPlan('cualquier cosa'), null);
   assert.equal(sugerirPlan(null), null);
+});
+
+test('citas de pareja por cobro: constancia 3/5/7, acompañamiento 3/4/5, mes 3', () => {
+  assert.deepEqual([1, 2, 3].map((n) => citasDeCobros('pareja_constancia:3', n)), [3, 5, 7]);
+  assert.deepEqual([1, 2, 3].map((n) => citasDeCobros('pareja_acompanamiento:3', n)), [3, 4, 5]);
+  assert.equal(citasDeCobros('pareja_constancia:3', 0), 0);
+  assert.equal(citasDeCobros('pareja_mes', 1), 3);
+  assert.equal(citasDeCobros('pareja_constancia:6', 1), null);
+});
+
+test('planes de pareja: duración, citas y etiquetas (sesiones por persona)', () => {
+  assert.deepEqual(duracionesDeProducto('pareja_constancia'), [{ id: '3', etiqueta: '3 meses' }]);
+  assert.deepEqual(duracionesDeProducto('pareja_acompanamiento'), [{ id: '3', etiqueta: '3 meses' }]);
+  assert.deepEqual(duracionesDeProducto('pareja_mes'), [{ id: 'unico', etiqueta: 'Pago único' }]);
+  assert.deepEqual([citasDePlan('pareja_constancia:3').length, citasDePlan('pareja_acompanamiento:3').length, citasDePlan('pareja_mes').length], [7, 5, 3]);
+  assert.equal(etiquetaPlan('pareja_constancia:3'), 'Pareja Constancia, 3 meses');
+  assert.equal(etiquetaPlan('pareja_mes'), 'Pareja 1 mes');
+  assert.equal(etiquetaCita('pareja_constancia:3', '1'), '1 de 7');
+  assert.ok(planValido('pareja_acompanamiento:3') && planValido('pareja_mes'));
+  assert.ok(!planValido('pareja_constancia:1') && !planValido('pareja_mes:1'));
+  assert.equal(clavePlan('pareja_mes', 'unico'), 'pareja_mes');
 });

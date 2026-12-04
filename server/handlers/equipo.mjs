@@ -8,7 +8,9 @@ import { cotizar } from '../reservas/catalogo.mjs';
 import { etiquetaLima, fechaLima } from '../reservas/tiempo.mjs';
 
 const CAMPOS = `r.id, r.estado, r.producto, r.duracion_meses, r.monto_centimos, r.inicio_utc, r.modalidad, r.nutricionista_id, r.forma_pago,
-  r.creado_en, r.retencion_hasta, r.contactado_en, r.contactado_por,
+  r.creado_en, r.retencion_hasta, r.contactado_en, r.contactado_por, r.pareja_id, r.pareja_orden,
+  (SELECT COALESCE(c2.nombre, c2.nombres) FROM reservas r2 JOIN clientes c2 ON c2.id = r2.cliente_id
+    WHERE r2.pareja_id = r.pareja_id AND r2.id <> r.id LIMIT 1) AS pareja_con,
   c.nombre, c.nombres, c.apellido_paterno, c.apellido_materno, c.tipo_documento, c.dni, c.fecha_nacimiento, c.whatsapp, c.email,
   c.paciente_es_pagador, c.pagador_nombres, c.pagador_apellido_paterno, c.pagador_apellido_materno, c.pagador_tipo_documento, c.pagador_documento`;
 
@@ -25,7 +27,7 @@ async function listar(db, ahora) {
   const { results: pagadas } = await db.prepare(
     `SELECT ${CAMPOS}, p.creado_en AS pagado_en, p.metodo
      FROM reservas r LEFT JOIN clientes c ON c.id = r.cliente_id
-     LEFT JOIN pagos p ON p.id = (SELECT id FROM pagos WHERE reserva_id = r.id AND estado = 'approved' ORDER BY creado_en DESC LIMIT 1)
+     LEFT JOIN pagos p ON p.id = (SELECT id FROM pagos WHERE reserva_id = COALESCE(r.pareja_id, r.id) AND estado = 'approved' ORDER BY creado_en DESC LIMIT 1)
      WHERE r.estado IN ('confirmada', 'pagada_sin_hora') AND r.link_id IS NULL
      ORDER BY p.creado_en DESC`,
   ).all();
@@ -41,9 +43,10 @@ async function listar(db, ahora) {
   return { pagadas, noPagadas };
 }
 
-function vistaEquipo(r, nutricionistas) {
+function vistaEquipo({ pareja_id: parejaId, pareja_orden: orden, pareja_con: con, ...r }, nutricionistas) {
   return {
     ...r,
+    ...(parejaId ? { pareja: { orden, con } } : {}),
     titulo: cotizar(r.producto, r.duracion_meses)?.titulo ?? r.producto,
     etiqueta: etiquetaLima(r.inicio_utc),
     nutricionista: nutricionistas.find((n) => n.id === r.nutricionista_id)?.nombre ?? r.nutricionista_id,

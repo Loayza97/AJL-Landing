@@ -6,8 +6,9 @@
 import { plans } from '../../src/data/plans.js';
 import { etiquetaPlan, etiquetaCita, PAGO_UNICO, clavePlan } from '../agenda/opciones.mjs';
 import { requisitosDe } from '../../src/data/requisitos.js';
+import { esPareja, parejaDe } from './pareja.mjs';
 
-const UNICO = new Set(['evaluacion', 'basico']);
+const UNICO = new Set(['evaluacion', 'basico', 'pareja_mes']);
 
 // La web guarda producto y meses; el link, la clave de opciones.mjs. Se lleva todo a esa clave.
 function planYCita(r) {
@@ -16,8 +17,10 @@ function planYCita(r) {
   return { plan, cita: '1' };
 }
 
+// Las parejas no tienen un ritmo fijo (3 el primer mes, luego 1 al mes o cada 15 días): el título lleva el nombre del plan.
 function sesionesAlMes(plan) {
   const producto = String(plan ?? '').split(':')[0];
+  if (esPareja(producto)) return parejaDe(producto).internalName;
   if (!plan?.includes(':') || !Object.hasOwn(plans, producto)) return null;
   const n = plans[producto].sessionsPerMonth;
   return n === 1 ? '1 sesión al mes' : `${n} sesiones al mes`;

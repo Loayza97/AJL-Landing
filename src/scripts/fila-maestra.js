@@ -15,6 +15,7 @@ const NOMBRE_EN_BASE = { Paola: 'Pao', Jussara: 'Yuyu' };
 const PRODUCTO_EN_BASE = {
   constancia: 'CONSTANCIA', acompanamiento: 'ACOMPANAMIENTO', control_acompanamiento: 'C.ACOMPANAMIENTO',
   basico: 'BÁS - S/S', transformacion: 'Transformación', evaluacion: 'Evaluación', renovacion_constancia: 'Renovación Constancia',
+  pareja_acompanamiento: 'Pareja Acompañamiento', pareja_constancia: 'Pareja Constancia', pareja_mes: 'Pareja 1 mes',
 };
 const en = (col) => `INDIRECTO("${col}"&FILA())`;
 const ULTIMA_CONSULTA = `=SI(${en('H')}=MAXIFS(H:H, C:C, ${en('C')}), "✅", "❌")`; // J

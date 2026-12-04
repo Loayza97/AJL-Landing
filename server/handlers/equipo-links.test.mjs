@@ -415,3 +415,46 @@ test('agendados ?id=: una sola cita por su id, sin mirar el periodo ni el tramo 
   assert.deepEqual([nada.ok, nada.filas, nada.total], [true, [], 0]);
   assert.equal((await handleAgendados(get('/api/equipo/agendados?id=r-lucia'), env, deps({ acceso: fuera }))).status, 401);
 });
+
+// Una pareja pagada en la web: dos reservas con la mitad cada una; el pago cuelga de la reserva 1.
+async function parejaWeb(d, { monto = 97500, neto = 94001, producto = 'pareja_constancia', meses = 3 } = {}) {
+  await reservaWeb(d, { id: 'pa', inicio: '2026-10-20T20:00:00Z', producto, meses, monto, pagado: '2026-10-11T22:00:00Z' });
+  await reservaWeb(d, { id: 'pb', inicio: '2026-10-20T21:00:00Z', producto, meses, monto });
+  await d.db.prepare("UPDATE clientes SET nombre = 'Luis Pérez', nombres = 'Luis' WHERE id = 'c-pb'").run();
+  await d.db.prepare("UPDATE reservas SET pareja_id = 'pa', pareja_orden = 1 WHERE id = 'pa'").run();
+  await d.db.prepare("UPDATE reservas SET pareja_id = 'pa', pareja_orden = 2 WHERE id = 'pb'").run();
+  await d.db.prepare("UPDATE pagos SET monto_centimos = ?1, neto_centimos = ?2 WHERE id = 'pa'").bind(monto * 2, neto).run();
+}
+
+test('Agendados: una compra de pareja da dos filas de S/975', async () => {
+  const d = deps();
+  await parejaWeb(d, { neto: 188000 });
+  const { filas } = await (await handleAgendados(get('/api/equipo/agendados'), env, d)).json();
+  assert.deepEqual(filas.map((f) => [f.id, f.pago, f.pago_detalle, f.plan, f.soles, f.neto, f.neto_soles, f.pareja]), [
+    ['pa', 'S/975', 'Mercado Pago, VISA', 'Pareja Constancia, 3 meses', 975, 'S/940,00', 940, { orden: 1, con: 'Luis Pérez' }],
+    ['pb', 'S/975', 'Mercado Pago, VISA', 'Pareja Constancia, 3 meses', 975, 'S/940,00', 940, { orden: 2, con: 'Ana Pérez' }],
+  ].sort((a, b) => filas.findIndex((f) => f.id === a[0]) - filas.findIndex((f) => f.id === b[0])));
+  assert.deepEqual([filas[0].producto, filas[0].producto_id, filas[0].sesiones], ['Pareja Constancia', 'pareja_constancia', '1/7']);
+});
+
+test('neto impar: la reserva 1 se queda el céntimo y la suma da el neto', async () => {
+  const d = deps();
+  await parejaWeb(d, { neto: 188001 });
+  const { filas } = await (await handleAgendados(get('/api/equipo/agendados'), env, d)).json();
+  const por = Object.fromEntries(filas.map((f) => [f.id, f.neto_soles]));
+  assert.deepEqual([por.pa, por.pb], [940.01, 940]);
+  assert.equal(Math.round((por.pa + por.pb) * 100), 188001);
+});
+
+test('las individuales no cambian en Agendados: sin clave pareja y con el mismo contenido', async () => {
+  const d = deps();
+  await reservaWeb(d, { id: 'web', inicio: '2026-10-20T20:00:00Z', pagado: '2026-10-11T22:00:00Z' });
+  await d.db.prepare("UPDATE pagos SET neto_centimos = 104512 WHERE reserva_id = 'web'").run();
+  const { filas } = await (await handleAgendados(get('/api/equipo/agendados'), env, d)).json();
+  assert.equal(Object.hasOwn(filas[0], 'pareja'), false);
+  assert.deepEqual(Object.keys(filas[0]), ['id', 'procedencia', 'agendado_en', 'inicio_utc', 'etiqueta', 'tipo', 'modalidad', 'nutricionista', 'plan', 'cita',
+    'apellido_paterno', 'apellido_materno', 'nombres', 'dni', 'email', 'whatsapp', 'pais', 'fecha_nacimiento', 'paciente_nuevo', 'pago', 'pago_detalle',
+    'sin_hora', 'producto', 'producto_id', 'sesiones', 'soles', 'neto', 'neto_soles', 'cancelada', 'nutricionista_id', 'duracion_min', 'editable',
+    'cancelable', 'edicion', 'revisar', 'calendario']);
+  assert.deepEqual([filas[0].pago, filas[0].neto, filas[0].neto_soles, filas[0].soles], ['S/1.080', 'S/1045,12', 1045.12, 1080]);
+});

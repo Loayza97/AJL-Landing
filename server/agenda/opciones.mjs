@@ -3,7 +3,7 @@
 // única: la usan el servidor (validar, Agendados, CSV) y /panel/links/.
 // En la base va la clave del plan (`evaluacion`, `basico`, `constancia:3`) y el
 // número de cita (`2`); la etiqueta se arma aquí.
-import { plans } from '../../src/data/plans.js';
+import { plans, planParejas } from '../../src/data/plans.js';
 import { duracionesDe } from '../../src/data/duraciones.js';
 
 const meses = (n) => (n === 1 ? '1 mes' : `${n} meses`);
@@ -18,7 +18,14 @@ export const PRODUCTOS = [
   { id: 'constancia', etiqueta: plans.constancia.internalName },
   { id: 'renovacion_constancia', etiqueta: 'Renovación Constancia' },
   { id: 'transformacion', etiqueta: plans.transformacion.internalName },
+  // Plan Parejas: los nombres internos y las sesiones salen de planParejas (sesiones por persona).
+  ...[...planParejas.paquetes, planParejas.mesSuelto].map((o) => ({ id: o.id, etiqueta: o.internalName })),
 ];
+const PAREJA = new Map([...planParejas.paquetes, planParejas.mesSuelto].map((o) => [o.id, o]));
+const PAREJA_MESES = 3; // los paquetes de pareja duran 3 meses
+const PAREJA_PRIMER_MES = 3; // «3 el primer mes, luego …»
+// Citas que suma cada mes después del primero: (sesiones - 3) repartidas en los meses restantes (Constancia 2, Acompañamiento 1).
+const parejaLuego = (o) => (o.sesiones - PAREJA_PRIMER_MES) / (PAREJA_MESES - 1);
 // Producto que copia las duraciones y citas de un plan del catálogo.
 const COMO = { control_acompanamiento: 'acompanamiento' };
 const base = (producto) => COMO[producto] ?? producto;
@@ -26,14 +33,14 @@ const base = (producto) => COMO[producto] ?? producto;
 // Productos que ofrece cada tarjeta de link (Joaquín, 2026-10-26): los controles de
 // 30 min no son evaluación, básico ni acompañamiento.
 const POR_TIPO = {
-  c30v: ['constancia', 'renovacion_constancia', 'transformacion'],
-  c30p: ['constancia', 'renovacion_constancia', 'transformacion'],
+  c30v: ['constancia', 'renovacion_constancia', 'transformacion', ...PAREJA.keys()],
+  c30p: ['constancia', 'renovacion_constancia', 'transformacion', ...PAREJA.keys()],
   s60: PRODUCTOS.map((p) => p.id),
 };
 export const productosDeTipo = (tipo) => (Object.hasOwn(POR_TIPO, tipo) ? PRODUCTOS.filter((p) => POR_TIPO[tipo].includes(p.id)) : []);
 export const productoDeTipo = (tipo, plan) => productosDeTipo(tipo).some((p) => p.id === String(plan).split(':')[0]);
 // Citas de cada producto de pago único.
-const CITAS_UNICO = { evaluacion: 1, basico: 1, renovacion_constancia: 2 };
+const CITAS_UNICO = { evaluacion: 1, basico: 1, renovacion_constancia: 2, pareja_mes: planParejas.mesSuelto.sesiones };
 const UNICO = new Set(Object.keys(CITAS_UNICO));
 export const PAGO_UNICO = 'unico';
 
@@ -41,6 +48,7 @@ export const PAGO_UNICO = 'unico';
 export function duracionesDeProducto(producto) {
   if (UNICO.has(producto)) return [{ id: PAGO_UNICO, etiqueta: 'Pago único' }];
   if (!PRODUCTOS.some((p) => p.id === producto)) return [];
+  if (PAREJA.has(producto)) return [{ id: String(PAREJA_MESES), etiqueta: meses(PAREJA_MESES) }];
   return duracionesDe(base(producto)).map((d) => ({ id: String(d.meses), etiqueta: meses(d.meses) }));
 }
 
@@ -51,6 +59,7 @@ export const clavePlan = (producto, duracion) => (duracion === PAGO_UNICO ? prod
 // sus sesiones al mes × meses, y Constancia y Transformación una más el primer
 // mes (la evaluación sin costo de plans.js, `firstMonthEval`).
 const citasTotales = (producto, duracion) => (duracion === PAGO_UNICO ? CITAS_UNICO[producto]
+  : PAREJA.has(producto) ? PAREJA.get(producto).sesiones
   : plans[base(producto)].sessionsPerMonth * Number(duracion) + (plans[base(producto)].firstMonthEval ? 1 : 0));
 const PLAN = new Map(PRODUCTOS.flatMap((p) => duracionesDeProducto(p.id).map((d) => [clavePlan(p.id, d.id),
   { etiqueta: d.id === PAGO_UNICO ? p.etiqueta : `${p.etiqueta}, ${d.etiqueta}`, total: citasTotales(p.id, d.id) }])));
@@ -61,7 +70,10 @@ const PLAN = new Map(PRODUCTOS.flatMap((p) => duracionesDeProducto(p.id).map((d)
 export function citasDeCobros(plan, cobros, citasPorCobro = null) {
   if (plan === 'otro') return citasPorCobro > 0 ? cobros * citasPorCobro : null;
   const [producto, duracion] = String(plan).split(':');
-  if (!PLAN.has(plan) || !duracion) return null;
+  if (!PLAN.has(plan)) return null;
+  if (producto === planParejas.mesSuelto.id) return cobros > 0 ? CITAS_UNICO[producto] : 0; // pago único: un solo cobro
+  if (!duracion) return null;
+  if (PAREJA.has(producto)) return cobros > 0 ? PAREJA_PRIMER_MES + (cobros - 1) * parejaLuego(PAREJA.get(producto)) : 0;
   const p = plans[base(producto)];
   return cobros * p.sessionsPerMonth + (cobros > 0 && p.firstMonthEval ? 1 : 0);
 }

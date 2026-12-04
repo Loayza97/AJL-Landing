@@ -52,3 +52,11 @@ test('base maestra: sin hora no pone fecha; ningún dato rompe la fila con tabs 
   assert.equal(c[col('H')], '');
   assert.equal(c[col('B')], 'Ana María Luz');
 });
+
+test('filaMaestra de pareja: «Pareja Constancia», 7 sesiones, S/975', () => {
+  const m = (producto_id, sesiones) => filaMaestra({ ...fila, producto_id, sesiones, soles: 975, neto_soles: 940.5 }).split('\t');
+  const c = m('pareja_constancia', '1/7');
+  assert.deepEqual([c[col('M')], c[col('N')], c[col('O')], c[col('P')]], ['Pareja Constancia', '1/7', '975', '940.5']);
+  assert.equal(m('pareja_acompanamiento', '1/5')[col('M')], 'Pareja Acompañamiento');
+  assert.deepEqual([m('pareja_mes', '1/3')[col('M')], m('pareja_mes', '1/3')[col('N')]], ['Pareja 1 mes', '1/3']);
+});

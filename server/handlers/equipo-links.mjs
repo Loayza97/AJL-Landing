@@ -138,17 +138,19 @@ const CAMPOS_AGENDADO = `r.id, r.estado, r.producto, r.duracion_meses, r.monto_c
   COALESCE(l.usado_en, p.creado_en, r.creado_en) AS agendado_en,
   c.apellido_paterno, c.apellido_materno, c.nombres, c.nombre, c.dni, c.email, c.whatsapp, c.fecha_nacimiento,
   r.calendario_editado_en, r.calendario_cambios, r.calendario_revisar, r.cancelada_en_panel,
-  r.editada_en, r.editada_por, r.edicion_cambios`;
+  r.editada_en, r.editada_por, r.edicion_cambios, r.pareja_id, r.pareja_orden,
+  (SELECT COALESCE(c2.nombre, c2.nombres) FROM reservas r2 JOIN clientes c2 ON c2.id = r2.cliente_id
+    WHERE r2.pareja_id = r.pareja_id AND r2.id <> r.id LIMIT 1) AS pareja_con`;
 const FROM_AGENDADO = `FROM reservas r JOIN clientes c ON c.id = r.cliente_id
   LEFT JOIN links_agenda l ON l.reserva_id = r.id AND r.link_id IS NOT NULL
   LEFT JOIN equipo_usuarios u ON u.email = l.creado_por
-  LEFT JOIN pagos p ON p.id = (SELECT id FROM pagos WHERE reserva_id = r.id AND estado = 'approved' ORDER BY creado_en DESC LIMIT 1)
+  LEFT JOIN pagos p ON p.id = (SELECT id FROM pagos WHERE reserva_id = COALESCE(r.pareja_id, r.id) AND estado = 'approved' ORDER BY creado_en DESC LIMIT 1)
   WHERE ((r.link_id IS NOT NULL AND l.id IS NOT NULL AND (r.estado = 'confirmada' OR r.cancelada_en_panel IS NOT NULL))
     OR (r.link_id IS NULL AND (r.estado IN ('confirmada', 'pagada_sin_hora') OR r.cancelada_en_panel IS NOT NULL)))`;
 const ORDEN_AGENDADO = 'ORDER BY agendado_en DESC, r.id DESC';
 
 // Clave del plan como la guardan los links, para que la web y los links digan lo mismo.
-const planWeb = (r) => (['evaluacion', 'basico'].includes(r.producto) ? r.producto : `${r.producto}:${r.duracion_meses}`);
+const planWeb = (r) => (['evaluacion', 'basico', 'pareja_mes'].includes(r.producto) ? r.producto : `${r.producto}:${r.duracion_meses}`);
 const sesionesBase = (plan, cita) => {
   const total = citasDePlan(plan).length;
   return total && /^\d+$/.test(String(cita)) ? `${cita}/${total}` : null;
@@ -161,8 +163,13 @@ const solesExactos = (c) => `S/${(c / 100).toFixed(2).replace('.', ',')}`;
 const metodoPago = (m) => (!m ? 'Mercado Pago' : m === 'account_money' ? 'Saldo de Mercado Pago' : `Mercado Pago, ${m === 'yape' ? 'Yape' : m.toUpperCase()}`);
 const quienCreo = (r) => r.creado_por_nombre || String(r.creado_por || '').split('@')[0] || null;
 
+// El neto de la pareja es del pago entero: la reserva 1 se queda el céntimo impar y la 2 el resto (suman el neto).
+const netoDe = (r) => (r.pareja_id && r.neto_centimos != null
+  ? (r.pareja_orden === 1 ? Math.ceil(r.neto_centimos / 2) : r.neto_centimos - Math.ceil(r.neto_centimos / 2)) : r.neto_centimos);
+
 const vistaAgendado = (r, deps, ahoraIso) => {
   const link = r.link_id != null;
+  const neto = netoDe(r);
   return {
     id: r.id, procedencia: link ? 'link' : 'web', agendado_en: r.agendado_en,
     inicio_utc: r.inicio_utc, etiqueta: etiquetaLima(r.inicio_utc),
@@ -183,9 +190,9 @@ const vistaAgendado = (r, deps, ahoraIso) => {
     sesiones: sesionesBase(link ? r.plan : planWeb(r), link ? r.cita : '1'),
     soles: link ? null : r.monto_centimos / 100,
     // Neto de Mercado Pago (pagos web desde 2026-10-21). Los links pagan por fuera, sin descuento.
-    neto: link || r.neto_centimos == null ? null : solesExactos(r.neto_centimos),
+    neto: link || neto == null ? null : solesExactos(neto),
     // El mismo neto como número, para la columna P de la base maestra (Romi, 2026-10-22).
-    neto_soles: link || r.neto_centimos == null ? null : r.neto_centimos / 100,
+    neto_soles: link || neto == null ? null : neto / 100,
     cancelada: r.cancelada_en_panel != null,
     nutricionista_id: r.nutricionista_id, duracion_min: r.duracion_min ?? 60,
     // Las pasadas se editan para reagendar al que no vino (2026-10-26); cancelar, solo las futuras.
@@ -194,6 +201,8 @@ const vistaAgendado = (r, deps, ahoraIso) => {
     edicion: r.editada_en ? { en: r.editada_en, por: r.editada_por, cambios: r.edicion_cambios } : null,
     revisar: r.calendario_revisar ?? null,
     calendario: r.calendario_editado_en ? { editado_en: r.calendario_editado_en, cambios: r.calendario_cambios } : null,
+    // Solo las parejas llevan la clave: las filas individuales quedan idénticas.
+    ...(r.pareja_id ? { pareja: { orden: r.pareja_orden, con: r.pareja_con } } : {}),
   };
 };
 
