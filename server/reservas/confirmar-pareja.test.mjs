@@ -212,6 +212,19 @@ test('reubicar: un bloque nuevo deja las dos confirmadas y seguidas', async () =
   assert.equal((await reubicar(deps, { inicio: '2026-10-06T19:00:00Z' })).status, 409);
 });
 
+test('reubicar: si falla el aviso tras confirmar las dos, responde 200 y alerta al equipo (como al confirmar el pago)', async () => {
+  const { db, deps, correos } = await sinHora();
+  const enviar = deps.sendEmail;
+  deps.sendEmail = async (m) => { if (/Tu primera sesión/.test(m.subject)) throw new Error('correo caído'); return enviar(m); };
+  const r = await reubicar(deps, { inicio: '2026-10-06T16:00:00Z' });
+  assert.equal(r.status, 200, await r.clone().text());
+  assert.equal((await r.json()).estado, 'confirmada');
+  assert.deepEqual(await estados(db), ['confirmada', 'confirmada']);
+  const alerta = correos.find((c) => c.to === 'equipo@x.pe' && /Reserva confirmada sin aviso/.test(c.subject));
+  assert.ok(alerta, JSON.stringify(correos.map((c) => c.subject)));
+  assert.match(alerta.html, /correo caído/);
+});
+
 test('reubicar a una hora a y media o a un bloque ocupado → 409', async () => {
   const { db, deps, creados } = await sinHora();
   assert.equal((await reubicar(deps, { inicio: '2026-10-06T16:30:00Z' })).status, 409);

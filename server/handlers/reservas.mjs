@@ -22,7 +22,7 @@ import { programarAvisos } from '../reservas/avisos-disponibilidad.mjs';
 import { revisarAgenda } from '../reservas/salud-agenda.mjs';
 import { DESDE_DIAS, MARGEN_MIN, HASTA_DIAS, MAX_RETENCIONES, MAX_DIAS_CONSULTA } from '../reservas/constantes.mjs';
 import * as repo from '../reservas/repo.mjs';
-import { procesarPago, finalizarConfirmacion, finalizarPareja } from '../reservas/confirmar.mjs';
+import { procesarPago, finalizarConfirmacion, finalizarPareja, alertaEquipo } from '../reservas/confirmar.mjs';
 import { firmaValida, pagadorMp } from '../reservas/mercadopago.mjs';
 import { icsDeReserva, enlaceGoogleCalendar } from '../reservas/ics.mjs';
 import { CONDICIONES_VERSION } from '../../src/data/condiciones.js';
@@ -578,7 +578,14 @@ async function reubicarBloque(env, deps, a, d, fecha) {
       modalidad: d.modalidad, ...topesDe(diaDe(ctx, fecha)), ahora: deps.ahora() });
     if (res !== 'ok') return bad(409, res === 'tope' ? MSJ_TOPE : MSJ_OCUPADA, { motivo: res });
     const [ca, cb] = await repo.reservasDePareja(deps.db, a.id);
-    await finalizarPareja(deps, env, ca, cb);
+    // Ya están confirmadas las dos: si falla el aviso, se alerta al equipo y se responde ok (como confirmarPagoPareja).
+    try {
+      await finalizarPareja(deps, env, ca, cb);
+    } catch (e) {
+      console.error('finalizarPareja (reubicar)', e);
+      await alertaEquipo(deps, env, 'Reserva confirmada sin aviso',
+        `Reservas ${ca.id} y ${cb.id} (pareja) quedaron confirmadas en su nueva hora pero falló el aviso: ${e.message}. Revisa el calendario y escríbeles a los pacientes.`);
+    }
     return json(200, await vistaDe(deps, await repo.reservaPorId(deps.db, a.id)));
   } catch (e) {
     console.error('reubicar pareja', e);

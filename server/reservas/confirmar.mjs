@@ -20,7 +20,7 @@ import { urlCancelar } from '../suscripciones/procesar.mjs';
 
 const remitente = (env) => env.NEWSLETTER_FROM || 'AJL Nutrición <hola@ajlnutricion.com>';
 
-async function alertaEquipo(deps, env, asunto, detalle) {
+export async function alertaEquipo(deps, env, asunto, detalle) {
   await deps.sendEmail({ from: remitente(env), to: env.NOTIFICATION_EMAIL, ...correoEquipoAlerta({ asunto, detalle }) });
 }
 
