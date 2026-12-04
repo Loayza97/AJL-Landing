@@ -8,12 +8,15 @@ import { resolverDia } from './config-disponibilidad.mjs';
 import { cargarConfig } from './repo-disponibilidad.mjs';
 import { cotizar } from './catalogo.mjs';
 import { etiquetaLima, finDeReserva, inicioUtc, sumarDias } from './tiempo.mjs';
-import { correoConfirmacion, correoEquipoConfirmada, correoSinHora, correoEquipoAlerta } from './correos.mjs';
+import { correoConfirmacion, correoEquipoConfirmada, correoSinHora, correoEquipoAlerta, correoCompraPareja } from './correos.mjs';
 import { siteUrl } from '../http.mjs';
 import { contacto } from '../../src/data/contacto.js';
 import { eventoEquipo } from './evento-equipo.mjs';
 import { avisarEquipo } from './aviso-equipo.mjs';
 import { borrarEventoCancelado } from './editar.mjs';
+import * as sus from '../suscripciones/repo.mjs';
+// Ciclo de módulos a propósito (procesar.mjs importa este): urlCancelar solo se usa al correr, nunca al cargar.
+import { urlCancelar } from '../suscripciones/procesar.mjs';
 
 const remitente = (env) => env.NEWSLETTER_FROM || 'AJL Nutrición <hola@ajlnutricion.com>';
 
@@ -32,11 +35,9 @@ async function sinHora(deps, env, r) {
   return { estado: 'pagada_sin_hora' };
 }
 
-export async function finalizarConfirmacion(deps, env, r) {
-  const nutricionista = deps.nutricionistas.find((n) => n.id === r.nutricionista_id);
-  const precio = cotizar(r.producto, r.duracion_meses, r.forma_pago ?? 'completo');
-  const titulo = precio ? precio.titulo : r.producto;
-  const etiqueta = etiquetaLima(r.inicio_utc);
+// El evento de Google de una reserva, con el paciente invitado. Si Google falla, queda marcada
+// «calendario pendiente» y el correo al equipo lo dice.
+async function crearEventoDe(deps, r, nutricionista) {
   let meet = null;
   let pendiente = false;
   try {
@@ -56,6 +57,15 @@ export async function finalizarConfirmacion(deps, env, r) {
     pendiente = true;
     await repo.marcarCalendarioPendiente(deps.db, r.id, deps.ahora());
   }
+  return { meet, pendiente };
+}
+
+export async function finalizarConfirmacion(deps, env, r) {
+  const nutricionista = deps.nutricionistas.find((n) => n.id === r.nutricionista_id);
+  const precio = cotizar(r.producto, r.duracion_meses, r.forma_pago ?? 'completo');
+  const titulo = precio ? precio.titulo : r.producto;
+  const etiqueta = etiquetaLima(r.inicio_utc);
+  const { meet, pendiente } = await crearEventoDe(deps, r, nutricionista);
   // Si pagó otra persona (un familiar), también recibe la confirmación, salvo que sea el mismo correo.
   const otroPagador = r.paciente_es_pagador === 0 && r.pagador_nombres;
   const destinos = [r.email, ...(r.pagador_email && r.pagador_email !== r.email ? [r.pagador_email] : [])];
@@ -96,11 +106,16 @@ export async function confirmarConPago(deps, env, reserva, pago) {
     }
     return { estado: r.estado };
   }
-  if (pago.currency_id !== 'PEN' || montoPagado !== r.monto_centimos) {
+  // Plan Parejas: el pago es de las dos reservas (cada una guarda la mitad) y apunta a la 1.
+  const pareja = r.pareja_id ? await repo.reservasDePareja(deps.db, r.pareja_id) : null;
+  if (pareja && (pareja.length !== 2 || pareja[0].id !== r.id)) throw new Error(`pareja ${r.pareja_id}: el pago no es de la reserva 1 o falta una`);
+  const esperado = pareja ? pareja[0].monto_centimos + pareja[1].monto_centimos : r.monto_centimos;
+  if (pago.currency_id !== 'PEN' || montoPagado !== esperado) {
     await alertaEquipo(deps, env, 'Pago con monto distinto',
-      `Reserva ${r.id}: Mercado Pago cobró ${pago.transaction_amount} ${pago.currency_id}; se esperaba ${r.monto_centimos / 100} PEN. Pago ${pago.id}.`);
+      `Reserva ${r.id}: Mercado Pago cobró ${pago.transaction_amount} ${pago.currency_id}; se esperaba ${esperado / 100} PEN. Pago ${pago.id}.`);
     return { estado: 'monto_invalido' };
   }
+  if (pareja) return confirmarPagoPareja(deps, env, pareja[0], pareja[1]);
 
   // La disponibilidad de ese día (D1), leída solo para esa fecha. Si no se puede leer, el pago
   // no se pierde ni se rechaza: la hora todavía apartada se confirma (para ella la base no mira
@@ -149,6 +164,105 @@ export async function confirmarConPago(deps, env, reserva, pago) {
   return { estado: 'confirmada' };
 }
 
+// Plan Parejas: pagó y la hora se ocupó. Las dos pasan a «pagada sin hora» y quien pagó vuelve a elegir
+// el bloque entero con el token de la reserva 1. Solo quien las cambia avisa.
+async function sinHoraPareja(deps, env, a) {
+  const res = await repo.marcarSinHoraPareja(deps.db, a.id, deps.ahora());
+  if (res.meta.changes === 0) return { estado: 'pagada_sin_hora' };
+  const urlReubicar = `${siteUrl(env)}/reservar/reubicar/?r=${a.token}`;
+  const pagador = pagadorDe(a);
+  await Promise.all([
+    deps.sendEmail({ from: remitente(env), to: pagador.email, ...correoSinHora({ nombre: pagador.nombres, urlReubicar }) }),
+    alertaEquipo(deps, env, 'Pago sin hora',
+      `${pagador.nombre} (${pagador.whatsapp}) pagó el Plan Parejas pero el bloque se ocupó. Se le pidió elegir otro: ${urlReubicar}`),
+  ]);
+  return { estado: 'pagada_sin_hora' };
+}
+
+// Quien pagó una pareja: los datos de quien paga están en las dos fichas (sea uno de los dos u otra persona).
+const pagadorDe = (r) => ({
+  nombres: r.pagador_nombres,
+  nombre: [r.pagador_nombres, r.pagador_apellido_paterno, r.pagador_apellido_materno].filter(Boolean).join(' '),
+  email: r.pagador_email, whatsapp: r.pagador_whatsapp, tipo_documento: r.pagador_tipo_documento, documento: r.pagador_documento,
+});
+
+// Igual que el camino individual de confirmarConPago, con el bloque entero: si la retención venció, el
+// bloque [inicio de A, fin de B) tiene que seguir libre (Google, citas y topes); las dos se confirman en
+// un solo batch y solo quien recibe 'ok' manda los correos y crea los eventos.
+async function confirmarPagoPareja(deps, env, a, b) {
+  let dia = null;
+  try {
+    dia = resolverDia(await cargarConfig(deps.db, { desde: a.fecha_lima, hasta: a.fecha_lima }), a.fecha_lima);
+  } catch (e) {
+    console.error('confirmar pareja: configuración de disponibilidad', e);
+  }
+  if (a.estado === 'expirada' || b.estado === 'expirada') {
+    try {
+      if (!dia) throw new Error('sin configuración de disponibilidad');
+      const eventos = await deps.google.listarEventos(inicioUtc(a.fecha_lima, 0), inicioUtc(sumarDias(a.fecha_lima, 1), 0));
+      const reservas = (await repo.reservasActivasEntre(deps.db, a.fecha_lima, sumarDias(a.fecha_lima, 1), deps.ahora()))
+        .filter((x) => x.id !== a.id && x.id !== b.id);
+      const sigue = horasLibres({ fecha: a.fecha_lima, modalidad: a.modalidad, nutricionistas: deps.nutricionistas,
+        eventos, reservas, ahora: deps.ahora(), dia, filtroNutricionista: a.nutricionista_id, desdeDias: 0,
+        duracionMin: (a.duracion_min ?? 60) + (b.duracion_min ?? 60), pasoMin: 30 })
+        .some((h) => h.inicio === a.inicio_utc);
+      if (!sigue) return sinHoraPareja(deps, env, a);
+    } catch (e) {
+      console.error('verificar bloque vencido', e);
+      return sinHoraPareja(deps, env, a);
+    }
+  }
+  const res = await repo.confirmarPareja(deps.db, { aId: a.id, tope: dia?.topeEquipoMin ?? 0, topeNutri: dia?.topeNutriMin ?? 0, ahora: deps.ahora() });
+  if (res === 'ya_confirmada') return { estado: 'confirmada' };
+  if (res !== 'ok') return sinHoraPareja(deps, env, a);
+  const [ca, cb] = await repo.reservasDePareja(deps.db, a.id);
+  try {
+    await finalizarPareja(deps, env, ca, cb);
+  } catch (e) {
+    console.error('finalizarPareja', e);
+    await alertaEquipo(deps, env, 'Reserva confirmada sin aviso',
+      `Reservas ${ca.id} y ${cb.id} (pareja) quedaron confirmadas pero falló el aviso: ${e.message}. Revisa el calendario y escríbeles a los pacientes.`);
+  }
+  return { estado: 'confirmada' };
+}
+
+// Plan Parejas, ya confirmadas las dos: un evento por reserva; a cada paciente su confirmación (sin monto,
+// con quién va seguida); a quien paga, el resumen de la compra (en mensual, con el link para cancelar);
+// al equipo, un solo correo de reserva pagada y un solo aviso con los dos.
+export async function finalizarPareja(deps, env, a, b) {
+  const nutricionista = deps.nutricionistas.find((n) => n.id === a.nutricionista_id);
+  const forma = a.forma_pago ?? 'completo';
+  const precio = cotizar(a.producto, a.duracion_meses, forma);
+  const titulo = precio ? precio.titulo : a.producto;
+  const primerNombre = (r) => (r.nombre ?? '').split(' ')[0];
+  const citas = [];
+  for (const r of [a, b]) citas.push({ r, etiqueta: etiquetaLima(r.inicio_utc), ...(await crearEventoDe(deps, r, nutricionista)) });
+  const pagador = pagadorDe(a);
+  const total = a.monto_centimos + b.monto_centimos;
+  const s = forma === 'mensual' ? await sus.porReserva(deps.db, a.id) : null;
+  const resumen = ({ r, etiqueta }) => ({ nombre: r.nombre, etiqueta, modalidad: r.modalidad, nutricionista: nutricionista.nombre });
+  const datosPaciente = ({ r, etiqueta }) => ({ nombre: r.nombre, whatsapp: r.whatsapp, email: r.email, dni: r.dni,
+    tipo_documento: r.tipo_documento, fecha_nacimiento: r.fecha_nacimiento, etiqueta });
+  const [ia, ib] = citas;
+  await Promise.all([
+    ...citas.map(({ r, etiqueta, meet }, i) => deps.sendEmail({ from: remitente(env), to: r.email,
+      ...correoConfirmacion({ nombre: r.nombre, titulo, etiqueta, modalidad: r.modalidad, direccion: contacto.direccion, meet,
+        nutricionista: nutricionista.nombre, urlIcs: `${siteUrl(env)}/api/reservas/ics?r=${r.token}`,
+        pareja: { con: primerNombre(citas[1 - i].r) } }) })),
+    deps.sendEmail({ from: remitente(env), to: pagador.email,
+      ...correoCompraPareja({ a: resumen(ia), b: resumen(ib), pagador: { nombre: pagador.nombres }, titulo, monto_centimos: total, forma,
+        cobros: precio?.cobros ?? null, urlCancelar: s ? urlCancelar(env, s) : null }) }),
+    deps.sendEmail({
+      from: remitente(env), to: env.NOTIFICATION_EMAIL,
+      ...correoEquipoConfirmada({ ...datosPaciente(ia), titulo, modalidad: a.modalidad, nutricionista: nutricionista.nombre,
+        monto: total / 100, calendarioPendiente: citas.some((c) => c.pendiente), novedades: Boolean(a.novedades_optin || b.novedades_optin),
+        pareja: datosPaciente(ib),
+        pagador: { nombre: pagador.nombre, whatsapp: pagador.whatsapp, email: pagador.email, tipo_documento: pagador.tipo_documento, documento: pagador.documento } }),
+    }),
+    avisarEquipo(deps, env, { tipo: 'nueva', r: a, pareja: b }),
+  ]);
+}
+
 export async function procesarPago(deps, env, paymentId, { reservaId = null, pago = null } = {}) {
   pago = pago ?? await deps.mp.obtenerPago(paymentId);
   const id = pago?.external_reference;
@@ -169,11 +283,17 @@ export async function procesarPago(deps, env, paymentId, { reservaId = null, pag
 async function cancelarPorDevolucion(deps, env, r, pago) {
   if (r.forma_pago === 'mensual') return;
   if (await repo.otroPagoAprobado(deps.db, r.id, String(pago.id))) return;
-  const hecho = await repo.cancelarCita(deps.db, { id: r.id, por: 'Mercado Pago (devolución)', ahora: deps.ahora(),
-    cambios: 'Cancelada por devolución' });
-  if (!hecho) return;
-  const cancelada = await repo.reservaPorId(deps.db, r.id);
-  await borrarEventoCancelado(deps, env, cancelada);
-  await avisarEquipo(deps, env, { tipo: 'cancelada', r: cancelada,
-    motivo: `Motivo: devolución del pago en Mercado Pago (pago ${pago.id}). La cita se canceló sola y la hora quedó libre.` });
+  // En el Plan Parejas el pago es de las dos citas: se cancelan las dos.
+  const ids = r.pareja_id ? (await repo.reservasDePareja(deps.db, r.pareja_id)).map((x) => x.id) : [r.id];
+  const canceladas = [];
+  for (const id of ids) {
+    const hecho = await repo.cancelarCita(deps.db, { id, por: 'Mercado Pago (devolución)', ahora: deps.ahora(),
+      cambios: 'Cancelada por devolución' });
+    if (hecho) canceladas.push(await repo.reservaPorId(deps.db, id));
+  }
+  if (!canceladas.length) return;
+  for (const c of canceladas) await borrarEventoCancelado(deps, env, c);
+  await avisarEquipo(deps, env, { tipo: 'cancelada', r: canceladas[0], pareja: canceladas[1] ?? null,
+    motivo: `Motivo: devolución del pago en Mercado Pago (pago ${pago.id}). ${canceladas.length === 2
+      ? 'Las dos citas se cancelaron solas y las horas quedaron libres.' : 'La cita se canceló sola y la hora quedó libre.'}` });
 }

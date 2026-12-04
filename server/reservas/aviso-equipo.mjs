@@ -31,30 +31,35 @@ function destinatarios(env, claves) {
 }
 
 const TITULOS = { nueva: 'Nueva cita', cambiada: 'Cita cambiada', cancelada: 'Cita cancelada' };
+const TITULOS_PAREJA = { nueva: 'Nuevas citas', cambiada: 'Citas cambiadas', cancelada: 'Citas canceladas' };
 
-function correo(tipo, r, n, extra = '') {
+// pareja (Plan Parejas): la segunda cita del bloque; va en el mismo aviso, debajo de la primera.
+function correo(tipo, r, n, extra = '', pareja = null) {
   const etiqueta = etiquetaLima(r.inicio_utc);
-  const lineas = lineasCita(r, n).map((l) => `<li>${esc(l)}</li>`).join('');
-  const titulo = tipo === 'reasignada' ? `Ya no atiendes a ${r.nombre}` : `${TITULOS[tipo]}: ${r.nombre}`;
+  const cita = (x) => `<p><strong>${esc(etiquetaLima(x.inicio_utc))}</strong> · ${esc(MOD[x.modalidad] ?? x.modalidad)} · ${esc(n?.nombre ?? x.nutricionista_id)}</p>
+      <ul style="padding-left:18px">${lineasCita(x, n).map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`;
+  const quien = pareja ? `${r.nombre} y ${pareja.nombre} (pareja)` : r.nombre;
+  const titulo = tipo === 'reasignada' ? `Ya no atiendes a ${quien}` : `${(pareja ? TITULOS_PAREJA : TITULOS)[tipo]}: ${quien}`;
   return {
     subject: `${titulo} · ${etiqueta}`,
     html: `<div style="font-family:system-ui,Arial,sans-serif;max-width:560px;margin:auto;color:#20302A">
       <h2 style="color:${tipo === 'cancelada' ? '#9B2C2C' : '#173C2C'}">${esc(titulo)}</h2>
       ${extra}
-      <p><strong>${esc(etiqueta)}</strong> · ${esc(MOD[r.modalidad] ?? r.modalidad)} · ${esc(n?.nombre ?? r.nutricionista_id)}</p>
-      <ul style="padding-left:18px">${lineas}</ul>
+      ${cita(r)}
+      ${pareja ? cita(pareja) : ''}
     </div>`,
   };
 }
 
 // `motivo` (texto plano) va arriba del aviso; lo usa la cancelación por devolución.
-export async function avisarEquipo(deps, env, { tipo, r, antes = null, motivo = null }) {
+// `pareja`: la segunda cita del Plan Parejas (misma nutricionista); un solo aviso con las dos.
+export async function avisarEquipo(deps, env, { tipo, r, antes = null, motivo = null, pareja = null }) {
   const nombre = (id) => deps.nutricionistas.find((x) => x.id === id);
   const n = nombre(r.nutricionista_id);
   const envios = [];
   const cambios = (tipo === 'cambiada' && r.edicion_cambios ? `<p>Cambió: <strong>${esc(r.edicion_cambios)}</strong></p>` : '')
     + (motivo ? `<p>${esc(motivo)}</p>` : '');
-  envios.push([destinatarios(env, [...FIJAS, r.nutricionista_id]), correo(tipo, r, n, cambios)]);
+  envios.push([destinatarios(env, [...FIJAS, r.nutricionista_id]), correo(tipo, r, n, cambios, pareja)]);
   if (tipo === 'cambiada' && antes && antes.nutricionista_id !== r.nutricionista_id) {
     const aviso = `<p>Esta cita pasó a ${esc(n?.nombre ?? r.nutricionista_id)}. Ya no está en tu agenda.</p>`;
     envios.push([destinatarios(env, [antes.nutricionista_id]), correo('reasignada', r, n, aviso)]);

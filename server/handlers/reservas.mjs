@@ -22,7 +22,7 @@ import { programarAvisos } from '../reservas/avisos-disponibilidad.mjs';
 import { revisarAgenda } from '../reservas/salud-agenda.mjs';
 import { DESDE_DIAS, MARGEN_MIN, HASTA_DIAS, MAX_RETENCIONES, MAX_DIAS_CONSULTA } from '../reservas/constantes.mjs';
 import * as repo from '../reservas/repo.mjs';
-import { procesarPago, finalizarConfirmacion } from '../reservas/confirmar.mjs';
+import { procesarPago, finalizarConfirmacion, finalizarPareja } from '../reservas/confirmar.mjs';
 import { firmaValida, pagadorMp } from '../reservas/mercadopago.mjs';
 import { icsDeReserva, enlaceGoogleCalendar } from '../reservas/ics.mjs';
 import { CONDICIONES_VERSION } from '../../src/data/condiciones.js';
@@ -111,10 +111,24 @@ export function eventoDe(r) {
   };
 }
 
-export function vista(r, deps, ultimo = null) {
+// pareja: las dos reservas del Plan Parejas en orden (r es la 1). La vista lleva el total de los dos
+// y, en `pareja`, las dos citas. Una individual no trae `pareja`.
+export function vista(r, deps, ultimo = null, pareja = null) {
   const precio = cotizar(r.producto, r.duracion_meses, r.forma_pago ?? 'completo');
   const n = deps.nutricionistas.find((x) => x.id === r.nutricionista_id);
   const vencida = ['apartada', 'pagando'].includes(r.estado) && Date.parse(r.retencion_hasta) < deps.ahora().getTime();
+  const nutri = (id) => {
+    const x = deps.nutricionistas.find((y) => y.id === id);
+    return x ? { id: x.id, nombre: x.nombre } : null;
+  };
+  const extra = pareja ? {
+    monto_centimos: pareja.reduce((t, x) => t + x.monto_centimos, 0),
+    pareja: pareja.map((x) => ({
+      orden: x.pareja_orden, nombre: x.nombre ? x.nombre.split(' ')[0] : null, etiqueta: etiquetaLima(x.inicio_utc), inicio: x.inicio_utc,
+      modalidad: x.modalidad, nutricionista: nutri(x.nutricionista_id), meet: x.meet_url || null,
+      google_calendar: x.estado === 'confirmada' ? enlaceGoogleCalendar(eventoDe(x)) : null,
+    })),
+  } : {};
   return {
     ok: true,
     estado: vencida ? 'expirada' : r.estado,
@@ -138,7 +152,21 @@ export function vista(r, deps, ultimo = null) {
     whatsapp_equipo: contacto.whatsappNumber,
     forma_pago: r.forma_pago ?? 'completo',
     cobros: precio?.cobros ?? null,
+    ...extra,
   };
+}
+
+// La vista de una reserva: si es de una pareja, con las dos.
+async function vistaDe(deps, r, ultimo = null) {
+  const pareja = r.pareja_id ? await repo.reservasDePareja(deps.db, r.pareja_id) : null;
+  return vista(r, deps, ultimo, pareja);
+}
+
+// En una pareja, el pago y el estado son de la reserva 1: con el token de la 2 se trabaja con la 1.
+async function reservaDelPago(deps, token) {
+  const r = await repo.reservaPorToken(deps.db, token);
+  if (r?.pareja_id && r.id !== r.pareja_id) return repo.reservaPorId(deps.db, r.pareja_id);
+  return r;
 }
 
 export async function handleHoras(request, env, deps) {
@@ -421,7 +449,7 @@ async function pagarPareja(env, deps, d, r) {
 export async function handleEstado(request, env, deps) {
   if (request.method !== 'GET') return bad(405, 'Método no permitido');
   const q = new URL(request.url).searchParams;
-  let r = await repo.reservaPorToken(deps.db, q.get('r') || '');
+  let r = await reservaDelPago(deps, q.get('r') || '');
   if (!r) return bad(404, 'No encontramos tu reserva.');
   const paymentId = q.get('payment_id');
   if (paymentId && /^\d+$/.test(paymentId) && !['confirmada', 'pagada_sin_hora'].includes(r.estado)) {
@@ -442,7 +470,7 @@ export async function handleEstado(request, env, deps) {
       console.error('estado/suscripción', e);
     }
   }
-  return json(200, vista(r, deps, await repo.ultimoPago(deps.db, r.id)));
+  return json(200, await vistaDe(deps, r, await repo.ultimoPago(deps.db, r.id)));
 }
 
 // Mercado Pago puede avisar un cobro un segundo antes de aprobarlo y no volver a avisar cuando se
@@ -515,11 +543,12 @@ export async function handleIcs(request, env, deps) {
 export async function handleReubicar(request, env, deps) {
   if (request.method !== 'POST') return bad(405, 'Método no permitido');
   const d = await readJson(request);
-  const r = await repo.reservaPorToken(deps.db, String(d.token || ''));
+  const r = await reservaDelPago(deps, String(d.token || ''));
   if (!r) return bad(404, 'No encontramos tu reserva.');
   if (r.estado !== 'pagada_sin_hora') return bad(409, 'Esta reserva ya tiene hora.', { motivo: 'estado' });
   if (!MODALIDADES.has(d.modalidad) || !INICIO.test(d.inicio || '') || !nutriValida(deps, d.nutricionista)) return bad(400, 'Datos inválidos');
   const fecha = fechaLima(new Date(d.inicio));
+  if (r.pareja_id) return reubicarBloque(env, deps, r, d, fecha);
   try {
     const ctx = await contexto(deps, fecha, 1);
     const hora = libresDelDia(deps, ctx, { fecha, modalidad: d.modalidad, filtro: d.nutricionista,
@@ -533,6 +562,26 @@ export async function handleReubicar(request, env, deps) {
     return json(200, vista(await repo.reservaPorToken(deps.db, r.token), deps));
   } catch (e) {
     console.error('reubicar', e);
+    return bad(503, 'No pudimos guardar tu nueva hora. Intenta en un momento.');
+  }
+}
+
+// Plan Parejas: pagó y perdió el bloque; elige otro entero (una hora de libresDeBloque, siempre en
+// punto). Las dos citas se confirman juntas y se avisa como al confirmar el pago.
+async function reubicarBloque(env, deps, a, d, fecha) {
+  try {
+    const ctx = await contexto(deps, fecha, 1);
+    const hora = libresDeBloque(deps, ctx, { fecha, modalidad: d.modalidad, filtro: d.nutricionista, minutosCadaUno: a.duracion_min ?? MINUTOS_CADA_UNO_PAREJA })
+      .find((h) => h.inicio === d.inicio);
+    if (!hora) return bad(409, MSJ_OCUPADA, { motivo: 'ocupada' });
+    const res = await repo.reubicarPareja(deps.db, { aId: a.id, inicio: hora.inicio, nutricionista_id: hora.nutricionista_id,
+      modalidad: d.modalidad, ...topesDe(diaDe(ctx, fecha)), ahora: deps.ahora() });
+    if (res !== 'ok') return bad(409, res === 'tope' ? MSJ_TOPE : MSJ_OCUPADA, { motivo: res });
+    const [ca, cb] = await repo.reservasDePareja(deps.db, a.id);
+    await finalizarPareja(deps, env, ca, cb);
+    return json(200, await vistaDe(deps, await repo.reservaPorId(deps.db, a.id)));
+  } catch (e) {
+    console.error('reubicar pareja', e);
     return bad(503, 'No pudimos guardar tu nueva hora. Intenta en un momento.');
   }
 }

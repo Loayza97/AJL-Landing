@@ -4,6 +4,8 @@
 // sentencia que inserta. Los topes del día (del equipo y por nutricionista) son
 // parámetros: los mismos que usa el motor, de resolverDia (config-disponibilidad.mjs).
 
+import { fechaLima } from './tiempo.mjs';
+
 const ACTIVOS = "('apartada', 'pagando', 'confirmada')";
 const UNIQUE = /UNIQUE constraint failed/i;
 const MIN = 60000;
@@ -35,17 +37,18 @@ const FIN = (col) => `COALESCE(${col}.fin_utc, strftime('%Y-%m-%dT%H:%M:%SZ', ${
 // D1 corre las sentencias en serie, así que nadie se cuela entre medio.
 // La cota «un día atrás» deja usar el índice reservas_cruce: una cita dura pocas
 // horas, así que las de más de un día antes no pueden cruzarse.
-export const CRUCE = ({ ini, fin, nutri, modalidad, excluir }) => `EXISTS (SELECT 1 FROM reservas o
-  WHERE o.id <> ${excluir} AND o.estado IN ${ACTIVOS}
+// `pareja` (opcional): excluye también las filas de esa pareja (las dos citas del bloque no se cruzan entre sí).
+export const CRUCE = ({ ini, fin, nutri, modalidad, excluir, pareja = null }) => `EXISTS (SELECT 1 FROM reservas o
+  WHERE o.id <> ${excluir}${pareja ? ` AND (o.pareja_id IS NULL OR o.pareja_id <> ${pareja})` : ''} AND o.estado IN ${ACTIVOS}
     AND o.inicio_utc < ${fin} AND ${FIN('o')} > ${ini}
     AND o.inicio_utc > strftime('%Y-%m-%dT%H:%M:%SZ', ${ini}, '-1 day')
     AND (o.nutricionista_id = ${nutri} OR (${modalidad} = 'presencial' AND o.modalidad = 'presencial')))`;
 
 // ¿Hay cruce para esta cita? Se pregunta solo cuando una escritura no entró,
 // para distinguir «ocupada» de «tope».
-export async function hayCruce(db, { id, nutri, inicio, modalidad, fin }) {
-  const { c } = await db.prepare(`SELECT ${CRUCE({ ini: '?3', fin: '?5', nutri: '?2', modalidad: '?4', excluir: '?1' })} AS c`)
-    .bind(id, nutri, inicio, modalidad, fin).first();
+export async function hayCruce(db, { id, nutri, inicio, modalidad, fin, pareja = null }) {
+  const { c } = await db.prepare(`SELECT ${CRUCE({ ini: '?3', fin: '?5', nutri: '?2', modalidad: '?4', excluir: '?1', pareja: pareja ? '?6' : null })} AS c`)
+    .bind(id, nutri, inicio, modalidad, fin, ...(pareja ? [pareja] : [])).first();
   return Boolean(c);
 }
 
@@ -308,6 +311,53 @@ export async function confirmarReserva(db, { id, fecha_lima, tope, topeNutri, ah
   }
 }
 
+// Plan Parejas: las dos citas pasan a «confirmada» en un solo batch, o ninguna. A entra solo si B
+// también se puede confirmar, y B solo si A ya quedó confirmada; el segundo que llega con el mismo
+// pago no cambia nada y recibe 'ya_confirmada' (solo el que recibe 'ok' manda correos y eventos).
+// El bloque entero [inicio de A, fin de B) se revisa contra otras citas siempre; si la retención
+// venció (pagó tarde), además los topes del día con los minutos de las dos.
+// Devuelve 'ok' | 'ya_confirmada' | 'ocupada' | 'tope'.
+export async function confirmarPareja(db, { aId, ahora, tope, topeNutri }) {
+  exigirTopes({ tope, topeNutri });
+  const ahoraIso = ahora.toISOString();
+  const [a, b] = await reservasDePareja(db, aId);
+  if (!a || !b || a.id !== aId) throw new Error(`pareja ${aId}: no están las dos reservas`);
+  const minutosBloque = (a.duracion_min ?? 60) + (b.duracion_min ?? 60);
+  const finBloque = b.fin_utc ?? finIso(b.inicio_utc, b.duracion_min ?? 60);
+  const confirmables = "('apartada', 'pagando', 'expirada')";
+  try {
+    const [, resA, resB] = await db.batch([expirar(db, ahoraIso),
+      db.prepare(
+        `UPDATE reservas SET estado = 'confirmada', retencion_hasta = NULL, actualizado_en = ?2
+         WHERE id = ?1 AND EXISTS (SELECT 1 FROM reservas b WHERE b.id = ?3 AND b.estado IN ${confirmables})
+           AND NOT ${CRUCE({ ini: 'reservas.inicio_utc', fin: '?4', nutri: 'reservas.nutricionista_id', modalidad: 'reservas.modalidad', excluir: 'reservas.id', pareja: '?1' })}
+           AND (
+           estado IN ('apartada', 'pagando')
+           OR (estado = 'expirada' AND ${MINUTOS_DIA('reservas.fecha_lima', '?1')} + ?5 <= ?6
+             AND ${NUTRI_CON_CUPO({ fecha: 'reservas.fecha_lima', nutri: 'reservas.nutricionista_id', dur: '?5', tope: '?7', excluir: '?1' })}))`,
+      ).bind(aId, ahoraIso, b.id, finBloque, minutosBloque, tope, topeNutri),
+      db.prepare(
+        `UPDATE reservas SET estado = 'confirmada', retencion_hasta = NULL, actualizado_en = ?2
+         WHERE id = ?3 AND estado IN ${confirmables} AND EXISTS (SELECT 1 FROM reservas WHERE id = ?1 AND estado = 'confirmada' AND actualizado_en = ?2)`,
+      ).bind(aId, ahoraIso, b.id)]);
+    if (resA.meta.changes === 1 && resB.meta.changes === 1) return 'ok';
+    if (resA.meta.changes === 1) throw new Error(`pareja ${aId}: se confirmó la reserva 1 sin la 2`);
+    const actual = await reservaPorId(db, aId);
+    if (actual?.estado === 'confirmada') return 'ya_confirmada';
+    const ocupada = await hayCruce(db, { id: aId, nutri: a.nutricionista_id, inicio: a.inicio_utc, modalidad: a.modalidad, fin: finBloque, pareja: aId });
+    return ocupada ? 'ocupada' : 'tope';
+  } catch (e) {
+    if (UNIQUE.test(String(e?.message))) return 'ocupada';
+    throw e;
+  }
+}
+
+// Las dos reservas de la pareja a «pagada sin hora». Solo quien las cambia avisa.
+export const marcarSinHoraPareja = (db, aId, ahora) => db.prepare(
+  `UPDATE reservas SET estado = 'pagada_sin_hora', retencion_hasta = NULL, actualizado_en = ?2
+   WHERE pareja_id = ?1 AND estado IN ('apartada', 'pagando', 'expirada')`,
+).bind(aId, ahora.toISOString()).run();
+
 export const marcarSinHora = (db, id, ahora) => db.prepare(
   `UPDATE reservas SET estado = 'pagada_sin_hora', retencion_hasta = NULL, actualizado_en = ?2
    WHERE id = ?1 AND estado IN ('apartada', 'pagando', 'expirada')`,
@@ -344,6 +394,43 @@ export async function reubicar(db, r) {
     return { ok: false, motivo: ocupada ? 'ocupada' : 'tope' };
   } catch (e) {
     if (UNIQUE.test(String(e?.message))) return { ok: false, motivo: 'ocupada' };
+    throw e;
+  }
+}
+
+// Plan Parejas: pagó y perdió el bloque; elige otro entero. Las dos pasan de «pagada_sin_hora» a
+// «confirmada» en un batch: A al inicio nuevo, B justo después, misma nutricionista y modalidad. El
+// bloque entero se revisa contra otras citas y cuenta completo en los topes del día.
+// Devuelve 'ok' | 'ocupada' | 'tope'.
+export async function reubicarPareja(db, { aId, inicio, nutricionista_id, modalidad, ahora, tope, topeNutri }) {
+  exigirTopes({ tope, topeNutri });
+  const ahoraIso = ahora.toISOString();
+  const [a, b] = await reservasDePareja(db, aId);
+  if (!a || !b || a.id !== aId) throw new Error(`pareja ${aId}: no están las dos reservas`);
+  const durA = a.duracion_min ?? 60;
+  const durB = b.duracion_min ?? 60;
+  const inicioB = finIso(inicio, durA);
+  const finB = finIso(inicioB, durB);
+  const fecha = fechaLima(new Date(inicio));
+  // ?1 a ?8 en las dos; ?9 a ?13, solo en la guarda de A.
+  const mover = (id, ini, fin, guarda, extra = []) => db.prepare(
+    `UPDATE reservas SET nutricionista_id = ?2, inicio_utc = ?3, fecha_lima = ?4, modalidad = ?5, fin_utc = ?6,
+       estado = 'confirmada', google_event_id = NULL, meet_url = NULL, actualizado_en = ?7
+     WHERE id = ?1 AND estado = 'pagada_sin_hora' AND ${guarda}`,
+  ).bind(id, nutricionista_id, ini, fecha, modalidad, fin, ahoraIso, aId, ...extra);
+  try {
+    const [, resA, resB] = await db.batch([expirar(db, ahoraIso),
+      mover(aId, inicio, inicioB, `EXISTS (SELECT 1 FROM reservas b WHERE b.id = ?9 AND b.estado = 'pagada_sin_hora')
+         AND NOT ${CRUCE({ ini: '?3', fin: '?10', nutri: '?2', modalidad: '?5', excluir: '?1', pareja: '?8' })}
+         AND ${MINUTOS_DIA('?4')} + ?11 <= ?12
+         AND ${NUTRI_CON_CUPO({ fecha: '?4', nutri: '?2', dur: '?11', tope: '?13' })}`, [b.id, finB, durA + durB, tope, topeNutri]),
+      mover(b.id, inicioB, finB, `EXISTS (SELECT 1 FROM reservas WHERE id = ?8 AND estado = 'confirmada' AND actualizado_en = ?7)`)]);
+    if (resA.meta.changes === 1 && resB.meta.changes === 1) return 'ok';
+    if (resA.meta.changes === 1) throw new Error(`pareja ${aId}: se reubicó la reserva 1 sin la 2`);
+    const ocupada = await hayCruce(db, { id: aId, nutri: nutricionista_id, inicio, modalidad, fin: finB, pareja: aId });
+    return ocupada ? 'ocupada' : 'tope';
+  } catch (e) {
+    if (UNIQUE.test(String(e?.message))) return 'ocupada';
     throw e;
   }
 }

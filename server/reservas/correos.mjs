@@ -2,6 +2,7 @@
 // esc(): un nombre con HTML no puede inyectar nada en el correo del equipo.
 import { requisitosDe } from '../../src/data/requisitos.js';
 import { contacto } from '../../src/data/contacto.js';
+import { formatoSoles } from '../../src/data/duraciones.js';
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export const marco = (cuerpo) => `
@@ -29,7 +30,8 @@ const dondeCita = (modalidad, direccion, meet) => (modalidad === 'video'
   ? (meet ? `Por videollamada: <a href="${esc(meet)}">${esc(meet)}</a>` : 'Por videollamada: el enlace llega en la invitación de Google Calendar.')
   : `En nuestro consultorio: ${esc(direccion)}`);
 
-export function correoConfirmacion({ nombre, titulo, etiqueta, modalidad, direccion, meet, nutricionista, urlIcs }) {
+// pareja: { con } en el Plan Parejas: con quién va seguida la sesión (sin monto: lo paga una sola persona).
+export function correoConfirmacion({ nombre, titulo, etiqueta, modalidad, direccion, meet, nutricionista, urlIcs, pareja = null }) {
   const donde = dondeCita(modalidad, direccion, meet);
   return {
     subject: `Tu primera sesión: ${etiqueta} · AJL Nutrición`,
@@ -37,6 +39,7 @@ export function correoConfirmacion({ nombre, titulo, etiqueta, modalidad, direcc
       <h2 style="font-family:Georgia,serif;color:#173C2C">Listo, ${esc(nombre)}. Tu sesión está reservada.</h2>
       <p><strong>${esc(etiqueta)}</strong> · 60 min · con ${esc(nutricionista)}</p>
       <p>${donde}</p>
+      ${pareja ? `<p>Tu sesión va seguida de la de ${esc(pareja.con)}.</p>` : ''}
       <p>Plan: ${esc(titulo)}</p>
       ${bloqueRequisitos(modalidad)}
       ${boton(urlIcs, 'Agregar a mi calendario')}
@@ -44,17 +47,46 @@ export function correoConfirmacion({ nombre, titulo, etiqueta, modalidad, direcc
   };
 }
 
-export function correoEquipoConfirmada(d) {
+// Plan Parejas: a quien paga (uno de los dos o una tercera persona), el resumen de la compra:
+// las dos citas y el total. En el pago mensual, el monto es la cuota y va el link para cancelar.
+// a y b: { nombre, etiqueta, modalidad, nutricionista }; pagador: { nombre }.
+export function correoCompraPareja({ a, b, pagador, titulo, monto_centimos, forma, cobros = null, urlCancelar = null }) {
+  const soles = formatoSoles(monto_centimos / 100);
+  const cita = (c) => `<li style="margin-bottom:8px"><strong>${esc(c.nombre)}</strong>: ${esc(c.etiqueta)} · 60 min · `
+    + `${c.modalidad === 'video' ? 'por videollamada' : 'presencial'} · con ${esc(c.nutricionista)}</li>`;
+  const mensual = forma === 'mensual';
   return {
-    subject: `Nueva reserva web: ${d.nombre} · ${d.etiqueta}`,
+    subject: `Tu compra: ${titulo} · AJL Nutrición`,
     html: marco(`
-      <h2 style="color:#BE6E42">Reserva pagada en la web</h2>
+      <h2 style="font-family:Georgia,serif;color:#173C2C">Gracias, ${esc(pagador.nombre)}. Tu compra está confirmada.</h2>
+      <p>${esc(titulo)}</p>
+      <p>Las dos primeras sesiones, una seguida de la otra:</p>
+      <ul style="padding-left:18px">${cita(a)}${cita(b)}</ul>
+      <p>${mensual ? `Pago mensual: <strong>${soles}</strong> al mes${cobros ? `, ${Number(cobros)} cobros` : ''}.` : `Total pagado: <strong>${soles}</strong>.`}</p>
+      <p>Cada uno recibe en su correo la confirmación y la invitación de su sesión.</p>
+      ${mensual && urlCancelar ? `<p style="font-size:13px;color:#5E6B63">¿Quieres dejar el plan? <a href="${esc(urlCancelar)}">Cancelar mi plan</a>.</p>` : ''}`),
+  };
+}
+
+// d.pareja (Plan Parejas): el segundo paciente ({ nombre, whatsapp, email, dni, tipo_documento,
+// fecha_nacimiento, etiqueta }); d.monto es el total de los dos y d.pagador, quien pagó.
+export function correoEquipoConfirmada(d) {
+  const paciente = (p) => `<p><strong>${esc(p.nombre)}</strong> · ${esc(p.whatsapp)} · ${esc(p.email)}${p.dni ? ` · ${etiquetaDocumento(p.tipo_documento)} ${esc(p.dni)}` : ''}</p>
+      <p>${esc(p.etiqueta)} · ${d.modalidad === 'video' ? 'Videollamada' : 'Presencial'} · ${esc(d.nutricionista)}</p>
+      ${p.fecha_nacimiento ? `<p>Fecha de nacimiento: ${esc(p.fecha_nacimiento)}</p>` : ''}`;
+  const pareja = d.pareja ?? null;
+  return {
+    subject: pareja ? `Nueva reserva web (pareja): ${d.nombre} y ${pareja.nombre} · ${d.etiqueta}` : `Nueva reserva web: ${d.nombre} · ${d.etiqueta}`,
+    html: marco(`
+      <h2 style="color:#BE6E42">Reserva pagada en la web${pareja ? ': Plan Parejas, dos citas seguidas' : ''}</h2>
       ${d.calendarioPendiente ? '<p style="color:#b00020"><strong>No se pudo crear el evento en el calendario: créalo a mano.</strong></p>' : ''}
-      <p><strong>${esc(d.nombre)}</strong> · ${esc(d.whatsapp)} · ${esc(d.email)}${d.dni ? ` · ${etiquetaDocumento(d.tipo_documento)} ${esc(d.dni)}` : ''}</p>
+      ${pareja ? `<p>${esc(d.titulo)} · S/${esc(d.monto)} (los dos)</p>
+      ${paciente(d)}
+      ${paciente(pareja)}` : `<p><strong>${esc(d.nombre)}</strong> · ${esc(d.whatsapp)} · ${esc(d.email)}${d.dni ? ` · ${etiquetaDocumento(d.tipo_documento)} ${esc(d.dni)}` : ''}</p>
       <p>${esc(d.titulo)} · S/${esc(d.monto)}</p>
       <p>${esc(d.etiqueta)} · ${d.modalidad === 'video' ? 'Videollamada' : 'Presencial'} · ${esc(d.nutricionista)}</p>
-      ${d.fecha_nacimiento ? `<p>Fecha de nacimiento: ${esc(d.fecha_nacimiento)}</p>` : ''}
-      ${d.pagador ? `<p><strong>Pagó otra persona:</strong> ${esc(d.pagador.nombre)} · ${esc(d.pagador.whatsapp)} · ${esc(d.pagador.email)}${d.pagador.documento ? ` · ${etiquetaDocumento(d.pagador.tipo_documento)} ${esc(d.pagador.documento)}` : ''}</p>` : ''}
+      ${d.fecha_nacimiento ? `<p>Fecha de nacimiento: ${esc(d.fecha_nacimiento)}</p>` : ''}`}
+      ${d.pagador ? `<p><strong>${pareja ? 'Pagó' : 'Pagó otra persona'}:</strong> ${esc(d.pagador.nombre)} · ${esc(d.pagador.whatsapp)} · ${esc(d.pagador.email)}${d.pagador.documento ? ` · ${etiquetaDocumento(d.pagador.tipo_documento)} ${esc(d.pagador.documento)}` : ''}</p>` : ''}
       <p>Novedades por correo: ${d.novedades ? 'sí' : 'no'}</p>
       <p>Emitir el comprobante de pago${d.pagador ? ' a nombre de quien pagó' : ''}.</p>`),
   };
