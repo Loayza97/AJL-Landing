@@ -137,7 +137,7 @@ const ultimos9 = (w) => w.replace(/\D/g, '').slice(-9);
 
 // Los errores de cada paciente se escriben para quien compra, no para el paciente: «Revisa tu correo»
 // pasa a «revisa el correo». Los mensajes del flujo individual no cambian.
-const TERCERA = [[/\btus nombres/, 'los nombres'], [/\btu apellido/, 'el apellido'], [/\btu fecha/, 'la fecha'], [/\btu DNI/, 'el DNI'],
+const TERCERA = [[/\bde tu documento/, 'del documento'], [/\btus nombres/, 'los nombres'], [/\btu apellido/, 'el apellido'], [/\btu fecha/, 'la fecha'], [/\btu DNI/, 'el DNI'],
   [/\btu tipo/, 'el tipo'], [/\btu documento/, 'el documento'], [/\btu número/, 'el número'], [/\btu correo/, 'el correo']];
 const enTerceraPersona = (msg) => {
   let t = msg;

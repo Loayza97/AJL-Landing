@@ -128,3 +128,24 @@ test('quien_paga desconocido → error', () => {
   assert.equal(r.ok, false);
   assert.equal(r.campo, 'quien_paga');
 });
+
+test('cada error por paciente se lee en tercera persona, sin «tu» ni contracciones rotas', () => {
+  const casos = [
+    [{ tipo_documento: 'xx' }, 'Paciente 2: elige el tipo de documento.'],
+    [{ documento: '123' }, 'Paciente 2: escribe el DNI (8 dígitos).'],
+    [{ tipo_documento: 'ce', documento: '12' }, 'Paciente 2: revisa el número del documento.'],
+    [{ nombres: '' }, 'Paciente 2: escribe los nombres.'],
+    [{ apellido_paterno: '' }, 'Paciente 2: escribe el apellido paterno.'],
+    [{ apellido_materno: '1' }, 'Paciente 2: revisa el apellido materno.'],
+    [{ fecha_nacimiento: '' }, 'Paciente 2: revisa la fecha de nacimiento.'],
+    [{ whatsapp: '12' }, 'Paciente 2: revisa el número de WhatsApp.'],
+    [{ email: 'malo' }, 'Paciente 2: revisa el correo.'],
+  ];
+  for (const [cambio, esperado] of casos) {
+    const r = v({ p2: { ...P2, ...cambio } });
+    assert.equal(r.ok, false);
+    assert.equal(r.error, esperado);
+    assert.equal(r.campo, 'p2');
+    assert.doesNotMatch(r.error, /\btus?\b|de el /);
+  }
+});
