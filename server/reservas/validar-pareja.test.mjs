@@ -149,3 +149,16 @@ test('cada error por paciente se lee en tercera persona, sin «tu» ni contracci
     assert.doesNotMatch(r.error, /\btus?\b|de el /);
   }
 });
+
+test('menor sin la casilla del tutor: el error nombra al paciente y se lee en tercera persona', () => {
+  const textos = { 1: 'Paciente 1: para continuar, marca la casilla de consentimiento del padre, madre o tutor.',
+    2: 'Paciente 2: para continuar, marca la casilla de consentimiento del padre, madre o tutor.' };
+  const nino = { fecha_nacimiento: '2018-01-01' };
+  for (const [n, clave] of [[1, 'p1'], [2, 'p2']]) {
+    // Quien paga es mayor: el menor es el otro paciente.
+    const r = v({ quien_paga: n === 1 ? 'p2' : 'p1', [clave]: { ...(n === 1 ? P1 : P2), ...nino } });
+    assert.equal(r.ok, false);
+    assert.equal(r.campo, clave);
+    assert.equal(r.error, textos[n]);
+  }
+});
