@@ -63,7 +63,17 @@ test('Mercado Pago no deja bajar el monto: la salida de una persona avisa del tr
   const ops = opcionesCancelarPareja(base({ salida_por_traspaso: true, puede_traspaso: true, quien_paga_orden: 1, traspaso_limite: '2027-01-15T15:00:00.000Z' }));
   // Quien paga (Ana) no tiene «Cancelar el plan de Ana» además del traspaso: los dos irían por el mismo camino.
   assert.deepEqual(ops.map((x) => [x.quien, Boolean(x.traspaso)]), [[2, false], ['ambos', false], [1, true]]);
-  assert.equal(ops[0].aviso, 'Para bajar tu cobro, te mandamos una membresía nueva con la cuota de una persona. Si no la autorizas antes del 15 de enero, el plan se cancela y cuenta como salida de los dos: asumes también tu propia penalidad (S/95).');
+  // Traspaso implícito: si no se autoriza a tiempo, el plan termina sin otra penalidad.
+  assert.equal(ops[0].aviso, 'Para bajar tu cobro, sigues con una membresía nueva con la cuota de una persona. Tienes que autorizarla antes del 15 de enero; si no, el plan termina, sin otra penalidad.');
+  // El traspaso que pide quien paga sigue avisando de la segunda penalidad.
+  assert.match(ops[2].aviso, /cuenta como salida de los dos: asumes también su penalidad \(S\/95\)/);
+});
+
+test('Mercado Pago no deja bajar el monto y paga otra persona: el aviso nombra a quien sigue y no amenaza con otra penalidad', () => {
+  const ops = opcionesCancelarPareja(base({ salida_por_traspaso: true, traspaso_limite: '2027-01-15T15:00:00.000Z' }));
+  assert.deepEqual(ops.map((x) => x.quien), [1, 2, 'ambos']);
+  assert.equal(ops[0].aviso, 'Para bajar tu cobro, Beto sigue con una membresía nueva con la cuota de una persona. Hay que autorizarla antes del 15 de enero; si no, el plan termina, sin otra penalidad.');
+  assert.ok(ops.every((x) => !/salida de los dos|asumes/.test(x.aviso ?? '')));
 });
 
 test('fechaLimite: día y mes en Lima', () => {

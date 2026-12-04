@@ -174,16 +174,18 @@ export const crearHija = (db, { madreId, id, token, reservaId, cobros, cuota, pr
 // madre solo cambia si la hija entró. Una penalidad cotizada antes en la madre (la de las dos) se borra, para
 // que un pago viejo por ese monto no la dé por pagada. Devuelve false si no entró (otra salida o un cobro ganó).
 // traspasoLimite: la salida va por traspaso (la otra persona pasa a una membresía propia): la madre queda además con
-// traspaso_estado 'pendiente' y ese límite.
+// traspaso_estado 'pendiente' y ese límite; traspasoExplicito: lo pidió quien paga (solo ese suma la penalidad de
+// quien seguía si vence).
 export async function salidaDeUno(db, h) {
   const [res] = await db.batch([
     crearHija(db, h),
     db.prepare(
       `UPDATE suscripciones SET cuota_centimos = ?2, precio_mes_centimos = ?3, precio_3m_centimos = ?4, personas = 1, actualizado_en = ?5,
          penalidad_centimos = CASE WHEN penalidad_estado = 'pagada' THEN penalidad_centimos ELSE 0 END,
-         traspaso_estado = CASE WHEN ?7 IS NULL THEN traspaso_estado ELSE 'pendiente' END, traspaso_limite = COALESCE(?7, traspaso_limite)
+         traspaso_estado = CASE WHEN ?7 IS NULL THEN traspaso_estado ELSE 'pendiente' END, traspaso_limite = COALESCE(?7, traspaso_limite),
+         traspaso_explicito = CASE WHEN ?7 IS NULL THEN traspaso_explicito ELSE ?8 END
        WHERE id = ?1 AND personas = 2 AND EXISTS (SELECT 1 FROM suscripciones WHERE id = ?6 AND pareja_de = ?1)`,
-    ).bind(h.madreId, h.cuota, h.precioMes, h.precio3m, h.ahora.toISOString(), h.id, h.traspasoLimite ?? null),
+    ).bind(h.madreId, h.cuota, h.precioMes, h.precio3m, h.ahora.toISOString(), h.id, h.traspasoLimite ?? null, h.traspasoExplicito ? 1 : 0),
   ]);
   return res.meta.changes === 1;
 }
@@ -200,8 +202,9 @@ export async function cerrarTraspaso(db, { id, por, ahora }) {
   return r.meta.changes === 1;
 }
 
-// Traspaso vencido: la original se cancela con la penalidad de quien seguía (cotizada con los cobros de ahora).
-// Cuenta como salida de quien paga (paciente_boton): fue su pedido. Solo una vez (traspaso_estado 'pendiente').
+// Traspaso vencido: la original se cancela con la penalidad de quien seguía (cotizada con los cobros de ahora) si el
+// traspaso fue explícito, o con 0 si fue implícito (vencerTraspasos decide el monto). Se guarda como paciente_boton
+// (el panel muestra «Traspaso vencido»). Solo una vez (traspaso_estado 'pendiente').
 export async function vencerTraspaso(db, { id, penalidad, cobros, ahora }) {
   const r = await db.prepare(
     `UPDATE suscripciones SET estado = 'cancelada', motivo_cancelacion = 'paciente_boton', cancelada_en = ?2, actualizado_en = ?2,

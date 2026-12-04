@@ -83,7 +83,8 @@ async function marcarPagada(s, b) {
 }
 
 // «Traspaso hecho»: la otra persona ya autorizó su membresía nueva. Si el sistema venció el traspaso primero,
-// el servidor responde 409 (o 502 si falla Mercado Pago) y se muestra tal cual su mensaje.
+// el servidor responde 409 y se muestra tal cual su mensaje. Si falla Mercado Pago, la web igual la da por cerrada
+// y avisa al equipo por correo para cancelarla a mano.
 async function traspasoHecho(s, b) {
   if (!confirm(`¿La persona que sigue ya autorizó su membresía nueva? Se cancela la suscripción de ${s.nombre ?? 'quien paga'} sin penalidad.`)) return;
   b.disabled = true;

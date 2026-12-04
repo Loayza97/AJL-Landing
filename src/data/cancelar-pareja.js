@@ -5,7 +5,8 @@
 // - solo_ambos (antes del primer cobro, o sin tiempo para el traspaso): solo «los dos».
 // - puede_traspaso: quien paga es paciente y se retira; la otra persona pasa a una membresía propia.
 // - salida_por_traspaso (Mercado Pago no deja bajar el monto): toda salida de una persona va por el traspaso, así
-//   que la opción avisa del límite, y la de quien paga no se repite junto a «Me retiro y … paga lo suyo».
+//   que la opción avisa del límite (si vence, el plan termina sin otra penalidad: no es el traspaso que pide quien
+//   paga), y la de quien paga no se repite junto a «Me retiro y … paga lo suyo», que sí avisa de la segunda.
 import { formatoSoles } from './duraciones.js';
 
 const soles = (c) => formatoSoles(Math.round(c / 100));
@@ -37,12 +38,13 @@ export function opcionesCancelarPareja(d) {
     if (p.salida_por_traspaso && traspaso && x.orden === traspaso.orden) continue;
     const op = { quien: x.orden, titulo: `Cancelar el plan de ${x.nombre}`, penalidad_centimos: x.penalidad_centimos };
     if (p.salida_por_traspaso && fecha) {
-      // Quien paga autoriza la membresía nueva (sea la suya o la de quien sigue, si paga otra persona).
+      // Traspaso implícito: si no se autoriza a tiempo, el plan solo termina (sin otra penalidad; spec «Si no
+      // autoriza, ese cobro se pierde»). La autoriza quien sigue o quien paga.
       const sigue = otra(x.orden);
-      // Si quien sigue es quien paga, la penalidad que asume es la suya: no se nombra en tercera persona.
       const suya = sigue?.orden === p.quien_paga_orden;
-      op.aviso = `Para bajar tu cobro, te mandamos una membresía nueva con la cuota de una persona. Si no la autorizas antes del ${fecha}, el plan se cancela`
-        + (sigue?.penalidad_centimos > 0 ? ` y cuenta como salida de los dos: asumes también ${suya ? 'tu propia penalidad' : `la penalidad de ${sigue.nombre}`} (${soles(sigue.penalidad_centimos)}).` : '.');
+      op.aviso = suya
+        ? `Para bajar tu cobro, sigues con una membresía nueva con la cuota de una persona. Tienes que autorizarla antes del ${fecha}; si no, el plan termina, sin otra penalidad.`
+        : `Para bajar tu cobro, ${sigue?.nombre ?? 'la otra persona'} sigue con una membresía nueva con la cuota de una persona. Hay que autorizarla antes del ${fecha}; si no, el plan termina, sin otra penalidad.`;
     }
     ops.push(op);
   }

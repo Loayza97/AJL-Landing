@@ -9,7 +9,9 @@
 // valores por persona y traspaso_estado 'pendiente' hasta traspaso_limite (24 h antes del siguiente cobro).
 // El equipo le manda a la persona que sigue una membresía propia (su cuota, los cobros que faltan, sin
 // penalidad) y, cuando la autoriza, marca «Traspaso hecho»: la original se cancela sin penalidad. Si llega el
-// límite sin eso, el cron cancela la original con la penalidad de quien seguía, a cargo de quien paga.
+// límite sin eso, el cron cancela la original: con la penalidad de quien seguía, a cargo de quien paga, solo si el
+// traspaso fue explícito («cuenta como salida de los dos»); si fue implícito, sin penalidad nueva (spec: «Si no
+// autoriza, ese cobro se pierde»). La madre guarda cuál fue en traspaso_explicito.
 // - Pedido explícito (traspaso: true): solo si quien paga es un paciente y es quien se retira.
 // - Con MP_CAMBIO_MONTO distinto de '1' toda salida de una persona va por aquí, salga quien salga: si sale quien
 //   no paga, la que sigue es quien paga, y la membresía nueva es para ella; si paga otra persona, la membresía
@@ -125,7 +127,8 @@ export async function salirUno(deps, env, s, { orden, pagar = false, traspaso = 
       const id = crypto.randomUUID();
       const penalidad = cotizarSalida(madre, orden).penalidad_centimos;
       if (await sus.salidaDeUno(deps.db, { madreId: s.id, id, token: randomToken(), reservaId: p.reserva_id, cobros: madre.cobros_aprobados,
-        cuota: uno.cuota_centimos, precioMes: uno.precio_mes_centimos, precio3m: uno.precio_3m_centimos, penalidad, ahora, traspasoLimite: limite })) {
+        cuota: uno.cuota_centimos, precioMes: uno.precio_mes_centimos, precio3m: uno.precio_3m_centimos, penalidad, ahora, traspasoLimite: limite,
+        traspasoExplicito: Boolean(traspaso) })) {
         hija = await sus.porId(deps.db, id);
         break;
       }
@@ -158,9 +161,10 @@ export async function salirUno(deps, env, s, { orden, pagar = false, traspaso = 
   const datos = { nombre: primerNombre(nueva.nombre), titulo: titulo(nueva), sale, sigue, saleQuienPaga: p.paga, penalidad: hija.penalidad_centimos,
     urlPagar: urlCancelar(env, hija) };
   await Promise.all(conTraspaso
-    ? [alPaciente(deps, env, nueva, correoTraspaso({ ...datos, sigueQuienPaga: Boolean(otra?.paga), segunda: cotizarSalida(nueva, 'ambos').penalidad_centimos, limite })),
+    ? [alPaciente(deps, env, nueva, correoTraspaso({ ...datos, sigueQuienPaga: Boolean(otra?.paga), explicito: Boolean(traspaso),
+        segunda: traspaso ? cotizarSalida(nueva, 'ambos').penalidad_centimos : 0, limite })),
       avisarFijas(deps, env, correoEquipoTraspaso(nueva, { sale, sigue, cuota: nueva.cuota_centimos,
-        faltan: Math.max(0, nueva.duracion_meses - nueva.cobros_aprobados), limite, penalidad: hija.penalidad_centimos }))]
+        faltan: Math.max(0, nueva.duracion_meses - nueva.cobros_aprobados), limite, penalidad: hija.penalidad_centimos, explicito: Boolean(traspaso) }))]
     : [alPaciente(deps, env, nueva, correoSalidaUno({ ...datos, cuota: nueva.cuota_centimos })),
       avisarFijas(deps, env, correoEquipoSalidaUno(nueva, { sale, sigue, penalidad: hija.penalidad_centimos }))]);
   return { ok: true, hija, ...(url ? { url } : {}), ...(conTraspaso ? { traspaso_limite: limite } : {}) };
@@ -190,46 +194,44 @@ async function restaurarMonto(deps, env, s, orden) {
   return { ok: false, status: 503, error: MSJ_BASE };
 }
 
-// «Traspaso hecho» (lo marca el equipo): la persona que sigue ya autorizó su membresía nueva. Cancela la
-// original en Mercado Pago y, solo si eso salió, en D1 sin penalidad. Si Mercado Pago falla, nada cambia.
+// «Traspaso hecho» (lo marca el equipo): la persona que sigue ya autorizó su membresía nueva. Primero D1 (con la
+// guarda del traspaso pendiente), sin penalidad; después se cancela la original en Mercado Pago. En ese orden, un
+// aviso «cancelled» de Mercado Pago que llegue antes de la respuesta encuentra la fila ya cancelada y no cobra
+// penalidad. Si Mercado Pago falla, cancelarSiSigueVivo avisa al equipo para cancelarla a mano.
 export async function traspasoHecho(deps, env, s, { por }) {
   const sinPendiente = { ok: false, status: 409, error: 'Esa suscripción no tiene un traspaso pendiente.' };
   if (s.traspaso_estado !== 'pendiente' || s.estado !== 'activa') return sinPendiente;
-  try {
-    await deps.mp.cancelarSuscripcion(s.mp_preapproval_id);
-  } catch (e) {
-    console.error('traspaso hecho: cancelar en Mercado Pago', s.id, e);
-    // Si ya estaba cancelada (un reintento), sigue.
-    let pre = null;
-    try {
-      pre = await deps.mp.obtenerSuscripcion(s.mp_preapproval_id);
-    } catch (e2) {
-      console.error('traspaso hecho: consultar en Mercado Pago', s.id, e2);
-    }
-    if (pre?.status !== 'cancelled') return { ok: false, status: 502, error: 'Mercado Pago no canceló la suscripción original. Intenta de nuevo.' };
-  }
-  return (await sus.cerrarTraspaso(deps.db, { id: s.id, por, ahora: deps.ahora() })) ? { ok: true } : sinPendiente;
+  if (!(await sus.cerrarTraspaso(deps.db, { id: s.id, por, ahora: deps.ahora() }))) return sinPendiente;
+  if (s.mp_preapproval_id) await cancelarSiSigueVivo(deps, env, s);
+  return { ok: true };
 }
 
-// Cron de 15 min: los traspasos con el límite pasado. La original se cancela con la penalidad de quien seguía,
-// a cargo de quien paga (en su documento, como la de quien salió). Idempotente: el UPDATE solo pasa con el
-// traspaso pendiente, y quien lo gana cancela en Mercado Pago y avisa. Devuelve cuántas canceló.
+// Cron de 15 min: los traspasos con el límite pasado. La original se cancela; si el traspaso fue explícito, con la
+// penalidad de quien seguía, a cargo de quien paga (en su documento, como la de quien salió); si fue implícito, sin
+// penalidad nueva. Idempotente: el UPDATE solo pasa con el traspaso pendiente, y quien lo gana cancela en Mercado
+// Pago y avisa. Devuelve cuántas canceló.
 export async function vencerTraspasos(deps, env, ahora) {
   let n = 0;
   for (const s of await sus.traspasosVencidos(deps.db, ahora)) {
     try {
-      const penalidad = penalidadAlCancelar(s);
+      const explicito = s.traspaso_explicito === 1;
+      const penalidad = explicito ? penalidadAlCancelar(s) : 0;
       if (!(await sus.vencerTraspaso(deps.db, { id: s.id, penalidad, cobros: s.cobros_aprobados, ahora }))) continue;
       n += 1;
       const f = await sus.porId(deps.db, s.id);
       if (f.mp_preapproval_id) await cancelarSiSigueVivo(deps, env, f);
       const hijas = await sus.hijasDe(deps.db, s.id);
       const sigue = primerNombre((await personasDe(deps.db, f)).find((x) => !hijas.some((h) => h.reserva_id === x.reserva_id))?.nombre) || 'la otra persona';
+      // La penalidad de quien salió solo se nombra («además de la que ya tenías») si sigue pendiente.
+      const previa = hijas.some((h) => h.penalidad_estado === 'pendiente' && h.penalidad_centimos > 0);
+      const nueva = f.penalidad_estado === 'pendiente' ? f.penalidad_centimos : 0;
       await Promise.all([
-        alPaciente(deps, env, f, correoTraspasoVencido({ nombre: primerNombre(f.nombre), titulo: titulo(f), sigue, penalidad: f.penalidad_centimos,
+        alPaciente(deps, env, f, correoTraspasoVencido({ nombre: primerNombre(f.nombre), titulo: titulo(f), sigue, penalidad: nueva, previa,
           urlPagar: urlCancelar(env, f) })),
-        avisarFijas(deps, env, correoEquipoSuscripcion('traspaso_vencido', f, { sigue, penalidad: f.penalidad_centimos,
-          texto: `${sigue} no autorizó su membresía nueva antes del límite. La web canceló la suscripción original${f.penalidad_centimos > 0 ? ' y la penalidad de su salida quedó pendiente en el documento de quien paga' : ''}.` })),
+        avisarFijas(deps, env, correoEquipoSuscripcion('traspaso_vencido', f, { sigue, penalidad: nueva,
+          texto: `${sigue} no autorizó su membresía nueva antes del límite. La web canceló la suscripción original${nueva > 0
+            ? ' y la penalidad de su salida quedó pendiente en el documento de quien paga'
+            : explicito ? '' : ', sin penalidad: el traspaso fue porque Mercado Pago no deja bajar el monto, no un pedido de quien paga'}.` })),
       ]);
     } catch (e) {
       console.error('vencer traspaso', s.id, e);

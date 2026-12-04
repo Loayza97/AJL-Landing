@@ -346,16 +346,34 @@ test('traspaso hecho: cancela la original sin penalidad', async () => {
   assert.equal((await equipo(d, { id: 'nada' })).status, 404);
 });
 
-test('traspaso hecho: si Mercado Pago no cancela, no cambia nada y se puede reintentar', async () => {
+test('traspaso hecho: si Mercado Pago no cancela, la web ya la dio por cerrada y avisa al equipo para cancelarla a mano', async () => {
   const d = deps();
   await montar(d);
   await cancelar(d, { pagar: false, quien: 1, traspaso: true });
-  const antes = await sus.porId(d.db, 'm1');
+  d.correos.length = 0;
   d.mp.cancelarSuscripcion = async () => { throw new Error('Mercado Pago 500'); };
-  assert.equal((await equipo(d, { id: 'm1' })).status, 502);
-  assert.deepEqual(await sus.porId(d.db, 'm1'), antes);
-  d.mp.cancelarSuscripcion = async (id) => { d.canceladas.push(id); };
   assert.equal((await equipo(d, { id: 'm1' })).status, 200);
+  const m = await sus.porId(d.db, 'm1');
+  assert.deepEqual([m.estado, m.traspaso_estado, m.penalidad_estado, m.penalidad_centimos], ['cancelada', 'hecho', 'no_aplica', 0]);
+  const alerta = d.correos.find((c) => Array.isArray(c.to));
+  assert.match(alerta.subject, /Cancelar a mano/);
+  assert.equal(await pendientes(d), 9500);
+});
+
+test('traspaso hecho: D1 se escribe antes de cancelar en Mercado Pago (un aviso «cancelled» que llega antes no cobra penalidad)', async () => {
+  const d = deps();
+  await montar(d);
+  await cancelar(d, { pagar: false, quien: 1, traspaso: true });
+  // El webhook de Mercado Pago llega mientras se cancela: hace lo mismo que procesarPreapproval con «cancelled».
+  d.mp.cancelarSuscripcion = async (id) => {
+    d.canceladas.push(id);
+    await sus.cancelar(d.db, { id: 'm1', motivo: 'paciente_mp', ahora: t0 });
+  };
+  assert.equal((await equipo(d, { id: 'm1' })).status, 200);
+  const m = await sus.porId(d.db, 'm1');
+  assert.deepEqual([m.estado, m.motivo_cancelacion, m.traspaso_estado, m.penalidad_estado, m.penalidad_centimos], ['cancelada', 'equipo', 'hecho', 'no_aplica', 0]);
+  assert.deepEqual(d.canceladas, ['pre1']);
+  assert.equal(await pendientes(d), 9500); // solo la de quien se retiró
 });
 
 test('traspaso vencido: cancela la original y suma 9500 en el documento de quien paga', async () => {
@@ -546,4 +564,70 @@ test('dos salidas simultáneas de la persona 2: una hija, madre 32500/personas 1
   assert.equal(m.personas, 1);
   assert.ok(d.montos.length >= 1);
   assert.ok(d.montos.every(([id, c]) => id === 'pre1' && c === 32500));
+});
+
+// ─── Traspaso implícito (Mercado Pago no deja bajar el monto) ────────────────
+
+test('traspaso implícito vencido (MP_CAMBIO_MONTO apagado): se cancela sin penalidad nueva y los correos no la mencionan', async () => {
+  const d = deps();
+  await montar(d, { paga: 1 });
+  const off = { ...env, MP_CAMBIO_MONTO: '0' };
+  assert.equal((await handleSuscripcionCancelar(post({ s: 'tm', pagar: false, quien: 2 }), off, d)).status, 200);
+  assert.equal((await sus.porId(d.db, 'm1')).traspaso_explicito, 0);
+  // El correo de la salida no amenaza con una segunda penalidad.
+  const salida = d.correos.find((c) => c.to === 'ana@x.pe');
+  assert.doesNotMatch(salida.html, /salida de las dos/);
+  assert.match(salida.html, /termina/);
+  const eqSalida = d.correos.find((c) => Array.isArray(c.to));
+  assert.doesNotMatch(eqSalida.html, /asume también/);
+  d.correos.length = 0;
+  assert.equal(await pendientes(d), 9500); // la de Beto, que salió
+  assert.equal(await vencerTraspasos(d, off, new Date(Date.parse(LIMITE) + 60000)), 1);
+  const m = await sus.porId(d.db, 'm1');
+  assert.deepEqual([m.estado, m.traspaso_estado, m.penalidad_centimos, m.penalidad_estado], ['cancelada', 'vencido', 0, 'no_aplica']);
+  assert.deepEqual(d.canceladas, ['pre1']);
+  assert.equal(await pendientes(d), 9500); // sin segunda penalidad
+  const [h] = await hijas(d);
+  assert.deepEqual([h.penalidad_centimos, h.penalidad_estado], [9500, 'pendiente']); // la de quien salió no cambia
+  const alPagador = d.correos.find((c) => c.to === 'ana@x.pe');
+  assert.doesNotMatch(alPagador.html, /penalidad/i);
+  assert.match(alPagador.html, /cancelamos el cobro mensual/);
+  const eq = d.correos.find((c) => Array.isArray(c.to));
+  assert.match(eq.subject, /venció/);
+  assert.doesNotMatch(eq.subject, /penalidad/);
+  assert.match(eq.html, /sin penalidad/);
+});
+
+test('traspaso explícito: queda marcado y al vencer sí suma la segunda penalidad (como hasta ahora)', async () => {
+  const d = deps();
+  await montar(d);
+  await cancelar(d, { pagar: false, quien: 1, traspaso: true });
+  assert.equal((await sus.porId(d.db, 'm1')).traspaso_explicito, 1);
+  const off = { ...env, MP_CAMBIO_MONTO: '0' };
+  assert.equal(await vencerTraspasos(d, off, new Date(Date.parse(LIMITE) + 60000)), 1);
+  assert.equal(await pendientes(d), 19000);
+});
+
+test('traspaso vencido: «además de la que ya tenías» solo si la primera penalidad sigue pendiente', async () => {
+  // La primera sigue pendiente: se nombran las dos.
+  const d = deps();
+  await montar(d);
+  await cancelar(d, { pagar: false, quien: 1, traspaso: true });
+  d.correos.length = 0;
+  await vencerTraspasos(d, env, new Date(Date.parse(LIMITE) + 60000));
+  const a = d.correos.find((c) => c.to === 'ana@x.pe');
+  assert.match(a.html, /además de la que ya tenías/);
+  assert.match(a.html, /pagarlas antes/);
+  // La primera ya está pagada: solo la nueva.
+  const d2 = deps();
+  await montar(d2);
+  await cancelar(d2, { pagar: false, quien: 1, traspaso: true });
+  const [h] = await hijas(d2);
+  assert.equal(await sus.marcarPenalidadPagada(d2.db, { id: h.id, por: 'romina@x.pe', ahora: t0 }), true);
+  d2.correos.length = 0;
+  await vencerTraspasos(d2, env, new Date(Date.parse(LIMITE) + 60000));
+  const b = d2.correos.find((c) => c.to === 'ana@x.pe');
+  assert.match(b.html, /S\/95/);
+  assert.doesNotMatch(b.html, /además de la que ya tenías/);
+  assert.match(b.html, /pagarla antes/);
 });
