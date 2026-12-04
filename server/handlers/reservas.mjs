@@ -27,10 +27,11 @@ import { firmaValida, pagadorMp } from '../reservas/mercadopago.mjs';
 import { icsDeReserva, enlaceGoogleCalendar } from '../reservas/ics.mjs';
 import { CONDICIONES_VERSION } from '../../src/data/condiciones.js';
 import { contacto } from '../../src/data/contacto.js';
-import { validarDatos, hoyEnLima } from '../../src/data/validar-datos.js';
+import { validarDatos, validarDatosPareja, hoyEnLima } from '../../src/data/validar-datos.js';
 import * as sus from '../suscripciones/repo.mjs';
 import { procesarCobro, procesarPreapproval, sincronizarDeReserva, sincronizarPreapproval, avisarPenalidadPendiente, MSJ_DEUDA } from '../suscripciones/procesar.mjs';
 import { procesarPagoPenalidad } from '../suscripciones/penalidad.mjs';
+import { condicionesSuscripcion } from '../suscripciones/calculo.mjs';
 import { datosPublicos } from '../../src/data/nutricionistas.js';
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
@@ -267,93 +268,152 @@ export async function handlePagar(request, env, deps) {
   const d = await readJson(request);
   const r = await repo.reservaPorToken(deps.db, String(d.token || ''));
   if (!r) return bad(404, 'No encontramos tu reserva. Vuelve a elegir tu hora.');
+  if (r.pareja_id) return pagarPareja(env, deps, d, r);
   const precio = cotizar(r.producto, r.duracion_meses, r.forma_pago ?? 'completo');
   const v = validarDatos(d, hoyEnLima(deps.ahora()));
   if (!v.ok) return bad(400, v.error);
   const { cliente, pagador, paraMi } = v;
-  if (r.forma_pago === 'mensual' && d.acepto_suscripcion !== true) return bad(400, 'Para continuar, acepta los cobros mensuales automáticos.');
+  if (r.forma_pago === 'mensual' && d.acepto_suscripcion !== true) return bad(400, MSJ_ACEPTA_COBROS);
   // Una penalidad pendiente bloquea al paciente y también a quien paga (es quien asume los cobros).
-  const deuda = await sus.deudaPorDni(deps.db, cliente.dni) ?? (pagador.documento !== cliente.dni ? await sus.deudaPorDni(deps.db, pagador.documento) : null);
-  if (deuda) {
-    await avisarPenalidadPendiente(deps, env, deuda);
-    return bad(409, MSJ_DEUDA, { motivo: 'penalidad' });
-  }
+  const bloqueo = await bloqueoPorDeuda(deps, env, [cliente.dni, pagador.documento]);
+  if (bloqueo) return bloqueo;
 
   const ahora = deps.ahora();
-  // La suscripción (recibos, «Cancelar mi plan», penalidad) es de quien paga.
-  const nombrePagador = [pagador.nombres, pagador.apellido_paterno, pagador.apellido_materno].filter(Boolean).join(' ');
   const res = await repo.guardarDatosYPagar(deps.db, {
     reserva: r, cliente, pagador, paraMi,
     condicionesVersion: CONDICIONES_VERSION, novedades: d.novedades === true, ahora,
   });
-  if (!res.ok) return bad(410, 'Se venció el tiempo para pagar. Elige tu hora de nuevo.', { motivo: 'vencida' });
+  if (!res.ok) return bad(410, MSJ_VENCIDA, { motivo: 'vencida' });
   try {
     if (r.forma_pago === 'mensual') {
-      const existente = await sus.porReserva(deps.db, r.id);
-      const id = existente?.id ?? crypto.randomUUID();
-      if (existente) {
-        if (existente.estado !== 'pendiente') {
-          return bad(409, 'Tu pago mensual ya está registrado. Escríbenos por WhatsApp si necesitas ayuda.', { motivo: 'suscripcion_existente' });
-        }
-        // Ya autorizó en Mercado Pago y falta el primer cobro: un plan nuevo dejaría dos suscripciones cobrando.
-        if (existente.mp_preapproval_id || existente.mp_plan_id) {
-          let pre;
-          try {
-            // Sin preapproval guardado todavía, puede haber autorizado en el plan sin que lo sepamos: se busca por el plan.
-            pre = existente.mp_preapproval_id
-              ? await deps.mp.obtenerSuscripcion(existente.mp_preapproval_id)
-              : await deps.mp.buscarSuscripcionDePlan(existente.mp_plan_id);
-          } catch (e) {
-            console.error('pagar/revisar suscripción', e);
-            return bad(503, 'No pudimos revisar tu pago. Intenta en unos minutos.');
-          }
-          if (pre?.status === 'authorized') {
-            return bad(409, 'Ya autorizaste tu pago mensual. Estamos esperando el primer cobro de Mercado Pago; te llega un correo cuando se confirme.', { motivo: 'esperando_cobro' });
-          }
-        }
-        await sus.actualizarContacto(deps.db, id, { nombre: nombrePagador, email: pagador.email, dni: pagador.documento, whatsapp: pagador.whatsapp, ahora });
-      } else {
-        await sus.crear(deps.db, { id, token: randomToken(), reserva_id: r.id, nombre: nombrePagador, email: pagador.email, dni: pagador.documento,
-          whatsapp: pagador.whatsapp, producto: r.producto, duracion_meses: r.duracion_meses, cuota_centimos: r.monto_centimos,
-          precio_mes_centimos: precio.precio_mes_centimos, precio_3m_centimos: precio.precio_3m_centimos, estado: 'pendiente',
-          acepto_condiciones_version: CONDICIONES_VERSION, creado_en: ahora.toISOString() });
-      }
-      // Un plan por suscripción y sin correo: Mercado Pago exige que payer_email sea el de la cuenta que paga.
-      // Cada reintento crea un plan distinto (key con el número de plan): lo que salga de uno anterior
-      // se reconoce como de un plan reemplazado.
-      const plan = await deps.mp.crearSuscripcion({ suscripcionId: id, titulo: precio.titulo, cuotaCentimos: r.monto_centimos, cobros: precio.cobros,
-        urlRetorno: `${siteUrl(env)}/reservar/listo/?r=${r.token}`, numeroPlan: await sus.contarPlanes(deps.db, id) });
-      await sus.guardarPlan(deps.db, id, plan.planId, ahora);
-      // Reintento: solo con el plan ya guardado se cancela el preapproval anterior sin autorizar (guardarPlan
-      // lo soltó) y, si el plan cambió, se desactiva el anterior. Si falla, sigue: el plan viejo queda en
-      // suscripcion_planes y lo que salga de él se trata como anómalo.
-      if (existente?.mp_preapproval_id) {
-        try {
-          await deps.mp.cancelarSuscripcion(existente.mp_preapproval_id);
-        } catch (e) {
-          console.error('cancelar suscripción anterior', e);
-        }
-      }
-      if (existente?.mp_plan_id && existente.mp_plan_id !== plan.planId) {
-        try {
-          await deps.mp.desactivarPlan(existente.mp_plan_id);
-        } catch (e) {
-          console.error('desactivar plan anterior', e);
-        }
-      }
-      return json(200, { ok: true, url: plan.init_point });
+      return await iniciarMensual(env, deps, { reserva: r, pagador, titulo: precio.titulo, cobros: precio.cobros, ahora,
+        fila: { cuota_centimos: r.monto_centimos, precio_mes_centimos: precio.precio_mes_centimos, precio_3m_centimos: precio.precio_3m_centimos } });
     }
-    const pref = await deps.mp.crearPreferencia({
-      reservaId: r.id, titulo: precio.titulo, montoCentimos: r.monto_centimos, dispositivo: idDispositivo(d.dispositivo),
-      pagador: pagadorMp({ nombres: pagador.nombres, apellidos: [pagador.apellido_paterno, pagador.apellido_materno].filter(Boolean).join(' '),
-        email: pagador.email, tipoDocumento: pagador.tipo_documento, documento: pagador.documento, whatsapp: pagador.whatsapp }),
-      venceEn: new Date(res.retencion_hasta), ahora, urlRetorno: `${siteUrl(env)}/reservar/listo/?r=${r.token}`,
-      urlNotificacion: `${siteUrl(env)}/api/reservas/webhook-mp`,
-    });
-    await repo.guardarPreferencia(deps.db, r.id, pref.id, ahora);
-    return json(200, { ok: true, url: pref.init_point });
+    return await abrirPreferencia(env, deps, { reserva: r, titulo: precio.titulo, montoCentimos: r.monto_centimos, pagador,
+      dispositivo: d.dispositivo, retencionHasta: res.retencion_hasta, ahora });
   } catch (e) {
     console.error('pagar', e);
+    return bad(503, 'No pudimos abrir Mercado Pago. Intenta de nuevo.');
+  }
+}
+
+const MSJ_ACEPTA_COBROS = 'Para continuar, acepta los cobros mensuales automáticos.';
+const MSJ_VENCIDA = 'Se venció el tiempo para pagar. Elige tu hora de nuevo.';
+
+// Una penalidad pendiente en cualquiera de los documentos bloquea la compra: 409 y el aviso al deudor.
+async function bloqueoPorDeuda(deps, env, documentos) {
+  for (const doc of [...new Set(documentos)]) {
+    const deuda = await sus.deudaPorDni(deps.db, doc);
+    if (deuda) {
+      await avisarPenalidadPendiente(deps, env, deuda);
+      return bad(409, MSJ_DEUDA, { motivo: 'penalidad' });
+    }
+  }
+  return null;
+}
+
+const nombreDe = (g) => [g.nombres, g.apellido_paterno, g.apellido_materno].filter(Boolean).join(' ');
+
+// Pago mensual: la suscripción (recibos, «Cancelar mi plan», penalidad) es de quien paga y apunta a
+// `reserva` (en parejas, la reserva 1). fila: cuota y precios de referencia (y personas, en parejas).
+async function iniciarMensual(env, deps, { reserva: r, pagador, titulo, cobros, fila, ahora }) {
+  const nombrePagador = nombreDe(pagador);
+  const existente = await sus.porReserva(deps.db, r.id);
+  const id = existente?.id ?? crypto.randomUUID();
+  if (existente) {
+    if (existente.estado !== 'pendiente') {
+      return bad(409, 'Tu pago mensual ya está registrado. Escríbenos por WhatsApp si necesitas ayuda.', { motivo: 'suscripcion_existente' });
+    }
+    // Ya autorizó en Mercado Pago y falta el primer cobro: un plan nuevo dejaría dos suscripciones cobrando.
+    if (existente.mp_preapproval_id || existente.mp_plan_id) {
+      let pre;
+      try {
+        // Sin preapproval guardado todavía, puede haber autorizado en el plan sin que lo sepamos: se busca por el plan.
+        pre = existente.mp_preapproval_id
+          ? await deps.mp.obtenerSuscripcion(existente.mp_preapproval_id)
+          : await deps.mp.buscarSuscripcionDePlan(existente.mp_plan_id);
+      } catch (e) {
+        console.error('pagar/revisar suscripción', e);
+        return bad(503, 'No pudimos revisar tu pago. Intenta en unos minutos.');
+      }
+      if (pre?.status === 'authorized') {
+        return bad(409, 'Ya autorizaste tu pago mensual. Estamos esperando el primer cobro de Mercado Pago; te llega un correo cuando se confirme.', { motivo: 'esperando_cobro' });
+      }
+    }
+    await sus.actualizarContacto(deps.db, id, { nombre: nombrePagador, email: pagador.email, dni: pagador.documento, whatsapp: pagador.whatsapp, ahora });
+  } else {
+    await sus.crear(deps.db, { id, token: randomToken(), reserva_id: r.id, nombre: nombrePagador, email: pagador.email, dni: pagador.documento,
+      whatsapp: pagador.whatsapp, producto: r.producto, duracion_meses: r.duracion_meses, ...fila, estado: 'pendiente',
+      acepto_condiciones_version: CONDICIONES_VERSION, creado_en: ahora.toISOString() });
+  }
+  // Un plan por suscripción y sin correo: Mercado Pago exige que payer_email sea el de la cuenta que paga.
+  // Cada reintento crea un plan distinto (key con el número de plan): lo que salga de uno anterior
+  // se reconoce como de un plan reemplazado.
+  const plan = await deps.mp.crearSuscripcion({ suscripcionId: id, titulo, cuotaCentimos: fila.cuota_centimos, cobros,
+    urlRetorno: `${siteUrl(env)}/reservar/listo/?r=${r.token}`, numeroPlan: await sus.contarPlanes(deps.db, id) });
+  await sus.guardarPlan(deps.db, id, plan.planId, ahora);
+  // Reintento: solo con el plan ya guardado se cancela el preapproval anterior sin autorizar (guardarPlan
+  // lo soltó) y, si el plan cambió, se desactiva el anterior. Si falla, sigue: el plan viejo queda en
+  // suscripcion_planes y lo que salga de él se trata como anómalo.
+  if (existente?.mp_preapproval_id) {
+    try {
+      await deps.mp.cancelarSuscripcion(existente.mp_preapproval_id);
+    } catch (e) {
+      console.error('cancelar suscripción anterior', e);
+    }
+  }
+  if (existente?.mp_plan_id && existente.mp_plan_id !== plan.planId) {
+    try {
+      await deps.mp.desactivarPlan(existente.mp_plan_id);
+    } catch (e) {
+      console.error('desactivar plan anterior', e);
+    }
+  }
+  return json(200, { ok: true, url: plan.init_point });
+}
+
+// Pago único (Checkout Pro) a nombre de `reserva` (en parejas, la reserva 1).
+async function abrirPreferencia(env, deps, { reserva: r, titulo, montoCentimos, pagador, dispositivo, retencionHasta, ahora }) {
+  const pref = await deps.mp.crearPreferencia({
+    reservaId: r.id, titulo, montoCentimos, dispositivo: idDispositivo(dispositivo),
+    pagador: pagadorMp({ nombres: pagador.nombres, apellidos: [pagador.apellido_paterno, pagador.apellido_materno].filter(Boolean).join(' '),
+      email: pagador.email, tipoDocumento: pagador.tipo_documento, documento: pagador.documento, whatsapp: pagador.whatsapp }),
+    venceEn: new Date(retencionHasta), ahora, urlRetorno: `${siteUrl(env)}/reservar/listo/?r=${r.token}`,
+    urlNotificacion: `${siteUrl(env)}/api/reservas/webhook-mp`,
+  });
+  await repo.guardarPreferencia(deps.db, r.id, pref.id, ahora);
+  return json(200, { ok: true, url: pref.init_point });
+}
+
+// Plan Parejas: datos de los dos pacientes (validarDatosPareja) y un solo pago, a nombre de la reserva 1:
+// una preferencia por el total de la pareja o una suscripción con la cuota de los dos (personas = 2).
+async function pagarPareja(env, deps, d, r) {
+  const v = validarDatosPareja(d, hoyEnLima(deps.ahora()));
+  if (!v.ok) return bad(400, v.error, v.campo ? { campo: v.campo } : {});
+  const { pacientes, pagador, quienPaga } = v;
+  const forma = r.forma_pago ?? 'completo';
+  if (forma === 'mensual' && d.acepto_suscripcion !== true) return bad(400, MSJ_ACEPTA_COBROS);
+  const [a, b] = await repo.reservasDePareja(deps.db, r.pareja_id);
+  if (!a || !b || a.pareja_orden !== 1 || b.pareja_orden !== 2) return bad(404, 'No encontramos tu reserva. Vuelve a elegir tu hora.');
+  const precio = cotizar(a.producto, a.duracion_meses, forma);
+  const bloqueo = await bloqueoPorDeuda(deps, env, [pacientes[0].dni, pacientes[1].dni, pagador.documento]);
+  if (bloqueo) return bloqueo;
+
+  const ahora = deps.ahora();
+  const guardado = await repo.guardarDatosPareja(deps.db, { a, b, pacientes, pagador, quienPaga,
+    condicionesVersion: CONDICIONES_VERSION, novedades: d.novedades === true, ahora });
+  if (!guardado) return bad(410, MSJ_VENCIDA, { motivo: 'vencida' });
+  try {
+    if (forma === 'mensual') {
+      const c = condicionesSuscripcion(a.producto, a.duracion_meses);
+      return await iniciarMensual(env, deps, { reserva: a, pagador, titulo: precio.titulo, cobros: c.cobros, ahora,
+        fila: { cuota_centimos: c.cuota_centimos, precio_mes_centimos: c.precio_mes_centimos, precio_3m_centimos: c.precio_3m_centimos, personas: 2 } });
+    }
+    const actual = await repo.reservaPorId(deps.db, a.id);
+    return await abrirPreferencia(env, deps, { reserva: a, titulo: precio.titulo, montoCentimos: a.monto_centimos + b.monto_centimos, pagador,
+      dispositivo: d.dispositivo, retencionHasta: actual.retencion_hasta, ahora });
+  } catch (e) {
+    console.error('pagar pareja', e);
     return bad(503, 'No pudimos abrir Mercado Pago. Intenta de nuevo.');
   }
 }

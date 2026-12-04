@@ -4,7 +4,7 @@ import { penalidadAlCancelar } from './calculo.mjs';
 
 const COLUMNAS = ['id', 'token', 'link_token_hash', 'link_usado_en', 'vence_en', 'reserva_id', 'nombre', 'email', 'dni', 'whatsapp',
   'producto', 'duracion_meses', 'cuota_centimos', 'precio_mes_centimos', 'precio_3m_centimos', 'penalidad_centimos', 'mp_plan_id', 'mp_preapproval_id', 'estado', 'cobros_aprobados',
-  'penalidad_estado', 'creado_por', 'acepto_condiciones_version', 'creado_en'];
+  'penalidad_estado', 'creado_por', 'acepto_condiciones_version', 'creado_en', 'personas'];
 const normalDni = (d) => String(d ?? '').replace(/[\s.-]+/g, '').toUpperCase();
 
 export async function crear(db, s) {

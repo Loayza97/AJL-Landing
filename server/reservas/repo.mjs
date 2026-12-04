@@ -208,6 +208,56 @@ export async function guardarDatosYPagar(db, { reserva, cliente, pagador = null,
   return { ok: true, retencion_hasta: hasta };
 }
 
+// Las dos reservas de una pareja (con su cliente), la 1 primero.
+export async function reservasDePareja(db, parejaId) {
+  const { results } = await db.prepare(`${CON_CLIENTE} WHERE r.pareja_id = ?1 ORDER BY r.pareja_orden`).bind(parejaId).all();
+  return results;
+}
+
+// Plan Parejas: datos de los dos pacientes y paso a «pagando», en un solo batch. a y b: las filas de
+// las reservas 1 y 2; pacientes: [cliente1, cliente2] (la forma de validarDatos). Cada cliente lleva
+// los datos de quien paga; paciente_es_pagador solo en la fila del paciente que paga (ninguna si paga
+// otra persona). Las dos reservas quedan con el mismo retencion_hasta (así B no vence mientras se paga
+// A), y novedades_optin solo en la reserva de quien paga, si es paciente. Todo se escribe solo si las
+// dos siguen pagables; si no, nada, y devuelve false.
+export async function guardarDatosPareja(db, { a, b, pacientes, pagador, quienPaga, condicionesVersion, novedades, ahora }) {
+  const ahoraIso = ahora.toISOString();
+  const hasta = new Date(Date.parse(a.creado_en) + 30 * MIN).toISOString();
+  const g = pagador;
+  const ids = [a.cliente_id || crypto.randomUUID(), b.cliente_id || crypto.randomUUID()];
+  // ?1 a.id, ?2 b.id, ?3 ahora: las dos en ('apartada', 'pagando') y sin vencer.
+  const pagables = `(SELECT COUNT(*) FROM reservas WHERE id IN (?1, ?2) AND estado IN ('apartada', 'pagando') AND retencion_hasta >= ?3) = 2`;
+  const guardarCliente = (reserva, clienteId, c, esPagador) => {
+    const valores = [a.id, b.id, ahoraIso, clienteId, c.nombre ?? null, c.whatsapp ?? null, c.email ?? null, c.dni ?? null, c.nombres ?? null,
+      c.apellido_paterno ?? null, c.apellido_materno ?? null, c.fecha_nacimiento ?? null, c.tipo_documento ?? null, esPagador ? 1 : 0,
+      g.nombres ?? null, g.apellido_paterno ?? null, g.apellido_materno ?? null, g.tipo_documento ?? null, g.documento ?? null,
+      g.email ?? null, g.whatsapp ?? null];
+    return (reserva.cliente_id
+      ? db.prepare(`UPDATE clientes SET nombre = ?5, whatsapp = ?6, email = ?7, dni = ?8, nombres = ?9, apellido_paterno = ?10,
+          apellido_materno = ?11, fecha_nacimiento = ?12, tipo_documento = ?13, paciente_es_pagador = ?14, pagador_nombres = ?15,
+          pagador_apellido_paterno = ?16, pagador_apellido_materno = ?17, pagador_tipo_documento = ?18, pagador_documento = ?19,
+          pagador_email = ?20, pagador_whatsapp = ?21 WHERE id = ?4 AND ${pagables}`)
+      : db.prepare(`INSERT INTO clientes (id, nombre, whatsapp, email, dni, nombres, apellido_paterno, apellido_materno,
+          fecha_nacimiento, tipo_documento, creado_en, paciente_es_pagador, pagador_nombres, pagador_apellido_paterno,
+          pagador_apellido_materno, pagador_tipo_documento, pagador_documento, pagador_email, pagador_whatsapp)
+          SELECT ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?3, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21 WHERE ${pagables}`)
+    ).bind(...valores);
+  };
+  const novedadesA = novedades && quienPaga === 'p1' ? 1 : 0;
+  const novedadesB = novedades && quienPaga === 'p2' ? 1 : 0;
+  const actualizar = db.prepare(
+    `UPDATE reservas SET cliente_id = CASE id WHEN ?1 THEN ?4 ELSE ?5 END, estado = 'pagando', retencion_hasta = ?6,
+       acepto_condiciones_version = ?7, novedades_optin = CASE id WHEN ?1 THEN ?8 ELSE ?9 END, actualizado_en = ?3
+     WHERE id IN (?1, ?2) AND ${pagables}`,
+  ).bind(a.id, b.id, ahoraIso, ids[0], ids[1], hasta, condicionesVersion, novedadesA, novedadesB);
+  const [, , res] = await db.batch([
+    guardarCliente(a, ids[0], pacientes[0], quienPaga === 'p1'),
+    guardarCliente(b, ids[1], pacientes[1], quienPaga === 'p2'),
+    actualizar,
+  ]);
+  return res.meta.changes === 2;
+}
+
 export const guardarPreferencia = (db, id, pref, ahora) => db.prepare(
   'UPDATE reservas SET mp_preference_id = ?2, actualizado_en = ?3 WHERE id = ?1',
 ).bind(id, pref, ahora.toISOString()).run();

@@ -113,3 +113,53 @@ export function validarDatos(d, hoyLima, { pago = true } = {}) {
     },
   };
 }
+
+// Plan Parejas (spec 2026-12-02, «Compra»): datos del Paciente 1 y del Paciente 2, y quién paga
+// ('p1' | 'p2' | 'otro'). Cada paciente pasa por validarDatos con las reglas de hoy (menor de edad,
+// consentimiento del tutor); el paciente que paga, además, tiene que ser mayor de edad. Si paga otra
+// persona, sus datos (con fecha de nacimiento, para la misma regla) van en `pagador`. Documentos y
+// WhatsApp distintos entre los dos pacientes. `autorizo_p2`: quien compra declara tener la autorización
+// de la otra persona para compartir sus datos.
+// Devuelve { ok, pacientes: [cliente1, cliente2], pagador, quienPaga } o { ok: false, error, campo }.
+const QUIEN_PAGA = ['p1', 'p2', 'otro'];
+const MENOR_PAGA = /^Quien paga tiene que ser mayor de edad/;
+const ultimos9 = (w) => w.replace(/\D/g, '').slice(-9);
+
+export function validarDatosPareja(d, hoyLima) {
+  const quienPaga = String(d?.quien_paga ?? '');
+  if (!QUIEN_PAGA.includes(quienPaga)) return { ...mal('Elige quién paga.'), campo: 'quien_paga' };
+  const pacientes = [];
+  let pagador = null;
+  for (const [i, clave] of [[1, 'p1'], [2, 'p2']]) {
+    const p = d[clave] ?? {};
+    const paga = quienPaga === clave;
+    const v = validarDatos({ ...p, para_mi: true, acepto: true, consentimiento_tutor: p.consentimiento_tutor === true }, hoyLima, { pago: paga });
+    if (!v.ok) {
+      const error = MENOR_PAGA.test(v.error)
+        ? 'Quien paga tiene que ser mayor de edad. Si es menor, elige «Otra persona» en quién paga y escribe los datos de un adulto.'
+        : `Paciente ${i}: ${v.error}`;
+      return { ...mal(error), campo: clave };
+    }
+    pacientes.push(v.cliente);
+    if (paga) pagador = v.pagador;
+  }
+  if (pacientes[0].dni === pacientes[1].dni) {
+    return { ...mal('El documento del Paciente 2 es el mismo del Paciente 1. Cada uno escribe el suyo.'), campo: 'p2.documento' };
+  }
+  if (ultimos9(pacientes[0].whatsapp) === ultimos9(pacientes[1].whatsapp)) {
+    return { ...mal('El WhatsApp del Paciente 2 es el mismo del Paciente 1. Cada uno escribe el suyo.'), campo: 'p2.whatsapp' };
+  }
+  if (quienPaga === 'otro') {
+    const v = validarDatos({ ...(d.pagador ?? {}), para_mi: true, acepto: true }, hoyLima, { pago: true });
+    if (!v.ok) {
+      const error = MENOR_PAGA.test(v.error) ? 'Quien paga tiene que ser mayor de edad.' : `Quien paga: ${v.error}`;
+      return { ...mal(error), campo: 'pagador' };
+    }
+    pagador = v.pagador;
+  }
+  if (d.autorizo_p2 !== true) {
+    return { ...mal('Para continuar, marca que tienes la autorización de la otra persona para compartir sus datos.'), campo: 'autorizo_p2' };
+  }
+  if (d.acepto !== true) return mal('Para continuar, acepta las condiciones del servicio.');
+  return { ok: true, pacientes, pagador, quienPaga };
+}

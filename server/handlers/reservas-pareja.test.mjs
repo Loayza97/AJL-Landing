@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { d1DePrueba } from '../reservas/d1-prueba.mjs';
 import { nutricionistas } from '../../src/data/nutricionistas.js';
-import { handleHoras, handleApartar, contexto, libresDeBloque } from './reservas.mjs';
+import { handleHoras, handleApartar, handlePagar, contexto, libresDeBloque } from './reservas.mjs';
+import * as sus from '../suscripciones/repo.mjs';
+import { MSJ_DEUDA } from '../suscripciones/procesar.mjs';
 import { MAX_RETENCIONES } from '../reservas/constantes.mjs';
 import * as repo from '../reservas/repo.mjs';
 
@@ -279,4 +281,205 @@ test('apartar pareja mensual (abierto): cada fila guarda la mitad de la cuota', 
   assert.equal(a.monto_centimos + b.monto_centimos, res.monto_centimos);
   assert.equal(a.monto_centimos, b.monto_centimos);
   assert.deepEqual([a.forma_pago, b.forma_pago], ['mensual', 'mensual']);
+});
+
+// ---- Tarea 4: datos de los dos y un solo pago ----
+// Datos de prueba, inventados.
+const P1 = { nombres: 'Ana', apellido_paterno: 'Prueba', apellido_materno: 'Uno', tipo_documento: 'dni', documento: '11111111',
+  fecha_nacimiento: '1990-05-04', pais: 'PE', whatsapp: '900 000 001', email: 'ana@ejemplo.pe' };
+const P2 = { nombres: 'Beto', apellido_paterno: 'Prueba', apellido_materno: 'Dos', tipo_documento: 'dni', documento: '22222222',
+  fecha_nacimiento: '1991-06-07', pais: 'PE', whatsapp: '900 000 002', email: 'beto@ejemplo.pe' };
+const OTRO = { nombres: 'Carla', apellido_paterno: 'Prueba', apellido_materno: '', tipo_documento: 'dni', documento: '33333333',
+  fecha_nacimiento: '1970-01-01', whatsapp: '900 000 003', email: 'carla@ejemplo.pe' };
+const CUERPO = { p1: P1, p2: P2, quien_paga: 'p1', autorizo_p2: true, acepto: true, novedades: true };
+// deps con Mercado Pago simulado: guarda lo que se le pide.
+function depsMp(extra = {}) {
+  const d = deps(extra);
+  d.prefs = [];
+  d.creadas = [];
+  d.mp = { crearPreferencia: async (p) => { d.prefs.push(p); return { id: 'pref1', init_point: 'https://mp/pagar' }; },
+    crearSuscripcion: async (a) => { d.creadas.push(a); return { planId: 'plan1', init_point: 'https://mp/sus' }; },
+    buscarSuscripcionDePlan: async () => null, desactivarPlan: async () => ({}), cancelarSuscripcion: async () => ({}) };
+  return d;
+}
+const pagarPareja = (d, token, o = {}) => handlePagar(post('/api/reservas/pagar', { ...CUERPO, token, ...o }), env, d);
+const clienteDe = (d, id) => d.db.prepare('SELECT * FROM clientes WHERE id = ?1').bind(id).first();
+
+test('pagar pareja completo: una preferencia de 195000 a nombre de A, dos clientes, las dos reservas pagando', async () => {
+  const d = depsMp();
+  const { token } = await (await apartarPareja(d)).json();
+  const r = await pagarPareja(d, token);
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).url, 'https://mp/pagar');
+  const [a, b] = await filas(d);
+  assert.equal(d.prefs.length, 1);
+  assert.equal(d.prefs[0].reservaId, a.id);
+  assert.equal(d.prefs[0].montoCentimos, 195000);
+  assert.equal(d.prefs[0].titulo, 'Plan Parejas · Constancia, 3 meses');
+  assert.equal(d.prefs[0].urlRetorno, `https://www.ajlnutricion.com/reservar/listo/?r=${a.token}`);
+  assert.equal(d.prefs[0].pagador.email, 'ana@ejemplo.pe');
+  assert.deepEqual([a.estado, b.estado], ['pagando', 'pagando']);
+  assert.equal(a.retencion_hasta, b.retencion_hasta);
+  assert.equal(a.mp_preference_id, 'pref1');
+  assert.ok(a.cliente_id && b.cliente_id && a.cliente_id !== b.cliente_id);
+  const [ca, cb] = [await clienteDe(d, a.cliente_id), await clienteDe(d, b.cliente_id)];
+  assert.equal(ca.dni, '11111111'); assert.equal(cb.dni, '22222222');
+  assert.equal(cb.nombre, 'Beto Prueba Dos'); assert.equal(cb.whatsapp, '900000002'); assert.equal(cb.email, 'beto@ejemplo.pe');
+  assert.deepEqual([ca.paciente_es_pagador, cb.paciente_es_pagador], [1, 0]);
+  assert.deepEqual([ca.pagador_documento, cb.pagador_documento], ['11111111', '11111111']);
+  assert.deepEqual([ca.pagador_email, cb.pagador_email], ['ana@ejemplo.pe', 'ana@ejemplo.pe']);
+  // Las novedades solo van a quien las marca para sí: quien paga.
+  assert.deepEqual([a.novedades_optin, b.novedades_optin], [1, 0]);
+  assert.ok(a.acepto_condiciones_version && a.acepto_condiciones_version === b.acepto_condiciones_version);
+});
+
+test('pagar pareja de nuevo (reintento): no duplica clientes', async () => {
+  const d = depsMp();
+  const { token } = await (await apartarPareja(d)).json();
+  assert.equal((await pagarPareja(d, token)).status, 200);
+  const [a1, b1] = await filas(d);
+  assert.equal((await pagarPareja(d, token, { p2: { ...P2, email: 'beto2@ejemplo.pe' } })).status, 200);
+  const [a2, b2] = await filas(d);
+  assert.deepEqual([a2.cliente_id, b2.cliente_id], [a1.cliente_id, b1.cliente_id]);
+  assert.equal((await clienteDe(d, b2.cliente_id)).email, 'beto2@ejemplo.pe');
+  assert.equal((await d.db.prepare('SELECT COUNT(*) AS n FROM clientes').first()).n, 2);
+});
+
+test('pagar pareja mensual: suscripción con personas 2, cuota 65000, reserva_id A; crearSuscripcion con 65000 y 3 cobros', async () => {
+  const d = depsMp();
+  const { token } = await (await apartarPareja(d, { forma: 'mensual' })).json();
+  // Sin aceptar los cobros automáticos, no.
+  assert.equal((await pagarPareja(d, token)).status, 400);
+  const r = await pagarPareja(d, token, { acepto_suscripcion: true });
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).url, 'https://mp/sus');
+  const [a, b] = await filas(d);
+  const s = await sus.porReserva(d.db, a.id);
+  assert.equal(s.personas, 2);
+  assert.equal(s.cuota_centimos, 65000);
+  assert.equal(s.precio_mes_centimos, 84000);
+  assert.equal(s.precio_3m_centimos, null);
+  assert.equal(s.estado, 'pendiente');
+  assert.equal(s.producto, 'pareja_constancia');
+  assert.equal(s.duracion_meses, 3);
+  assert.equal(s.mp_plan_id, 'plan1');
+  assert.equal(s.dni, '11111111');
+  assert.equal(s.email, 'ana@ejemplo.pe');
+  assert.equal(s.nombre, 'Ana Prueba Uno');
+  assert.equal(await sus.porReserva(d.db, b.id), null);
+  assert.equal((await d.db.prepare('SELECT COUNT(*) AS n FROM suscripciones').first()).n, 1);
+  assert.deepEqual(d.creadas, [{ suscripcionId: s.id, titulo: 'Plan Parejas · Constancia, 3 meses', cuotaCentimos: 65000, cobros: 3,
+    urlRetorno: `https://www.ajlnutricion.com/reservar/listo/?r=${a.token}`, numeroPlan: 0 }]);
+  assert.equal(d.prefs.length, 0);
+  assert.deepEqual([a.estado, b.estado], ['pagando', 'pagando']);
+});
+
+test('pagar pareja mensual con SUSCRIPCIONES_ABIERTAS apagado después de apartar: igual que una individual, no vuelve a mirarlo', async () => {
+  // Hoy handlePagar no vuelve a mirar el interruptor: la forma ya quedó fijada al apartar. La pareja hace lo mismo.
+  const d = depsMp();
+  const { token } = await (await apartarPareja(d, { forma: 'mensual' })).json();
+  const r = await handlePagar(post('/api/reservas/pagar', { ...CUERPO, token, acepto_suscripcion: true }), { ...env, SUSCRIPCIONES_ABIERTAS: '0' }, d);
+  assert.equal(r.status, 200);
+});
+
+test('deuda en el documento del paciente 2 bloquea la compra (409 con MSJ_DEUDA)', async () => {
+  for (const doc of ['22222222', '11111111']) {
+    const d = depsMp();
+    await sus.crear(d.db, { id: 'old', token: 'told', producto: 'constancia', duracion_meses: 3, cuota_centimos: 36000, precio_mes_centimos: 44000, penalidad_centimos: 8000,
+      estado: 'cancelada', penalidad_estado: 'pendiente', dni: doc, email: 'deudor@ejemplo.pe', creado_en: t0.toISOString() });
+    const { token } = await (await apartarPareja(d)).json();
+    const r = await pagarPareja(d, token);
+    const j = await r.json();
+    assert.equal(r.status, 409, doc);
+    assert.equal(j.motivo, 'penalidad');
+    assert.equal(j.error, MSJ_DEUDA);
+    assert.equal(d.prefs.length, 0);
+    assert.deepEqual((await filas(d)).map((f) => f.estado), ['apartada', 'apartada']);
+  }
+});
+
+test('deuda en el documento de otra persona que paga también bloquea', async () => {
+  const d = depsMp();
+  await sus.crear(d.db, { id: 'old', token: 'told', producto: 'constancia', duracion_meses: 3, cuota_centimos: 36000, precio_mes_centimos: 44000, penalidad_centimos: 8000,
+    estado: 'cancelada', penalidad_estado: 'pendiente', dni: '33333333', email: 'deudor@ejemplo.pe', creado_en: t0.toISOString() });
+  const { token } = await (await apartarPareja(d)).json();
+  const r = await pagarPareja(d, token, { quien_paga: 'otro', pagador: OTRO });
+  assert.equal(r.status, 409);
+  assert.equal((await r.json()).error, MSJ_DEUDA);
+});
+
+test('paga el paciente 2: la suscripción guarda su correo y su documento', async () => {
+  const d = depsMp();
+  const { token } = await (await apartarPareja(d, { forma: 'mensual' })).json();
+  const r = await pagarPareja(d, token, { quien_paga: 'p2', acepto_suscripcion: true });
+  assert.equal(r.status, 200);
+  const [a, b] = await filas(d);
+  const s = await sus.porReserva(d.db, a.id);
+  assert.equal(s.dni, '22222222');
+  assert.equal(s.email, 'beto@ejemplo.pe');
+  assert.equal(s.whatsapp, '900000002');
+  assert.equal(s.nombre, 'Beto Prueba Dos');
+  const [ca, cb] = [await clienteDe(d, a.cliente_id), await clienteDe(d, b.cliente_id)];
+  assert.deepEqual([ca.paciente_es_pagador, cb.paciente_es_pagador], [0, 1]);
+  assert.deepEqual([ca.pagador_documento, cb.pagador_documento], ['22222222', '22222222']);
+  assert.deepEqual([a.novedades_optin, b.novedades_optin], [0, 1]);
+});
+
+test('paga el paciente 2, pago completo: la preferencia va a su nombre', async () => {
+  const d = depsMp();
+  const { token } = await (await apartarPareja(d)).json();
+  assert.equal((await pagarPareja(d, token, { quien_paga: 'p2' })).status, 200);
+  assert.equal(d.prefs[0].pagador.email, 'beto@ejemplo.pe');
+});
+
+test('paga otra persona: ningún paciente es pagador y nadie recibe novedades', async () => {
+  const d = depsMp();
+  const { token } = await (await apartarPareja(d)).json();
+  assert.equal((await pagarPareja(d, token, { quien_paga: 'otro', pagador: OTRO })).status, 200);
+  const [a, b] = await filas(d);
+  const [ca, cb] = [await clienteDe(d, a.cliente_id), await clienteDe(d, b.cliente_id)];
+  assert.deepEqual([ca.paciente_es_pagador, cb.paciente_es_pagador], [0, 0]);
+  assert.deepEqual([ca.pagador_documento, cb.pagador_documento], ['33333333', '33333333']);
+  assert.deepEqual([ca.pagador_nombres, cb.pagador_whatsapp], ['Carla', '900000003']);
+  assert.deepEqual([a.novedades_optin, b.novedades_optin], [0, 0]);
+  assert.equal(d.prefs[0].pagador.email, 'carla@ejemplo.pe');
+});
+
+test('pagar pareja con datos inválidos → 400 con campo, sin tocar nada', async () => {
+  const d = depsMp();
+  const { token } = await (await apartarPareja(d)).json();
+  const r = await pagarPareja(d, token, { p2: { ...P2, documento: '11111111' } });
+  assert.equal(r.status, 400);
+  assert.equal((await r.json()).campo, 'p2.documento');
+  assert.deepEqual((await filas(d)).map((f) => f.estado), ['apartada', 'apartada']);
+});
+
+test('guardarDatosPareja: si la reserva 2 ya no es pagable, no toca ninguna (410 en /pagar)', async () => {
+  const d = depsMp();
+  const { token } = await (await apartarPareja(d)).json();
+  const [, b] = await filas(d);
+  await d.db.prepare(`UPDATE reservas SET estado = 'expirada' WHERE id = ?1`).bind(b.id).run();
+  const r = await pagarPareja(d, token);
+  assert.equal(r.status, 410);
+  assert.equal((await r.json()).motivo, 'vencida');
+  const [a2] = await filas(d);
+  assert.equal(a2.estado, 'apartada');
+  assert.equal(a2.cliente_id, null);
+  assert.equal((await d.db.prepare('SELECT COUNT(*) AS n FROM clientes').first()).n, 0);
+  assert.equal(d.prefs.length, 0);
+});
+
+test('guardarDatosPareja: devuelve false si alguna venció por tiempo; true y la misma retención si las dos siguen', async () => {
+  const d = depsMp();
+  await apartarPareja(d);
+  const [a, b] = await filas(d);
+  const args = { a, b, pacientes: [{ nombre: 'Ana Prueba', dni: '11111111' }, { nombre: 'Beto Prueba', dni: '22222222' }],
+    pagador: { nombres: 'Ana', documento: '11111111' }, quienPaga: 'p1', condicionesVersion: 'v', novedades: false };
+  const tarde = new Date(Date.parse(a.retencion_hasta) + 1000);
+  assert.equal(await repo.guardarDatosPareja(d.db, { ...args, ahora: tarde }), false);
+  assert.equal(await repo.guardarDatosPareja(d.db, { ...args, ahora: t0 }), true);
+  const [a2, b2] = await filas(d);
+  assert.deepEqual([a2.estado, b2.estado], ['pagando', 'pagando']);
+  assert.equal(a2.retencion_hasta, b2.retencion_hasta);
+  assert.ok(a2.retencion_hasta > a.retencion_hasta);
 });
