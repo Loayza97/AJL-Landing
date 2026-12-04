@@ -1,7 +1,7 @@
 // /suscripcion/cancelar/?s=…: pagar la penalidad y cancelar, o seguir con el plan.
 // Darse de baja nunca depende de pagar (spec 2026-10-27).
 import { formatoSoles } from '../data/duraciones.js';
-import { opcionesCancelarPareja, fechaLimite } from '../data/cancelar-pareja.js';
+import { opcionesCancelarPareja, fechaLimite, introCancelarPareja } from '../data/cancelar-pareja.js';
 
 const $ = (s) => document.querySelector(s);
 const soles = (c) => formatoSoles(Math.round(c / 100));
@@ -37,9 +37,7 @@ function pintarPareja(d, resumen) {
   const otraDe = (orden) => d.pareja.personas.find((x) => x.orden !== orden)?.nombre ?? 'la otra persona';
   const dos = d.pareja.personas.filter((x) => x.sigue).length === 2;
   const lista = ops.map((op) => boton(op.titulo, 'rs-btn rs-btn--ghost', () => confirmarPareja(d, op, resumen)));
-  const intro = dos
-    ? (ops.length > 1 ? '¿Quién deja el plan? Si sale una persona, la otra sigue con su plan y su cuota.' : 'Antes del primer cobro solo se puede cancelar el plan de los dos.')
-    : `${nombre(ops[0]?.quien)} sigue con su plan. Al cancelar ya no se cobra nada más.`;
+  const intro = introCancelarPareja(d);
   const seguir = h('a', 'Prefiero seguir con el plan', 'rs-link');
   seguir.href = '/';
   raiz.replaceChildren(h('h1', 'Cancelar el plan'), resumen, h('p', intro, 'rs-lead'), ...lista, seguir);

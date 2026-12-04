@@ -44,12 +44,16 @@ async function datosPareja(deps, env, s, m, penalidad) {
     limite = await limiteTraspaso(deps, s);
     aTiempo = Date.parse(limite) > deps.ahora().getTime();
   }
+  const soloAmbos = dos && (!porPersona || (sinMonto && !aTiempo));
   return {
     personas: ps.map((p) => ({ orden: p.orden, nombre: primerNombre(p.nombre), sigue: p.sigue,
       penalidad_centimos: p.sigue && m === 'activa' ? cotizarSalida(s, p.orden).penalidad_centimos : 0 })),
     ambos_penalidad_centimos: penalidad,
     // true: solo se puede cancelar el plan de las dos (antes del primer cobro, o sin tiempo para el traspaso).
-    solo_ambos: dos && (!porPersona || (sinMonto && !aTiempo)),
+    solo_ambos: soloAmbos,
+    // Por qué (para el texto de la pantalla): antes del primer cobro, sin cobro mensual en Mercado Pago (o el plan
+    // ya no figura con dos personas) o a menos de 24 h del siguiente cobro sin poder bajar el monto.
+    motivo_solo_ambos: !soloAmbos ? null : s.estado === 'pendiente' ? 'primer_cobro' : !porPersona ? 'sin_cobro' : 'tarde',
     puede_traspaso: porPersona && quienPaga !== null && aTiempo,
     salida_por_traspaso: sinMonto,
     traspaso_limite: limite,

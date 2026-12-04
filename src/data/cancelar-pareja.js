@@ -55,3 +55,19 @@ export function opcionesCancelarPareja(d) {
   }
   return ops;
 }
+
+// Texto sobre las opciones. Con «solo los dos», la causa que manda el servidor (motivo_solo_ambos): antes del primer
+// cobro; a menos de un día del siguiente cobro sin poder bajar el monto; o sin cobro mensual en Mercado Pago.
+const SIN_COBRO = 'Desde aquí solo se puede cancelar el plan de los dos. Si quieres que una persona siga, escríbenos por WhatsApp y lo vemos contigo.';
+const MOTIVOS = {
+  primer_cobro: 'Antes del primer cobro solo se puede cancelar el plan de los dos.',
+  tarde: 'Tu siguiente cobro es en menos de un día: por ahora solo se puede cancelar el plan de los dos. Si quieres que una persona siga, escríbenos por WhatsApp.',
+  sin_cobro: SIN_COBRO,
+};
+export function introCancelarPareja(d) {
+  const p = d?.pareja;
+  const siguen = (p?.personas ?? []).filter((x) => x.sigue);
+  if (siguen.length === 1) return `${siguen[0].nombre} sigue con su plan. Al cancelar ya no se cobra nada más.`;
+  if (p?.solo_ambos) return MOTIVOS[p.motivo_solo_ambos] ?? SIN_COBRO;
+  return '¿Quién deja el plan? Si sale una persona, la otra sigue con su plan y su cuota.';
+}

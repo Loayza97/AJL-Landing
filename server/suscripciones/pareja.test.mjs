@@ -222,7 +222,7 @@ test('GET de pareja: personas, penalidades, quién paga y traspaso', async () =>
   assert.equal(j.penalidad_centimos, 19000);
   assert.deepEqual(j.pareja, {
     personas: [{ orden: 1, nombre: 'Ana', sigue: true, penalidad_centimos: 9500 }, { orden: 2, nombre: 'Beto', sigue: true, penalidad_centimos: 9500 }],
-    ambos_penalidad_centimos: 19000, solo_ambos: false, puede_traspaso: true, salida_por_traspaso: false,
+    ambos_penalidad_centimos: 19000, solo_ambos: false, motivo_solo_ambos: null, puede_traspaso: true, salida_por_traspaso: false,
     traspaso_limite: '2027-01-03T20:00:00.000Z', traspaso_estado: null, quien_paga_orden: 2,
   });
   const ps = await personasDe(d.db, await sus.porId(d.db, 'm1'));
@@ -479,7 +479,8 @@ test('a menos de 24 h del siguiente cobro no se ofrece el traspaso: 409 sin toca
   d.mp.obtenerSuscripcion = async () => ({ status: 'authorized', next_payment_date: '2026-12-05T10:00:00.000Z' });
   assert.equal((await (await handleSuscripcionCancelar(get('s=tm'), env, d)).json()).pareja.puede_traspaso, false);
   // Con MP_CAMBIO_MONTO apagado, toda salida de una persona es traspaso: solo queda cancelar las dos.
-  assert.equal((await (await handleSuscripcionCancelar(get('s=tm'), { ...env, MP_CAMBIO_MONTO: '0' }, d)).json()).pareja.solo_ambos, true);
+  const tarde = (await (await handleSuscripcionCancelar(get('s=tm'), { ...env, MP_CAMBIO_MONTO: '0' }, d)).json()).pareja;
+  assert.deepEqual([tarde.solo_ambos, tarde.motivo_solo_ambos], [true, 'tarde']);
   assert.equal((await cancelar(d, { pagar: false, quien: 1, traspaso: true })).status, 409);
   assert.deepEqual(await sus.porId(d.db, 'm1'), antes);
   assert.deepEqual(await hijas(d), []);
@@ -493,6 +494,7 @@ test('plan en pendiente: solo se puede cancelar para las dos (GET y POST coincid
   await d.db.prepare("UPDATE suscripciones SET estado = 'pendiente', cobros_aprobados = 0 WHERE id = 'm1'").run();
   const g = await (await handleSuscripcionCancelar(get('s=tm'), env, d)).json();
   assert.equal(g.pareja.solo_ambos, true);
+  assert.equal(g.pareja.motivo_solo_ambos, 'primer_cobro');
   assert.equal(g.pareja.puede_traspaso, false);
   const r = await cancelar(d, { pagar: false, quien: 2 });
   assert.equal(r.status, 409);
@@ -501,14 +503,16 @@ test('plan en pendiente: solo se puede cancelar para las dos (GET y POST coincid
   const d2 = deps();
   await montar(d2);
   await d2.db.prepare("UPDATE suscripciones SET mp_preapproval_id = NULL WHERE id = 'm1'").run();
-  assert.equal((await (await handleSuscripcionCancelar(get('s=tm'), env, d2)).json()).pareja.solo_ambos, true);
+  const g2 = (await (await handleSuscripcionCancelar(get('s=tm'), env, d2)).json()).pareja;
+  assert.deepEqual([g2.solo_ambos, g2.motivo_solo_ambos], [true, 'sin_cobro']);
   const r2 = await cancelar(d2, { pagar: false, quien: 2 });
   assert.equal(r2.status, 409);
   assert.doesNotMatch((await r2.json()).error, /Antes del primer cobro/);
   // Activa con las dos dentro: no es solo_ambos.
   const d3 = deps();
   await montar(d3);
-  assert.equal((await (await handleSuscripcionCancelar(get('s=tm'), env, d3)).json()).pareja.solo_ambos, false);
+  const g3 = (await (await handleSuscripcionCancelar(get('s=tm'), env, d3)).json()).pareja;
+  assert.deepEqual([g3.solo_ambos, g3.motivo_solo_ambos], [false, null]);
 });
 
 test('si el batch falla tras bajar el monto, vuelve al de las dos solo si la madre sigue con dos personas', async () => {

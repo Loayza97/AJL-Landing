@@ -2,7 +2,7 @@
 // pareja, a partir de `pareja` del GET /api/suscripciones/cancelar. Nombres inventados.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { opcionesCancelarPareja, fechaLimite } from '../../src/data/cancelar-pareja.js';
+import { opcionesCancelarPareja, fechaLimite, introCancelarPareja } from '../../src/data/cancelar-pareja.js';
 
 const persona = (orden, nombre, penalidad, sigue = true) => ({ orden, nombre, sigue, penalidad_centimos: penalidad });
 // Pareja Constancia tras 1 cobro: S/95 por persona, S/190 las dos. Paga otra persona (sin traspaso).
@@ -69,4 +69,19 @@ test('Mercado Pago no deja bajar el monto: la salida de una persona avisa del tr
 test('fechaLimite: día y mes en Lima', () => {
   assert.equal(fechaLimite('2027-03-01T03:00:00.000Z'), '28 de febrero');
   assert.equal(fechaLimite(null), null);
+});
+
+test('introCancelarPareja: el texto dice la causa real de «solo los dos»', () => {
+  assert.equal(introCancelarPareja(base()), '¿Quién deja el plan? Si sale una persona, la otra sigue con su plan y su cuota.');
+  assert.equal(introCancelarPareja(base({ solo_ambos: true, motivo_solo_ambos: 'primer_cobro' })),
+    'Antes del primer cobro solo se puede cancelar el plan de los dos.');
+  assert.equal(introCancelarPareja(base({ solo_ambos: true, motivo_solo_ambos: 'tarde' })),
+    'Tu siguiente cobro es en menos de un día: por ahora solo se puede cancelar el plan de los dos. Si quieres que una persona siga, escríbenos por WhatsApp.');
+  assert.equal(introCancelarPareja(base({ solo_ambos: true, motivo_solo_ambos: 'sin_cobro' })),
+    'Desde aquí solo se puede cancelar el plan de los dos. Si quieres que una persona siga, escríbenos por WhatsApp y lo vemos contigo.');
+  // Sin motivo (servidor anterior): no se afirma una causa.
+  assert.equal(introCancelarPareja(base({ solo_ambos: true })), 'Desde aquí solo se puede cancelar el plan de los dos. Si quieres que una persona siga, escríbenos por WhatsApp y lo vemos contigo.');
+  // Ya salió una persona: quien queda sigue con su plan.
+  assert.equal(introCancelarPareja(base({ personas: [persona(1, 'Ana', 0, false), persona(2, 'Beto', 9500)] })),
+    'Beto sigue con su plan. Al cancelar ya no se cobra nada más.');
 });
