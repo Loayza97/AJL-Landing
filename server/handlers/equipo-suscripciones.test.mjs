@@ -120,3 +120,13 @@ test('mes a mes: el panel no crea links que cobrarían sin fin (400); 3 y 6 mese
     assert.equal((await crear(env, deps(), p, 6)).status, 200, p);
   }
 });
+
+test('Plan Parejas: el panel no crea links de suscripción de pareja (400) y no escribe nada', async () => {
+  for (const [p, m] of [['pareja_constancia', 3], ['pareja_acompanamiento', 3], ['pareja_acompanamiento', 6]]) {
+    const d = deps();
+    const r = await crear(env, d, p, m);
+    assert.equal(r.status, 400, p);
+    assert.match((await r.json()).error, /pareja/i);
+    assert.equal((await d.db.prepare('SELECT COUNT(*) AS n FROM suscripciones').first()).n, 0);
+  }
+});

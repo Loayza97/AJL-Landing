@@ -11,6 +11,7 @@ import * as sus from '../suscripciones/repo.mjs';
 import { sincronizarSuscripcion } from '../suscripciones/procesar.mjs';
 import { traspasoHecho } from '../suscripciones/pareja.mjs';
 import { condicionesSuscripcion, PRODUCTO_PRUEBA } from '../suscripciones/calculo.mjs';
+import { esPareja } from '../reservas/pareja.mjs';
 
 const VENCE_DIAS = 7;
 const MES = 30 * 86400000;
@@ -33,6 +34,8 @@ async function crearLink(request, env, deps, { email, admin }) {
   const nombre = String(d.nombre ?? '').trim().slice(0, 120);
   const c = condicionesSuscripcion(d.producto, Number(d.meses));
   if (!nombre) return bad(400, 'Escribe el nombre del paciente.');
+  // El Plan Parejas se cobra con la suscripción de la compra web (personas = 2); aquí saldría de una persona con la cuota de dos.
+  if (esPareja(d.producto)) return bad(400, 'El Plan Parejas no se cobra con un link del panel: se compra en la web.');
   if (!c) return bad(400, 'Elige el plan y el paquete.');
   // El mes a mes cobraría sin fin hasta que alguien lo cancele: desde el panel solo 3 o 6 meses (Alejandro, 2026-11-06).
   if (c.duracion_meses === 1) return bad(400, 'El mes a mes no se cobra con suscripción desde el panel: elige 3 o 6 meses.');

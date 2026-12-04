@@ -19,7 +19,8 @@ export const porId = una('id');
 export const porToken = una('token');
 export const porLinkHash = una('link_token_hash');
 export const porPreapproval = una('mp_preapproval_id');
-export const porReserva = una('reserva_id');
+// La suscripción de una reserva es la madre: la hija de la persona 1 que salió comparte su reserva_id.
+export const porReserva = (db, reservaId) => db.prepare('SELECT * FROM suscripciones WHERE reserva_id = ?1 AND pareja_de IS NULL').bind(reservaId).first();
 export const porPlan = una('mp_plan_id');
 
 // Los datos de contacto de un reintento de pago: la fila debe coincidir con lo enviado a Mercado Pago.

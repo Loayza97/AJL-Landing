@@ -205,3 +205,22 @@ test('asociarPreapproval solo escribe si la fila no tiene uno', async () => {
   assert.equal(await sus.asociarPreapproval(db, 's1', 'pre2', t0), false);
   assert.equal((await sus.porId(db, 's1')).mp_preapproval_id, 'pre1');
 });
+
+test('porReserva devuelve la madre de una pareja, no la hija de quien salió con la misma reserva', async () => {
+  const db = d1DePrueba();
+  await db.prepare('PRAGMA foreign_keys = OFF').run();
+  // La hija (persona 1 que salió) comparte reserva_id con la madre; se inserta antes para que el orden no la salve.
+  await db.prepare(`INSERT INTO suscripciones (id, token, reserva_id, nombre, email, dni, whatsapp, producto, duracion_meses, cuota_centimos, precio_mes_centimos, estado, creado_en, actualizado_en, personas, pareja_de)
+    VALUES ('h1', 'th', 'rA', 'Ana', 'a@x.pe', '70000001', '+51999000111', 'pareja_constancia', 3, 0, 0, 'cancelada', ?1, ?1, 1, 'm1')`).bind(t0.toISOString()).run();
+  await sus.crear(db, base({ id: 'm1', token: 'tm', reserva_id: 'rA', producto: 'pareja_constancia', estado: 'activa', personas: 1 }));
+  assert.equal((await sus.porReserva(db, 'rA')).id, 'm1');
+});
+
+test('porReserva tras la salida real de la persona 1: sigue siendo la madre', async () => {
+  const db = d1DePrueba();
+  await db.prepare('PRAGMA foreign_keys = OFF').run();
+  await sus.crear(db, base({ id: 'm1', token: 'tm', reserva_id: 'rA', producto: 'pareja_constancia', estado: 'activa', personas: 2, cobros_aprobados: 1 }));
+  assert.equal(await sus.salidaDeUno(db, { madreId: 'm1', id: 'h1', token: 'th', reservaId: 'rA', cobros: 1, cuota: 18000, precioMes: 22000, precio3m: null,
+    penalidad: 0, ahora: t0 }), true);
+  assert.equal((await sus.porReserva(db, 'rA')).id, 'm1');
+});
