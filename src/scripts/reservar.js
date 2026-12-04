@@ -4,7 +4,7 @@
 import { NOMBRE_MODALIDAD, nodoDonde } from './donde.js';
 import { montarSelector } from './selector-horas.js';
 import { formatoSoles, ordenDuraciones } from '../data/duraciones.js';
-import { validarDatos, hoyEnLima, pideConsentimientoTutor } from '../data/validar-datos.js';
+import { validarDatos, validarDatosPareja, hoyEnLima, pideConsentimientoTutor } from '../data/validar-datos.js';
 import { telefonoCompleto, placeholderTelefono } from '../data/telefono.js';
 import { destinoLink } from '../data/links-reserva.js';
 import { bfActivo, descuentoDe, precioMesBf } from '../data/blackfriday.js';
@@ -15,7 +15,13 @@ const soles = (c) => formatoSoles(Math.round(c / 100));
 // ¿Está abierto el pago mensual? Lo decide el servidor (SUSCRIPCIONES_ABIERTAS); si no se puede saber, se asume que no.
 const suscripcionesAbiertas = fetch('/api/reservas/opciones', { cache: 'no-store' })
   .then((r) => r.json()).then((d) => d?.suscripciones === true).catch(() => false);
-const estado = { producto: null, duracion: null, forma: 'completo', reserva: null, reloj: null, selector: null };
+// pareja: la compra es del Plan Parejas (bloque de 2 h y formulario de dos).
+const estado = { producto: null, duracion: null, forma: 'completo', pareja: false, reserva: null, reloj: null, selector: null };
+// Plan Parejas: cada persona tiene su cita de 60 min, una tras otra; el bloque es de 2 h.
+const BLOQUE_PAREJA_MIN = 120;
+// Hora en Lima («5:00 p. m.») de un inicio en UTC, para el resumen del bloque.
+const horaLima = (iso) => new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', hour: 'numeric', minute: '2-digit', hour12: true })
+  .format(new Date(iso)).replace(/\s+/g, ' ');
 const params = new URLSearchParams(location.search);
 
 const h = (tag, cls, texto) => {
@@ -84,8 +90,20 @@ function medir(evento, extra = {}) {
   } catch {}
 }
 
-function elegirProducto(id) {
+// Plan Parejas (botones de <PlanParejas modo="compra" />): el botón ya trae duración y forma de pago,
+// así que va directo al calendario de bloques. El mensual solo si el servidor lo tiene abierto.
+async function elegirPareja(id, { duracion, forma }) {
   estado.producto = id;
+  estado.pareja = true;
+  estado.duracion = Number(duracion) || 1;
+  estado.forma = forma === 'mensual' && estado.duracion > 1 && (await suscripcionesAbiertas) ? 'mensual' : 'completo';
+  abrirP3();
+}
+
+function elegirProducto(id, datos = {}) {
+  if (id.startsWith('pareja_')) { elegirPareja(id, datos); return; }
+  estado.producto = id;
+  estado.pareja = false;
   estado.forma = 'completo';
   $('#p2-forma').hidden = true;
   marcarUrl(id);
@@ -138,9 +156,14 @@ function opcionesForma(d) {
 
 function abrirP3(mensaje = '') {
   $('#p3-error').textContent = mensaje;
+  // En pareja: «Volver» regresa al Plan Parejas y el título habla del bloque de los dos.
+  $('#p3-volver').dataset.volver = estado.pareja ? 'pp' : 'p1';
+  $('#p3-titulo').textContent = estado.pareja ? 'Elige el bloque de los dos' : 'Elige tu primera sesión';
+  $('#p3-pareja').hidden = !estado.pareja;
   irA('p3');
-  if (estado.selector) { estado.selector.recargar(); return; }
-  estado.selector = montarSelector($('#p3-selector'), { producto: estado.producto, duracion: estado.duracion, onElegir: apartar });
+  const opciones = { producto: estado.producto, duracion: estado.duracion, bloqueMin: estado.pareja ? BLOQUE_PAREJA_MIN : null };
+  if (estado.selector) { estado.selector.recargar(opciones); return; }
+  estado.selector = montarSelector($('#p3-selector'), { ...opciones, onElegir: apartar });
 }
 
 // La hora apartada se recuerda en el navegador hasta que vence su plazo, para
@@ -182,12 +205,21 @@ async function apartar(eleccion) {
 
 function abrirP4(reserva) {
   estado.reserva = reserva;
+  // Una reserva de pareja: `pareja: true` al apartar, o la lista de las dos citas al retomarla (?r=).
+  estado.pareja = reserva.pareja === true || Array.isArray(reserva.pareja);
   $('#p4-resumen').innerHTML = '';
   const linea = (t) => { const p = document.createElement('div'); p.textContent = t; $('#p4-resumen').append(p); };
   const mensual = (reserva.forma ?? reserva.forma_pago) === 'mensual';
   estado.forma = mensual ? 'mensual' : 'completo';
-  linea(`${reserva.titulo} · ${soles(reserva.monto_centimos)}${mensual ? ' al mes' : ''}`);
+  linea(`${reserva.titulo} · ${soles(reserva.monto_centimos)}${mensual ? ' al mes' : ''}${estado.pareja ? ' los dos' : ''}`);
   linea(`${reserva.etiqueta} · ${NOMBRE_MODALIDAD[reserva.modalidad]} · con ${reserva.nutricionista?.nombre ?? 'el equipo'}`);
+  if (estado.pareja) {
+    const segunda = reserva.inicio_segunda ?? reserva.pareja?.find((x) => x.orden === 2)?.inicio;
+    if (reserva.inicio && segunda) linea(`Paciente 1 a las ${horaLima(reserva.inicio)} y Paciente 2 a las ${horaLima(segunda)}, una sesión después de la otra.`);
+  }
+  $('#f-individual').hidden = estado.pareja;
+  $('#f-pareja').hidden = !estado.pareja;
+  $('#p4-titulo').textContent = estado.pareja ? 'Datos de los dos' : 'Datos de pago';
   $('#p4-resumen').append(nodoDonde(reserva.modalidad));
   $('#p4-yape').hidden = reserva.monto_centimos <= 50000;
   $('.rs-cuotas').hidden = mensual;
@@ -200,8 +232,13 @@ function abrirP4(reserva) {
     $('#t-acepto-sus').textContent = reserva.cobros
       ? `Acepto ${reserva.cobros} cobros mensuales automáticos de ${soles(reserva.monto_centimos)} y que, si cancelo antes del último, pago la diferencia de los meses usados con el precio mes a mes${reserva.cobros === 6 ? ' (o con el paquete de 3 meses si ya usé 3)' : ''}.`
       : `Acepto el cobro mensual automático de ${soles(reserva.monto_centimos)} hasta que cancele.`;
+    // En pareja la cuota es de los dos.
+    if (estado.pareja) $('#t-acepto-sus').textContent = $('#t-acepto-sus').textContent.replace(soles(reserva.monto_centimos), `${soles(reserva.monto_centimos)} por los dos`);
   }
-  $('#p4-pagar').textContent = mensual ? 'Suscribirme con Mercado Pago' : `Pagar ${soles(reserva.monto_centimos)}`;
+  // En pareja el botón dice el total de los dos (lo cotiza el servidor; aquí solo se muestra).
+  $('#p4-pagar').textContent = mensual
+    ? (estado.pareja ? `Suscribirme · ${soles(reserva.monto_centimos)} al mes` : 'Suscribirme con Mercado Pago')
+    : `Pagar ${soles(reserva.monto_centimos)}`;
   // Al entrar al paso 4, «Pagar» siempre activo: tras un 410 (hora vencida) quedaba
   // desactivado y no respondía hasta recargar (auditoría 23-nov-2026).
   $('#p4-pagar').disabled = false;
@@ -223,9 +260,11 @@ function abrirP4(reserva) {
   });
 }
 
-$('#f-pais').addEventListener('change', () => {
-  $('#f-whatsapp').placeholder = placeholderTelefono($('#f-pais').value);
-});
+for (const pre of ['#f', '#f-p1', '#f-p2', '#f-pg']) {
+  $(`${pre}-pais`).addEventListener('change', () => {
+    $(`${pre}-whatsapp`).placeholder = placeholderTelefono($(`${pre}-pais`).value);
+  });
+}
 
 // AAAA-MM-DD a partir de las tres listas; vacío si falta alguna (el validador
 // lo rechaza, y también un 31 de febrero).
@@ -234,7 +273,7 @@ function fechaNacimiento(pre = '#f-nac') {
   return d && m && a ? `${a}-${m}-${d}` : '';
 }
 
-for (const [tipo, doc] of [['#f-tipo-doc', '#f-doc'], ['#f-pac-tipo-doc', '#f-pac-doc']]) {
+for (const [tipo, doc] of [['#f-tipo-doc', '#f-doc'], ['#f-pac-tipo-doc', '#f-pac-doc'], ...['p1', 'p2', 'pg'].map((x) => [`#f-${x}-tipo-doc`, `#f-${x}-doc`])]) {
   $(tipo).addEventListener('change', () => {
     const dni = $(tipo).value === 'dni';
     $(doc).inputMode = dni ? 'numeric' : 'text';
@@ -247,6 +286,16 @@ function sincronizarTutor() {
   $('#l-tutor').hidden = $('#f-para-mi').checked || !pideConsentimientoTutor(fechaNacimiento('#f-pac-nac'), hoyEnLima(new Date()));
 }
 for (const s of ['dia', 'mes', 'anio']) $(`#f-pac-nac-${s}`).addEventListener('change', sincronizarTutor);
+
+// Plan Parejas: casilla del tutor de cada paciente menor de 14, y los datos de quien paga solo con «Otra persona».
+function sincronizarPareja() {
+  for (const n of [1, 2]) $(`#l-p${n}-tutor`).hidden = !pideConsentimientoTutor(fechaNacimiento(`#f-p${n}-nac`), hoyEnLima(new Date()));
+  $('#f-pagador').hidden = $('#f-quien-paga').value !== 'otro';
+}
+for (const n of [1, 2]) for (const s of ['dia', 'mes', 'anio']) $(`#f-p${n}-nac-${s}`).addEventListener('change', sincronizarPareja);
+$('#f-quien-paga').addEventListener('change', () => { sincronizarPareja(); if ($('#f-quien-paga').value === 'otro') $('#f-pg-nombres').focus(); });
+sincronizarPareja();
+window.addEventListener('pageshow', sincronizarPareja);
 
 // «La sesión es para mí»: desmarcada, se despliegan los datos del paciente (spec 2026-11-10).
 function sincronizarParaMi() {
@@ -261,11 +310,53 @@ $('#f-para-mi').addEventListener('change', () => { if (!sincronizarParaMi()) $('
 sincronizarParaMi();
 window.addEventListener('pageshow', sincronizarParaMi);
 
+// Datos de una persona del formulario de pareja: `pre` es '#f-p1', '#f-p2' o '#f-pg' (quien paga, sin fecha de nacimiento).
+function datosPersona(pre, { nacimiento = true } = {}) {
+  const pais = $(`${pre}-pais`).value;
+  const d = {
+    nombres: $(`${pre}-nombres`).value, apellido_paterno: $(`${pre}-paterno`).value, apellido_materno: $(`${pre}-materno`).value,
+    tipo_documento: $(`${pre}-tipo-doc`).value, documento: $(`${pre}-doc`).value,
+  };
+  if (nacimiento) d.fecha_nacimiento = fechaNacimiento(`${pre}-nac`);
+  Object.assign(d, { pais, whatsapp: telefonoCompleto(pais, $(`${pre}-whatsapp`).value), email: $(`${pre}-email`).value });
+  if (nacimiento) d.consentimiento_tutor = !$(`${pre}-tutor`.replace('#f-', '#l-')).hidden && $(`${pre}-tutor`).checked;
+  return d;
+}
+
+// Campo del error de pareja (`p1`, `p2.documento`, `pagador`, `autorizo_p2`…) → lo que recibe el foco.
+const CAMPO_PAREJA = { documento: 'doc', whatsapp: 'whatsapp', email: 'email', nombres: 'nombres' };
+function marcarCampo(campo) {
+  if (!campo) return;
+  const [quien, dato] = String(campo).split('.');
+  const destino = quien === 'quien_paga' ? '#f-quien-paga'
+    : quien === 'autorizo_p2' ? '#f-autorizo-p2'
+    : quien === 'pagador' ? '#f-pg-nombres'
+    : ['p1', 'p2'].includes(quien) ? `#f-${quien}-${CAMPO_PAREJA[dato] ?? 'nombres'}` : null;
+  if (!destino) return;
+  const el = $(destino);
+  if (!el) return;
+  el.scrollIntoView?.({ behavior: 'auto', block: 'center' });
+  el.focus?.();
+}
+
+function datosPareja() {
+  const quien = $('#f-quien-paga').value;
+  const datos = {
+    token: estado.reserva.token, p1: datosPersona('#f-p1'), p2: datosPersona('#f-p2'), quien_paga: quien,
+    autorizo_p2: $('#f-autorizo-p2').checked,
+    acepto: $('#f-acepto').checked, novedades: $('#f-novedades').checked, acepto_suscripcion: $('#f-acepto-sus').checked,
+    dispositivo: typeof window.MP_DEVICE_SESSION_ID === 'string' ? window.MP_DEVICE_SESSION_ID : null,
+  };
+  if (quien === 'otro') datos.pagador = datosPersona('#f-pg', { nacimiento: false });
+  return datos;
+}
+
 async function pagar(e) {
   e.preventDefault();
   const boton = $('#p4-pagar');
   boton.disabled = true;
   $('#p4-error').textContent = '';
+  if (estado.pareja) return enviarPago(datosPareja(), validarDatosPareja);
   const datos = {
     token: estado.reserva.token, nombres: $('#f-nombres').value, apellido_paterno: $('#f-paterno').value,
     apellido_materno: $('#f-materno').value, whatsapp: telefonoCompleto($('#f-pais').value, $('#f-whatsapp').value), email: $('#f-email').value,
@@ -280,8 +371,14 @@ async function pagar(e) {
     // Device ID del script de seguridad de Mercado Pago (si cargó).
     dispositivo: typeof window.MP_DEVICE_SESSION_ID === 'string' ? window.MP_DEVICE_SESSION_ID : null,
   };
-  const previa = validarDatos(datos, hoyEnLima(new Date()));
-  if (!previa.ok) { $('#p4-error').textContent = previa.error; boton.disabled = false; return; }
+  return enviarPago(datos, validarDatos);
+}
+
+// Valida en el navegador (para avisar antes; decide el servidor) y abre Mercado Pago.
+async function enviarPago(datos, validar) {
+  const boton = $('#p4-pagar');
+  const previa = validar(datos, hoyEnLima(new Date()));
+  if (!previa.ok) { $('#p4-error').textContent = previa.error; boton.disabled = false; marcarCampo(previa.campo); return; }
   if (estado.forma === 'mensual' && !datos.acepto_suscripcion) {
     $('#p4-error').textContent = 'Para continuar, acepta los cobros mensuales automáticos.';
     boton.disabled = false;
@@ -296,7 +393,7 @@ async function pagar(e) {
     if (r.status === 410) { abrirP3(d.error); return; }
     // Con penalidad pendiente el servidor no da link: el aviso va por correo.
     if (r.status === 409 && d.motivo === 'penalidad') { $('#p4-error').textContent = d.error; boton.disabled = false; return; }
-    if (!r.ok) { $('#p4-error').textContent = d.error || 'Revisa tus datos.'; boton.disabled = false; return; }
+    if (!r.ok) { $('#p4-error').textContent = d.error || 'Revisa tus datos.'; boton.disabled = false; marcarCampo(d.campo); return; }
     location.href = d.url;
   } catch {
     $('#p4-error').textContent = 'No pudimos conectar con Mercado Pago. Intenta de nuevo.';
@@ -311,7 +408,7 @@ document.addEventListener('click', (e) => {
   if (cerrar) { cerrar.closest('dialog').close(); return; }
   const b = e.target.closest('[data-producto],[data-duracion],[data-volver],[data-ver]');
   if (!b) return;
-  if (b.dataset.producto) elegirProducto(b.dataset.producto);
+  if (b.dataset.producto) elegirProducto(b.dataset.producto, b.dataset);
   else if (b.dataset.duracion) {
     estado.duracion = Number(b.dataset.duracion);
     document.querySelectorAll('[data-duracion]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
@@ -335,6 +432,10 @@ document.addEventListener('change', (e) => {
   if (e.target.name !== 'forma') return;
   estado.forma = e.target.value;
   $('#p2-seguir').disabled = false;
+});
+// Plan Parejas: el pago mensual solo se ofrece si el servidor lo tiene abierto.
+suscripcionesAbiertas.then((abiertas) => {
+  document.querySelectorAll('[data-forma="mensual"]').forEach((b) => { b.hidden = !abiertas; });
 });
 $('#p2-seguir').addEventListener('click', () => { marcarUrl(estado.producto, estado.duracion, estado.forma); abrirP3(); });
 

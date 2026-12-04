@@ -197,3 +197,11 @@ button.sel-d[aria-pressed=true] { background: var(--ink); color: #fff; }
 .rs-consejos li + li { margin-top: 4px; }
 .rs-consejos p { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid #c9dccf; font-size: .8rem; }
 .rs-consejos p[hidden], .rs-consejos span[hidden] { display: none; }
+
+/* Plan Parejas (tarea 11): bloques de 2 h en el paso 3 y el formulario de los dos en el paso 4. */
+@media (max-width: 760px) {
+  .sel-horas.sel-horas--bloque { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.rs-lead[hidden], #f-individual[hidden], #f-pareja[hidden] { display: none; }
+.rs-pp-paciente legend { font-size: 1.05rem; }
+#f-quien-paga + .rs-nota { margin-top: 6px; }

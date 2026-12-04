@@ -10,7 +10,7 @@ export const linkReserva = (plan, n, forma) => `/reservar/?plan=${plan}${n ? `&m
 
 // Qué paso abre un link: duración válida → calendario; plan mensual sin ella → duraciones;
 // plan de pago único → calendario (siempre pago completo); plan desconocido → paso 1.
-// El Plan Parejas no pasa por el calendario (se compra por WhatsApp): abre su detalle.
+// El Plan Parejas abre su detalle (paso `pp`), donde se elige opción y forma de pago.
 export function destinoLink(plan, n, forma) {
   if (plan === planParejas.id) return { paso: 'pp' };
   if (!plan || !Object.hasOwn(plans, plan)) return { paso: 'p1' };

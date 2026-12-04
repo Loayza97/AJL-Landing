@@ -5,6 +5,10 @@ import { NOMBRE_MODALIDAD, nodoDonde } from './donde.js';
 const hoyLima = () => new Date(Date.now() - 5 * 3600 * 1000).toISOString().slice(0, 10);
 const sumarDias = (f, n) => { const d = new Date(`${f}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const hora12 = (h) => { const [hh, mm = '00'] = String(h).split(':'); const n = parseInt(hh, 10); return `${n % 12 || 12}:${mm} ${n >= 12 ? 'p. m.' : 'a. m.'}`; };
+// Fin de un bloque que empieza a las `h` («17:00») y dura `min` minutos, en «HH:MM».
+const sumarMin = (h, min) => { const [hh, mm = '00'] = String(h).split(':'); const t = parseInt(hh, 10) * 60 + parseInt(mm, 10) + min; return `${Math.floor(t / 60) % 24}:${String(t % 60).padStart(2, '0')}`; };
+// «5:00 p. m. – 7:00 p. m.»: cada hora sin cortes por dentro (en el celular el rango se parte solo en el guion).
+const rango = (h, min) => [h, sumarMin(h, min)].map((x) => hora12(x).replace(/ /g, '\u00a0')).join(' – ');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtDia = new Intl.DateTimeFormat('es-PE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 const fmtMes = new Intl.DateTimeFormat('es-PE', { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -22,14 +26,16 @@ function celdasDelMes(mes) {
   return celdas;
 }
 
-export function montarSelector(raiz, { producto, duracion, onElegir, urlHoras, modalidades = ['presencial', 'video'], onError, nutricionista = '' }) {
+// bloqueMin (Plan Parejas): cada hora es el inicio de un bloque de esos minutos y se muestra como
+// rango («5:00 p. m. – 7:00 p. m.»). Sin él, la hora sola, como siempre.
+export function montarSelector(raiz, { producto, duracion, onElegir, urlHoras, modalidades = ['presencial', 'video'], onError, nutricionista = '', bloqueMin = null }) {
   // Desde hoy: se puede reservar el mismo día (Alejandro, 2026-11-12; antes desde mañana).
   const inicio = hoyLima();
   const limite = sumarDias(inicio, DIAS_VENTANA);
   // Todos los meses entre hoy y el límite (seis semanas pueden tocar tres meses).
   const meses = [];
   for (let f = inicio; f <= limite; f = sumarDias(f, 1)) if (!meses.includes(f.slice(0, 7))) meses.push(f.slice(0, 7));
-  const estado = { modalidad: modalidades[0], nutricionista, mes: meses[0], fecha: null, datos: null };
+  const estado = { modalidad: modalidades[0], nutricionista, mes: meses[0], fecha: null, datos: null, producto, duracion, bloqueMin };
   raiz.innerHTML = `
     <div class="sel-filtros">
       <div class="sel-modalidad" role="group" aria-label="Modalidad"${modalidades.length < 2 ? ' hidden' : ''}>
@@ -58,7 +64,7 @@ export function montarSelector(raiz, { producto, duracion, onElegir, urlHoras, m
     const carga = ++ultimaCarga;
     $('.sel-dia').innerHTML = '<p class="sel-msg">Buscando horarios…</p>';
     const p = new URLSearchParams({ desde: inicio, dias: String(DIAS_VENTANA + 1), modalidad: estado.modalidad });
-    if (producto) { p.set('producto', producto); p.set('duracion', String(duracion)); }
+    if (estado.producto) { p.set('producto', estado.producto); p.set('duracion', String(estado.duracion)); }
     if (estado.nutricionista) p.set('nutricionista', estado.nutricionista);
     let r = null;
     try {
@@ -84,7 +90,7 @@ export function montarSelector(raiz, { producto, duracion, onElegir, urlHoras, m
   function botonHora(h, equipo) {
     const n = equipo[h.nutricionista_id];
     return `<button type="button" class="sel-hora" data-inicio="${esc(h.inicio)}" data-nutri="${esc(h.nutricionista_id)}" data-nombre="${esc(n?.nombre ?? '')}">`
-      + `<b>${hora12(h.hora)}</b><span>${n?.foto ? `<img src="${esc(n.foto)}" alt="">` : ''}${esc(n?.nombre ?? '')}</span></button>`;
+      + `<b>${estado.bloqueMin ? rango(h.hora, estado.bloqueMin) : hora12(h.hora)}</b><span>${n?.foto ? `<img src="${esc(n.foto)}" alt="">` : ''}${esc(n?.nombre ?? '')}</span></button>`;
   }
 
   function pintar() {
@@ -129,7 +135,7 @@ export function montarSelector(raiz, { producto, duracion, onElegir, urlHoras, m
       $('.sel-dia').innerHTML = `<p class="sel-msg">${primerDia ? 'Elige un día marcado en el calendario.' : 'No hay horas libres en las próximas seis semanas con estos filtros. Prueba otra modalidad o quita el filtro de nutricionista.'}</p>`;
       return;
     }
-    const grupo = (titulo, lista) => (lista.length ? `<p class="sel-etq">${titulo}</p><div class="sel-horas">${lista.map((h) => botonHora(h, equipo)).join('')}</div>` : '');
+    const grupo = (titulo, lista) => (lista.length ? `<p class="sel-etq">${titulo}</p><div class="sel-horas${estado.bloqueMin ? ' sel-horas--bloque' : ''}">${lista.map((h) => botonHora(h, equipo)).join('')}</div>` : '');
     $('.sel-dia').innerHTML = `<b class="sel-dia-t">${esc(nombreDia(estado.fecha))}</b>`
       + grupo('Mañana', delDia.filter((h) => parseInt(h.hora, 10) < 12)) + grupo('Tarde', delDia.filter((h) => parseInt(h.hora, 10) >= 12));
   }
@@ -162,5 +168,12 @@ export function montarSelector(raiz, { producto, duracion, onElegir, urlHoras, m
   });
 
   cargar();
-  return { recargar: cargar };
+  // recargar(cambios): vuelve a pedir las horas; con { producto, duracion, bloqueMin }, para otro producto
+  // (en /reservar/ el mismo selector sirve a un plan individual y al Plan Parejas).
+  return {
+    recargar(cambios = {}) {
+      for (const k of ['producto', 'duracion', 'bloqueMin']) if (k in cambios) estado[k] = cambios[k];
+      return cargar();
+    },
+  };
 }
