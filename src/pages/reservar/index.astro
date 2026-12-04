@@ -9,10 +9,6 @@ import { condicionesSuscripcion } from '../../../server/suscripciones/calculo.mj
 import { PAISES } from '../../data/telefono.js';
 import { NOVEDADES_TEXTO, RESUMEN_CONDICIONES, RESUMEN_PRIVACIDAD } from '../../data/condiciones.js';
 import '../../styles/reservar.css';
-import '../../styles/blackfriday.css';
-import BfFranja from '../../components/BfFranja.astro';
-import BfEstrella from '../../components/BfEstrella.astro';
-import { descuentoMaxDe, descuentoMaxGlobal, BF_FIN_TEXTO } from '../../data/blackfriday.js';
 
 // Todo lo que trae cada plan, para el recuadro «Incluye» de la pantalla 2.
 const incluyeDe = (p) => [
@@ -47,28 +43,21 @@ const VENTANAS = [
 ];
 ---
 <Layout noindex title="Reserva tu primera sesión · AJL Nutrición">
-  <BfFranja />
   <main class="rs">
     <script is:inline type="application/json" id="catalogo" set:html={JSON.stringify(catalogo)} />
 
     <section class="rs-paso" data-paso="p1" hidden>
-      <div class="rs-titlebar">
-        <div>
-          <div class="rs-progreso"><span>Paso 1 de 4</span></div>
-          <h1>¿Cómo quieres que te acompañemos?</h1>
-          <p class="rs-lead">Elige cada cuánto te vemos. Entre sesión y sesión, nunca te quedas solo.</p>
-        </div>
-        <BfEstrella class="bf-star--rs" pct={descuentoMaxGlobal()} />
-      </div>
+      <div class="rs-progreso"><span>Paso 1 de 4</span></div>
+      <h1>¿Cómo quieres que te acompañemos?</h1>
+      <p class="rs-lead">Elige cada cuánto te vemos. Entre sesión y sesión, nunca te quedas solo.</p>
       <!-- Sin fondo ni tarjetas alrededor (Alejandro, 29-nov-2026): las únicas cajas son las opciones que se eligen. -->
       <VideoPaso1 />
       <p class="rs-k">Planes con seguimiento continuo</p>
       <div class="rs-planes">
         {monthlyPlans.map((p) => (
           <article class:list={['rs-plan', { 'rs-plan--star': p.highlight }]}>
-            <span class="bf bf-dscto"><small>Hasta</small>−{descuentoMaxDe(p.id)}%</span>
             <header><b>{p.name}</b>{p.highlight && <span class="rs-badge">Recomendado</span>}</header>
-            <p class="rs-desde"><small>desde</small><s class="bf bf-was">{formatoSoles(p.price)}</s> <b>{desdeMes(p.id)}</b> <span>al mes</span></p>
+            <p class="rs-desde"><small>desde</small><b>{desdeMes(p.id)}</b> <span>al mes</span></p>
             <ul class="rs-lista">
               <li>{p.sessionsPerMonth === 1 ? '1 sesión' : `${p.sessionsPerMonth} sesiones`} al mes con tu nutricionista</li>
               <li>Tu plan ajustado a tu día a día</li>
@@ -103,14 +92,9 @@ const VENTANAS = [
 
     <section class="rs-paso" data-paso="p2" hidden>
       <button type="button" class="rs-volver" data-volver="p1">‹ Cambiar acompañamiento</button>
-      <div class="rs-titlebar">
-        <div>
-          <div class="rs-progreso"><span>Paso 2 de 4</span></div>
-          <h1>¿Por cuánto tiempo?</h1>
-          <p class="rs-lead" id="p2-plan"></p>
-        </div>
-        <BfEstrella class="bf-star--rs" pct={descuentoMaxGlobal()} />
-      </div>
+      <div class="rs-progreso"><span>Paso 2 de 4</span></div>
+      <h1>¿Por cuánto tiempo?</h1>
+      <p class="rs-lead" id="p2-plan"></p>
       <div class="rs-duraciones" id="p2-opciones"></div>
       <div class="rs-consultas" id="p2-consultas"></div>
       <div class="rs-forma" id="p2-forma" hidden>
@@ -121,7 +105,6 @@ const VENTANAS = [
         </div>
         <button type="button" class="rs-btn" id="p2-seguir" disabled>Elegir mi primera sesión ›</button>
       </div>
-      <p class="bf rs-nota"><b>Black Friday:</b> el precio tachado es el mes regular. El mes suelto con descuento es un solo pago. Hasta el {BF_FIN_TEXTO}.</p>
       <p class="rs-nota">Tu plazo empieza cuando recibes tu plan, no cuando pagas. No necesitas agendar todo ahora: eliges la primera cita y las demás las coordinas con tu nutricionista. Pagas con tarjeta o con Yape, sin recargo. Con pago completo y tarjeta de crédito puedes pagar en hasta 12 cuotas; si hay intereses, los cobra tu banco.</p>
     </section>
 

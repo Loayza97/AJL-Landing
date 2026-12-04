@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { plans, planParejas } from '../../src/data/plans.js';
-import { cotizar, cotizarConOferta } from './catalogo.mjs';
+import { cotizar } from './catalogo.mjs';
 import { condicionesSuscripcion, penalidadAlCancelar } from '../suscripciones/calculo.mjs';
 import { CONDICIONES_VERSION } from '../../src/data/condiciones.js';
 import { PRODUCTOS_PAREJA, esPareja, parejaDe, inicioSegunda } from './pareja.mjs';
@@ -61,11 +61,6 @@ test('penalidad por persona y de la pareja', () => {
 
 test('sin `personas`, condicionesSuscripcion cuenta a la pareja (2)', () => {
   assert.equal(condicionesSuscripcion('pareja_constancia', 3).cuota_centimos, 65000);
-});
-
-test('Black Friday no rebaja parejas', () => {
-  const ahoraBf = new Date('2026-12-01T12:00:00-05:00'); // dentro de la oferta (ver blackfriday.test.mjs)
-  assert.equal(cotizarConOferta('pareja_mes', 1, 'completo', ahoraBf).monto_centimos, 84000);
 });
 
 test('inicioSegunda suma los minutos de cada uno', () => {

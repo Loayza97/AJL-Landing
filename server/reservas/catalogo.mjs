@@ -3,7 +3,6 @@
 // monto que mande el navegador. El documento se pide en toda compra.
 import { plans } from '../../src/data/plans.js';
 import { duracionesDe } from '../../src/data/duraciones.js';
-import { bfActivo, precioMesBf } from '../../src/data/blackfriday.js';
 import { PESO_EVALUACION } from './constantes.mjs';
 import { condicionesSuscripcion } from '../suscripciones/calculo.mjs';
 import { esPareja, parejaDe } from './pareja.mjs';
@@ -51,13 +50,4 @@ export function cotizar(producto, duracion, forma = 'completo') {
   if (producto === 'evaluacion') return armar(plan.name, plan.price, 1, PESO_EVALUACION);
   if (producto === 'basico') return armar(plan.name, plan.price, 1, 1);
   return null;
-}
-
-// Lo que se cobra hoy en la web: cotizar() más la oferta vigente (Black Friday: solo
-// el mes suelto de pago único). El monto queda guardado en la reserva al apartar.
-export function cotizarConOferta(producto, duracion, forma, ahora) {
-  const precio = cotizar(producto, duracion, forma);
-  if (precio?.pareja) return precio; // la oferta de Black Friday no aplica a parejas
-  const oferta = precio && forma === 'completo' && duracion === 1 && bfActivo(ahora.getTime()) ? precioMesBf(producto) : null;
-  return oferta ? { ...precio, monto_centimos: oferta * 100 } : precio;
 }

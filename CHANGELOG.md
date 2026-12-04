@@ -2,6 +2,24 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## 2026-12-04 · publicado (Plan Parejas pagable en la web, con la venta cerrada)
+
+- Llega todo lo necesario para vender el Plan Parejas en /reservar/: bloque de 2 h seguido con la misma nutricionista, datos de Paciente 1 y Paciente 2, un solo pago o una sola autorización mensual, correos para cada uno, una fila por persona en el panel y en la Base Maestra, «Link de pareja» para las citas siguientes, y cancelación de una persona o de las dos con su penalidad. Detalle en `docs/superpowers/specs/2026-12-02-parejas-compra-web-design.md`.
+- **La venta sigue cerrada:** `PAREJAS_ABIERTAS = "0"` en producción, así que /reservar/?plan=parejas termina en WhatsApp como hasta hoy. Se abre poniéndolo en "1".
+- `MP_CAMBIO_MONTO = "0"`: no se hizo la prueba de cambio de monto en Mercado Pago (Alejandro, 4-dic-2026). Si sale una persona de una pareja mensual, el equipo arma a mano la membresía de quien sigue (traspaso).
+- Condiciones: sección «3d. Plan Parejas» (borrador), `CONDICIONES_VERSION` 2026-12-04.
+- Migraciones `0025_parejas`, `0026_traspaso_por` y `0027_traspaso_explicito`, aplicadas en producción antes del merge.
+- Pedido y aprobado por Alejandro («subelo a produccion directamente», 4-dic-2026).
+
+## 2026-12-03 · publicado (fin de Black Friday)
+
+- Termina Black Friday: se quitan de la portada y de /reservar/ la franja con cuenta regresiva, la estrella, los tachados, los porcentajes, la nota y el texto «Ver los planes con descuento», también del código (ya estaban ocultos desde el 02-dic a medianoche). El servidor deja de tener el 10 % del mes suelto: cobra siempre el precio regular. Los precios no cambian. Se queda lo que llegó en la misma rama y no era de la campaña (WhatsApp en círculo, Plan Parejas en el paso 1, paso 2 ordenado, video en el paso 1). Pedido por Alejandro (3-dic-2026). Para reusar el diseño: tag `black-friday-hasta-1dic-2026-11-29`.
+
+## 2026-12-02 · publicado (play blanco y brillo del «Nuevo»)
+
+- Testimonios (portada y /testimonios/): el botón de reproducir pasa a blanco, para que el terracota quede solo en los botones que llevan a los planes.
+- /testimonios/: el testimonio «Nuevo» tiene un halo que late en el borde, un reflejo que cruza la portada (se apaga al reproducir) y la estrella destella.
+
 ## 2026-12-02 · publicado (testimonio de Frank Hurtado, «Nuevo» y botón a planes en /testimonios/)
 
 - Nuevo testimonio en video (Frank Hurtado).

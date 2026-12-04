@@ -1,6 +1,0 @@
----
-// Estrella «Hasta X% de descuento» de Black Friday. Solo se ve durante la campaña.
-import '../styles/blackfriday.css';
-const { pct, class: clase = '' } = Astro.props;
----
-<div class:list={['bf', 'bf-star', clase]} aria-hidden="true"><div><small>Hasta</small><b>{pct}<sup>%</sup></b><small>de descuento</small></div></div>
