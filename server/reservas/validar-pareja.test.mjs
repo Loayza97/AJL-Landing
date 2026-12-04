@@ -1,7 +1,7 @@
 // validarDatosPareja (src/data/validar-datos.js): datos de los dos pacientes del Plan Parejas y de quien paga.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validarDatosPareja } from '../../src/data/validar-datos.js';
+import { validarDatos, validarDatosPareja } from '../../src/data/validar-datos.js';
 
 const HOY = '2026-10-05';
 // Datos de prueba, inventados.
@@ -74,12 +74,25 @@ test('paga otra persona: sus datos van en pagador', () => {
   assert.equal(r.pacientes[0].dni, '11111111');
 });
 
-test('paga otra persona menor de edad → el mismo error de hoy', () => {
-  const r = v({ quien_paga: 'otro', pagador: { ...OTRO, fecha_nacimiento: '2010-01-01' } });
-  assert.equal(r.ok, false);
-  assert.match(r.error, /^Quien paga tiene que ser mayor de edad/);
-  assert.equal(r.campo, 'pagador');
-  // sin datos de quien paga
+test('paga otra persona: se valida como hoy con «para otra persona» (sin fecha de nacimiento, mismos errores)', () => {
+  const sinFecha = { ...OTRO };
+  delete sinFecha.fecha_nacimiento;
+  const ok = v({ quien_paga: 'otro', pagador: sinFecha });
+  assert.equal(ok.ok, true);
+  assert.equal(ok.pagador.documento, '33333333');
+  // Una fecha de menor de edad no se mira, igual que hoy.
+  assert.equal(v({ quien_paga: 'otro', pagador: { ...OTRO, fecha_nacimiento: '2010-01-01' } }).ok, true);
+  // Lo que hoy se rechaza de quien paga se rechaza igual, con el mismo texto.
+  const hoy = validarDatos({ para_mi: false, nombres: 'Carla', apellido_paterno: 'Prueba', tipo_documento: 'dni', documento: '',
+    whatsapp: '900000003', email: 'carla@ejemplo.pe' }, HOY);
+  for (const [o, error] of [[{ documento: '' }, hoy.error], [{ email: 'malo' }, 'Revisa tu correo.'], [{ whatsapp: '12' }, 'Revisa tu número de WhatsApp.'],
+    [{ nombres: '' }, 'Escribe tus nombres.']]) {
+    const r = v({ quien_paga: 'otro', pagador: { ...sinFecha, ...o } });
+    assert.equal(r.ok, false);
+    assert.equal(r.error, error, JSON.stringify(o));
+    assert.equal(r.campo, 'pagador');
+  }
+  assert.equal(hoy.error, 'Escribe tu DNI (8 dígitos).');
   assert.equal(v({ quien_paga: 'otro', pagador: undefined }).ok, false);
 });
 

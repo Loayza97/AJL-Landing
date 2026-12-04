@@ -69,7 +69,9 @@ export const pideConsentimientoTutor = (nacimiento, hoyLima) =>
 // Si el paciente tiene menos de 14 años, hace falta consentimiento_tutor === true. Con pago (/reservar/), quien
 // paga tiene que ser mayor de edad: con «para mí», el paciente tiene 18 o más. /agenda/ no cobra y pasa
 // { pago: false }: ahí los datos son del paciente.
-export function validarDatos(d, hoyLima, { pago = true } = {}) {
+// Datos de quien paga (nombres, apellidos, documento, WhatsApp y correo), sin fecha de nacimiento.
+// La usan validarDatos y, en parejas, validarDatosPareja cuando paga otra persona.
+function validarPagador(d) {
   const p = persona(d.nombres, d.apellido_paterno, d.apellido_materno, d.tipo_documento, d.documento, true);
   if (!p.ok) return p;
   const whatsapp = String(d.whatsapp ?? '').replace(/[^\d+]/g, '');
@@ -78,6 +80,14 @@ export function validarDatos(d, hoyLima, { pago = true } = {}) {
   if (!EMAIL.test(email)) return mal('Revisa tu correo.');
   const pagador = { nombres: p.nombres, apellido_paterno: p.paterno, apellido_materno: p.materno || null,
     tipo_documento: p.tipo, documento: p.documento, whatsapp, email };
+  return { ok: true, p, pagador };
+}
+
+export function validarDatos(d, hoyLima, { pago = true } = {}) {
+  const vp = validarPagador(d);
+  if (!vp.ok) return vp;
+  const { p, pagador } = vp;
+  const { whatsapp, email } = pagador;
   const paraMi = d.para_mi !== false;
   let paciente;
   if (paraMi) {
@@ -117,7 +127,7 @@ export function validarDatos(d, hoyLima, { pago = true } = {}) {
 // Plan Parejas (spec 2026-12-02, «Compra»): datos del Paciente 1 y del Paciente 2, y quién paga
 // ('p1' | 'p2' | 'otro'). Cada paciente pasa por validarDatos con las reglas de hoy (menor de edad,
 // consentimiento del tutor); el paciente que paga, además, tiene que ser mayor de edad. Si paga otra
-// persona, sus datos (con fecha de nacimiento, para la misma regla) van en `pagador`. Documentos y
+// persona, sus datos van en `pagador`, validados como hoy con «para otra persona» (sin fecha de nacimiento). Documentos y
 // WhatsApp distintos entre los dos pacientes. `autorizo_p2`: quien compra declara tener la autorización
 // de la otra persona para compartir sus datos.
 // Devuelve { ok, pacientes: [cliente1, cliente2], pagador, quienPaga } o { ok: false, error, campo }.
@@ -150,11 +160,9 @@ export function validarDatosPareja(d, hoyLima) {
     return { ...mal('El WhatsApp del Paciente 2 es el mismo del Paciente 1. Cada uno escribe el suyo.'), campo: 'p2.whatsapp' };
   }
   if (quienPaga === 'otro') {
-    const v = validarDatos({ ...(d.pagador ?? {}), para_mi: true, acepto: true }, hoyLima, { pago: true });
-    if (!v.ok) {
-      const error = MENOR_PAGA.test(v.error) ? 'Quien paga tiene que ser mayor de edad.' : `Quien paga: ${v.error}`;
-      return { ...mal(error), campo: 'pagador' };
-    }
+    // Como hoy con «para otra persona»: los mismos datos y errores de quien paga, sin fecha de nacimiento.
+    const v = validarPagador(d.pagador ?? {});
+    if (!v.ok) return { ...v, campo: 'pagador' };
     pagador = v.pagador;
   }
   if (d.autorizo_p2 !== true) {
