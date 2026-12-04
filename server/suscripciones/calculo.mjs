@@ -6,6 +6,8 @@
 // los demás a mes a mes) y se paga la diferencia con lo pagado. Mes a mes: 0.
 import { plans } from '../../src/data/plans.js';
 import { duracionesDe, formatoSoles } from '../../src/data/duraciones.js';
+import { planParejas } from '../../src/data/plans.js';
+import { parejaDe } from '../reservas/pareja.mjs';
 
 const DIA = 86400000;
 
@@ -18,8 +20,27 @@ const PRUEBA = {
   ahorro_mes_centimos: 500, cobros: 3, titulo: 'Prueba interna · 3 meses · pago mensual',
 };
 
-export function condicionesSuscripcion(producto, meses) {
+// Parejas (solo los paquetes de 3 meses se pagan en cuotas): cuota y precio de referencia (mes suelto)
+// de una persona, por `personas`. La penalidad se calcula por persona que sale.
+function condicionesPareja(producto, meses, personas) {
+  const p = parejaDe(producto);
+  if (!p || p.cuota_centimos === null || Number(meses) !== p.meses) return null;
+  const cadaUno = p.cuota_centimos / 2;
+  const refUno = planParejas.mesSuelto.cadaUno * 100;
+  return {
+    producto, duracion_meses: p.meses,
+    cuota_centimos: cadaUno * personas,
+    precio_mes_centimos: refUno * personas,
+    precio_3m_centimos: null,
+    ahorro_mes_centimos: (refUno - cadaUno) * personas,
+    cobros: p.meses,
+    titulo: `Plan Parejas · ${p.internalName.replace('Pareja ', '')}, ${p.meses} meses · pago mensual`,
+  };
+}
+
+export function condicionesSuscripcion(producto, meses, personas = 2) {
   if (producto === PRODUCTO_PRUEBA) return Number(meses) === 3 ? { ...PRUEBA } : null;
+  if (parejaDe(producto)) return condicionesPareja(producto, meses, personas);
   if (!Object.hasOwn(plans, producto)) return null;
   const durs = duracionesDe(producto);
   if (!durs) return null;

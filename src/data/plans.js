@@ -167,12 +167,12 @@ export const planParejas = {
   tagline: 'Un plan pensado para la vida en pareja: comer juntos, salir y seguir disfrutando.',
   // 3 meses, en cuotas mensuales. `cadaUno` y `losDos` son la cuota de cada mes.
   paquetes: [
-    { internalName: 'Pareja Acompañamiento', sesiones: 5, frecuencia: ['3 el primer mes,', 'luego 1 al mes'], cadaUno: 275, losDos: 550, totalLosDos: 1650, highlight: false },
-    { internalName: 'Pareja Constancia', sesiones: 7, frecuencia: ['3 el primer mes,', 'luego cada 15 días'], cadaUno: 325, losDos: 650, totalLosDos: 1950, highlight: true },
+    { id: 'pareja_acompanamiento', internalName: 'Pareja Acompañamiento', sesiones: 5, frecuencia: ['3 el primer mes,', 'luego 1 al mes'], cadaUno: 275, losDos: 550, totalLosDos: 1650, highlight: false },
+    { id: 'pareja_constancia', internalName: 'Pareja Constancia', sesiones: 7, frecuencia: ['3 el primer mes,', 'luego cada 15 días'], cadaUno: 325, losDos: 650, totalLosDos: 1950, highlight: true },
   ],
   badgeRecomendado: '★ Recomendado',
   // 1 mes, sin paquete.
-  mesSuelto: { sesiones: 3, detalle: 'Un mes de seguimiento', cadaUno: 420, losDos: 840 },
+  mesSuelto: { id: 'pareja_mes', internalName: 'Pareja 1 mes', sesiones: 3, detalle: 'Un mes de seguimiento', cadaUno: 420, losDos: 840 },
   entreSesiones: [
     { icon: 'chat',  text: 'Un chat con nuestro equipo de nutricionistas' },
     { icon: 'group', text: '2 sesiones grupales en vivo por semana' },
