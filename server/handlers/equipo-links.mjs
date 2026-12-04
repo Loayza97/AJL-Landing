@@ -16,7 +16,7 @@ import { filaPorClave } from '../suscripciones/citas.mjs';
 import { etiquetaLima, fechaLima } from '../reservas/tiempo.mjs';
 import { celda, lima } from './equipo.mjs';
 import { cotizar } from '../reservas/catalogo.mjs';
-import { resolverRevision } from '../reservas/repo.mjs';
+import { resolverRevision, reservasDePareja } from '../reservas/repo.mjs';
 import { paisDeTelefono } from '../../src/data/telefono.js';
 
 const POR_PAGINA = 20;
@@ -73,9 +73,35 @@ async function listarLinks(request, deps, { email, admin }) {
   return json(200, { ok: true, email, admin: admin === true, filas, conteos, total: estado === 'todos' ? conteos.todos : conteos[estado], pagina: p, por_pagina: POR_PAGINA });
 }
 
+// Plan Parejas: link de pareja desde la compra (pareja_de: id de la reserva 1), sea cual sea la forma de pago.
+// Dos filas con el mismo grupo, cada una con el cliente de su persona y, si la compra es mensual, su clave de
+// «Por agendar» (s:<id>:<orden>). Solo se devuelve la URL de la 1: el token de la 2 no sale del servidor.
+async function crearLinkPareja(env, deps, email, d) {
+  if (!planValido(d.plan)) return bad(400, 'Elige el producto y la duración.');
+  if (!productoDeTipo(d.tipo, d.plan)) return bad(400, 'Ese producto no va con este tipo de cita.');
+  if (!citaValida(d.plan, d.cita)) return bad(400, 'Elige qué cita es.');
+  const [a, b] = await reservasDePareja(deps.db, String(d.pareja_de));
+  if (!a || !b || a.id !== d.pareja_de || a.pareja_orden !== 1 || !a.cliente_id || !b.cliente_id) {
+    return bad(404, 'No encontramos esa compra de pareja. Recarga la página.');
+  }
+  if (['apartada', 'pagando', 'expirada'].includes(a.estado)) return bad(409, 'Esa compra todavía no está pagada.');
+  const s = await deps.db.prepare('SELECT id, producto, duracion_meses, personas FROM suscripciones WHERE reserva_id = ?1 AND pareja_de IS NULL')
+    .bind(a.id).first();
+  if (s && s.personas === 1) return bad(409, 'Esta pareja ya no va junta: usa links individuales.');
+  if (s && d.plan !== `${s.producto}:${s.duracion_meses}`) return bad(400, 'Esa suscripción es de otro plan.');
+  const token = randomToken();
+  const id = crypto.randomUUID();
+  const nutri = await agenda.siguienteNutri(deps.db, deps.nutricionistas.map((n) => n.id));
+  const { vence_en } = await agenda.crearLinkPareja(deps.db, { idA: id, idB: crypto.randomUUID(), tokenHashA: await sha256Hex(token),
+    tokenHashB: await sha256Hex(randomToken()), tipo: d.tipo, creadoPor: email, ahora: deps.ahora(), plan: d.plan, cita: d.cita, nutri,
+    grupo: id, clienteA: a.cliente_id, clienteB: b.cliente_id, susClaveA: s ? `s:${s.id}:1` : null, susClaveB: s ? `s:${s.id}:2` : null });
+  return json(200, { ok: true, id, tipo: d.tipo, vence_en, pareja: true, url: `${siteUrl(env)}/agenda/?l=${token}` });
+}
+
 async function crearLink(request, env, deps, email) {
   const d = await readJson(request);
   if (!Object.hasOwn(TIPOS_LINK, d.tipo)) return bad(400, 'Tipo de evento inválido');
+  if (d.pareja_de != null) return crearLinkPareja(env, deps, email, d);
   // «Agendar» desde una fila de «Por agendar»: el link queda unido a esa suscripción.
   const sus = d.sus == null ? null : await filaPorClave(deps.db, String(d.sus), deps.ahora());
   if (d.sus != null && !sus) return bad(404, 'No encontramos esa suscripción. Recarga la página.');
