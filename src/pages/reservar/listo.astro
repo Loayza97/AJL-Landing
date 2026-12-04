@@ -61,12 +61,41 @@ import '../../styles/reservar.css';
     return `https://wa.me/${contacto.whatsappPacientes}?text=${encodeURIComponent(texto)}`;
   }
 
+  // Plan Parejas: el mensaje nombra a los dos, cada uno con su hora.
+  function enlaceWhatsAppPareja(d) {
+    const donde = (x) => (x.modalidad === 'video' ? 'por videollamada' : 'en Lince');
+    const citas = d.pareja.map((x) => `${x.nombre ?? `Paciente ${x.orden}`}, ${x.etiqueta}, ${donde(x)}, con ${x.nutricionista?.nombre ?? 'el equipo'}`).join('; ');
+    const texto = `Hola, acabamos de reservar el Plan Parejas en la web: ${citas}. Plan: ${d.titulo}.`;
+    return `https://wa.me/${contacto.whatsappPacientes}?text=${encodeURIComponent(texto)}`;
+  }
+
+  // Una tarjeta por persona: hora, modalidad, nutricionista, dónde y su calendario. El total va una sola vez.
+  function pintarPareja(d) {
+    const tarjetas = d.pareja.map((x) => `
+        <div class="rs-resumen" data-orden="${esc(x.orden)}"><b>${esc(x.nombre ?? `Paciente ${x.orden}`)}</b><div>${esc(x.etiqueta)}</div><div>${NOMBRE_MODALIDAD[x.modalidad] ?? ''} · con ${esc(x.nutricionista?.nombre)}</div></div>
+        ${x.google_calendar ? `<a class="rs-btn rs-btn--ghost" href="${esc(x.google_calendar)}" target="_blank" rel="noopener" style="text-align:center;text-decoration:none;margin-bottom:16px">Agregar la cita de ${esc(x.nombre ?? `Paciente ${x.orden}`)} a Google Calendar</a>` : ''}`).join('');
+    raiz.innerHTML = `
+        <h1>Listo. Las dos sesiones están reservadas.</h1>
+        ${tarjetas}
+        <div id="ls-requisitos"></div>
+        <p class="rs-lead">${esc(d.titulo)} · ${soles(d.monto_centimos)}${d.forma_pago === 'mensual' ? ' al mes' : ''} por los dos</p>
+        ${d.forma_pago === 'mensual' ? '<p class="rs-nota">Te llega un recibo con cada cobro. Desde ese correo puedes cancelar el plan de uno o de los dos.</p>' : ''}
+        <a class="rs-btn rs-btn--wa" href="${esc(enlaceWhatsAppPareja(d))}" target="_blank" rel="noopener">Avisar al equipo por WhatsApp</a>
+        <p class="rs-nota" style="text-align:center;margin-top:6px">Te respondemos para confirmar las citas y resolver las dudas de los dos antes de las sesiones.</p>
+        <p class="rs-nota">Cada uno recibe en su correo la invitación y la confirmación de su cita. Si necesitas mover las citas, escríbenos por WhatsApp.</p>`;
+    for (const x of d.pareja) raiz.querySelector(`[data-orden="${CSS.escape(String(x.orden))}"]`)?.append(nodoDonde(x.modalidad, x.meet));
+    // Los requisitos de la modalidad, una vez (mismo bloque: misma modalidad para los dos).
+    raiz.querySelector('#ls-requisitos').replaceWith(nodoRequisitos(d.pareja[0].modalidad));
+  }
+
   let mensual = false;
   function pintar(d) {
     // Pagada: ya no hay hora apartada que soltar; se borra el código guardado.
     if (['confirmada', 'pagada_sin_hora'].includes(d.estado)) { try { localStorage.removeItem('ajl_reserva_apartada'); } catch {} }
+    const esPareja = Array.isArray(d.pareja) && d.pareja.length > 0;
     if (d.estado === 'confirmada') {
-      raiz.innerHTML = `
+      if (esPareja) pintarPareja(d);
+      else raiz.innerHTML = `
         <h1>Listo${d.nombre ? `, ${esc(d.nombre)}` : ''}. Tu primera sesión está reservada.</h1>
         <div class="rs-resumen"><div>${esc(d.etiqueta)}</div><div>${NOMBRE_MODALIDAD[d.modalidad] ?? ''} · con ${esc(d.nutricionista?.nombre)}</div><div>${esc(d.titulo)} · ${soles(d.monto_centimos)}${d.forma_pago === 'mensual' ? ' al mes' : ''}</div></div>
         ${d.forma_pago === 'mensual' ? '<p class="rs-nota">Te llega un recibo con cada cobro. Desde ese correo puedes cancelar tu plan cuando quieras.</p>' : ''}
@@ -75,8 +104,10 @@ import '../../styles/reservar.css';
         ${d.google_calendar ? `<a class="rs-btn rs-btn--ghost" href="${esc(d.google_calendar)}" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">Agregar a Google Calendar</a>` : ''}
         <a class="rs-btn rs-btn--ghost" href="/api/reservas/ics?r=${encodeURIComponent(token)}" style="text-align:center;text-decoration:none">Otro calendario (Apple, Outlook)</a>
         <p class="rs-nota">Te enviamos la invitación y la confirmación a tu correo. Si necesitas mover tu cita, escríbenos por WhatsApp.</p>`;
-      raiz.querySelector('.rs-resumen').append(nodoDonde(d.modalidad, d.meet));
-      raiz.querySelector('.rs-resumen').after(nodoRequisitos(d.modalidad));
+      if (!esPareja) {
+        raiz.querySelector('.rs-resumen').append(nodoDonde(d.modalidad, d.meet));
+        raiz.querySelector('.rs-resumen').after(nodoRequisitos(d.modalidad));
+      }
       (async () => {
         try {
           const clave = `ajl_compra_${token}`;
@@ -91,7 +122,9 @@ import '../../styles/reservar.css';
       return true;
     }
     if (d.estado === 'pagada_sin_hora') {
-      raiz.innerHTML = `<h1>Tu pago está confirmado.</h1><p class="rs-lead">La hora que elegiste se ocupó mientras pagabas. No tienes que pagar de nuevo.</p><a class="rs-btn" href="/reservar/reubicar/?r=${encodeURIComponent(token)}" style="text-align:center;text-decoration:none">Elegir otra hora</a>`;
+      raiz.innerHTML = esPareja
+        ? `<h1>Tu pago está confirmado.</h1><p class="rs-lead">El bloque que elegiste se ocupó mientras pagabas. No tienes que pagar de nuevo: elige otro para los dos.</p><a class="rs-btn" href="/reservar/reubicar/?r=${encodeURIComponent(token)}" style="text-align:center;text-decoration:none">Elegir otro bloque</a>`
+        : `<h1>Tu pago está confirmado.</h1><p class="rs-lead">La hora que elegiste se ocupó mientras pagabas. No tienes que pagar de nuevo.</p><a class="rs-btn" href="/reservar/reubicar/?r=${encodeURIComponent(token)}" style="text-align:center;text-decoration:none">Elegir otra hora</a>`;
       return true;
     }
     if (d.ultimo_pago === 'pending' || d.ultimo_pago === 'in_process') return false;

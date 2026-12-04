@@ -22,7 +22,7 @@ const ANIOS = Array.from({ length: 96 }, (_, i) => ANIO - 5 - i); // de los 5 a 
   <style is:global>
     body { margin: 0; } [hidden] { display: none !important; }
     /* reservar.css solo limita el ancho de p3/p4; estos pasos son de /agenda/. */
-    [data-paso="dni"], [data-paso="conocido"], [data-paso="datos"], [data-paso="listo"], [data-paso="fin"] { max-width: 560px; margin: 0 auto; }
+    [data-paso="dni"], [data-paso="conocido"], [data-paso="pareja"], [data-paso="datos"], [data-paso="listo"], [data-paso="fin"] { max-width: 560px; margin: 0 auto; }
   </style>
 </head>
 <body>
@@ -31,8 +31,8 @@ const ANIOS = Array.from({ length: 96 }, (_, i) => ANIO - 5 - i); // de los 5 a 
 
     <section class="rs-paso" data-paso="horario" hidden>
       <p class="rs-k" id="a-tipo"></p>
-      <h1>Agenda tu cita</h1>
-      <p class="rs-lead">Tu cita ya está pagada. Solo elige día y hora.</p>
+      <h1 id="a-horario-t">Agenda tu cita</h1>
+      <p class="rs-lead" id="a-horario-d">Tu cita ya está pagada. Solo elige día y hora.</p>
       <div id="a-selector"></div>
       <p class="rs-error" id="a-error-horario" role="alert"></p>
     </section>
@@ -63,6 +63,16 @@ const ANIOS = Array.from({ length: 96 }, (_, i) => ANIO - 5 - i); // de los 5 a 
       <button type="button" class="rs-btn" id="a-confirmar-conocido">Confirmar cita</button>
       <button type="button" class="rs-btn rs-btn--ghost" data-ir="datos">Mis datos cambiaron</button>
       <p class="rs-error" id="a-error-conocido" role="alert"></p>
+    </section>
+
+    <!-- Link de pareja: el link ya sabe quiénes son, así que de la hora se pasa directo a confirmar. -->
+    <section class="rs-paso" data-paso="pareja" hidden>
+      <button type="button" class="rs-volver" data-volver="horario">‹ Cambiar hora</button>
+      <h1>Confirma las dos citas</h1>
+      <div class="rs-resumen" data-resumen></div>
+      <ul class="rs-lista" id="a-pareja-citas"></ul>
+      <button type="button" class="rs-btn" id="a-confirmar-pareja">Confirmar las dos citas</button>
+      <p class="rs-error" id="a-error-pareja" role="alert"></p>
     </section>
 
     <section class="rs-paso" data-paso="datos" hidden>
@@ -101,12 +111,13 @@ const ANIOS = Array.from({ length: 96 }, (_, i) => ANIO - 5 - i); // de los 5 a 
     </section>
 
     <section class="rs-paso" data-paso="listo" hidden>
-      <h1>Tu cita está agendada</h1>
-      <p class="rs-lead">Te mandamos la invitación a tu correo. Ya está también en nuestro calendario.</p>
+      <h1 id="a-listo-t">Tu cita está agendada</h1>
+      <p class="rs-lead" id="a-listo-d">Te mandamos la invitación a tu correo. Ya está también en nuestro calendario.</p>
       <div class="rs-resumen" id="a-listo"></div>
       <a class="rs-btn rs-btn--wa" id="a-wa" target="_blank" rel="noopener">Avisar al equipo por WhatsApp</a>
       <a class="rs-btn" id="a-gcal" target="_blank" rel="noopener">Agregar a Google Calendar</a>
       <a class="rs-btn rs-btn--ghost" id="a-ics">Otro calendario (.ics)</a>
+      <div id="a-ics-pareja"></div>
       <p class="rs-nota">¿Necesitas cambiar la hora? Escríbenos por ese mismo WhatsApp.</p>
     </section>
 

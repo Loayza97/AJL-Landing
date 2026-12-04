@@ -1,5 +1,6 @@
 // Controlador de /agenda/?l=TOKEN: horario → DNI → (ya paciente: confirmar |
 // nuevo: datos) → listo. Las horas, el DNI y la cita los decide el servidor.
+// Link de pareja (Plan Parejas): horario (bloques de las dos citas seguidas) → confirmar → listo, sin DNI.
 import { montarSelector } from './selector-horas.js';
 import { NOMBRE_MODALIDAD as MOD, nodoDonde, nodoRequisitos } from './donde.js';
 import { validarDatos, hoyEnLima, revisarDocumento, pideConsentimientoTutor } from '../data/validar-datos.js';
@@ -26,9 +27,21 @@ function fin(titulo, detalle, reintentar = false) {
   irA('fin');
 }
 
+// Cuándo empieza cada cita del bloque: la de la persona 1 y, enseguida, la de la 2.
+const sumarMin = (iso, min) => new Date(Date.parse(iso) + min * 60000).toISOString();
+const esPareja = () => estado.link?.pareja === true;
+
 function pintarResumen() {
   const h = estado.hora;
   const t = estado.link.tipo;
+  if (esPareja()) {
+    const [n1, n2] = estado.link.nombres;
+    $('#a-pareja-citas').replaceChildren(...[[n1, h.inicio], [n2, sumarMin(h.inicio, t.duracion_min)]].map(([n, iso]) => {
+      const li = document.createElement('li');
+      li.textContent = `${n}: ${etiqueta(iso)}`;
+      return li;
+    }));
+  }
   document.querySelectorAll('[data-resumen]').forEach((el) => {
     el.replaceChildren();
     const b = document.createElement('b');
@@ -71,6 +84,8 @@ async function confirmar(datos, errorSel) {
   btns.forEach((b) => { b.disabled = false; });
   if (status === 0) {
     $(errorSel).textContent = MSJ_RED_CONFIRMAR;
+  } else if (status === 200 && d.pareja) {
+    listoPareja(d);
   } else if (status === 200) {
     $('#a-listo').textContent = `${d.etiqueta} · ${d.titulo} · ${MOD[d.modalidad]} · con ${d.nutricionista}`;
     $('#a-listo').append(nodoDonde(d.modalidad, d.meet));
@@ -87,7 +102,7 @@ async function confirmar(datos, errorSel) {
     $('#a-ics').href = d.ics;
     irA('listo');
   } else if (status === 409) {
-    estado.volverA = datos ? 'datos' : 'conocido';
+    estado.volverA = esPareja() ? 'pareja' : datos ? 'datos' : 'conocido';
     $('#a-error-horario').textContent = d.error || 'Esa hora acaba de ocuparse. Elige otra.';
     irA('horario');
     estado.selector.recargar();
@@ -122,6 +137,40 @@ $('#a-form-dni').addEventListener('submit', async (e) => {
 });
 
 $('#a-confirmar-conocido').addEventListener('click', () => confirmar(undefined, '#a-error-conocido'));
+$('#a-confirmar-pareja').addEventListener('click', () => confirmar(undefined, '#a-error-pareja'));
+
+// Las dos citas quedaron agendadas: una línea y un calendario (.ics) por persona.
+function listoPareja(d) {
+  $('#a-listo-t').textContent = 'Las dos citas están agendadas';
+  $('#a-listo-d').textContent = 'Cada uno recibe la invitación en su correo. Ya están también en nuestro calendario.';
+  const detalle = document.createElement('div');
+  detalle.textContent = `${d.titulo} · ${MOD[d.modalidad]} · con ${d.nutricionista}`;
+  // Por videollamada cada cita tiene su propio Meet; en el consultorio, la dirección va una vez.
+  const video = d.modalidad === 'video';
+  const lineas = d.citas.flatMap((c) => {
+    const b = document.createElement('b');
+    b.textContent = `${c.nombre}: ${c.etiqueta}`;
+    return video ? [b, nodoDonde('video', c.meet)] : [b, document.createElement('br')];
+  });
+  $('#a-listo').replaceChildren(detalle, ...lineas, ...(video ? [] : [nodoDonde(d.modalidad, null)]));
+  $('#a-listo').after(nodoRequisitos(d.modalidad));
+  const donde = d.modalidad === 'video' ? 'por videollamada' : 'en el consultorio de Lince';
+  const que = d.titulo ? d.titulo.charAt(0).toLowerCase() + d.titulo.slice(1) : 'cita';
+  const citas = d.citas.map((c) => `${c.nombre}, ${c.etiqueta}`).join('; ');
+  const texto = `Hola, ya agendamos nuestras citas (${que}) con ${d.nutricionista} ${donde}: ${citas}.`;
+  $('#a-wa').href = `https://wa.me/${contacto.whatsappPacientes}?text=${encodeURIComponent(texto)}`;
+  // El enlace de Google Calendar de la respuesta es solo el de la primera cita: aquí va un .ics por persona.
+  $('#a-gcal').hidden = true;
+  $('#a-ics').hidden = true;
+  $('#a-ics-pareja').replaceChildren(...d.citas.map((c) => {
+    const a = document.createElement('a');
+    a.className = 'rs-btn rs-btn--ghost';
+    a.href = c.ics;
+    a.textContent = `Calendario de ${c.nombre} (.ics)`;
+    return a;
+  }));
+  irA('listo');
+}
 
 $('#a-pais').addEventListener('change', () => { $('#a-whatsapp').placeholder = placeholderTelefono($('#a-pais').value); });
 
@@ -164,13 +213,23 @@ async function iniciar() {
   if (status === 404) return fin('Este link no existe', d.error || 'Escríbenos por WhatsApp y te mandamos uno nuevo.');
   if (status !== 200) return fin('No pudimos abrir tu link', 'Intenta de nuevo en un momento.');
   estado.link = d;
+  if (d.estado === 'agendado' && d.pareja) {
+    fin('Este link ya se usó', `Con él se agendaron las citas de ${d.nombres.join(' y ')}, desde el ${d.cita.etiqueta}, ${MOD[d.cita.modalidad]}, con ${d.cita.nutricionista}. Si hay que cambiarlas, escríbenos.`);
+    return $('#a-fin-donde').append(nodoDonde(d.cita.modalidad, d.cita.meet));
+  }
   if (d.estado === 'agendado') {
     fin('Este link ya se usó', `Con él se agendó tu cita: ${d.cita.etiqueta}, ${MOD[d.cita.modalidad]}, con ${d.cita.nutricionista}. Si necesitas cambiarla, escríbenos.`);
     return $('#a-fin-donde').append(nodoDonde(d.cita.modalidad, d.cita.meet));
   }
   if (d.estado === 'vencido') return fin('Este link venció', 'Escríbenos por WhatsApp y lo reactivamos.');
   $('#a-tipo').textContent = `${d.tipo.nombre} · ${d.tipo.etiqueta}`;
+  if (d.pareja) {
+    $('#a-horario-t').textContent = 'Agenda las dos citas';
+    $('#a-horario-d').textContent = `Elige la hora para ${d.nombres[0]} y ${d.nombres[1]}. Las sesiones van seguidas.`;
+  }
   estado.selector = montarSelector($('#a-selector'), {
+    // Pareja: cada hora es el inicio del bloque de las dos citas (1 h para 30 min, 2 h para 60 min).
+    bloqueMin: d.pareja ? 2 * d.tipo.duracion_min : null,
     modalidades: d.tipo.modalidades,
     // Elegida de entrada por turnos al crear el link; el paciente puede cambiarla o quitarla.
     nutricionista: d.nutricionista_sugerida || '',
@@ -181,6 +240,7 @@ async function iniciar() {
       estado.hora = { ...h, etiqueta: etiqueta(h.inicio) };
       $('#a-error-horario').textContent = '';
       pintarResumen();
+      if (esPareja()) return irA('pareja');
       irA(estado.dni && estado.volverA ? estado.volverA : 'dni');
     },
   });

@@ -1,6 +1,7 @@
 // /suscripcion/cancelar/?s=…: pagar la penalidad y cancelar, o seguir con el plan.
 // Darse de baja nunca depende de pagar (spec 2026-10-27).
 import { formatoSoles } from '../data/duraciones.js';
+import { opcionesCancelarPareja, fechaLimite } from '../data/cancelar-pareja.js';
 
 const $ = (s) => document.querySelector(s);
 const soles = (c) => formatoSoles(Math.round(c / 100));
@@ -10,20 +11,76 @@ const raiz = $('#cp');
 const h = (tag, texto, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; if (texto != null) e.textContent = texto; return e; };
 const boton = (texto, cls, alClic) => { const b = h('button', texto, cls); b.type = 'button'; b.addEventListener('click', alClic); return b; };
 
-async function enviar(pagar, b) {
+// extra (pareja): { quien, traspaso? }; alListo(respuesta) pinta la pantalla final de la salida de una persona.
+async function enviar(pagar, b, extra = {}, alListo = null) {
   b.disabled = true;
   $('#cp-error').textContent = '';
   try {
-    const r = await fetch('/api/suscripciones/cancelar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ s, pagar }) });
+    const r = await fetch('/api/suscripciones/cancelar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ s, pagar, ...extra }) });
     const d = await r.json();
     if (!r.ok) { $('#cp-error').textContent = d.error || 'No pudimos procesarlo. Intenta de nuevo.'; b.disabled = false; return; }
     if (d.url) { location.href = d.url; return; }
+    if (d.salio && alListo) { alListo(d); return; }
     raiz.replaceChildren(h('h1', 'Tu plan quedó cancelado'), h('p', d.penalidad_centimos > 0
       ? `Ya no se te cobra nada más. Los ${soles(d.penalidad_centimos)} de la penalidad quedan pendientes y se pagan si vuelves a reservar.`
       : 'Ya no se te cobra nada más. Te enviamos la confirmación a tu correo.', 'rs-lead'));
   } catch {
     $('#cp-error').textContent = 'Revisa tu conexión e intenta de nuevo.';
     b.disabled = false;
+  }
+}
+
+// Plan Parejas: primero se elige quién deja el plan; luego se confirma viendo la penalidad.
+function pintarPareja(d, resumen) {
+  const ops = opcionesCancelarPareja(d);
+  const nombre = (orden) => d.pareja.personas.find((x) => x.orden === orden)?.nombre ?? '';
+  const otraDe = (orden) => d.pareja.personas.find((x) => x.orden !== orden)?.nombre ?? 'la otra persona';
+  const dos = d.pareja.personas.filter((x) => x.sigue).length === 2;
+  const lista = ops.map((op) => boton(op.titulo, 'rs-btn rs-btn--ghost', () => confirmarPareja(d, op, resumen)));
+  const intro = dos
+    ? (ops.length > 1 ? '¿Quién deja el plan? Si sale una persona, la otra sigue con su plan y su cuota.' : 'Antes del primer cobro solo se puede cancelar el plan de los dos.')
+    : `${nombre(ops[0]?.quien)} sigue con su plan. Al cancelar ya no se cobra nada más.`;
+  const seguir = h('a', 'Prefiero seguir con el plan', 'rs-link');
+  seguir.href = '/';
+  raiz.replaceChildren(h('h1', 'Cancelar el plan'), resumen, h('p', intro, 'rs-lead'), ...lista, seguir);
+
+  function confirmarPareja(dd, op, res) {
+    $('#cp-error').textContent = '';
+    const uno = op.quien !== 'ambos' && dos;
+    const hijos = [h('h1', op.titulo), res];
+    if (uno && !op.traspaso && !op.aviso) {
+      hijos.push(h('p', `${otraDe(op.quien)} sigue con su plan. Desde el siguiente cobro pagas ${soles(dd.cuota_centimos / 2)} al mes.`, 'rs-lead'));
+    }
+    if (op.penalidad_centimos > 0) {
+      hijos.push(h('p', `${op.quien === 'ambos' || !dos ? 'Cancelar' : 'Esta salida'} antes del último cobro tiene una penalidad de ${soles(op.penalidad_centimos)}. La asume quien paga el plan.`, 'rs-aviso'));
+    } else {
+      hijos.push(h('p', 'No hay penalidad.', 'rs-lead'));
+    }
+    if (op.aviso) hijos.push(h('p', op.aviso, 'rs-aviso'));
+    const extra = { quien: op.quien, ...(op.traspaso ? { traspaso: true } : {}) };
+    const alListo = (r) => pintarSalida(dd, op, r);
+    if (op.penalidad_centimos > 0) {
+      hijos.push(boton(`Pagar ${soles(op.penalidad_centimos)} y confirmar`, 'rs-btn', (e) => enviar(true, e.currentTarget, extra, alListo)),
+        h('p', uno ? 'Pagas en Mercado Pago con tarjeta o Yape. La salida vale desde ahora; si no completas el pago, la penalidad queda pendiente.'
+          : 'Pagas en Mercado Pago con tarjeta o Yape. Al confirmarse, el plan queda cancelado.', 'rs-nota'));
+    } else {
+      hijos.push(boton('Confirmar', 'rs-btn', (e) => enviar(false, e.currentTarget, extra, alListo)));
+    }
+    hijos.push(boton('‹ Volver', 'rs-link', () => pintarPareja(dd, res)));
+    raiz.replaceChildren(...hijos);
+  }
+
+  function pintarSalida(dd, op, r) {
+    const sigue = otraDe(op.quien);
+    const fecha = fechaLimite(r.traspaso_limite);
+    let texto;
+    if (r.traspaso && op.traspaso) texto = `El equipo le manda a ${sigue} su membresía nueva. Tiene hasta el ${fecha} para autorizarla.`;
+    else if (r.traspaso) texto = `El equipo te manda una membresía nueva con la cuota de una persona. Tienes hasta el ${fecha} para autorizarla.`;
+    else texto = `${sigue} sigue con su plan. Desde el siguiente cobro pagas ${soles(r.cuota_centimos)} al mes.`;
+    const hijos = [h('h1', `Listo. ${nombre(op.quien)} dejó el plan.`), h('p', texto, 'rs-lead')];
+    if (r.penalidad_centimos > 0) hijos.push(h('p', `Los ${soles(r.penalidad_centimos)} de la penalidad quedan pendientes. Te enviamos a tu correo el link para pagarlos.`, 'rs-nota'));
+    else hijos.push(h('p', 'Te enviamos la confirmación a tu correo.', 'rs-nota'));
+    raiz.replaceChildren(...hijos);
   }
 }
 
@@ -36,6 +93,7 @@ function pintar(d) {
       boton(`Pagar ${soles(d.penalidad_centimos)}`, 'rs-btn', (e) => enviar(true, e.currentTarget)));
     return;
   }
+  if (d.pareja) { pintarPareja(d, resumen); return; }
   const hijos = [h('h1', 'Cancelar mi plan'), resumen];
   if (d.penalidad_centimos > 0) {
     hijos.push(h('p', `Cancelar antes del último cobro tiene una penalidad de ${soles(d.penalidad_centimos)}: la diferencia de los meses que usaste con el precio que les correspondía (${d.detalle}). Después ya no se te cobra nada más.`, 'rs-aviso'),
