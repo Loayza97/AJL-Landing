@@ -2,6 +2,7 @@
 import { esc, marco, boton } from '../reservas/correos.mjs';
 import { formatoSoles } from '../../src/data/duraciones.js';
 import { condicionesSuscripcion } from './calculo.mjs';
+import { etiquetaLima } from '../reservas/tiempo.mjs';
 
 const soles = (c) => formatoSoles(Math.round(c / 100));
 
@@ -66,7 +67,47 @@ export function correoEquipoSalidaUno(s, { sale, sigue, penalidad }) {
   };
 }
 
+// Plan Parejas, traspaso: sale una persona y la que sigue pasa a una membresía propia que le manda el equipo.
+// Va a quien paga. limite: hasta cuándo puede autorizarla (24 h antes del siguiente cobro). sigueQuienPaga: quien
+// paga es quien sigue (salió la otra persona, con MP_CAMBIO_MONTO apagado): la membresía nueva es suya.
+export function correoTraspaso({ nombre, titulo, sale, sigue, saleQuienPaga = false, sigueQuienPaga = false, penalidad, segunda, urlPagar, limite }) {
+  const cuando = `<strong>${esc(etiquetaLima(limite))}</strong>`;
+  const monto = segunda > 0 ? ` (${soles(segunda)})` : '';
+  const membresia = sigueQuienPaga
+    ? `<p>${esc(titulo)}. Sigues con tu plan y tus sesiones, ahora con una membresía propia por tu cuota y los cobros que faltan, sin penalidad por el cambio.</p>
+      <p>Nuestro equipo te enviará el link por WhatsApp. Autorízala antes del ${cuando}. Cuando la autorices, cancelamos el cobro mensual de las dos personas.</p>
+      <p>Si no la autorizas a tiempo, cancelamos el plan igual y cuenta como salida de las dos personas: asumes también la penalidad de tu salida${monto}.</p>`
+    : `<p>${esc(titulo)}. ${esc(sigue)} continúa con su plan y sus sesiones, con una membresía propia por su cuota y los cobros que faltan, sin penalidad por el cambio.</p>
+      <p>Nuestro equipo le enviará el link por WhatsApp. Tiene que autorizarla antes del ${cuando}. Cuando la autorice, cancelamos el cobro mensual de las dos personas.</p>
+      <p>Si no la autoriza a tiempo, cancelamos el plan igual y cuenta como salida de las dos personas: asumes también su penalidad${monto}.</p>`;
+  return {
+    subject: `${saleQuienPaga ? 'Dejaste' : `${sale} dejó`} el Plan Parejas · ${sigueQuienPaga ? 'pasas' : `${sigue} pasa`} a una membresía propia · AJL Nutrición`,
+    html: marco(`
+      <h2 style="font-family:Georgia,serif;color:#173C2C">${saleQuienPaga ? `${esc(nombre)}, dejaste el plan` : `${esc(nombre)}, ${esc(sale)} ya no sigue en el plan`}</h2>
+      ${membresia}
+      ${penalidad > 0 ? `<p>Por la salida ${saleQuienPaga ? 'tuya' : `de ${esc(sale)}`} quedan ${soles(penalidad)} de penalidad. Si ya la pagaste, no tienes que hacer nada. Si no, puedes pagarla aquí; si vuelves a reservar con nosotros, te pediremos pagarla antes.</p>
+      ${boton(urlPagar, 'Pagar la penalidad')}` : ''}
+      <p>Si tienes dudas, escríbenos por WhatsApp.</p>`),
+  };
+}
+
+// Se venció el traspaso: la original se canceló con la penalidad de quien seguía. Va a quien paga.
+export function correoTraspasoVencido({ nombre, titulo, sigue, penalidad, urlPagar }) {
+  return {
+    subject: 'Tu Plan Parejas quedó cancelado · AJL Nutrición',
+    html: marco(`
+      <h2 style="font-family:Georgia,serif;color:#173C2C">${esc(nombre)}, tu plan quedó cancelado</h2>
+      <p>${esc(titulo)}. ${esc(sigue)} no autorizó su membresía nueva antes del siguiente cobro, así que cancelamos el cobro mensual. Ya no se te cobra nada más.</p>
+      ${penalidad > 0 ? `<p>Como avisamos, cuenta como salida de las dos personas: quedan ${soles(penalidad)} de penalidad por la salida de ${esc(sigue)}, además de la que ya tenías. Si vuelves a reservar con nosotros, te pediremos pagarlas antes.</p>
+      ${boton(urlPagar, 'Pagar la penalidad')}` : ''}
+      <p>Si ${esc(sigue)} quiere seguir, escríbenos por WhatsApp y lo vemos.</p>`),
+  };
+}
+
+const fechaLimite = (iso) => (iso ? etiquetaLima(iso) : 'sin fecha');
 const ASUNTO = {
+  traspaso: (s, x) => `Traspaso del Plan Parejas: mándale a ${x.sigue} su membresía antes del ${fechaLimite(x.limite)}`,
+  traspaso_vencido: (s, x) => `Se venció el traspaso de ${x.sigue}: se canceló el plan de ${s.nombre}${x.penalidad > 0 ? ` · penalidad pendiente ${soles(x.penalidad)}` : ''}`,
   nueva: (s) => `Suscripción nueva: ${s.nombre}`,
   ultimo: (s) => `${s.nombre} pagó su último cobro: ofrécele seguir`,
   cancelada_pagada: (s) => `${s.nombre} canceló su plan y pagó la penalidad`,
@@ -81,13 +122,15 @@ export function correoEquipoSuscripcion(tipo, s, extra = {}) {
   return {
     subject: ASUNTO[tipo](s, x),
     html: marco(`
-      <h2 style="color:${['fallido', 'cancelada_pendiente'].includes(tipo) ? '#9B2C2C' : '#173C2C'}">${esc(ASUNTO[tipo](s, x))}</h2>
+      <h2 style="color:${['fallido', 'cancelada_pendiente', 'traspaso_vencido'].includes(tipo) ? '#9B2C2C' : '#173C2C'}">${esc(ASUNTO[tipo](s, x))}</h2>
       <ul style="padding-left:18px">
         <li>Plan: ${esc(titulo)}</li>
         <li>Cobros pagados: ${s.cobros_aprobados}${s.duracion_meses > 1 ? ` de ${s.duracion_meses}` : ''}</li>
         <li>WhatsApp: ${esc(s.whatsapp ?? 'sin dato')} · Documento: ${esc(s.dni ?? 'sin dato')}</li>
       </ul>
-      ${tipo === 'fallido' || tipo === 'cancelada_pendiente' ? '<p>Si vuelve a reservar, la web le pedirá pagar la penalidad antes. También puedes escribirle.</p>' : ''}
+      ${x.lineas?.length ? `<ul style="padding-left:18px">${x.lineas.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
+      ${x.texto ? `<p>${esc(x.texto)}</p>` : ''}
+      ${tipo === 'fallido' || tipo === 'cancelada_pendiente' || (tipo === 'traspaso_vencido' && x.penalidad > 0) ? '<p>Si vuelve a reservar, la web le pedirá pagar la penalidad antes. También puedes escribirle.</p>' : ''}
       <p>Detalle en el panel, sección «Suscripciones».</p>`),
   };
 }
@@ -143,4 +186,18 @@ export function correoRevisionFallida(fallos) {
     html: marco(`<h2>La revisión de cobros está fallando</h2><p>Lleva 4 vueltas seguidas (cerca de una hora) sin poder revisar:</p><ul>${
       fallos.map((f) => `<li>${esc(f.clave === 'lista' ? 'La lista de suscripciones' : `Suscripción ${f.clave}`)}: ${esc(f.error)}</li>`).join('')
     }</ul><p>Se sigue intentando. Los cobros pueden tardar en salir en el panel.</p>`) };
+}
+
+// Aviso al equipo de un traspaso. s: la madre (ya con la cuota de una persona); faltan: cobros que faltan.
+export function correoEquipoTraspaso(s, { sale, sigue, cuota, faltan, limite, penalidad }) {
+  return correoEquipoSuscripcion('traspaso', s, {
+    sigue, limite, penalidad,
+    lineas: [
+      `Sale: ${sale} · Sigue: ${sigue}`,
+      `Membresía nueva para ${sigue}: ${soles(cuota)} al mes, ${faltan} ${faltan === 1 ? 'cobro' : 'cobros'} que faltan, sin penalidad por el cambio`,
+      `Límite para que la autorice: ${fechaLimite(limite)}`,
+      ...(penalidad > 0 ? [`Penalidad de ${sale}: ${soles(penalidad)}, pendiente en el documento de quien paga`] : []),
+    ],
+    texto: `Cuando ${sigue} autorice su membresía nueva, marca «Traspaso hecho» en el panel: la web cancela la suscripción original sin penalidad. Si no la autoriza antes del límite, la web la cancela sola y quien paga asume también la penalidad de ${sigue}.`,
+  });
 }

@@ -239,5 +239,5 @@ test('revisión de cobros: solo POST con el token del cron', async () => {
     { method: metodo, headers: auth ? { Authorization: auth } : {} }), { ...env, RESUMEN_TOKEN: 'tok' }, d);
   assert.equal((await llamar()).status, 401);
   assert.equal((await llamar('Bearer tok', 'GET')).status, 405);
-  assert.deepEqual(await (await llamar('Bearer tok')).json(), { ok: true, vigentes: 0, consultadas: 0, errores: 0 });
+  assert.deepEqual(await (await llamar('Bearer tok')).json(), { ok: true, vigentes: 0, consultadas: 0, errores: 0, traspasos_vencidos: 0 });
 });

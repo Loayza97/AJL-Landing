@@ -2,6 +2,7 @@
 // GET  /api/suscripciones/cancelar?s=   datos de «Cancelar mi plan»
 // POST /api/suscripciones/cancelar      { s, pagar } paga la penalidad o cancela sin pagar
 //                                       En parejas, además { quien: 1 | 2 | 'ambos', traspaso? }: sale una persona o las dos
+//                                       (traspaso: quien paga se retira y la otra persona pasa a una membresía propia)
 // GET/POST /api/suscripciones/link      link de un solo uso creado en el panel
 // GET  /api/suscripciones/estado?s=     estado del plan por token (&sync=1: antes le pregunta a Mercado Pago)
 // POST /api/suscripciones/barrido       respaldo diario de cobros (cron, Authorization: Bearer RESUMEN_TOKEN)
@@ -15,7 +16,7 @@ import { procesarPagoPenalidad, urlPagoPenalidad } from '../suscripciones/penali
 import { sha256Hex } from '../tokens.mjs';
 import { CONDICIONES_VERSION } from '../../src/data/condiciones.js';
 import { esPareja } from '../reservas/pareja.mjs';
-import { personasDe, cotizarSalida, salirUno } from '../suscripciones/pareja.mjs';
+import { personasDe, cotizarSalida, salirUno, limiteTraspaso, salidaPorPersona, porTraspaso, vencerTraspasos } from '../suscripciones/pareja.mjs';
 
 const bad = (status, error, extra = {}) => json(status, { ok: false, error, ...extra });
 const titulo = (s) => condicionesSuscripcion(s.producto, s.duracion_meses)?.titulo ?? s.producto;
@@ -28,15 +29,31 @@ function modo(s) {
 const esMadrePareja = (s) => esPareja(s.producto) && !s.pareja_de;
 const primerNombre = (n) => String(n ?? '').trim().split(/\s+/)[0] || null;
 
-async function datosPareja(deps, s, m, penalidad) {
+async function datosPareja(deps, env, s, m, penalidad) {
   const ps = await personasDe(deps.db, s);
   const quienPaga = ps.find((p) => p.paga)?.orden ?? null;
+  const dos = m === 'activa' && ps.every((p) => p.sigue);
+  // Sale una persona y la otra sigue: solo con el plan activo (ya hubo un primer cobro) y su cobro en Mercado Pago.
+  const porPersona = dos && salidaPorPersona(s);
+  // Retirarse y que la otra persona pague lo suyo: solo si quien se retira es quien paga (la pantalla lo
+  // muestra en la fila de quien_paga_orden). Con MP_CAMBIO_MONTO apagado, toda salida de una persona es así.
+  const sinMonto = porPersona && porTraspaso(env, false);
+  let limite = s.traspaso_estado === 'pendiente' ? s.traspaso_limite : null;
+  let aTiempo = true;
+  if (porPersona && (quienPaga !== null || sinMonto)) {
+    limite = await limiteTraspaso(deps, s);
+    aTiempo = Date.parse(limite) > deps.ahora().getTime();
+  }
   return {
     personas: ps.map((p) => ({ orden: p.orden, nombre: primerNombre(p.nombre), sigue: p.sigue,
       penalidad_centimos: p.sigue && m === 'activa' ? cotizarSalida(s, p.orden).penalidad_centimos : 0 })),
     ambos_penalidad_centimos: penalidad,
-    // Retirarse y que la otra persona pague lo suyo: solo si quien se retira es quien paga (tarea 8).
-    puede_traspaso: m === 'activa' && quienPaga !== null && ps.every((p) => p.sigue),
+    // true: solo se puede cancelar el plan de las dos (antes del primer cobro, o sin tiempo para el traspaso).
+    solo_ambos: dos && (!porPersona || (sinMonto && !aTiempo)),
+    puede_traspaso: porPersona && quienPaga !== null && aTiempo,
+    salida_por_traspaso: sinMonto,
+    traspaso_limite: limite,
+    traspaso_estado: s.traspaso_estado ?? null,
     quien_paga_orden: quienPaga,
   };
 }
@@ -97,7 +114,7 @@ export async function handleSuscripcionCancelar(request, env, deps) {
   if (request.method === 'GET') {
     return json(200, { ok: true, modo: m, titulo: titulo(s), cobros_aprobados: s.cobros_aprobados, duracion_meses: s.duracion_meses,
       cuota_centimos: s.cuota_centimos, penalidad_centimos: penalidad, detalle: m === 'activa' ? detallePenalidad(s) : '',
-      ...(esMadrePareja(s) ? { pareja: await datosPareja(deps, s, m, penalidad) } : {}) });
+      ...(esMadrePareja(s) ? { pareja: await datosPareja(deps, env, s, m, penalidad) } : {}) });
   }
   try {
     // Pareja: sale una persona y la otra sigue. Si ya queda una sola, se cancela la madre como siempre.
@@ -111,7 +128,7 @@ export async function handleSuscripcionCancelar(request, env, deps) {
           if (!r.ok) return bad(r.status, r.error);
           const madre = await sus.porId(deps.db, s.id);
           return json(200, { ok: true, salio: d.quien, cuota_centimos: madre.cuota_centimos, penalidad_centimos: r.hija.penalidad_centimos,
-            ...(r.url ? { url: r.url } : {}) });
+            ...(r.url ? { url: r.url } : {}), ...(r.traspaso_limite ? { traspaso: true, traspaso_limite: r.traspaso_limite } : {}) });
         }
       }
     }
@@ -208,5 +225,12 @@ export async function handleRevisionCobros(request, env, deps) {
   if (request.method !== 'POST') return bad(405, 'Método no permitido');
   if (!env.RESUMEN_TOKEN) return bad(503, 'Revisión sin configurar');
   if (!(await mismoToken(request.headers.get('Authorization') || '', `Bearer ${env.RESUMEN_TOKEN}`))) return bad(401, 'No autorizado');
-  return json(200, { ok: true, ...(await revisarCobros(deps, env)) });
+  // Primero los traspasos vencidos (Plan Parejas): pocos y con fecha; la original debe cancelarse antes del cobro.
+  let vencidos = 0;
+  try {
+    vencidos = await vencerTraspasos(deps, env, deps.ahora());
+  } catch (e) {
+    console.error('vencer traspasos', e);
+  }
+  return json(200, { ok: true, ...(await revisarCobros(deps, env)), traspasos_vencidos: vencidos });
 }

@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import { d1DePrueba } from '../reservas/d1-prueba.mjs';
 import * as sus from './repo.mjs';
 import { condicionesSuscripcion } from './calculo.mjs';
-import { personasDe, cotizarSalida, salirUno } from './pareja.mjs';
+import { personasDe, cotizarSalida, salirUno, limiteTraspaso, traspasoHecho, vencerTraspasos } from './pareja.mjs';
 import { procesarPagoPenalidad } from './penalidad.mjs';
-import { handleSuscripcionCancelar } from '../handlers/suscripciones.mjs';
+import { handleSuscripcionCancelar, handleRevisionCobros } from '../handlers/suscripciones.mjs';
+import { handleEquipoSuscripcionTraspaso } from '../handlers/equipo-suscripciones.mjs';
 import { crearMp } from '../reservas/mercadopago.mjs';
 
 const t0 = new Date('2026-12-04T15:00:00Z');
@@ -22,6 +23,8 @@ function deps() {
       actualizarMonto: async (id, c) => { montos.push([id, c]); },
       crearPreferencia: async (a) => { prefs.push(a); return { id: 'pref', init_point: 'https://mp/pen' }; },
       cancelarSuscripcion: async (id) => { canceladas.push(id); },
+      // El siguiente cobro, en un mes.
+      obtenerSuscripcion: async (id) => ({ id, status: 'authorized', next_payment_date: '2027-01-04T15:00:00.000-05:00' }),
     } };
 }
 
@@ -219,7 +222,8 @@ test('GET de pareja: personas, penalidades, quién paga y traspaso', async () =>
   assert.equal(j.penalidad_centimos, 19000);
   assert.deepEqual(j.pareja, {
     personas: [{ orden: 1, nombre: 'Ana', sigue: true, penalidad_centimos: 9500 }, { orden: 2, nombre: 'Beto', sigue: true, penalidad_centimos: 9500 }],
-    ambos_penalidad_centimos: 19000, puede_traspaso: true, quien_paga_orden: 2,
+    ambos_penalidad_centimos: 19000, solo_ambos: false, puede_traspaso: true, salida_por_traspaso: false,
+    traspaso_limite: '2027-01-03T20:00:00.000Z', traspaso_estado: null, quien_paga_orden: 2,
   });
   const ps = await personasDe(d.db, await sus.porId(d.db, 'm1'));
   assert.deepEqual(ps.map((p) => [p.orden, p.reserva_id, p.sigue, p.hija]), [[1, 'rA', true, null], [2, 'rB', true, null]]);
@@ -259,13 +263,283 @@ test('mp.actualizarMonto: PUT /preapproval/{id} con el monto nuevo; lanza si no 
   await assert.rejects(() => mp.actualizarMonto('pre1', 32500));
 });
 
-test('con MP_CAMBIO_MONTO apagado (o traspaso) no se toca nada: ese camino es de la tarea 8', async () => {
+// ─── Tarea 8: traspaso a una membresía propia ───────────────────────────────
+
+const LIMITE = '2027-01-03T20:00:00.000Z'; // next_payment_date (2027-01-04 15:00 en Lima) − 24 h
+const pendientes = async (d) => (await d.db.prepare(
+  "SELECT COALESCE(SUM(penalidad_centimos), 0) AS n FROM suscripciones WHERE dni = ?1 AND penalidad_estado = 'pendiente'").bind(DNI).first()).n;
+const equipo = (d, b, acceso = { ok: true, email: 'romina@x.pe' }) => handleEquipoSuscripcionTraspaso(
+  new Request('https://x.test/api/equipo/suscripciones-traspaso', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }),
+  env, { ...d, acceso: async () => acceso });
+
+test('traspaso: madre pendiente con límite 24 h antes de next_payment_date', async () => {
+  const d = deps();
+  await montar(d);
+  const r = await cancelar(d, { pagar: false, quien: 1, traspaso: true });
+  assert.equal(r.status, 200);
+  const j = await r.json();
+  assert.equal(j.traspaso, true);
+  assert.equal(j.traspaso_limite, LIMITE);
+  assert.equal(j.penalidad_centimos, 9500);
+  assert.deepEqual(d.montos, []); // no toca el monto en Mercado Pago
+  assert.deepEqual(d.canceladas, []);
+  const [h] = await hijas(d);
+  assert.equal(h.reserva_id, 'rA');
+  assert.equal(h.penalidad_centimos, 9500);
+  assert.equal(h.penalidad_estado, 'pendiente');
+  const m = await sus.porId(d.db, 'm1');
+  assert.equal(m.estado, 'activa');
+  assert.equal(m.personas, 1);
+  assert.equal(m.cuota_centimos, 32500);
+  assert.equal(m.traspaso_estado, 'pendiente');
+  assert.equal(m.traspaso_limite, LIMITE);
+  // Correo a quien paga y aviso al equipo: quién sigue, su cuota, los cobros que faltan y el límite.
+  assert.equal(d.correos.length, 2);
+  const alPagador = d.correos.find((c) => c.to === 'ana@x.pe');
+  assert.match(alPagador.subject, /Beto/);
+  assert.match(alPagador.html, /membresía/);
+  assert.match(alPagador.html, /S\/95/);
+  const eq = d.correos.find((c) => Array.isArray(c.to));
+  assert.match(eq.subject, /Traspaso/);
+  assert.match(eq.subject, /Beto/);
+  assert.match(eq.html, /S\/325/);
+  assert.match(eq.html, /2 cobros/);
+  assert.match(eq.html, /3 de enero/);
+});
+
+test('traspaso cuando Mercado Pago no responde: usa sus_proximo', async () => {
+  const d = deps();
+  const s = await montar(d);
+  d.mp.obtenerSuscripcion = async () => { throw new Error('Mercado Pago 500'); };
+  await d.db.prepare("INSERT INTO sus_proximo (clave, fecha, actualizado_en) VALUES ('s:m1', '2027-01-05T10:00:00.000Z', ?1)").bind(t0.toISOString()).run();
+  assert.equal(await limiteTraspaso(d, s), '2027-01-04T10:00:00.000Z');
+  assert.equal((await cancelar(d, { pagar: false, quien: 1, traspaso: true })).status, 200);
+  assert.equal((await sus.porId(d.db, 'm1')).traspaso_limite, '2027-01-04T10:00:00.000Z');
+  // Sin sus_proximo: el último cobro + 1 mes − 24 h.
+  const d2 = deps();
+  await montar(d2);
+  d2.mp.obtenerSuscripcion = async () => ({ status: 'authorized' });
+  await d2.db.prepare("UPDATE suscripciones SET ultimo_cobro_en = '2026-12-02T12:00:00.000Z' WHERE id = 'm1'").run();
+  assert.equal(await limiteTraspaso(d2, await sus.porId(d2.db, 'm1')), '2027-01-01T12:00:00.000Z');
+});
+
+test('traspaso hecho: cancela la original sin penalidad', async () => {
+  const d = deps();
+  await montar(d);
+  await cancelar(d, { pagar: false, quien: 1, traspaso: true });
+  assert.equal((await equipo(d, { id: 'm1' }, { ok: false })).status, 401);
+  const r = await equipo(d, { id: 'm1' });
+  assert.equal(r.status, 200);
+  assert.deepEqual(d.canceladas, ['pre1']);
+  const m = await sus.porId(d.db, 'm1');
+  assert.equal(m.estado, 'cancelada');
+  assert.equal(m.motivo_cancelacion, 'equipo');
+  assert.equal(m.penalidad_estado, 'no_aplica');
+  assert.equal(m.penalidad_centimos, 0);
+  assert.equal(m.traspaso_estado, 'hecho');
+  assert.equal(m.traspaso_marcado_por, 'romina@x.pe');
+  assert.equal(await pendientes(d), 9500); // solo la de quien se retiró
+  // Dos veces: 409 y Mercado Pago no se llama otra vez. Y vencer no la toca.
+  assert.equal((await equipo(d, { id: 'm1' })).status, 409);
+  assert.deepEqual(d.canceladas, ['pre1']);
+  assert.equal(await vencerTraspasos(d, env, new Date('2027-02-01T00:00:00Z')), 0);
+  assert.equal((await equipo(d, { id: 'nada' })).status, 404);
+});
+
+test('traspaso hecho: si Mercado Pago no cancela, no cambia nada y se puede reintentar', async () => {
+  const d = deps();
+  await montar(d);
+  await cancelar(d, { pagar: false, quien: 1, traspaso: true });
+  const antes = await sus.porId(d.db, 'm1');
+  d.mp.cancelarSuscripcion = async () => { throw new Error('Mercado Pago 500'); };
+  assert.equal((await equipo(d, { id: 'm1' })).status, 502);
+  assert.deepEqual(await sus.porId(d.db, 'm1'), antes);
+  d.mp.cancelarSuscripcion = async (id) => { d.canceladas.push(id); };
+  assert.equal((await equipo(d, { id: 'm1' })).status, 200);
+});
+
+test('traspaso vencido: cancela la original y suma 9500 en el documento de quien paga', async () => {
+  const d = deps();
+  await montar(d);
+  await cancelar(d, { pagar: false, quien: 1, traspaso: true });
+  d.correos.length = 0;
+  assert.equal(await pendientes(d), 9500);
+  assert.equal(await vencerTraspasos(d, env, new Date(Date.parse(LIMITE) + 60000)), 1);
+  const m = await sus.porId(d.db, 'm1');
+  assert.equal(m.estado, 'cancelada');
+  assert.equal(m.penalidad_centimos, 9500);
+  assert.equal(m.penalidad_estado, 'pendiente');
+  assert.equal(m.traspaso_estado, 'vencido');
+  assert.deepEqual(d.canceladas, ['pre1']);
+  assert.equal(await pendientes(d), 19000);
+  const alPagador = d.correos.find((c) => c.to === 'ana@x.pe');
+  assert.match(alPagador.html, /S\/95/);
+  const eq = d.correos.find((c) => Array.isArray(c.to));
+  assert.match(eq.subject, /venció/);
+  // Idempotente: otra vuelta no cancela ni avisa de nuevo.
+  assert.equal(await vencerTraspasos(d, env, new Date(Date.parse(LIMITE) + 120000)), 0);
+  assert.deepEqual(d.canceladas, ['pre1']);
+  assert.equal(d.correos.length, 2);
+  assert.equal((await equipo(d, { id: 'm1' })).status, 409);
+});
+
+test('traspaso cuando paga otra persona → 409', async () => {
+  const d = deps();
+  const antes = await montar(d, { paga: null });
+  assert.equal((await cancelar(d, { pagar: false, quien: 1, traspaso: true })).status, 409);
+  // Tampoco si quien se retira no es quien paga.
+  const d2 = deps();
+  await montar(d2, { paga: 1 });
+  assert.equal((await cancelar(d2, { pagar: false, quien: 2, traspaso: true })).status, 409);
+  for (const x of [d, d2]) {
+    assert.deepEqual(await hijas(x), []);
+    assert.deepEqual(x.montos, []);
+  }
+  assert.deepEqual(await sus.porId(d.db, 'm1'), antes);
+});
+
+test('paga el paciente 2 y se retira: se ofrece y funciona igual', async () => {
+  const d = deps();
+  await montar(d, { paga: 2 });
+  const g = await (await handleSuscripcionCancelar(get('s=tm'), env, d)).json();
+  assert.equal(g.pareja.quien_paga_orden, 2);
+  assert.equal(g.pareja.puede_traspaso, true);
+  assert.equal(g.pareja.traspaso_limite, LIMITE);
+  assert.equal((await cancelar(d, { pagar: false, quien: 1, traspaso: true })).status, 409);
+  const r = await cancelar(d, { pagar: true, quien: 2, traspaso: true });
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).url, 'https://mp/pen');
+  const [h] = await hijas(d);
+  assert.equal(h.reserva_id, 'rB');
+  assert.equal(d.prefs[0].reservaId, `pen-${h.id}`);
+  const m = await sus.porId(d.db, 'm1');
+  assert.equal(m.traspaso_estado, 'pendiente');
+  assert.deepEqual(d.montos, []);
+  const eq = d.correos.find((c) => Array.isArray(c.to));
+  assert.match(eq.subject, /Ana/); // sigue Ana: a ella va la membresía nueva
+});
+
+test('con MP_CAMBIO_MONTO apagado, salir uno va por traspaso y no llama a actualizarMonto', async () => {
+  const d = deps();
+  await montar(d, { paga: 1 });
+  const off = { ...env, MP_CAMBIO_MONTO: '0' };
+  const g = await (await handleSuscripcionCancelar(get('s=tm'), off, d)).json();
+  assert.equal(g.pareja.salida_por_traspaso, true);
+  assert.equal(g.pareja.traspaso_limite, LIMITE);
+  // Sale quien no paga: la que sigue (quien paga) recibe la membresía nueva.
+  const r = await handleSuscripcionCancelar(post({ s: 'tm', pagar: false, quien: 2 }), off, d);
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).traspaso, true);
+  assert.deepEqual(d.montos, []);
+  const m = await sus.porId(d.db, 'm1');
+  assert.equal(m.traspaso_estado, 'pendiente');
+  assert.equal(m.personas, 1);
+  const [h] = await hijas(d);
+  assert.equal(h.reserva_id, 'rB');
+  const eq = d.correos.find((c) => Array.isArray(c.to));
+  assert.match(eq.subject, /Ana/);
+  // A quien paga (Ana, que sigue) se le habla de su propia membresía.
+  const alPagador = d.correos.find((c) => c.to === 'ana@x.pe');
+  assert.match(alPagador.subject, /pasas a una membresía propia/);
+  assert.match(alPagador.html, /Autorízala antes del/);
+  // Con «otra persona» pagando también va por traspaso.
+  const d2 = deps();
+  await montar(d2, { paga: null });
+  assert.equal((await handleSuscripcionCancelar(post({ s: 'tm', pagar: false, quien: 1 }), off, d2)).status, 200);
+  assert.equal((await sus.porId(d2.db, 'm1')).traspaso_estado, 'pendiente');
+  assert.deepEqual(d2.montos, []);
+});
+
+test('vencerTraspasos no toca las de límite futuro', async () => {
+  const d = deps();
+  await montar(d);
+  await cancelar(d, { pagar: false, quien: 1, traspaso: true });
+  assert.equal(await vencerTraspasos(d, env, new Date(Date.parse(LIMITE) - 60000)), 0);
+  const m = await sus.porId(d.db, 'm1');
+  assert.equal(m.estado, 'activa');
+  assert.equal(m.traspaso_estado, 'pendiente');
+  assert.deepEqual(d.canceladas, []);
+});
+
+test('el cron de 15 min vence los traspasos', async () => {
+  const d = deps();
+  await montar(d);
+  await cancelar(d, { pagar: false, quien: 1, traspaso: true });
+  d.mp.listarSuscripcionesVigentes = async () => [];
+  d.ahora = () => new Date(Date.parse(LIMITE) + 60000);
+  const r = await handleRevisionCobros(new Request('https://x.test/api/suscripciones/revision', { method: 'POST', headers: { Authorization: 'Bearer tok' } }),
+    { ...env, RESUMEN_TOKEN: 'tok' }, d);
+  assert.equal((await r.json()).traspasos_vencidos, 1);
+  assert.equal((await sus.porId(d.db, 'm1')).traspaso_estado, 'vencido');
+});
+
+test('a menos de 24 h del siguiente cobro no se ofrece el traspaso: 409 sin tocar nada', async () => {
   const d = deps();
   const antes = await montar(d);
-  const r = await handleSuscripcionCancelar(post({ s: 'tm', pagar: false, quien: 2 }), { ...env, MP_CAMBIO_MONTO: '0' }, d);
-  assert.equal(r.status, 503);
-  assert.equal((await cancelar(d, { pagar: false, quien: 1, traspaso: true })).status, 503);
-  assert.deepEqual(d.montos, []);
+  d.mp.obtenerSuscripcion = async () => ({ status: 'authorized', next_payment_date: '2026-12-05T10:00:00.000Z' });
+  assert.equal((await (await handleSuscripcionCancelar(get('s=tm'), env, d)).json()).pareja.puede_traspaso, false);
+  // Con MP_CAMBIO_MONTO apagado, toda salida de una persona es traspaso: solo queda cancelar las dos.
+  assert.equal((await (await handleSuscripcionCancelar(get('s=tm'), { ...env, MP_CAMBIO_MONTO: '0' }, d)).json()).pareja.solo_ambos, true);
+  assert.equal((await cancelar(d, { pagar: false, quien: 1, traspaso: true })).status, 409);
   assert.deepEqual(await sus.porId(d.db, 'm1'), antes);
   assert.deepEqual(await hijas(d), []);
+});
+
+// ─── Arrastrado de la revisión de la tarea 7 ────────────────────────────────
+
+test('plan en pendiente: solo se puede cancelar para las dos (GET y POST coinciden)', async () => {
+  const d = deps();
+  await montar(d, { paga: 1 });
+  await d.db.prepare("UPDATE suscripciones SET estado = 'pendiente', cobros_aprobados = 0 WHERE id = 'm1'").run();
+  const g = await (await handleSuscripcionCancelar(get('s=tm'), env, d)).json();
+  assert.equal(g.pareja.solo_ambos, true);
+  assert.equal(g.pareja.puede_traspaso, false);
+  const r = await cancelar(d, { pagar: false, quien: 2 });
+  assert.equal(r.status, 409);
+  assert.match((await r.json()).error, /Antes del primer cobro/);
+  // Activa sin preapproval: otro mensaje, preciso.
+  const d2 = deps();
+  await montar(d2);
+  await d2.db.prepare("UPDATE suscripciones SET mp_preapproval_id = NULL WHERE id = 'm1'").run();
+  assert.equal((await (await handleSuscripcionCancelar(get('s=tm'), env, d2)).json()).pareja.solo_ambos, true);
+  const r2 = await cancelar(d2, { pagar: false, quien: 2 });
+  assert.equal(r2.status, 409);
+  assert.doesNotMatch((await r2.json()).error, /Antes del primer cobro/);
+  // Activa con las dos dentro: no es solo_ambos.
+  const d3 = deps();
+  await montar(d3);
+  assert.equal((await (await handleSuscripcionCancelar(get('s=tm'), env, d3)).json()).pareja.solo_ambos, false);
+});
+
+test('si el batch falla tras bajar el monto, vuelve al de las dos solo si la madre sigue con dos personas', async () => {
+  // a) El batch lanza sin escribir nada: Mercado Pago vuelve a 65000.
+  const d = deps();
+  await montar(d);
+  const batch = d.db.batch;
+  d.db.batch = async () => { throw new Error('D1 caído'); };
+  assert.equal((await cancelar(d, { pagar: false, quien: 2 })).status, 503);
+  assert.deepEqual(d.montos, [['pre1', 32500], ['pre1', 65000]]);
+  // b) El batch escribió (o ganó otra salida) y luego lanza: la madre ya tiene una persona, no se restaura.
+  const d2 = deps();
+  await montar(d2);
+  const real = d2.db.batch;
+  d2.db.batch = async (s) => { await real(s); throw new Error('se cortó la respuesta'); };
+  const r = await cancelar(d2, { pagar: false, quien: 2 });
+  assert.equal(r.status, 409);
+  assert.deepEqual(d2.montos, [['pre1', 32500]]);
+  assert.equal((await sus.porId(d2.db, 'm1')).personas, 1);
+  assert.ok(batch);
+});
+
+test('dos salidas simultáneas de la persona 2: una hija, madre 32500/personas 1 y Mercado Pago solo recibe 32500', async () => {
+  const d = deps();
+  await montar(d);
+  const rs = await Promise.all([cancelar(d, { pagar: false, quien: 2 }), cancelar(d, { pagar: false, quien: 2 })]);
+  assert.deepEqual(rs.map((r) => r.status).sort(), [200, 409]);
+  assert.equal((await hijas(d)).length, 1);
+  const m = await sus.porId(d.db, 'm1');
+  assert.equal(m.cuota_centimos, 32500);
+  assert.equal(m.personas, 1);
+  assert.ok(d.montos.length >= 1);
+  assert.ok(d.montos.every(([id, c]) => id === 'pre1' && c === 32500));
 });

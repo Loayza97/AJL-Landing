@@ -66,7 +66,7 @@ export async function cancelarEnMp(deps, env, s) {
 
 // Igual que cancelarEnMp, pero si Mercado Pago ya lo canceló no se pide de nuevo: cancelar uno cancelado falla
 // y avisaría «Cancelar a mano» sin motivo (Mercado Pago cancela solo el preapproval cuyo primer cobro rechaza).
-async function cancelarSiSigueVivo(deps, env, s) {
+export async function cancelarSiSigueVivo(deps, env, s) {
   try {
     if ((await deps.mp.obtenerSuscripcion(s.mp_preapproval_id))?.status === 'cancelled') return;
   } catch (e) {

@@ -2,12 +2,14 @@
 // GET  /api/equipo/suscripciones?filtro=     lista y conteos
 // POST /api/equipo/suscripciones             crea un link de suscripción (la URL solo se ve aquí)
 // POST /api/equipo/suscripciones-penalidad   marca a mano una penalidad como pagada
+// POST /api/equipo/suscripciones-traspaso    «Traspaso hecho» (Plan Parejas): cancela la original sin penalidad
 // POST /api/equipo/suscripciones-sincronizar  (solo administradores) revisa en Mercado Pago los cobros de una suscripción
 //                                             (de todos los preapprovals de su plan)
 import { json, readJson, siteUrl } from '../http.mjs';
 import { randomToken, sha256Hex } from '../tokens.mjs';
 import * as sus from '../suscripciones/repo.mjs';
 import { sincronizarSuscripcion } from '../suscripciones/procesar.mjs';
+import { traspasoHecho } from '../suscripciones/pareja.mjs';
 import { condicionesSuscripcion, PRODUCTO_PRUEBA } from '../suscripciones/calculo.mjs';
 
 const VENCE_DIAS = 7;
@@ -22,6 +24,7 @@ const fila = (s) => ({
   con_cobro: s.cobrado_ultimo_centimos != null, estado: s.estado, penalidad_estado: s.penalidad_estado, penalidad_centimos: s.penalidad_centimos,
   proximo_cobro: s.estado === 'activa' && s.ultimo_cobro_en ? new Date(Date.parse(s.ultimo_cobro_en) + MES).toISOString() : null,
   cancelada_en: s.cancelada_en, motivo_cancelacion: s.motivo_cancelacion,
+  personas: s.personas ?? 1, pareja_de: s.pareja_de ?? null, traspaso_estado: s.traspaso_estado ?? null, traspaso_limite: s.traspaso_limite ?? null,
 });
 
 async function crearLink(request, env, deps, { email, admin }) {
@@ -86,4 +89,18 @@ export async function handleEquipoSuscripcionSincronizar(request, env, deps) {
   }
   const f = await sus.porId(deps.db, d.id);
   return json(200, { ok: true, estado: f.estado, cobros_aprobados: f.cobros_aprobados });
+}
+
+// «Traspaso hecho»: la persona que sigue en un Plan Parejas ya autorizó su membresía nueva. Registra quién lo
+// marcó. Necesita deps.mp.
+export async function handleEquipoSuscripcionTraspaso(request, env, deps) {
+  if (request.method !== 'POST') return bad(405, 'Método no permitido');
+  const acceso = await deps.acceso(request, env);
+  if (!acceso.ok) return sinAcceso();
+  const d = await readJson(request);
+  if (typeof d.id !== 'string') return bad(400, 'Datos inválidos');
+  const s = await sus.porId(deps.db, d.id);
+  if (!s) return bad(404, 'No encontramos esa suscripción.');
+  const r = await traspasoHecho(deps, env, s, { por: acceso.email });
+  return r.ok ? json(200, { ok: true }) : bad(r.status, r.error);
 }
