@@ -2,6 +2,10 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## 2026-12-04 · publicado (error «de el documento» en la compra para otra persona)
+
+- /reservar/, sesión para otra persona: con un carnet o pasaporte mal escrito, el error decía «Revisa el número de el documento del paciente.»; ahora dice «Revisa el número del documento del paciente.». Aprobado por Alejandro (4-dic-2026).
+
 ## 2026-12-04 · publicado (Plan Parejas pagable en la web, con la venta cerrada)
 
 - Llega todo lo necesario para vender el Plan Parejas en /reservar/: bloque de 2 h seguido con la misma nutricionista, datos de Paciente 1 y Paciente 2, un solo pago o una sola autorización mensual, correos para cada uno, una fila por persona en el panel y en la Base Maestra, «Link de pareja» para las citas siguientes, y cancelación de una persona o de las dos con su penalidad. Detalle en `docs/superpowers/specs/2026-12-02-parejas-compra-web-design.md`.

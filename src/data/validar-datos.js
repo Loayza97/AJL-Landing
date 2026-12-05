@@ -43,7 +43,7 @@ function persona(nombresV, paternoV, maternoV, tipoV, docV, deTi) {
   if (materno && !NOMBRE.test(materno)) return mal(deTi ? 'Revisa tu apellido materno.' : 'Revisa el apellido materno del paciente.');
   const tipo = String(tipoV ?? '');
   const doc = revisarDocumento(tipo, docV);
-  if (!doc.ok) return deTi ? doc : mal(doc.error.replace('Elige tu', 'Elige el').replace('Escribe tu DNI', 'Escribe el DNI del paciente').replace('tu documento', 'el documento del paciente'));
+  if (!doc.ok) return deTi ? doc : mal(doc.error.replace('Elige tu', 'Elige el').replace('Escribe tu DNI', 'Escribe el DNI del paciente').replace('de tu documento', 'del documento del paciente').replace('tu documento', 'el documento del paciente'));
   return { ok: true, nombres, paterno, materno, tipo, documento: doc.documento };
 }
 

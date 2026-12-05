@@ -97,6 +97,9 @@ test('la sesión es para otra persona: el paciente con sus datos y, sin correo p
   assert.equal(validarDatos({ ...otro, paciente_nombres: '' }, hoy).error, 'Escribe los nombres del paciente.');
   assert.equal(validarDatos({ ...otro, paciente_fecha_nacimiento: '' }, hoy).error, 'Revisa la fecha de nacimiento del paciente.');
   assert.equal(validarDatos({ ...otro, paciente_documento: '12' }, hoy).error, 'Escribe el DNI del paciente (8 dígitos).');
+  // Sin «de el documento» (error en producción hasta el 04-dic-2026).
+  assert.equal(validarDatos({ ...otro, paciente_tipo_documento: 'ce', paciente_documento: '12' }, hoy).error,
+    'Revisa el número del documento del paciente.');
 });
 
 // Desde los 5 años (decisión 3 del rediseño web, pedido de Alejandro 22-nov-2026): 4 años no, 5 justos y 9 sí.
