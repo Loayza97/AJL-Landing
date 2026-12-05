@@ -2,6 +2,12 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## 2026-12-05 · publicado (venta del Plan Parejas abierta)
+
+- `/reservar/?plan=parejas`: se abre la compra en la web (`PAREJAS_ABIERTAS = "1"` en producción). El WhatsApp queda como vía para dudas.
+- Sigue apagado el cambio de monto en Mercado Pago (`MP_CAMBIO_MONTO = "0"`): si en una pareja mensual sale una persona, el equipo arma a mano la membresía de quien sigue.
+- Aprobado por Alejandro («hazlo», 5-dic-2026).
+
 ## 2026-12-05 · publicado (medición del paso 4 de la reserva)
 
 - `/reservar/`, paso 4: cuenta anónima de hasta dónde llega cada hora apartada: llegó al formulario, escribió algo, dejó nombre y WhatsApp, tocó «Pagar», datos aceptados. No cambia nada a la vista y no viaja nada de lo escrito. Experimentos `reservar_p4`, `reservar_p4_escribe`, `reservar_p4_contacto` y `reservar_p4_enviado` en `ab_eventos`; sin migración.

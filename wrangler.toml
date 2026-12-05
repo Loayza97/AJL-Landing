@@ -23,7 +23,7 @@ DISPONIBILIDAD_CALENDARIO = "1"
 MP_CAMBIO_MONTO = "0"
 # Plan Parejas: venta en la web (/reservar/?plan=parejas con botones de compra). "0": se ve como antes, con el botón
 # de WhatsApp, y el servidor no aparta ni cobra parejas nuevas; lo ya comprado sigue igual. Se enciende al publicar.
-PAREJAS_ABIERTAS = "0"
+PAREJAS_ABIERTAS = "1"
 
 # vars no se hereda entre entornos: el preview repite todas.
 [env.preview.vars]
