@@ -2,6 +2,10 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## 2026-12-04 · publicado (condiciones del Plan Parejas)
+
+- Condiciones, 3d «Plan Parejas»: quién paga; la penalidad por mes con su monto (S/145 Acompañamiento, S/95 Constancia; 0 desde el tercer cobro); si sale una persona, la otra sigue con una membresía propia, que hay que autorizar hasta 24 h antes del siguiente cobro o el plan termina sin otra penalidad; antes del primer cobro o a menos de 24 h solo se cancela a las dos; un cobro fallido o la cancelación desde Mercado Pago cancela a las dos. El resumen del paso 4 suma el punto «Plan Parejas». `CONDICIONES_VERSION` 2026-12-04.2. Pedido por Alejandro (4-dic-2026).
+
 ## 2026-12-04 · publicado (error «de el documento» en la compra para otra persona)
 
 - /reservar/, sesión para otra persona: con un carnet o pasaporte mal escrito, el error decía «Revisa el número de el documento del paciente.»; ahora dice «Revisa el número del documento del paciente.». Aprobado por Alejandro (4-dic-2026).
