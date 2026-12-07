@@ -321,7 +321,8 @@ const trust = [
 
 <style is:global>
 /* Navidad 2026 (src/data/temporada.js): gorros sobre la foto del equipo, mismo encuadre y paralaje que la foto. */
-.hero--navidad .nv-gorros { position: absolute; inset: 0; z-index: 1; pointer-events: none;
+/* z-index 0: los gorros pasan debajo del velo verde (::after) y toman el mismo color y luz que la foto. */
+.hero--navidad .nv-gorros { position: absolute; inset: 0; z-index: 0; pointer-events: none;
   background: url('/navidad/gorros-desktop.svg') center 15% / cover no-repeat;
   transform: translate3d(var(--px, 0px), var(--py, 0px), 0) scale(1.06); will-change: transform; }
 .hero--navidad .hero__inner { z-index: 2; }

@@ -2,6 +2,10 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## 2026-12-07 · publicado (gorros con volumen)
+
+- Portada, Navidad: gorros redibujados con volumen (ala de piel que rodea la cabeza, pliegue, textura y sombra en la frente) y puestos debajo del velo verde de la foto para que tomen su misma luz. Aprobado por Alejandro («actualiza eso en producción», 7-dic-2026).
+
 ## 2026-12-07 · publicado (Navidad de a dos)
 
 - Versión de Navidad, prendida con `NAVIDAD = true` en `src/data/temporada.js`. Portada: gorros sobre la foto del equipo, nieve ligera solo en la primera pantalla y un cupón «40 % menos · Navidad de a dos · hasta el 21 de diciembre» con los días que quedan. La sección del Plan Parejas se cambia por la oferta: lo que paga la persona que traes (S/192, 264 y 360 al mes), un ejemplo y las condiciones.
