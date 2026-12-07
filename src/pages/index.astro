@@ -8,6 +8,9 @@ import VideoComoTrabajamos from '../components/VideoComoTrabajamos.astro';
 import Testimonials from '../components/Testimonials.astro';
 import Plans from '../components/Plans.astro';
 import PlanParejas from '../components/PlanParejas.astro';
+// Navidad 2026: con NAVIDAD = true la oferta reemplaza al Plan Parejas. Para volver, NAVIDAD = false en src/data/temporada.js.
+import { NAVIDAD } from '../data/temporada.js';
+import OfertaNavidad from '../components/navidad/Oferta.astro';
 import Evaluation from '../components/Evaluation.astro';
 import FAQ from '../components/FAQ.astro';
 import Ubicacion from '../components/Ubicacion.astro';
@@ -24,7 +27,7 @@ import FloatingWhatsApp from '../components/FloatingWhatsApp.astro';
   <Hero />
   <VideoComoTrabajamos />
   <Plans>
-    <PlanParejas />
+    {NAVIDAD ? <OfertaNavidad seccion="navidad" /> : <PlanParejas />}
   </Plans>
   <Testimonials />
   <Evaluation />

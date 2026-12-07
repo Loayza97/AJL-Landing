@@ -1,0 +1,38 @@
+---
+// Nieve ligera dentro del contenedor padre (que debe tener position:relative y overflow:hidden).
+// Se pausa fuera de pantalla y queda quieta si la persona pidió menos animaciones. Sin sonido.
+const { densidad = 30 } = Astro.props;
+---
+<canvas class="nv-nieve" data-densidad={densidad} aria-hidden="true"></canvas>
+<script>
+  document.querySelectorAll<HTMLCanvasElement>('canvas.nv-nieve').forEach((c) => {
+    const caja = c.parentElement; const ctx = c.getContext('2d');
+    if (!caja || !ctx) return;
+    const div = Number(c.dataset.densidad) || 30;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let W = 0, H = 0, vivo = false, antes = 0;
+    let copos: { x: number; y: number; r: number; v: number; a: number; f: number; p: number; o: number }[] = [];
+    const medir = () => {
+      W = caja.clientWidth; H = caja.clientHeight; c.width = W * dpr; c.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const n = Math.max(14, Math.min(46, Math.round(W / div)));
+      copos = Array.from({ length: n }, () => ({ x: Math.random() * W, y: Math.random() * H, r: 1 + Math.random() * 2.3, v: 14 + Math.random() * 26, a: 5 + Math.random() * 13, f: 0.4 + Math.random() * 0.9, p: Math.random() * 6.28, o: 0.35 + Math.random() * 0.5 }));
+    };
+    const pintar = (t: number) => {
+      const dt = Math.min((t - antes) / 1000 || 0, 0.05); antes = t; ctx.clearRect(0, 0, W, H);
+      for (const k of copos) {
+        k.y += k.v * dt; k.p += k.f * dt; if (k.y > H + 4) { k.y = -4; k.x = Math.random() * W; }
+        ctx.globalAlpha = k.o; ctx.beginPath(); ctx.arc(k.x + Math.sin(k.p) * k.a, k.y, k.r, 0, 6.2832); ctx.fillStyle = '#fff'; ctx.fill();
+      }
+      if (vivo) requestAnimationFrame(pintar);
+    };
+    medir(); antes = performance.now(); pintar(antes);
+    new ResizeObserver(() => { medir(); if (!vivo) pintar(performance.now()); }).observe(caja);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    new IntersectionObserver(([e]) => {
+      if (e.isIntersecting && !vivo) { vivo = true; antes = performance.now(); requestAnimationFrame(pintar); } else if (!e.isIntersecting) vivo = false;
+    }).observe(caja);
+  });
+</script>
+<style is:global>
+  canvas.nv-nieve { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+</style>

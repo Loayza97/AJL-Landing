@@ -16,6 +16,7 @@
 //   - Clases pbtn / data-section / data-pkg / aria-label: las usa la medición.
 //   - Tipografía Montserrat 400–800 (reemplazo web de Gilroy), sin serifas.
 import { monthlyPlans, singlePlan, includedInAll, paymentMethods, planParejas } from '../data/plans.js';
+import { NAVIDAD, OFERTA_NAVIDAD } from '../data/temporada.js';
 
 // Detalle del ícono «i» (mismo `checkoutSummary` que el checkout).
 const detalle = (items) => items.map(t => t.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'));
@@ -36,11 +37,19 @@ const alMes = (prog) => prog.perMes.replace(/^S\/|\s*al mes$/g, '');
     <h2 class="ap-hl">Estamos contigo durante todo el proceso</h2>
 
     <!-- Producto de lanzamiento (22-nov-2026): lleva al bloque de PlanParejas.astro, justo debajo de estos planes -->
-    <a class="ap-nuevo" href="#section-parejas" data-section="paquetes" data-pkg={planParejas.name}>
-      <span class="ap-nuevo-tag">{planParejas.badge}</span>
-      <span class="ap-nuevo-txt"><b>{planParejas.name}</b> · para venir de a dos</span>
-      <span class="ap-nuevo-ir" aria-hidden="true">Ver ↓</span>
-    </a>
+    {NAVIDAD ? (
+      <a class="ap-nuevo" href="#section-navidad" data-section="paquetes" data-pkg={OFERTA_NAVIDAD.nombre}>
+        <span class="ap-nuevo-tag">Navidad</span>
+        <span class="ap-nuevo-txt"><b>Trae a alguien: 40&nbsp;% menos</b> · hasta el {OFERTA_NAVIDAD.finTexto}</span>
+        <span class="ap-nuevo-ir" aria-hidden="true">Ver ↓</span>
+      </a>
+    ) : (
+      <a class="ap-nuevo" href="#section-parejas" data-section="paquetes" data-pkg={planParejas.name}>
+        <span class="ap-nuevo-tag">{planParejas.badge}</span>
+        <span class="ap-nuevo-txt"><b>{planParejas.name}</b> · para venir de a dos</span>
+        <span class="ap-nuevo-ir" aria-hidden="true">Ver ↓</span>
+      </a>
+    )}
 
     <h3 class="ap-gt">Te acompañamos todo el mes</h3>
     <ul class="ap-incluye">

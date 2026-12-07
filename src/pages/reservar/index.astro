@@ -2,6 +2,11 @@
 import Layout from '../../layouts/Layout.astro';
 import { plans, monthlyPlans, planParejas, planParejasDesde } from '../../data/plans.js';
 import PlanParejas from '../../components/PlanParejas.astro';
+// Navidad 2026 (src/data/temporada.js): banda con nieve y cupón arriba, y la oferta en lugar del Plan Parejas.
+import { NAVIDAD, OFERTA_NAVIDAD } from '../../data/temporada.js';
+import OfertaNavidad from '../../components/navidad/Oferta.astro';
+import Cupon from '../../components/navidad/Cupon.astro';
+import Nieve from '../../components/navidad/Nieve.astro';
 import VideoPaso1 from '../../components/VideoPaso1.astro';
 import WhatsAppDudas from '../../components/WhatsAppDudas.astro';
 import { duracionesDe, formatoSoles } from '../../data/duraciones.js';
@@ -47,9 +52,23 @@ const VENTANAS = [
     <script is:inline type="application/json" id="catalogo" set:html={JSON.stringify(catalogo)} />
 
     <section class="rs-paso" data-paso="p1" hidden>
-      <div class="rs-progreso"><span>Paso 1 de 4</span></div>
-      <h1>¿Cómo quieres que te acompañemos?</h1>
-      <p class="rs-lead">Elige cada cuánto te vemos. Entre sesión y sesión, nunca te quedas solo.</p>
+      {NAVIDAD ? (
+        <div class="nv-banda">
+          <Nieve densidad={32} />
+          <div class="nv-banda__in">
+            <div class="rs-progreso"><span>Paso 1 de 4</span></div>
+            <h1><span class="nv-gorrito">¿<svg aria-hidden="true" viewBox="0 0 220 130"><use href="#nv-gorro" /></svg></span>Cómo quieres que te acompañemos?</h1>
+            <p class="rs-lead">Elige cada cuánto te vemos. Entre sesión y sesión, nunca te quedas solo.</p>
+            <Cupon ver="pp" />
+          </div>
+        </div>
+      ) : (
+        <Fragment>
+          <div class="rs-progreso"><span>Paso 1 de 4</span></div>
+          <h1>¿Cómo quieres que te acompañemos?</h1>
+          <p class="rs-lead">Elige cada cuánto te vemos. Entre sesión y sesión, nunca te quedas solo.</p>
+        </Fragment>
+      )}
       <!-- Sin fondo ni tarjetas alrededor (Alejandro, 29-nov-2026): las únicas cajas son las opciones que se eligen. -->
       <VideoPaso1 />
       <p class="rs-k">Planes con seguimiento continuo</p>
@@ -71,11 +90,24 @@ const VENTANAS = [
            muestra su precio «desde» y abre el detalle (paso `pp`) en vez de mandar directo a WhatsApp. Sin data-producto a propósito:
            la opción y la forma de pago se eligen en el paso `pp` (dic-2026).
            Va antes de la sesión única y la evaluación (Alejandro, 29-nov-2026). -->
-      <p class="rs-k">Para venir de a dos</p>
-      <button type="button" class="rs-suelta rs-parejas" data-ver="pp" data-plan={planParejas.id}>
-        <span><b>{planParejas.name} <span class="rs-badge">{planParejas.badge}</span></b><small>3 meses, en cuotas mensuales</small></span>
-        <span class="rs-ir"><span class="rs-pp-desde"><small>desde</small><b>{formatoSoles(planParejasDesde())}</b><small>al mes, cada uno</small></span>Ver ›</span>
-      </button>
+      {NAVIDAD ? (
+        <Fragment>
+          <p class="rs-k nv-k">Navidad · hasta el {OFERTA_NAVIDAD.finTexto}</p>
+          <button type="button" class="rs-suelta nv-card" data-ver="pp" data-plan="navidad">
+            <span class="nv-card__pct" aria-hidden="true">40<i>%</i></span>
+            <span class="nv-card__tx"><b>{OFERTA_NAVIDAD.nombre}</b><small>Tú pagas tu membresía. Quien traes paga 40&nbsp;% menos que el precio de 1 mes.</small></span>
+            <span class="rs-ir"><span class="rs-pp-desde"><small>desde</small><b>S/192</b><small>al mes</small></span>Ver ›</span>
+          </button>
+        </Fragment>
+      ) : (
+        <Fragment>
+          <p class="rs-k">Para venir de a dos</p>
+          <button type="button" class="rs-suelta rs-parejas" data-ver="pp" data-plan={planParejas.id}>
+            <span><b>{planParejas.name} <span class="rs-badge">{planParejas.badge}</span></b><small>3 meses, en cuotas mensuales</small></span>
+            <span class="rs-ir"><span class="rs-pp-desde"><small>desde</small><b>{formatoSoles(planParejasDesde())}</b><small>al mes, cada uno</small></span>Ver ›</span>
+          </button>
+        </Fragment>
+      )}
       <p class="rs-k">Sin seguimiento continuo</p>
       <div class="rs-sueltas">
         <button type="button" class="rs-suelta" data-producto="basico"><span><b>Una sola sesión</b><small>Tu plan, sin seguimiento</small></span><span class="rs-ir"><b>{formatoSoles(plans.basico.price)}</b>Elegir ›</span></button>
@@ -87,7 +119,7 @@ const VENTANAS = [
       <button type="button" class="rs-volver" data-volver="p1">‹ Volver a los planes</button>
       <!-- Modo compra (tarea 11, dic-2026): cada opción tiene sus botones de pago y WhatsApp queda para dudas. Con PAREJAS_ABIERTAS
            apagado (producción hasta publicar) se ve como antes, con «Quiero el Plan Parejas» por WhatsApp: reservar.js decide. -->
-      <PlanParejas modo="compra" seccion="reservar_parejas" />
+      {NAVIDAD ? <OfertaNavidad seccion="reservar_navidad" /> : <PlanParejas modo="compra" seccion="reservar_parejas" />}
     </section>
 
     <section class="rs-paso" data-paso="p2" hidden>
@@ -326,8 +358,37 @@ const VENTANAS = [
     <script is:inline src="https://www.mercadopago.com/v2/security.js" view="checkout" async></script>
   </main>
   <WhatsAppDudas />
-</Layout>
-
 <script>
   import '../../scripts/reservar.js';
 </script>
+
+{NAVIDAD && (
+  <Fragment>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="nv-r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E5433A"/><stop offset=".55" stop-color="#C6211F"/><stop offset="1" stop-color="#8F130F"/></linearGradient><g id="nv-gorro"><path d="M30 100 C34 52 74 14 122 16 C158 18 182 42 190 76 C178 60 164 52 150 54 C162 70 168 86 170 100 Z" fill="url(#nv-r)"/><ellipse cx="100" cy="104" rx="80" ry="19" fill="#fff"/><circle cx="190" cy="82" r="15" fill="#fff"/></g></defs></svg>
+    <style is:global>
+      .nv-banda { position: relative; overflow: hidden; background: #173C2C; color: #fff; border-radius: 20px; padding: 26px 28px; margin-bottom: 22px; }
+      .nv-banda__in { position: relative; z-index: 2; }
+      .nv-banda .rs-progreso, .nv-banda .rs-progreso span { color: #CFE0D6 !important; }
+      .nv-banda h1 { color: #fff !important; margin-top: 18px !important; }
+      .nv-banda .rs-lead { color: #E4EEE8 !important; }
+      .nv-gorrito { position: relative; display: inline-block; }
+      .nv-gorrito svg { position: absolute; width: 1.15em; height: .68em; left: -.32em; top: -.42em; transform: rotate(-14deg); pointer-events: none; }
+      .nv-banda .nv-ticket-wrap { margin-top: 18px; }
+      .nv-k { color: #A81C1C !important; }
+      .nv-card { border: 1.5px solid #A81C1C !important; background: #FFF6F3 !important; display: flex !important; align-items: center; gap: 16px; }
+      .nv-card__pct { flex: none; background: #A81C1C; color: #fff; border-radius: 12px; width: 74px; height: 64px; display: flex; align-items: center; justify-content: center; font-family: var(--font-head, Georgia), serif; font-weight: 900; font-size: 30px; letter-spacing: -.03em; }
+      .nv-card__pct i { font-style: normal; font-size: .5em; vertical-align: .6em; }
+      .nv-card__tx { flex: 1; display: flex; flex-direction: column; gap: 2px; text-align: left; }
+      .nv-card__tx small { line-height: 1.35; }
+      .nv-card .rs-ir { color: #A81C1C; }
+      @media (max-width: 640px) {
+        .nv-banda { padding: 20px 18px; border-radius: 16px; margin-inline: -4px; }
+        .nv-card { flex-wrap: wrap; }
+        .nv-card__pct { width: 58px; height: 52px; font-size: 24px; }
+        .nv-card__tx { min-width: 0; flex: 1 1 60%; }
+        .nv-card .rs-ir { width: 100%; justify-content: space-between; }
+      }
+    </style>
+  </Fragment>
+)}
+</Layout>

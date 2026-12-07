@@ -2,6 +2,14 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## 2026-12-07 · publicado (Navidad de a dos)
+
+- Versión de Navidad, prendida con `NAVIDAD = true` en `src/data/temporada.js`. Portada: gorros sobre la foto del equipo, nieve ligera solo en la primera pantalla y un cupón «40 % menos · Navidad de a dos · hasta el 21 de diciembre» con los días que quedan. La sección del Plan Parejas se cambia por la oferta: lo que paga la persona que traes (S/192, 264 y 360 al mes), un ejemplo y las condiciones.
+- `/reservar/`, paso 1: banda verde con nieve y el mismo cupón arriba; el video queda igual. La tarjeta del Plan Parejas pasa a ser la oferta, y su detalle (paso `pp`) muestra la oferta. Nuevo link `?plan=navidad`, que abre la oferta.
+- La compra de la oferta va por WhatsApp: la reserva no cobra el 40 % a la segunda persona.
+- Para volver al diseño de siempre: `NAVIDAD = false`, o el tag `default-2026-12-07` (producción antes de Navidad).
+- Aprobado por Alejandro («súbelo a producción y despliega», 7-dic-2026).
+
 ## 2026-12-05 · publicado (venta del Plan Parejas abierta)
 
 - `/reservar/?plan=parejas`: se abre la compra en la web (`PAREJAS_ABIERTAS = "1"` en producción). El WhatsApp queda como vía para dudas.

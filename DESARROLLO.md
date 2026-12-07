@@ -151,6 +151,7 @@ La versión de prueba usa el Google Calendar real, con una base distinta. Por es
 ## Versionado: cómo volver a una versión
 
 - **Tag `default`** = la versión base de producción (`237508e`, 02-nov-2026, antes de Cyber Wow). No se mueve. Es a lo que se vuelve si algo sale mal.
+- **Default actual (Alejandro, 07-dic-2026): tag `default-2026-12-07`** = producción justo antes de Navidad (`042c3b1`, con el Plan Parejas). Es el diseño al que se vuelve cuando termine la campaña. La campaña se apaga sin git: `NAVIDAD = false` en `src/data/temporada.js`, commit y push a `main`. La versión de Navidad queda en el tag `navidad-2026-12-07`.
 - **Tags con fecha** marcan cada versión publicada en `main` que merece volver a ella: `<nombre>-AAAA-MM-DD`, por ejemplo `cyber-wow-2026-11-02`. Se crean sobre el commit que queda en `main`, justo después de publicar:
   `git tag -a cyber-wow-2026-11-02 <commit> -m "qué es" && git push origin cyber-wow-2026-11-02`.
   Un tag no se mueve ni se borra; si hace falta otra versión, se crea otro con otra fecha.

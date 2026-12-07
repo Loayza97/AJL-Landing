@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1309" height="2000" viewBox="0 0 654.5 1000"><defs>
+<linearGradient id="r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E5433A"/><stop offset=".55" stop-color="#C6211F"/><stop offset="1" stop-color="#8F130F"/></linearGradient>
+<g id="gorro">
+<path d="M30 100 C34 52 74 14 122 16 C158 18 182 42 190 76 C178 60 164 52 150 54 C162 70 168 86 170 100 Z" fill="url(#r)"/>
+<path d="M150 54 C162 70 168 86 170 100 L144 100 C147 84 145 68 133 57 C139 54 145 53 150 54 Z" fill="#6F0D0A" opacity=".45"/>
+<ellipse cx="100" cy="104" rx="80" ry="19" fill="#FFFFFF"/>
+<ellipse cx="100" cy="111" rx="72" ry="10" fill="#DAD3C8" opacity=".6"/>
+<circle cx="190" cy="82" r="15" fill="#FFFFFF"/>
+<circle cx="193" cy="87" r="9" fill="#DAD3C8" opacity=".6"/>
+</g></defs><g transform="translate(76 237.0) rotate(-5) scale(0.627 0.627) translate(-100 -104)"><use href="#gorro"/></g><g transform="translate(232 281.6) rotate(4) scale(-0.570 0.570) translate(-100 -104)"><use href="#gorro"/></g><g transform="translate(320 238.9) rotate(-3) scale(0.584 0.584) translate(-100 -104)"><use href="#gorro"/></g><g transform="translate(338 382.3) rotate(6) scale(0.684 0.684) translate(-100 -104)"><use href="#gorro"/></g><g transform="translate(455 246.6) rotate(5) scale(0.613 0.613) translate(-100 -104)"><use href="#gorro"/></g><g transform="translate(566 267.3) rotate(-6) scale(0.641 0.641) translate(-100 -104)"><use href="#gorro"/></g></svg>

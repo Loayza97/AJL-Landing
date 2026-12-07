@@ -12,7 +12,7 @@ export const linkReserva = (plan, n, forma) => `/reservar/?plan=${plan}${n ? `&m
 // plan de pago único → calendario (siempre pago completo); plan desconocido → paso 1.
 // El Plan Parejas abre su detalle (paso `pp`), donde se elige opción y forma de pago.
 export function destinoLink(plan, n, forma) {
-  if (plan === planParejas.id) return { paso: 'pp' };
+  if (plan === planParejas.id || plan === 'navidad') return { paso: 'pp' }; // ?plan=navidad abre la oferta de Navidad (dic-2026)
   if (!plan || !Object.hasOwn(plans, plan)) return { paso: 'p1' };
   const durs = duracionesDe(plan);
   if (!durs) return { paso: 'p3', plan, forma: 'completo' };

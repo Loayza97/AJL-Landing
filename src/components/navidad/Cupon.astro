@@ -1,0 +1,55 @@
+---
+// Cupón de la oferta de Navidad. Con `href` es un link (portada); con `ver` es un botón que abre ese paso de /reservar/.
+import { OFERTA_NAVIDAD as O } from '../../data/temporada.js';
+const { href, ver, cta = 'hero_navidad' } = Astro.props;
+const Tag = href ? 'a' : 'button';
+const attrs = href ? { href, 'data-cta': cta } : { type: 'button', 'data-ver': ver, 'data-plan': 'navidad' };
+---
+<div class="nv-ticket-wrap">
+  <Tag class="nv-ticket" {...attrs}>
+    <span class="nv-ticket__stub"><span class="nv-ticket__num">40<i>%</i></span><span class="nv-ticket__menos">menos</span></span>
+    <span class="nv-ticket__body">
+      <span class="nv-ticket__t">{O.nombre}</span>
+      <span class="nv-ticket__d">Trae a alguien y esa persona paga 40&nbsp;% menos que el precio de 1&nbsp;mes: desde S/192 al mes.</span>
+      <span class="nv-ticket__m"><b>Hasta el {O.finTexto}</b><span data-nv-dias></span><span class="nv-ticket__go">Ver la oferta →</span></span>
+    </span>
+  </Tag>
+</div>
+<script>
+  import { OFERTA_NAVIDAD } from '../../data/temporada.js';
+  // Días que quedan, en hora de Lima. Pasado el 21-dic no escribe nada.
+  const d = Math.ceil((new Date(OFERTA_NAVIDAD.fin).getTime() - Date.now()) / 864e5);
+  const txt = d > 1 ? `quedan ${d} días` : d === 1 ? 'último día' : '';
+  document.querySelectorAll('[data-nv-dias]').forEach((e) => { e.textContent = txt; });
+</script>
+<style is:global>
+  .nv-ticket-wrap { margin-top: 1.5rem; max-width: 660px; filter: drop-shadow(0 16px 28px rgba(8, 24, 17, .45)); }
+  .nv-ticket { all: unset; box-sizing: border-box; cursor: pointer; width: 100%;
+    --stub: 150px; display: grid; grid-template-columns: var(--stub) 1fr; border-radius: 16px; overflow: hidden; color: #173C2C; text-align: left;
+    transition: transform .25s cubic-bezier(.16, 1, .3, 1);
+    -webkit-mask: radial-gradient(circle at var(--stub) 0, transparent 9px, #000 9.5px) top/100% 51% no-repeat, radial-gradient(circle at var(--stub) 100%, transparent 9px, #000 9.5px) bottom/100% 51% no-repeat;
+    mask: radial-gradient(circle at var(--stub) 0, transparent 9px, #000 9.5px) top/100% 51% no-repeat, radial-gradient(circle at var(--stub) 100%, transparent 9px, #000 9.5px) bottom/100% 51% no-repeat; }
+  .nv-ticket:hover { transform: translateY(-3px); }
+  .nv-ticket:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+  .nv-ticket__stub { background: #A81C1C; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: .9rem .5rem; line-height: 1; }
+  .nv-ticket__num { font-family: var(--font-head, Georgia, serif); font-weight: 900; font-size: 3.6rem; letter-spacing: -.03em; font-variant-numeric: lining-nums; }
+  .nv-ticket__num i { font-style: normal; font-size: .5em; margin-left: .04em; vertical-align: .62em; }
+  .nv-ticket__menos { font-weight: 800; font-size: .8rem; letter-spacing: .2em; text-transform: uppercase; margin-top: .3rem; color: #FCE9DD; }
+  .nv-ticket__body { background: #FBF7F1; padding: 1rem 1.25rem 1rem 1.4rem; display: flex; flex-direction: column; gap: .3rem; border-left: 2px dashed rgba(168, 28, 28, .35); }
+  .nv-ticket__t { font-family: var(--font-head, Georgia, serif); font-weight: 700; font-size: 1.45rem; line-height: 1.1; letter-spacing: -.01em; }
+  .nv-ticket__d { font-size: .95rem; line-height: 1.4; color: #33443C; }
+  .nv-ticket__m { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .45rem; font-size: .85rem; color: #4A5A52; margin-top: .15rem; }
+  .nv-ticket__m b { color: #A81C1C; font-weight: 800; }
+  .nv-ticket__go { margin-left: auto; font-weight: 800; color: #173C2C; text-decoration: underline; text-underline-offset: 3px; }
+  @media (max-width: 768px) {
+    .nv-ticket-wrap { margin-top: 1.1rem; }
+    .nv-ticket { --stub: 96px; }
+    .nv-ticket__num { font-size: 2.5rem; }
+    .nv-ticket__menos { font-size: .66rem; }
+    .nv-ticket__body { padding: .8rem .85rem .8rem .95rem; }
+    .nv-ticket__t { font-size: 1.2rem; }
+    .nv-ticket__d { font-size: .84rem; }
+    .nv-ticket__m { font-size: .78rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { .nv-ticket { transition: none; } }
+</style>
