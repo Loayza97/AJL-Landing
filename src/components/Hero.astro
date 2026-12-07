@@ -323,7 +323,7 @@ const trust = [
 /* Navidad 2026 (src/data/temporada.js): gorros sobre la foto del equipo, mismo encuadre y paralaje que la foto. */
 /* z-index 0: los gorros pasan debajo del velo verde (::after) y toman el mismo color y luz que la foto. */
 .hero--navidad .nv-gorros { position: absolute; inset: 0; z-index: 0; pointer-events: none;
-  background: url('/navidad/gorros-desktop.svg') center 15% / cover no-repeat;
+  background: url('/navidad/gorros-v2-desktop.svg') center 15% / cover no-repeat;
   transform: translate3d(var(--px, 0px), var(--py, 0px), 0) scale(1.06); will-change: transform; }
 .hero--navidad .hero__inner { z-index: 2; }
 @media (min-width: 769px) { #section-hero.hero--navidad { padding-top: 8.75rem; } }
@@ -331,6 +331,6 @@ const trust = [
 @media (max-width: 768px) {
   #section-hero.hero--navidad { padding-top: 12.75rem; }
   #section-hero.hero--navidad::before, .hero--navidad .nv-gorros { background-position: center -14vw; }
-  .hero--navidad .nv-gorros { background-image: url('/navidad/gorros-mobile.svg'); }
+  .hero--navidad .nv-gorros { background-image: url('/navidad/gorros-v2-mobile.svg'); }
 }
 </style>
