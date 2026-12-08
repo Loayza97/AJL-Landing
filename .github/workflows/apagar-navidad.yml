@@ -1,0 +1,48 @@
+# Apaga la temporada de Navidad el 22-dic-2026 a las 00:05 de Lima (05:05 UTC).
+# Pone NAVIDAD = false en src/data/temporada.js y hace push a main: Cloudflare Pages publica
+# la web de siempre (tag default-2026-12-07) con el Plan Parejas. Decidido por Alejandro el 08-dic-2026.
+# Solo actúa en 2026; los años siguientes no hace nada. También se puede correr a mano (workflow_dispatch).
+name: Apagar Navidad
+on:
+  schedule:
+    - cron: '5 5 22 12 *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apagar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Apagar el interruptor
+        id: cambio
+        run: |
+          if [ "$(TZ=America/Lima date +%Y)" != "2026" ] && [ "${{ github.event_name }}" = "schedule" ]; then
+            echo "No es 2026: nada que hacer"; echo "hecho=no" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if ! grep -q '^export const NAVIDAD = true;' src/data/temporada.js; then
+            echo "Navidad ya estaba apagada"; echo "hecho=no" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          sed -i 's/^export const NAVIDAD = true;/export const NAVIDAD = false;/' src/data/temporada.js
+          echo "hecho=si" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        if: steps.cambio.outputs.hecho == 'si'
+        with:
+          node-version: 22
+          cache: npm
+      - name: Probar y construir antes de publicar
+        if: steps.cambio.outputs.hecho == 'si'
+        run: |
+          npm ci
+          npm test
+          npm run build
+      - name: Publicar
+        if: steps.cambio.outputs.hecho == 'si'
+        run: |
+          git config user.name "AJL robot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/data/temporada.js
+          git commit -m "Feature-Termina Navidad de a dos: volvemos al diseño de siempre" -m "Apagado automático del 22-dic-2026. Volvemos a mostrar el Plan Parejas y la primera pantalla sin gorros ni nieve."
+          git push origin HEAD:main

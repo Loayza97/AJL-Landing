@@ -2,6 +2,11 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## 2026-12-08 · publicado (condiciones y apagado automático de Navidad)
+
+- Condiciones de la oferta: la primera cita de los dos se agenda **y se realiza** antes del 31 de diciembre (antes decía «se agenda para este año»). Alejandro confirmó el 8-dic el resto de las condiciones tal como están.
+- Apagado automático: el workflow `.github/workflows/apagar-navidad.yml` corre el 22-dic-2026 a las 00:05 de Lima. Pone `NAVIDAD = false`, corre las pruebas y el build, y hace push a main. Comprobado antes de subirlo: con `NAVIDAD = false`, el HTML de `/` y de `/reservar/` es igual al del tag `default-2026-12-07`; solo cambian los nombres de los archivos de `_astro/`.
+
 ## 2026-12-07 · publicado (gorros con volumen)
 
 - Portada, Navidad: gorros redibujados con volumen (ala de piel que rodea la cabeza, pliegue, textura y sombra en la frente) y puestos debajo del velo verde de la foto para que tomen su misma luz. Aprobado por Alejandro («actualiza eso en producción», 7-dic-2026).
