@@ -199,12 +199,17 @@ function varianteHero() {
   try { const v = localStorage.getItem('ajl_ab_hero'); return v === 'a' || v === 'b' ? `hero_${v}` : null; } catch { return null; }
 }
 
+// Origen del enlace con el que llegó esta pestaña (lo guarda el <head> del Layout), para pegarlo a la reserva.
+function origenPestana() {
+  try { const d = JSON.parse(sessionStorage.getItem('ajl_origen') || 'null'); return d?.o ? { origen: d.o, origen_en: d.en } : {}; } catch { return {}; }
+}
+
 async function apartar(eleccion) {
   $('#p3-error').textContent = 'Apartando tu hora…';
   try {
     const r = await fetch('/api/reservas/apartar', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ producto: estado.producto, duracion: estado.duracion, forma: estado.forma, ...eleccion, liberar: horaApartada(), variante: varianteHero() }),
+      body: JSON.stringify({ producto: estado.producto, duracion: estado.duracion, forma: estado.forma, ...eleccion, liberar: horaApartada(), variante: varianteHero(), ...origenPestana() }),
     });
     const d = await r.json();
     if (!r.ok) { $('#p3-error').textContent = d.error || 'Esa hora ya no está disponible.'; estado.selector.recargar(); return; }

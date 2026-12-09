@@ -31,6 +31,14 @@ export const esRobot = (request) => ROBOT.test(request.headers.get('User-Agent')
 export const visitaValida = (v) => (typeof v === 'string' && VISITA_RE.test(v) ? v : null);
 export const diaUtc = (ahora) => ahora.toISOString().slice(0, 10);
 
+// Hora en que el origen llegó a la pestaña, la que manda el navegador. Si no es
+// una fecha de las últimas 24 horas, la del servidor.
+export function horaOrigen(oe, ahora) {
+  const t = typeof oe === 'string' ? Date.parse(oe) : NaN;
+  if (!Number.isFinite(t) || t > ahora.getTime() + 60000 || t < ahora.getTime() - 86400000) return ahora.toISOString();
+  return new Date(t).toISOString();
+}
+
 // Suma 1 a la cuenta del día si no llegó al tope. Una sola sentencia: dos
 // pedidos a la vez no pueden pasarse del tope. Devuelve si hubo cupo.
 export async function reservarCupo(db, dia, campo, tope) {

@@ -8,6 +8,8 @@
 // POST /api/reservas/reubicar   nueva hora para quien pagó y perdió la suya
 // POST /api/reservas/resumen-diario  correo diario al equipo con quienes no pagaron (cron)
 import { json, readJson, siteUrl, clientIp } from '../http.mjs';
+import { origenValido } from '../../src/data/origen.js';
+import { horaOrigen } from '../rastreo/topes.mjs';
 import { randomToken } from '../tokens.mjs';
 import { inicioUtc, sumarDias, fechaLima, etiquetaLima, finDeReserva, diasEntre } from '../reservas/tiempo.mjs';
 import { horasLibres } from '../reservas/disponibilidad.mjs';
@@ -241,8 +243,9 @@ export async function handleApartar(request, env, deps) {
     const hora = libresDelDia(deps, ctx, { fecha, modalidad: d.modalidad, filtro: d.nutricionista }).find((h) => h.inicio === d.inicio);
     if (!hora) return bad(409, MSJ_OCUPADA, { motivo: 'ocupada' });
     const token = randomToken();
+    const idReserva = crypto.randomUUID();
     const res = await repo.crearRetencion(deps.db, {
-      id: crypto.randomUUID(), token, producto: d.producto, duracion_meses: precio.duracion_meses, monto_centimos: precio.monto_centimos,
+      id: idReserva, token, producto: d.producto, duracion_meses: precio.duracion_meses, monto_centimos: precio.monto_centimos,
       peso_tope: precio.peso, nutricionista_id: hora.nutricionista_id, inicio_utc: hora.inicio, fecha_lima: fecha, modalidad: d.modalidad,
       ...topesDe(diaDe(ctx, fecha)), ahora, forma_pago: forma,
       huella: await huellaDe(request, fechaLima(ahora)), maxRetenciones: MAX_RETENCIONES,
@@ -253,6 +256,7 @@ export async function handleApartar(request, env, deps) {
       return bad(429, 'Ya tienes horas apartadas. Termina tu pago o espera unos minutos.', { motivo: 'limite' });
     }
     if (!res.ok) return bad(409, res.motivo === 'tope' ? MSJ_TOPE : MSJ_OCUPADA, { motivo: res.motivo });
+    await guardarOrigen(deps, d, [idReserva], ahora);
     deps.enSegundoPlano?.(repo.purgarNoPagadas(deps.db, ahora).catch((e) => console.error('purga', e)));
     const n = deps.nutricionistas.find((x) => x.id === hora.nutricionista_id);
     return json(200, {
@@ -265,6 +269,12 @@ export async function handleApartar(request, env, deps) {
     console.error('apartar', e);
     return bad(503, 'No pudimos apartar la hora. Intenta en un momento.');
   }
+}
+
+// Origen del enlace con el que llegó (rastreo, 2026-12-09). Inválido = vacío; nunca hace fallar la reserva.
+async function guardarOrigen(deps, d, ids, ahora) {
+  const origen = origenValido(d.origen);
+  if (origen) await repo.guardarOrigenReserva(deps.db, ids, origen, horaOrigen(d.origen_en, ahora));
 }
 
 // Citas de cada persona de la pareja: 60 min (el bloque, 2 h). El de 30 min (bloque de 1 h) aún no se vende.
@@ -293,6 +303,7 @@ async function apartarPareja(request, deps, { d, precio, forma, fecha, ctx, ahor
     return bad(429, 'Ya tienes horas apartadas. Termina tu pago o espera unos minutos.', { motivo: 'limite' });
   }
   if (!res.ok) return bad(409, res.motivo === 'tope' ? MSJ_TOPE : MSJ_OCUPADA, { motivo: res.motivo });
+  await guardarOrigen(deps, d, [a.id, b.id], ahora);
   deps.enSegundoPlano?.(repo.purgarNoPagadas(deps.db, ahora).catch((e) => console.error('purga', e)));
   const n = deps.nutricionistas.find((x) => x.id === hora.nutricionista_id);
   return json(200, {

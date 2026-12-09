@@ -608,3 +608,17 @@ export async function cancelarCita(db, { id, por, ahora, cambios = 'Cancelada' }
   ).bind(id, ahoraIso, por, cambios).run();
   return r.meta.changes === 1;
 }
+
+// Origen del enlace con el que llegó quien apartó la hora (rastreo del origen,
+// 2026-12-09). Va aparte del INSERT, después de apartar: si falla (la migración
+// 0028 todavía no está, la base no responde), la hora queda apartada igual.
+export async function guardarOrigenReserva(db, ids, origen, origenEn) {
+  if (!origen || !ids?.length) return;
+  try {
+    for (const id of ids) {
+      await db.prepare('UPDATE reservas SET origen = ?1, origen_en = ?2 WHERE id = ?3').bind(origen, origenEn, id).run();
+    }
+  } catch (e) {
+    console.error('origen de la reserva', e?.message);
+  }
+}

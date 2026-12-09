@@ -113,6 +113,12 @@ test('apartar pareja: dos reservas seguidas, misma nutri, mitad del monto', asyn
   assert.equal(res.monto_centimos, 195000); // lo que se paga: la pareja
 });
 
+test('apartar pareja: el origen queda en las dos filas', async () => {
+  const d = deps();
+  assert.equal((await apartarPareja(d, { origen: 'ig-reel-a-261005', origen_en: '2026-10-05T14:00:00Z' })).status, 200);
+  assert.deepEqual((await filas(d)).map((f) => f.origen), ['ig-reel-a-261005', 'ig-reel-a-261005']);
+});
+
 test('apartar pareja: hora a y media → 400', async () => {
   const d = deps();
   const r = await apartarPareja(d, { inicio: '2026-10-06T21:30:00Z' });

@@ -26,7 +26,7 @@ import {
   limpiarNombre, nombreValido, limpiarEmail, emailValido, whatsappValido,
 } from '../../src/data/guia.js';
 import {
-  anotarEvento, diaUtc, esPrueba, esRobot, leerCookie, reservarCupo, visitaValida, TOPE_REGISTROS,
+  anotarEvento, diaUtc, esPrueba, horaOrigen, esRobot, leerCookie, reservarCupo, visitaValida, TOPE_REGISTROS,
 } from '../rastreo/topes.mjs';
 
 export const COOKIE_GUIA = 'ajl_guia';
@@ -35,12 +35,6 @@ const GUIA_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const bad = (status, error, extra = {}) => json(status, { ok: false, error, ...extra });
 
 const guiaId = (g) => (typeof g === 'string' && g.length <= 64 && GUIA_ID.test(g) ? g : null);
-// Hora en que el origen llegó a la pestaña. Si no es una fecha razonable, la del servidor.
-function horaOrigen(oe, ahora) {
-  const t = typeof oe === 'string' ? Date.parse(oe) : NaN;
-  if (!Number.isFinite(t) || t > ahora.getTime() + 60000 || t < ahora.getTime() - 86400000) return ahora.toISOString();
-  return new Date(t).toISOString();
-}
 const primerNombre = (n) => (n || '').split(' ')[0];
 
 async function guiaActiva(db, id) {
