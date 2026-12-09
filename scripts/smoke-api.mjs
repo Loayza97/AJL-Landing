@@ -60,6 +60,30 @@ check('baja con token falso consulta Supabase → 302 invalido', async () => {
   return r.status === 302 && r.headers.get('location').endsWith('/newsletter/baja/?estado=invalido');
 });
 
+// Rastreo del origen (2026-12-09): enlaces cortos de los videos, página de guías y sus API.
+// Ninguno escribe en la base: sin visita válida, los dos POST responden 400 antes de guardar.
+const destino = (r) => r.headers.get('location') || '';
+for (const [ruta, esperado] of [
+  ['/guia/smoke/ig-test-261209', '/guia/?g=smoke&o=ig-test-261209'],
+  ['/guia/smoke/ig-test-261209/?mcp_token=prueba&fbclid=x', '/guia/?g=smoke&o=ig-test-261209'],
+  ['/v/ig-test-261209', '/?o=ig-test-261209'],
+  ['/v/ig-test-261209/reservar/constancia/3', '/reservar/?plan=constancia&meses=3&o=ig-test-261209'],
+  ['/v/ig-test-261209/reservar/constancia/3/mensual', '/reservar/?plan=constancia&meses=3&forma=mensual&o=ig-test-261209'],
+  ['/v/ig-test-261209/condiciones/', '/condiciones/?o=ig-test-261209'],
+]) {
+  check(`${ruta} → 302 ${esperado}`, async () => {
+    const r = await hop(ruta);
+    return r.status === 302 && new URL(destino(r), BASE).pathname + new URL(destino(r), BASE).search === esperado;
+  });
+}
+check('guía 200', async () => (await hop('/guia/')).status === 200);
+check('panel de guías 200', async () => (await hop('/panel/guias/')).status === 200);
+check('rastreo: visita inválida → 400', async () =>
+  (await hop('/api/rastreo', postJson('{"visita":"x","evento":"visita","origen":"ig-test-261209"}'))).status === 400);
+check('guía: visita inválida → 400', async () => (await hop('/api/guia', postJson('{"accion":"paso","visita":"x"}'))).status === 400);
+check('panel guías sin sesión → 401', async () => (await hop('/api/equipo/guias')).status === 401);
+check('panel origen sin sesión → 401', async () => (await hop('/api/equipo/origen')).status === 401);
+
 let fallas = 0;
 for (const [nombre, fn] of checks) {
   let ok = false;

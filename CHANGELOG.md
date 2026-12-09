@@ -2,6 +2,15 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## Pendiente de publicar · rama `rastreo-origen` (de qué video viene cada persona)
+
+- Nueva página `/guia/`: la persona deja nombre, correo y WhatsApp (uno por pantalla) y recibe la guía en pantalla; dos preguntas opcionales y aviso del taller. Sin Meta Pixel, sin Clarity, sin aviso de cookies. Si el teléfono ya dejó sus datos, no se los vuelve a pedir.
+- Enlaces cortos con la etiqueta del video: `/guia/<guía>/<etiqueta>` y `/v/<etiqueta>[/…]` (`public/_redirects`). La etiqueta se guarda en la pestaña, se borra de la barra junto con el `mcp_token` de ManyChat y queda en la reserva (`reservas.origen`).
+- Panel → «Guías y videos»: armador de enlaces para ManyChat, guías, resultados por video (la compra web va al último video antes de pagar, hasta 60 días; aparte, en cuántas fue el primero), personas con su historial y CSV.
+- Migración `0028_rastreo_origen.sql`: tablas `guias`, `rastreo_eventos`, `guia_registros`, `rastreo_dia` y columnas `reservas.origen`, `reservas.origen_en`.
+- Política de privacidad 1.12 (sección 2.8 nueva; 3, 4, 5, 9.1, 10 y 11).
+- Falta para publicar: «publica» de Alejandro o Joaquín, migración en producción y crear las guías reales en el panel.
+
 ## 2026-12-08 · publicado (condiciones y apagado automático de Navidad)
 
 - Condiciones de la oferta: la primera cita de los dos se agenda **y se realiza** antes del 31 de diciembre (antes decía «se agenda para este año»). Alejandro confirmó el 8-dic el resto de las condiciones tal como están.
