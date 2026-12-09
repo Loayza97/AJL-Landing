@@ -29,10 +29,14 @@ const ogImageURL = new URL(OG_IMAGE, SITE_ORIGIN);
 
 // Páginas de servicio (gracias, baja) no deben entrar al índice: son contenido
 // fino y duplicado que le baja la calidad media al dominio.
+// medicionMinima: páginas con un formulario público donde no se carga ni el
+// píxel de Meta ni Clarity, y por eso tampoco hace falta el aviso de cookies
+// (/guia/). Queda GA4 en su modo sin cookies.
 const {
   noindex = false,
   title = SITE_TITLE,
   description = SITE_DESCRIPTION,
+  medicionMinima = false,
 } = Astro.props;
 
 // Schema LocalBusiness (site-wide) — negocio, dirección, geo, horarios, catálogo.
@@ -102,6 +106,37 @@ const businessSchema = {
       } catch {}
     }
   </script>
+  <!-- Origen de la visita (de qué video o enlace llegó). Va aquí, antes que
+       nada, porque /reservar/ reescribe su dirección al cargar y la analítica lee
+       location.href. Guarda en la pestaña { o, en, v }: el origen, la hora en que
+       llegó y un código de visita al azar; un origen nuevo abre una visita nueva.
+       Quita de la dirección `o`, `equipo` y el `mcp_token` que agrega ManyChat
+       (lleva el id del contacto: no se guarda). La regla del origen es la de
+       src/data/origen.js; este script no puede importarla. -->
+  <script is:inline>
+    try {
+      const q = new URLSearchParams(location.search);
+      const RE = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+      const valido = (s) => (typeof s === 'string' && s.length >= 2 && s.length <= 64 && RE.test(s) ? s : null);
+      const limpio = (s) => (s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+      let o = valido(q.get('o'));
+      if (!o && q.get('utm_source')) {
+        o = valido(['utm_source', 'utm_medium', 'utm_campaign'].map((k) => limpio(q.get(k))).filter(Boolean).join('-'));
+      }
+      const equipo = q.get('equipo');
+      if (equipo === '1') document.cookie = 'ajl_equipo_guia=1; Max-Age=31536000; Path=/; Secure; SameSite=Lax';
+      if (equipo === '0') document.cookie = 'ajl_equipo_guia=; Max-Age=0; Path=/; Secure; SameSite=Lax';
+      const azar = () => Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => b.toString(36).padStart(2, '0')).join('').slice(0, 16);
+      let actual = null;
+      try { actual = JSON.parse(sessionStorage.getItem('ajl_origen') || 'null'); } catch {}
+      if (!actual || typeof actual.v !== 'string') actual = { o: null, en: null, v: azar() };
+      if (o && o !== actual.o) actual = { o, en: new Date().toISOString(), v: azar() };
+      sessionStorage.setItem('ajl_origen', JSON.stringify(actual));
+      let cambio = false;
+      for (const k of ['o', 'equipo', 'mcp_token']) if (q.has(k)) { q.delete(k); cambio = true; }
+      if (cambio) history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : '') + location.hash);
+    } catch {}
+  </script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content={description} />
@@ -163,10 +198,15 @@ const businessSchema = {
 
   <!-- El banner vive en el Layout, no en cada página: el tracking se carga en
        todas, así que la elección tiene que estar disponible en todas. -->
-  <CookieBanner />
+  {!medicionMinima && <CookieBanner />}
+
+  <!-- Llegada con origen y toques a WhatsApp, para saber qué video trae a quién. -->
+  <script>
+    import '../scripts/rastreo.js';
+  </script>
 
   <!-- ─── Client-side: UTM capture, WhatsApp links, scroll tracking, cookies ── -->
-  <script define:vars={{ WA_NUMBER, META_PIXEL_ID, GA4_ID, CLARITY_ID, WA_DEFAULT_MESSAGE, EVALUACION_NAME }}>
+  <script define:vars={{ WA_NUMBER, META_PIXEL_ID, GA4_ID, CLARITY_ID, WA_DEFAULT_MESSAGE, EVALUACION_NAME, MEDICION_MINIMA: medicionMinima }}>
     // ── Configuración ──────────────────────────────────────────────────────────
     const waNumber = WA_NUMBER;
     const params   = new URLSearchParams(window.location.search);
@@ -473,6 +513,7 @@ const businessSchema = {
         });
         window.gtag('set', 'ads_data_redaction', false);
       }
+      if (MEDICION_MINIMA) return;
       cargarMetaPixel();
       cargarClarity();
     }

@@ -1,0 +1,134 @@
+---
+// ─── Página de guías ────────────────────────────────────────────────────────
+// La persona llega desde el botón de un video (ManyChat): /guia/<guía>/<origen>,
+// que public/_redirects convierte en /guia/?g=<guía>&o=<origen>. Deja nombre,
+// correo y WhatsApp, de a uno, y recibe la guía en pantalla. El servidor es
+// /api/guia (server/handlers/guia.mjs). Sin píxel ni Clarity: medicionMinima.
+import Layout from '../../layouts/Layout.astro';
+import { PAISES } from '../../data/telefono.js';
+import { AVISO_GUIA, NOVEDADES_GUIA, PREGUNTAS } from '../../data/guia.js';
+import { TALLER } from '../../data/taller.js';
+import { WA_FALLBACK_URL } from '../../config.js';
+import '../../styles/reservar.css';
+---
+<Layout noindex medicionMinima title="Tu guía · AJL Nutrición" description="Recibe tu guía de AJL Nutrición.">
+  <main class="rs gu">
+    <div class="gu-prueba" id="gu-prueba" hidden></div>
+
+    <noscript>
+      <section class="rs-paso gu-caja">
+        <h1>Para recibir tu guía necesitas activar JavaScript.</h1>
+        <p class="rs-nota">Si prefieres, escríbenos por WhatsApp y te la enviamos.</p>
+        <a class="rs-btn rs-btn--wa" href={WA_FALLBACK_URL}>Escribir por WhatsApp</a>
+      </section>
+    </noscript>
+
+    <section class="rs-paso gu-caja" data-paso="cargando">
+      <p class="rs-nota" aria-live="polite">Cargando tu guía…</p>
+    </section>
+
+    <form class="rs-paso gu-caja" data-paso="nombre" hidden novalidate>
+      <p class="rs-k" data-guia-titulo></p>
+      <label class="gu-pregunta" for="gu-nombre">¿Cómo te llamas?</label>
+      <input class="gu-input" id="gu-nombre" name="nombre" type="text" autocomplete="given-name" maxlength="60" required />
+      <input class="gu-trampa" name="sitio" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" />
+      <p class="rs-error" role="alert"></p>
+      <button class="rs-btn" type="submit">Continuar</button>
+      <p class="rs-nota gu-aviso">{AVISO_GUIA.replace('Política de Privacidad.', '')}<a href="/privacidad/" target="_blank" rel="noopener">Política de Privacidad</a>.</p>
+    </form>
+
+    <form class="rs-paso gu-caja" data-paso="email" hidden novalidate>
+      <label class="gu-pregunta" for="gu-email"><span data-nombre></span>, ¿cuál es tu correo?</label>
+      <input class="gu-input" id="gu-email" name="email" type="email" inputmode="email" autocomplete="email" maxlength="254" required />
+      <p class="rs-error" role="alert"></p>
+      <button class="rs-btn" type="submit">Continuar</button>
+    </form>
+
+    <form class="rs-paso gu-caja" data-paso="whatsapp" hidden novalidate>
+      <label class="gu-pregunta" for="gu-wa">¿Cuál es tu WhatsApp?</label>
+      <div class="rs-tel">
+        <select name="codigo" aria-label="Código de país">
+          {PAISES.map(([bandera, pais, codigo]) => <option value={codigo} selected={codigo === '51'}>{bandera} {codigo ? `+${codigo}` : pais}</option>)}
+        </select>
+        <input class="gu-input" id="gu-wa" name="whatsapp" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="20" placeholder="9__ ___ ___" required />
+      </div>
+      <label class="gu-check"><input type="checkbox" name="novedades" /> <span>{NOVEDADES_GUIA}</span></label>
+      <p class="rs-error" role="alert"></p>
+      <button class="rs-btn" type="submit">Recibir mi guía</button>
+    </form>
+
+    <section class="rs-paso gu-caja" data-paso="respuestas" hidden>
+      {PREGUNTAS.map((p) => (
+        <fieldset class="gu-opciones" data-pregunta={p.id}>
+          <legend class="gu-pregunta">{p.texto}</legend>
+          {p.opciones.map(([valor, texto]) => <button type="button" class="rs-btn rs-btn--ghost gu-opcion" data-valor={valor}>{texto}</button>)}
+        </fieldset>
+      ))}
+      <button type="button" class="rs-link gu-saltar" data-saltar>Saltar</button>
+    </section>
+
+    <section class="rs-paso gu-caja" data-paso="reconocido" hidden>
+      <h1 class="gu-pregunta">Hola de nuevo, <span data-nombre></span>.</h1>
+      <p class="rs-nota" data-guia-promesa></p>
+      <button type="button" class="rs-btn" data-abrir-reconocido>Abrir la guía</button>
+      <button type="button" class="rs-link" data-no-soy>¿No eres <span data-nombre></span>? Escribe tus datos</button>
+    </section>
+
+    <section class="rs-paso gu-caja" data-paso="final" hidden>
+      <h1 class="gu-pregunta">Listo, <span data-nombre></span>. Aquí está tu guía.</h1>
+      <a class="rs-btn" data-enlace-guia href="#" target="_blank" rel="noopener">Abrir la guía</a>
+      <p class="rs-nota">La próxima vez no te pediremos tus datos en este teléfono.</p>
+      <div class="gu-taller">
+        {TALLER.activo ? (
+          <>
+            <p class="rs-k">Taller grupal</p>
+            <p><strong>{TALLER.titulo}</strong> · {TALLER.fecha}</p>
+            <button type="button" class="rs-btn rs-btn--ghost" data-taller>Quiero mi cupo</button>
+          </>
+        ) : (
+          <>
+            <p>Estamos armando el próximo taller grupal.</p>
+            <button type="button" class="rs-btn rs-btn--ghost" data-taller>Avísenme cuando abra</button>
+          </>
+        )}
+        <p class="rs-nota" data-taller-ok hidden>Anotado. Te avisamos por WhatsApp.</p>
+      </div>
+      <a class="rs-btn rs-btn--wa" data-wa-section="guia" href={WA_FALLBACK_URL}>Escribir por WhatsApp</a>
+    </section>
+
+    <section class="rs-paso gu-caja" data-paso="no-disponible" hidden>
+      <h1 class="gu-pregunta">Esta guía ya no está disponible.</h1>
+      <a class="rs-btn" href="/">Ir a la portada</a>
+    </section>
+
+    <section class="rs-paso gu-caja" data-paso="error" hidden>
+      <h1 class="gu-pregunta">No pudimos guardar tus datos.</h1>
+      <p class="rs-nota">Escríbenos por WhatsApp, dinos qué guía querías y te la enviamos.</p>
+      <a class="rs-btn rs-btn--wa" data-wa-section="guia_error" href={WA_FALLBACK_URL}>Escribir por WhatsApp</a>
+    </section>
+  </main>
+</Layout>
+
+<style>
+  .gu { max-width: 480px; margin: 0 auto; padding: 32px 20px 48px; min-height: 100svh; }
+  .gu-caja { display: flex; flex-direction: column; }
+  .gu-pregunta { font-family: var(--font-head); font-size: 1.6rem; line-height: 1.2; color: var(--ink); margin: 8px 0 16px; font-weight: 600; }
+  .gu-input { width: 100%; font: inherit; font-size: 1.05rem; padding: 14px; border: 1.5px solid var(--gris); border-radius: 10px; background: #fff; color: var(--ink); }
+  .gu-input:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
+  .gu-trampa { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+  .gu-check { display: flex; gap: 10px; align-items: flex-start; font-size: .9rem; color: var(--gris); margin-top: 16px; line-height: 1.4; }
+  .gu-check input { margin-top: 3px; width: 18px; height: 18px; flex: none; }
+  .gu-aviso { font-size: .8rem; }
+  .gu-opciones { border: 0; padding: 0; margin: 0 0 20px; }
+  .gu-opcion { margin-top: 8px; }
+  .gu-opcion[aria-pressed="true"] { background: var(--gold-ink); color: #fff; border-color: var(--gold-ink); }
+  .gu-saltar { background: none; border: 0; color: var(--gris); text-decoration: underline; font: inherit; padding: 12px; cursor: pointer; align-self: center; }
+  .gu-taller { margin-top: 24px; padding: 16px; border-radius: var(--radius); background: var(--crema); }
+  .gu-taller p { margin: 0 0 4px; }
+  .gu-prueba { position: sticky; top: 0; z-index: 5; background: #173C2C; color: #fff; font-size: .8rem; padding: 8px 12px; border-radius: 8px; margin-bottom: 12px; }
+  [data-no-soy] { background: none; border: 0; font: inherit; color: var(--gris); text-decoration: underline; margin-top: 16px; cursor: pointer; }
+</style>
+
+<script>
+  import '../../scripts/guia.js';
+</script>
