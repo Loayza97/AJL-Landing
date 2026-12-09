@@ -2,3 +2,16 @@
 /checkout/:slug /reservar/?plan=:slug 301
 /panel/links/ /panel/ 301
 /panel/links /panel/ 301
+/guia/:guia/:origen/ /guia/?g=:guia&o=:origen 302
+/guia/:guia/:origen /guia/?g=:guia&o=:origen 302
+/guia/:guia/ /guia/?g=:guia 302
+/guia/:guia /guia/?g=:guia 302
+/v/:origen/reservar/:plan/:meses/mensual/ /reservar/?plan=:plan&meses=:meses&forma=mensual&o=:origen 302
+/v/:origen/reservar/:plan/:meses/mensual /reservar/?plan=:plan&meses=:meses&forma=mensual&o=:origen 302
+/v/:origen/reservar/:plan/:meses/ /reservar/?plan=:plan&meses=:meses&o=:origen 302
+/v/:origen/reservar/:plan/:meses /reservar/?plan=:plan&meses=:meses&o=:origen 302
+/v/:origen/reservar/:plan/ /reservar/?plan=:plan&o=:origen 302
+/v/:origen/reservar/:plan /reservar/?plan=:plan&o=:origen 302
+/v/:origen/* /:splat?o=:origen 302
+/v/:origen/ /?o=:origen 302
+/v/:origen /?o=:origen 302
