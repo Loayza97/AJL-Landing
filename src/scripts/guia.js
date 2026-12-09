@@ -102,9 +102,10 @@ $('[data-saltar]').addEventListener('click', cerrarRespuestas);
 
 // Aparato reconocido.
 $('[data-abrir-reconocido]').addEventListener('click', async (e) => {
-  e.currentTarget.disabled = true;
+  const boton = e.currentTarget; // después del await, e.currentTarget ya es null
+  boton.disabled = true;
   const r = await pedir({ accion: 'abrir' });
-  e.currentTarget.disabled = false;
+  boton.disabled = false;
   if (r.status === 200 && r.ok) { alCompletar(r); mostrar('final'); return; }
   if (r.reiniciar) { mostrar('nombre'); return; }
   mostrar(r.status === 404 ? 'no-disponible' : 'error');
