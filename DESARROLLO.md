@@ -47,8 +47,12 @@ Ver el estado: `npx wrangler pages deployment list --project-name ajl-landing --
 2. `npm test` y `npm run build` sin errores.
 3. Anotar el cambio visible en `CHANGELOG.md`, en «Pendiente de publicar».
 4. Push a `reservas-pago` y probar en la versión de prueba.
-5. **Solo con aprobación de Joaquín o Alejandro** (cualquiera de los dos basta): merge a `main` y push. Mover la entrada del CHANGELOG a una sección «AAAA-MM-DD · publicado».
+5. **Publicar = pull request a `main`** (desde 08-dic-2026, propuesto por Alejandro): `gh pr create --base main --head reservas-pago`, o desde la rama del cambio. GitHub pone sola la plantilla (`.github/pull_request_template.md`): qué se buscaba, qué se cambió, qué se decidió y por qué, qué quedó pendiente. Se une **solo con aprobación de Joaquín o Alejandro** (cualquiera de los dos basta), con «Create a merge commit» (nunca squash), y en esa misma rama la entrada del CHANGELOG pasa a «AAAA-MM-DD · publicado».
 6. Verificar producción: `npm run smoke -- https://www.ajlnutricion.com` (debe dar todo OK).
+
+**Por qué pull requests:** la lista de pull requests cerrados es el diario de la web, con un relato por cambio publicado. Hasta el 07-dic se publicaba con push directo a `main`: la Navidad fueron 4 commits sueltos y su relato quedó en el release `navidad-2026-12-08`. Commits por tema, con el porqué en el mensaje; archivos por nombre, nunca `git add -A`.
+
+**Pendientes:** van como issues asignados (`gh issue list --assignee @me`), no en este archivo ni en el CHANGELOG. Cada issue dice qué hacer, de dónde sale, dónde tocar y cuándo está terminado.
 
 ### Si el cambio toca la base (D1)
 
