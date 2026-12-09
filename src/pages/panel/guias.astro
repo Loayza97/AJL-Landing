@@ -1,0 +1,165 @@
+---
+// Panel del equipo · guías y videos (/panel/guias/). Cualquiera del equipo con
+// sesión: guías, armador de enlaces y resultados por video. «Quitar de
+// novedades» y «Borrar datos» solo súper usuarios (la API da 403 a los demás).
+// Sin el Layout del sitio (no carga analítica).
+import { LINKS_RESERVA } from '../../data/links-reserva.js';
+import { CANALES, PIEZAS } from '../../data/enlace-video.js';
+const reservas = LINKS_RESERVA.flatMap((l) => [
+  { detalle: l.detalle, ruta: l.ruta },
+  ...(l.rutaMensual ? [{ detalle: `${l.detalle} (pago mensual)`, ruta: l.rutaMensual }] : []),
+]);
+---
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Guías y videos · AJL Nutrición</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&display=swap">
+  <style is:global>
+    [hidden] { display: none !important; }
+    :root { --ink: #111111; --muted: #6B6B6B; --hair: #E4E4E4; --gold: #C9A24B; --gold-ink: #9C7A2B; --gold-pale: #F8F3E6; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Montserrat, Arial, sans-serif; color: var(--ink); background: #F6F4EF; }
+    .gp { max-width: 1100px; margin: 0 auto; padding: 24px 16px 64px; display: flex; flex-direction: column; gap: 32px; }
+    .gp-cab { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    h1 { margin: 0; font-size: 1.6rem; font-weight: 800; } h2 { margin: 0 0 8px; font-size: 1.2rem; }
+    .gp-nota { color: var(--muted); font-size: .85rem; margin: 4px 0 12px; line-height: 1.5; }
+    .gp-btn { min-height: 44px; border: 0; border-radius: 10px; background: var(--gold); color: var(--ink); font: inherit; font-weight: 700; padding: 0 16px; cursor: pointer; }
+    .gp-btn--borde { background: #fff; border: 1px solid var(--ink); }
+    .gp-btn:disabled { opacity: .5; cursor: not-allowed; }
+    .gp-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; align-items: end; }
+    .gp-form label { display: flex; flex-direction: column; gap: 6px; font-size: .85rem; font-weight: 600; }
+    .gp-form input, .gp-form select, .gp-login input { min-height: 44px; border: 1px solid #CFCFCF; border-radius: 10px; padding: 0 12px; font: inherit; background: #fff; }
+    .gp-check { flex-direction: row !important; align-items: center; }
+    .gp-scroll { overflow-x: auto; background: #fff; border: 1px solid var(--hair); border-radius: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+    th { text-align: left; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 12px; white-space: nowrap; }
+    td { border-top: 1px solid var(--hair); padding: 10px 12px; vertical-align: top; }
+    td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+    .gp-login { max-width: 380px; display: flex; flex-direction: column; gap: 10px; }
+    .gp-enlace { background: none; border: 0; color: var(--gold-ink); font: inherit; font-weight: 600; cursor: pointer; padding: 0; text-decoration: underline; }
+    .gp-resultado { background: var(--gold-pale); border-radius: 12px; padding: 14px; margin-top: 12px; display: flex; flex-direction: column; gap: 8px; word-break: break-all; }
+    .gp-resultado code { font-size: .95rem; }
+    .gp-fila { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .gp-resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+    .gp-cifra { background: #fff; border: 1px solid var(--hair); border-radius: 12px; padding: 12px; }
+    .gp-cifra b { display: block; font-size: 1.4rem; }
+    .gp-cifra span { font-size: .8rem; color: var(--muted); }
+    .gp-chico { font-size: .78rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <main class="gp">
+    <div class="gp-cab">
+      <div><h1>Guías y videos</h1><span class="gp-nota" id="quien"></span> <button type="button" class="gp-enlace" id="salir" hidden>Salir</button></div>
+      <span><a class="gp-enlace" href="/panel/">‹ Panel del equipo</a></span>
+    </div>
+
+    <form class="gp-login" id="login" hidden></form>
+
+    <div id="app" hidden>
+      <section>
+        <h2>1. Enlace para el botón de ManyChat</h2>
+        <p class="gp-nota">Un enlace por video. Si dos videos usan la misma guía o la misma palabra, cada uno lleva su propio enlace (cambia la fecha o la palabra).</p>
+        <form class="gp-form" id="armar">
+          <label>Lleva a
+            <select id="a-tipo">
+              <option value="guia">Una guía</option>
+              <option value="portada">La portada de la web</option>
+              <option value="reservar">Reservar un plan</option>
+              <option value="pagina">Otra página de la web</option>
+            </select>
+          </label>
+          <label data-si="guia">Guía<select id="a-guia"></select></label>
+          <label data-si="reservar" hidden>Plan
+            <select id="a-reserva">{reservas.map((r) => <option value={r.ruta}>{r.detalle}</option>)}</select>
+          </label>
+          <label data-si="pagina" hidden>Página (ej. /condiciones/)<input id="a-pagina" placeholder="/condiciones/" autocomplete="off"></label>
+          <label>Red<select id="a-canal">{CANALES.map(([v, t]) => <option value={v}>{t}</option>)}</select></label>
+          <label>Tipo<select id="a-pieza">{PIEZAS.map(([v, t]) => <option value={v}>{t}</option>)}</select></label>
+          <label>Palabra del video<input id="a-palabra" placeholder="paneton" maxlength="30" autocomplete="off"></label>
+          <label>Día que se publica<input id="a-dia" type="date"></label>
+        </form>
+        <div class="gp-resultado" id="a-res" hidden>
+          <span class="gp-chico">Enlace para pegar en el botón:</span>
+          <code id="a-url"></code>
+          <span class="gp-chico">Etiqueta del video: <code id="a-etq"></code></span>
+          <div class="gp-fila">
+            <button type="button" class="gp-btn" id="a-copiar">Copiar enlace</button>
+            <button type="button" class="gp-btn gp-btn--borde" id="a-copiar-etq">Copiar solo la etiqueta</button>
+            <a class="gp-enlace" id="a-probar" href="#" target="_blank" rel="noopener">Probarlo (se anota como prueba)</a>
+          </div>
+        </div>
+        <p class="gp-nota" id="a-msg" role="status"></p>
+      </section>
+
+      <section>
+        <h2>2. Resultados por video</h2>
+        <form class="gp-form" id="periodo">
+          <label>Desde<input type="date" id="p-desde"></label>
+          <label>Hasta<input type="date" id="p-hasta"></label>
+          <button type="submit" class="gp-btn gp-btn--borde">Ver</button>
+        </form>
+        <p class="gp-nota">La compra se le da al <b>último video</b> que trajo a esa persona antes de pagar (hasta 60 días antes). La columna «Primer video» cuenta las compras donde ese video fue el primero que la trajo, sin importar cuándo. Solo compras en la web; las que se cierran por WhatsApp no aparecen aquí.</p>
+        <div class="gp-resumen" id="resumen"></div>
+        <div class="gp-scroll" style="margin-top:12px"><table>
+          <thead><tr><th>Video</th><th class="n">Visitas</th><th class="n">Empezaron</th><th class="n">Dejaron datos</th><th class="n">Taller</th><th class="n">WhatsApp</th><th class="n">Compras web</th><th class="n">S/</th><th class="n">Primer video</th><th class="n">Agendaron con link</th><th>También pasó por</th></tr></thead>
+          <tbody id="filas"></tbody>
+        </table></div>
+        <p class="gp-nota" id="r-msg" role="status"></p>
+      </section>
+
+      <section>
+        <h2>3. Personas que dejaron sus datos</h2>
+        <p class="gp-nota">Todo lo que vio cada persona, juntando por WhatsApp o correo. <a class="gp-enlace" id="csv" href="#">Descargar en Excel (CSV)</a></p>
+        <div class="gp-scroll"><table>
+          <thead><tr><th>Nombre</th><th>WhatsApp</th><th>Correo</th><th>Primer video</th><th>Último video</th><th>Pasadas</th><th>Novedades</th><th data-admin hidden></th></tr></thead>
+          <tbody id="personas"></tbody>
+        </table></div>
+      </section>
+
+      <section>
+        <h2>4. Enlaces que recibieron visitas</h2>
+        <p class="gp-nota">Sirve para confirmar que el enlace de un video nuevo funciona: después de probarlo aparece con «prueba».</p>
+        <div class="gp-scroll"><table>
+          <thead><tr><th>Etiqueta</th><th>Primera visita</th><th>Última visita</th><th class="n">Hoy</th><th>Última prueba</th></tr></thead>
+          <tbody id="vistos"></tbody>
+        </table></div>
+        <div id="rotos-caja" hidden>
+          <h2 style="margin-top:20px">Enlaces con una guía que no existe</h2>
+          <p class="gp-nota">Alguien entró con un nombre de guía mal escrito o apagado. Revisa el botón de ese video.</p>
+          <div class="gp-scroll"><table>
+            <thead><tr><th>Guía pedida</th><th>Etiqueta</th><th class="n">Veces</th><th>Última</th></tr></thead>
+            <tbody id="rotos"></tbody>
+          </table></div>
+        </div>
+      </section>
+
+      <section>
+        <h2>5. Guías</h2>
+        <p class="gp-nota">El enlace de la guía es donde está el archivo (Drive, Canva…). Apagar una guía no borra nada: quien entre verá «Esta guía ya no está disponible».</p>
+        <form class="gp-form" id="guia">
+          <label>Nombre corto (va en el enlace)<input id="g-id" placeholder="snacks-de-cine" maxlength="40" autocomplete="off" required></label>
+          <label>Título<input id="g-titulo" maxlength="80" autocomplete="off" required></label>
+          <label>Qué recibe (una línea)<input id="g-promesa" maxlength="160" autocomplete="off"></label>
+          <label>Enlace del archivo<input id="g-enlace" type="url" placeholder="https://" autocomplete="off" required></label>
+          <label class="gp-check"><input type="checkbox" id="g-activa" checked> Activa</label>
+          <button type="submit" class="gp-btn" id="g-btn">Guardar guía</button>
+        </form>
+        <p class="gp-nota" id="g-msg" role="status"></p>
+        <div class="gp-scroll"><table>
+          <thead><tr><th>Nombre corto</th><th>Título</th><th>Enlace</th><th>Estado</th><th></th></tr></thead>
+          <tbody id="guias"></tbody>
+        </table></div>
+      </section>
+    </div>
+  </main>
+  <script>
+    import '../../scripts/panel-guias.js';
+  </script>
+</body>
+</html>
