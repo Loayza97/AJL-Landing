@@ -2,7 +2,7 @@
 
 Fecha: 2026-11-27 · Pedido de Alejandro · Rama `reservas-pago`
 
-Estado (28-nov-2026): construido en la rama `disponibilidad-panel`, sin publicar ni probar con Google real. Falta la puesta en marcha: ver «Puesta en marcha de Disponibilidad» en `DESARROLLO.md`.
+Estado (10-dic-2026): está en `main` y la base de producción tiene su configuración desde el 30-nov (lote `siembra-2026-11`). La rama `disponibilidad-panel` se borró el 10-dic (etiqueta `archivo/disponibilidad-panel-2026-11-28`); el robot de la siguiente cita que venía en ella sigue sin publicar en el PR #4. Estado anterior (28-nov): construido en la rama, sin publicar ni probar con Google real. Falta la puesta en marcha: ver «Puesta en marcha de Disponibilidad» en `DESARROLLO.md`.
 
 ## Problema
 
