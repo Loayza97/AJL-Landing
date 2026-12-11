@@ -2,7 +2,7 @@
 
 **2-dic-2026:** publicado con OK de Alejandro. La etiqueta pasa a «¿No sabes cuál elegir? Escríbenos» todo en verde, el círculo está desde la entrada; en celular el cartel se abre a los 10 s de entrar y ya no se recoge (reemplaza lo que dice abajo, incluido el filtro de «ver un precio»).
 
-**Estado:** construido en la rama `wsp-dudas-reservar`, **sin publicar**. Falta el OK de Alejandro.
+**Estado (10-dic-2026):** está en `main` (`src/components/WhatsAppDudas.astro`, en `/reservar/`). La rama `wsp-dudas-reservar` se borró el 10-dic (etiqueta `archivo/wsp-dudas-reservar-2026-11-29`). Estado anterior (29-nov): construido en la rama, sin publicar, esperando el OK de Alejandro.
 **Origen:** idea de Alejandro (29-nov-2026): «una vez estén en el paso 1/4 el botón de WhatsApp podría tener texto, como
 "si tienes dudas adicionales, escríbenos"; ahí no es problema porque filtra a gente que ya vio el precio».
 
