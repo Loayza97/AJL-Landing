@@ -1,7 +1,7 @@
 ---
 import { contacto } from '../data/contacto.js';
 import { NAVIDAD } from '../data/temporada.js';
-import Cupon from './navidad/Cupon.astro';
+import CuponLinea from './navidad/CuponLinea.astro';
 import Nieve from './navidad/Nieve.astro';
 
 // Señales de confianza above-the-fold (sin credenciales).
@@ -56,9 +56,11 @@ const trust = [
           boton.textContent = V[v][0];
           boton.setAttribute('data-variante', v);
           document.getElementById('hero-cta-promesa').textContent = V[v][1];
-          var enviar = function (evento) {
+          var enviar = function (evento, experimento) {
             if (revision) return;
-            var cuerpo = JSON.stringify({ evento: evento, variante: v });
+            var datos = { evento: evento, variante: v };
+            if (experimento) datos.experimento = experimento;
+            var cuerpo = JSON.stringify(datos);
             if (navigator.sendBeacon) navigator.sendBeacon('/api/ab', cuerpo);
             else fetch('/api/ab', { method: 'POST', body: cuerpo, keepalive: true });
           };
@@ -66,11 +68,15 @@ const trust = [
             if (!sessionStorage.getItem('ajl_ab_hero_vista')) { sessionStorage.setItem('ajl_ab_hero_vista', '1'); enviar('vista'); }
           } catch (e) { enviar('vista'); }
           boton.addEventListener('click', function () { enviar('click'); });
+          // Clic al cupón de Navidad (12-dic-2026): antes no se contaba y no se sabía si quien no tocaba el
+          // botón se iba al cupón o se iba de la página.
+          var cupon = document.querySelector('#section-hero [data-cta="hero_navidad"]');
+          if (cupon) cupon.addEventListener('click', function () { enviar('click', 'hero_navidad'); });
         })();
       </script>
     </div>
 
-    {NAVIDAD && <Cupon href="#section-navidad" />}
+    {NAVIDAD && <CuponLinea href="#section-navidad" />}
 
     <ul class="hero__trust" aria-label="Por qué confiar en AJL Nutrición">
       {trust.map(item => (
@@ -327,6 +333,8 @@ const trust = [
   transform: translate3d(var(--px, 0px), var(--py, 0px), 0) scale(1.06); will-change: transform; }
 .hero--navidad .hero__inner { z-index: 2; }
 @media (min-width: 769px) { #section-hero.hero--navidad { padding-top: 8.75rem; } }
+/* Celular: el botón principal a todo el ancho y un poco más alto, para que sea lo primero que se toca (12-dic-2026). */
+@media (max-width: 768px) { #hero-cta { display: flex; width: 100%; padding-block: 1.15rem; font-size: 1.15rem; } }
 @media (min-width: 769px) and (max-height: 800px) { #section-hero.hero--navidad { padding-top: 7.25rem; } }
 @media (max-width: 768px) {
   #section-hero.hero--navidad { padding-top: 12.75rem; }
