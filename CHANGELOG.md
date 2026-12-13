@@ -2,6 +2,16 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## 2026-12-12 · publicado (cupón en una línea, botón grande y WhatsApp «Te ayudamos a elegir»)
+
+- Portada, Navidad: el cupón grande se cambia por una línea («−40 % · Navidad de a dos: quien traigas paga 40 % menos, hasta el 21-dic. Ver →»). Con el cupón grande, los clics al botón principal bajaron de 19,5 % a 6,3 % de las visitas. El cupón grande sigue en `/reservar/`.
+- Portada, celular: el botón «Mira nuestros planes» ocupa todo el ancho y es un poco más alto. Se queda cuando se apague Navidad.
+- Botón flotante de WhatsApp: vuelve a tener texto, ahora «Te ayudamos a elegir» (menos imperativo que el «Escribir ahora» de antes del 29-nov). Con el círculo, los toques bajaron de 5,1 % a 3,2 % de las visitas. Se queda cuando se apague Navidad.
+- Mensaje que se escribe solo al tocar el WhatsApp flotante o el del final de la portada: «Hola, vengo de la web y quiero ayuda para elegir mi plan.» (antes «…y quiero agendar una cita.»). Mantiene el comienzo «Hola, vengo de la web y» que lee el equipo.
+- Medición: el clic al cupón de la portada se cuenta en `ab_eventos` (experimento `hero_navidad`); antes no se contaba. Sin migración.
+- Desde ahora, con `NAVIDAD = false` la portada ya no es igual al tag `default-2026-12-07`: quedan el botón grande en celular y el WhatsApp con texto.
+- Diagnóstico de donde sale: `ailab/02-comercial/rediseno-web-conversion/diagnostico-sin-ventas-2026-12-11/REPORTE.md`. Pedido por Alejandro el 12-dic-2026; se publica con su OK.
+
 ## 2026-12-08 · publicado (condiciones y apagado automático de Navidad)
 
 - Condiciones de la oferta: la primera cita de los dos se agenda **y se realiza** antes del 31 de diciembre (antes decía «se agenda para este año»). Alejandro confirmó el 8-dic el resto de las condiciones tal como están.

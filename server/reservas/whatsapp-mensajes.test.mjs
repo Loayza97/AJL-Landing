@@ -13,7 +13,7 @@ test('WhatsApp: mismo comienzo en todos los mensajes de la web y un final por bo
 });
 
 test('WhatsApp: las frases aprobadas, letra por letra', () => {
-  assert.equal(WA_DEFAULT_MESSAGE, 'Hola, vengo de la web y quiero agendar una cita.');
+  assert.equal(WA_DEFAULT_MESSAGE, 'Hola, vengo de la web y quiero ayuda para elegir mi plan.'); // 12-dic-2026
   // El botón de dudas de /reservar/: quien lo toca tiene los planes y sus precios en pantalla.
   assert.equal(WA_DUDA_PLANES_MESSAGE, 'Hola, vengo de la web y tengo una duda sobre los planes.');
 });
