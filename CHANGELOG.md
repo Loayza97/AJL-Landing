@@ -2,7 +2,7 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
-## 2026-12-12 · en vista previa (cupón en una línea, botón grande y WhatsApp «Te ayudamos a elegir»)
+## 2026-12-12 · publicado (cupón en una línea, botón grande y WhatsApp «Te ayudamos a elegir»)
 
 - Portada, Navidad: el cupón grande se cambia por una línea («−40 % · Navidad de a dos: quien traigas paga 40 % menos, hasta el 21-dic. Ver →»). Con el cupón grande, los clics al botón principal bajaron de 19,5 % a 6,3 % de las visitas. El cupón grande sigue en `/reservar/`.
 - Portada, celular: el botón «Mira nuestros planes» ocupa todo el ancho y es un poco más alto. Se queda cuando se apague Navidad.
