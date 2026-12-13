@@ -79,6 +79,15 @@ import '../../styles/panel.css';
       </section>
 
       <section>
+        <p class="lk-error" id="rz-msg" role="alert" hidden></p>
+        <details class="lk-plegable" id="rz-plegable">
+        <summary><h2>Pagos rechazados</h2><span class="lk-aviso-pago" id="rz-aviso" role="status" hidden></span><span class="lk-nota" id="rz-cuenta">toca para abrir</span></summary>
+        <p class="lk-nota">Lo que Mercado Pago rechazó en los últimos 30 días, de la web, de los links y de los planes hechos en Mercado Pago, junto por persona. Sale como resuelto solo si después pagó por Mercado Pago; si pagó por otra vía, márcalo como resuelto.</p>
+        <div class="lk-scroll"><table><thead><tr><th>Persona</th><th>Plan</th><th>Intentos</th><th>Motivo del último</th><th>Próximo reintento</th><th>Seguimiento</th></tr></thead><tbody id="rz-filas"></tbody></table></div>
+        </details>
+      </section>
+
+      <section>
         <h2>Agendar a un paciente que ya pagó</h2>
         <p class="lk-nota">Crea un link, mándalo por WhatsApp y el paciente elige su hora. Sirve una sola vez y vence a los 7 días si no se usa.</p>
         <div class="lk-tarjetas">
