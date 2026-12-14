@@ -2,12 +2,12 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
-## 2026-12-13 · en vista previa (pagos rechazados en el panel)
+## 2026-12-13 · publicado (pagos rechazados en el panel)
 
 - Panel, apartado nuevo «Pagos rechazados», debajo de «Por agendar»: todo lo que Mercado Pago rechazó en 30 días (pagos de la web, links del panel y planes hechos a mano en Mercado Pago), junto por persona. Muestra quién es (nombre, correo y WhatsApp que tenga la base), el plan, cuántos intentos, el motivo en palabras simples, si la tarjeta es de crédito o de débito y cuándo vuelve a cobrar Mercado Pago una cuota mensual. Antes los rechazos de los planes hechos a mano no se veían en ninguna parte.
 - Sale como resuelto si después pagó por Mercado Pago. El equipo marca «contactado» y «resuelto» (si pagó por otra vía) en cada caso. Lo ve todo el equipo (Alejandro, 13-dic-2026).
 - Igual que «Por agendar» (Alejandro: «¿Podemos alinear ambos?», 13-dic-2026): lo nuevo sale en verde con la etiqueta «Nuevo rechazo» y la campana «🔔 N rechazos nuevos» hasta que alguien toca «Visto» o lo marca contactado o resuelto. Si vuelven a rechazarle un pago después, se resalta otra vez, y si estaba resuelto a mano, se reabre.
-- Base: tabla nueva `rechazos_marcas` (migraciones `0028` y `0029`). Se aplican en producción antes de unir.
+- Base: tabla nueva `rechazos_marcas` (migraciones `0028` y `0029`), aplicadas en producción antes de unir.
 
 ## 2026-12-12 · publicado (cupón en una línea, botón grande y WhatsApp «Te ayudamos a elegir»)
 
