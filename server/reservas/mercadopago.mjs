@@ -120,7 +120,23 @@ export function crearMp(env, fetchImpl = fetch) {
   const obtenerCobroSuscripcion = (id) => pedirSus(`/authorized_payments/${encodeURIComponent(id)}`);
   const buscarCobrosSuscripcion = async (id) => (await pedirSus(`/authorized_payments/search?preapproval_id=${encodeURIComponent(id)}`)).results ?? [];
 
-  return { crearPreferencia, obtenerPago, crearSuscripcion, buscarSuscripcionDePlan, buscarSuscripcionesDePlan, desactivarPlan, listarSuscripcionesVigentes, obtenerSuscripcion, cancelarSuscripcion, actualizarMonto, obtenerCobroSuscripcion, buscarCobrosSuscripcion };
+  // Pagos de toda la cuenta en un estado, de los últimos `dias` días, los más nuevos primero (hasta 300).
+  // Incluye los de la web, los links del panel y los planes hechos a mano en Mercado Pago.
+  async function buscarPagos({ estado, dias }) {
+    const todos = [];
+    for (let offset = 0; offset < 300; offset += 100) {
+      const q = new URLSearchParams({ status: estado, sort: 'date_created', criteria: 'desc', range: 'date_created',
+        begin_date: `NOW-${dias}DAYS`, end_date: 'NOW', limit: '100', offset: String(offset) });
+      const r = await fetchImpl(`${API}/v1/payments/search?${q}`, { headers: auth });
+      if (!r.ok) throw new Error(`Mercado Pago búsqueda ${r.status}: ${await r.text()}`);
+      const d = await r.json();
+      todos.push(...(d.results ?? []));
+      if (!d.results?.length || todos.length >= (d.paging?.total ?? 0)) break;
+    }
+    return todos;
+  }
+
+  return { buscarPagos, crearPreferencia, obtenerPago, crearSuscripcion, buscarSuscripcionDePlan, buscarSuscripcionesDePlan, desactivarPlan, listarSuscripcionesVigentes, obtenerSuscripcion, cancelarSuscripcion, actualizarMonto, obtenerCobroSuscripcion, buscarCobrosSuscripcion };
 }
 
 function iguales(a, b) {
