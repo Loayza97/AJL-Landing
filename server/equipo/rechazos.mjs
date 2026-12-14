@@ -6,6 +6,8 @@ import { cotizar } from '../reservas/catalogo.mjs';
 export const DIAS = 30;
 // Máximo de suscripciones a las que se les pregunta el próximo reintento en cada carga.
 export const MAX_REINTENTOS = 8;
+// Al suscribirse, Mercado Pago cobra unos soles para validar la tarjeta y los devuelve: no es una cuota.
+export const VALIDACION_MAX_SOLES = 5;
 
 export const MOTIVOS = {
   cc_rejected_insufficient_amount: 'Sin fondos o sin línea disponible en la tarjeta',
@@ -80,12 +82,36 @@ export function quien(p, m) {
     nombre: texto(p.card?.cardholder?.name), correo: null, whatsapp: null, plan: texto(p.description) };
 }
 const claveDe = (q) => (q.correo ? `c:${q.correo.toLowerCase()}` : q.ref);
+const sinDatos = (q) => !q.correo && /^[tp]:/.test(q.ref);
+const tarjetaDe = (p) => `${texto(p.card?.last_four_digits) ?? ''}:${texto(p.description) ?? ''}`;
+
+// Los rechazos casi nunca traen nombre ni correo, pero otro pago de la misma cuenta de Mercado Pago (aprobado o
+// devuelto, como la validación de tarjeta) sí. Caso del 19-nov-2026: 3 rechazos sin datos de alguien con nombre conocido.
+function cuentasConocidas(pagos, m) {
+  const cuentas = new Map();
+  for (const p of pagos) {
+    const id = texto(p.payer?.id);
+    if (!id) continue;
+    const q = quien(p, m);
+    const dato = sinDatos(q) ? { nombre: texto(p.card?.cardholder?.name), correo: texto(p.payer?.email) } : { nombre: q.nombre, correo: q.correo };
+    const antes = cuentas.get(id);
+    if ((dato.nombre || dato.correo) && !(antes?.correo && !dato.correo)) cuentas.set(id, { ...antes, ...Object.fromEntries(Object.entries(dato).filter(([, v]) => v)) });
+  }
+  return cuentas;
+}
+function identidad(p, m, cuentas) {
+  const q = quien(p, m);
+  if (!sinDatos(q)) return q;
+  const x = cuentas.get(texto(p.payer?.id) ?? '') ?? (texto(p.payer?.email) ? { correo: texto(p.payer.email) } : null);
+  return x ? { ...q, nombre: q.nombre ?? x.nombre ?? null, correo: x.correo ?? null, origen: 'Sin registro en la web: datos de otro pago de su cuenta de Mercado Pago' } : q;
+}
 
 function intento(p) {
   return {
     id: String(p.id), fecha: p.date_created, monto_centimos: Math.round(Number(p.transaction_amount) * 100),
     detalle: p.status_detail ?? null, motivo: motivo(p.status_detail), tarjeta: TARJETAS[p.payment_type_id] ?? null,
     fin: texto(p.card?.last_four_digits), cuota_mensual: p.operation_type === 'recurring_payment', pre: preDe(p),
+    validacion: Number(p.transaction_amount) <= VALIDACION_MAX_SOLES,
   };
 }
 
@@ -103,14 +129,20 @@ async function proximoReintento(mp, pre, ahora) {
 }
 
 export async function armarRechazos({ db, mp, ahora }) {
-  const [rechazados, aprobados] = await Promise.all([mp.buscarPagos({ estado: 'rejected', dias: DIAS }), mp.buscarPagos({ estado: 'approved', dias: DIAS })]);
+  const [rechazados, aprobados, devueltos] = await Promise.all(['rejected', 'approved', 'refunded'].map((estado) => mp.buscarPagos({ estado, dias: DIAS })));
   const m = await mapas(db, ahora);
+  const cuentas = cuentasConocidas([...aprobados, ...devueltos], m);
+  const ids = rechazados.map((p) => ({ p, q: identidad(p, m, cuentas) }));
+  // La misma tarjeta y el mismo concepto desde otra cuenta sin datos: se junta con la persona ya identificada.
+  const porTarjeta = new Map(ids.filter(({ q }) => q.correo && q.origen.startsWith('Sin registro')).map(({ p, q }) => [tarjetaDe(p), q]));
   const casos = new Map();
-  for (const p of rechazados) {
-    const q = quien(p, m);
+  for (const { p, q: q0 } of ids) {
+    const q = sinDatos(q0) && porTarjeta.has(tarjetaDe(p)) ? porTarjeta.get(tarjetaDe(p)) : q0;
     const clave = claveDe(q);
     let c = casos.get(clave);
-    if (!c) casos.set(clave, (c = { clave, origen: q.origen, nombre: null, correo: q.correo, whatsapp: null, plan: null, intentos: [] }));
+    if (!c) casos.set(clave, (c = { clave, origen: q.origen, nombre: null, correo: q.correo, whatsapp: null, plan: null, intentos: [], antes: new Set() }));
+    // Clave que tenía el caso cuando no se sabía de quién era: sus marcas siguen valiendo.
+    if (q0.ref !== clave) c.antes.add(q0.ref);
     c.nombre ??= q.nombre;
     c.whatsapp ??= q.whatsapp;
     c.plan ??= q.plan;
@@ -122,14 +154,17 @@ export async function armarRechazos({ db, mp, ahora }) {
   }
   // Pagó después: un pago aprobado de la misma persona, posterior a su último rechazo.
   for (const p of aprobados) {
-    const c = casos.get(claveDe(quien(p, m)));
+    const c = casos.get(claveDe(identidad(p, m, cuentas)));
     if (c && Date.parse(p.date_created) > Date.parse(c.ultimo) && !(Date.parse(c.pago_despues) < Date.parse(p.date_created))) c.pago_despues = p.date_created;
   }
   // Como en «Por agendar»: nuevo hasta que alguien lo ve (Visto, contactado o resuelto). Un rechazo posterior a la
   // última marca lo vuelve a resaltar, y si estaba resuelto a mano, lo reabre.
   const despues = (iso, ultimo) => Boolean(iso) && Date.parse(iso) >= Date.parse(ultimo);
   const lista = [...casos.values()].map((c) => {
-    const k = m.marcas.get(c.clave) ?? {};
+    const antes = [...c.antes];
+    c = { ...c, antes };
+    // Si el caso aún no tiene marcas con su clave, valen las de su clave anterior (se copian al marcar de nuevo).
+    const k = m.marcas.get(c.clave) ?? antes.map((a) => m.marcas.get(a)).find(Boolean) ?? {};
     const resuelto = Boolean(c.pago_despues || despues(k.resuelto_en, c.ultimo));
     const visto = [k.visto_en, k.contactado_en, k.resuelto_en].some((iso) => despues(iso, c.ultimo));
     return { ...c, pago_despues: c.pago_despues ?? null, contactado_en: k.contactado_en ?? null, contactado_por: k.contactado_por ?? null,
@@ -144,9 +179,15 @@ export async function armarRechazos({ db, mp, ahora }) {
 
 // Marca o desmarca «visto», «contactado» o «resuelto» en un caso. El correo es el de quien marca.
 const COLUMNAS = { visto: ['visto_en', 'visto_por'], contactado: ['contactado_en', 'contactado_por'], resuelto: ['resuelto_en', 'resuelto_por'] };
-export async function marcar(db, { clave, que, valor, por, ahora }) {
+export async function marcar(db, { clave, que, valor, por, ahora, antes = [] }) {
   const [en, quien_] = COLUMNAS[que];
   const iso = ahora.toISOString();
+  // Primera marca con la clave nueva de un caso que antes no tenía dueño: hereda lo que se marcó con la clave vieja.
+  for (const vieja of antes) {
+    await db.prepare(`INSERT INTO rechazos_marcas (clave, visto_en, visto_por, contactado_en, contactado_por, resuelto_en, resuelto_por, actualizado_en)
+      SELECT ?1, visto_en, visto_por, contactado_en, contactado_por, resuelto_en, resuelto_por, ?3 FROM rechazos_marcas WHERE clave = ?2
+      ON CONFLICT (clave) DO NOTHING`).bind(clave, vieja, iso).run();
+  }
   await db.prepare(
     `INSERT INTO rechazos_marcas (clave, ${en}, ${quien_}, actualizado_en) VALUES (?1, ?2, ?3, ?4)
      ON CONFLICT (clave) DO UPDATE SET ${en} = excluded.${en}, ${quien_} = excluded.${quien_}, actualizado_en = excluded.actualizado_en`,

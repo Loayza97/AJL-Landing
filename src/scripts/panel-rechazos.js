@@ -38,7 +38,7 @@ function celdaIntentos(c) {
   const tarjeta = [u.tarjeta ? `Tarjeta de ${u.tarjeta.toLowerCase()}` : null, u.fin ? `terminada en ${u.fin.replace(/\D/g, '')}` : null].filter(Boolean).join(' ');
   const veces = c.intentos.length === 1 ? '1 intento' : `${c.intentos.length} intentos`;
   const desde = c.intentos.length > 1 ? `desde el ${dia(c.intentos.at(-1).fecha)}` : null;
-  return td(`${veces} · último ${fecha(u.fecha)}`, desde, `${soles(u.monto_centimos)}${u.cuota_mensual ? ' · cuota mensual' : ''}`, tarjeta || null);
+  return td(`${veces} · último ${fecha(u.fecha)}`, desde, `${soles(u.monto_centimos)}${u.validacion ? ' · validación de tarjeta al suscribirse (no es un cobro)' : u.cuota_mensual ? ' · cuota mensual' : ''}`, tarjeta || null);
 }
 
 function celdaSeguimiento(c) {
@@ -80,7 +80,7 @@ export async function cargarRechazos() {
 async function marcar(c, que, valor, b) {
   b.disabled = true;
   const r = await fetch('/api/equipo/rechazos', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ clave: c.clave, que, valor }) }).catch(() => null);
+    body: JSON.stringify({ clave: c.clave, que, valor, antes: c.antes ?? [] }) }).catch(() => null);
   if (r?.status === 401) { mostrarLogin(); return; }
   if (r?.ok) { await cargarRechazos(); return; }
   b.disabled = false;

@@ -2,6 +2,11 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## 2026-12-13 · publicado (pagos rechazados: nombre y validación de tarjeta)
+
+- «Pagos rechazados»: si el rechazo no trae datos, toma nombre y correo de otro pago de la misma cuenta de Mercado Pago (aprobado o devuelto) y junta los intentos con la misma tarjeta y concepto desde otra cuenta. Caso que lo motivó: 3 intentos del 19-nov-2026 que salían «Sin datos en la web» y eran de una persona registrada.
+- Los intentos de hasta S/5 se muestran como «validación de tarjeta al suscribirse (no es un cobro)»: Mercado Pago cobra unos soles para validar la tarjeta y los devuelve (Alejandro: «sí, agrega las dos mejoras y publícalo», 13-dic-2026).
+
 ## 2026-12-13 · publicado (pagos rechazados en el panel)
 
 - Panel, apartado nuevo «Pagos rechazados», debajo de «Por agendar»: todo lo que Mercado Pago rechazó en 30 días (pagos de la web, links del panel y planes hechos a mano en Mercado Pago), junto por persona. Muestra quién es (nombre, correo y WhatsApp que tenga la base), el plan, cuántos intentos, el motivo en palabras simples, si la tarjeta es de crédito o de débito y cuándo vuelve a cobrar Mercado Pago una cuota mensual. Antes los rechazos de los planes hechos a mano no se veían en ninguna parte.

@@ -13,11 +13,11 @@ const post = (cuerpo) => new Request('https://x.test/api/equipo/rechazos', { met
 const pago = (id, fecha, o = {}) => ({ id, date_created: fecha, transaction_amount: 270, status_detail: 'cc_rejected_high_risk', payment_type_id: 'debit_card',
   operation_type: 'regular_payment', card: { last_four_digits: '1111' }, ...o });
 
-function mpFalso({ rechazados = [], aprobados = [], cobrosDe = {} } = {}) {
+function mpFalso({ rechazados = [], aprobados = [], devueltos = [], cobrosDe = {} } = {}) {
   const llamadas = [];
   return {
     llamadas,
-    async buscarPagos({ estado }) { llamadas.push(estado); return estado === 'rejected' ? rechazados : aprobados; },
+    async buscarPagos({ estado }) { llamadas.push(estado); return { rejected: rechazados, approved: aprobados, refunded: devueltos }[estado] ?? []; },
     async buscarCobrosSuscripcion(pre) { llamadas.push(`cobros:${pre}`); return cobrosDe[pre] ?? []; },
   };
 }
@@ -163,4 +163,46 @@ test('los nuevos sin resolver van primero', async () => {
   await sembrar(d);
   await handleEquipoRechazos(post({ clave: 'c:ana@x.pe', que: 'visto', valor: true }), env, d);
   assert.deepEqual((await lista(d)).casos.map((c) => c.clave), ['p:z9', 'c:ana@x.pe']);
+});
+
+test('sin datos en el rechazo: toma nombre y correo de otro pago de la misma cuenta de Mercado Pago, y junta la misma tarjeta', async () => {
+  // Caso real del 19-nov-2026: 3 validaciones rechazadas sin datos (2 cuentas, la misma tarjeta); el nombre solo venía en
+  // la validación aprobada y devuelta del día siguiente.
+  const val = { transaction_amount: 2, description: '6 meses 2 sesiones mes', status_detail: 'cc_rejected_call_for_authorize', card: { last_four_digits: '***3' } };
+  const d = deps(mpFalso({
+    rechazados: [pago('u3', '2026-11-19T19:03:00Z', { ...val, payer: { id: 'cuenta2' } }),
+      pago('u2', '2026-11-19T18:30:00Z', { ...val, payer: { id: 'cuenta1' } }), pago('u1', '2026-11-19T18:29:00Z', { ...val, payer: { id: 'cuenta1' } })],
+    devueltos: [{ id: 'v1', date_created: '2026-11-20T12:36:00Z', transaction_amount: 2, payer: { id: 'cuenta1', email: 'Ernesto@x.pe' },
+      card: { last_four_digits: '4753', cardholder: { name: 'Ernesto Valle' } } }],
+  }));
+  const r = await lista(d);
+  assert.equal(r.casos.length, 1);
+  const [e] = r.casos;
+  assert.deepEqual([e.nombre, e.correo, e.clave, e.intentos.length], ['Ernesto Valle', 'Ernesto@x.pe', 'c:ernesto@x.pe', 3]);
+  // Un pago devuelto no cuenta como «pagó después».
+  assert.equal(e.resuelto, false);
+});
+
+test('los intentos de hasta S/5 se marcan como validación de tarjeta, no como cuota', async () => {
+  const d = deps(mpFalso({ rechazados: [pago('u1', '2026-11-19T18:29:00Z', { transaction_amount: 2 }), pago('z9', '2026-12-01T10:00:00Z', { card: {} })] }));
+  const r = await lista(d);
+  const porId = Object.fromEntries(r.casos.map((c) => [c.intentos[0].id, c.intentos[0].validacion]));
+  assert.deepEqual(porId, { u1: true, z9: false });
+});
+
+test('lo marcado cuando el caso no tenía dueño sigue valiendo, y al marcar de nuevo se hereda', async () => {
+  const val = { transaction_amount: 2, description: 'Plan', card: { last_four_digits: '***3' } };
+  const rechazados = [pago('u1', '2026-11-19T18:29:00Z', { ...val, payer: { id: 'cuenta1' } })];
+  const d = deps(mpFalso({ rechazados }));
+  // Antes de la mejora el caso era 't:***3:Plan' y alguien lo marcó resuelto.
+  await handleEquipoRechazos(post({ clave: 't:***3:Plan', que: 'resuelto', valor: true }), env, d);
+  const d2 = { ...d, mp: mpFalso({ rechazados, devueltos: [{ id: 'v1', date_created: '2026-11-20T12:36:00Z', payer: { id: 'cuenta1', email: 'e@x.pe' } }] }) };
+  let [e] = (await lista(d2)).casos;
+  assert.deepEqual([e.clave, e.resuelto, e.antes], ['c:e@x.pe', true, ['t:***3:Plan']]);
+  await handleEquipoRechazos(post({ clave: e.clave, que: 'contactado', valor: true, antes: e.antes }), env, d2);
+  [e] = (await lista(d2)).casos;
+  assert.deepEqual([e.resuelto, e.contactado_por], [true, 'romi@x.pe']);
+  await handleEquipoRechazos(post({ clave: e.clave, que: 'resuelto', valor: false, antes: e.antes }), env, d2);
+  [e] = (await lista(d2)).casos;
+  assert.equal(e.resuelto, false);
 });

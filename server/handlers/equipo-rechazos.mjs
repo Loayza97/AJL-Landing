@@ -1,6 +1,6 @@
 // ─── Panel del equipo · pagos rechazados ────────────────────────────────────
 // GET  /api/equipo/rechazos   rechazos de Mercado Pago de los últimos 30 días, agrupados por persona
-// POST /api/equipo/rechazos   { clave, que: 'visto' | 'contactado' | 'resuelto', valor: true | false }
+// POST /api/equipo/rechazos   { clave, que: 'visto' | 'contactado' | 'resuelto', valor: true | false, antes?: [claves viejas del caso] }
 // Necesita deps.mp. Lo ve todo el equipo (decisión de Alejandro, 13-dic-2026).
 import { json, readJson } from '../http.mjs';
 import { armarRechazos, marcar, QUE_SE_MARCA } from '../equipo/rechazos.mjs';
@@ -25,6 +25,7 @@ export async function handleEquipoRechazos(request, env, deps) {
   if (typeof d?.clave !== 'string' || !d.clave || d.clave.length > MAX_CLAVE || !QUE_SE_MARCA.includes(d.que) || typeof d.valor !== 'boolean') {
     return bad(400, 'Datos inválidos');
   }
-  await marcar(deps.db, { clave: d.clave, que: d.que, valor: d.valor, por: acceso.email, ahora: deps.ahora() });
+  const antes = Array.isArray(d.antes) ? d.antes.filter((a) => typeof a === 'string' && a && a.length <= MAX_CLAVE && a !== d.clave).slice(0, 5) : [];
+  await marcar(deps.db, { clave: d.clave, que: d.que, valor: d.valor, por: acceso.email, ahora: deps.ahora(), antes });
   return json(200, { ok: true });
 }
