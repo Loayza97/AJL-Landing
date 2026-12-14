@@ -1,6 +1,6 @@
 // ─── Panel del equipo · pagos rechazados ────────────────────────────────────
 // GET  /api/equipo/rechazos   rechazos de Mercado Pago de los últimos 30 días, agrupados por persona
-// POST /api/equipo/rechazos   { clave, que: 'contactado' | 'resuelto', valor: true | false }
+// POST /api/equipo/rechazos   { clave, que: 'visto' | 'contactado' | 'resuelto', valor: true | false }
 // Necesita deps.mp. Lo ve todo el equipo (decisión de Alejandro, 13-dic-2026).
 import { json, readJson } from '../http.mjs';
 import { armarRechazos, marcar, QUE_SE_MARCA } from '../equipo/rechazos.mjs';

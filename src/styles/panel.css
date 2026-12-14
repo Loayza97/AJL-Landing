@@ -121,7 +121,7 @@ tr.lk-fila--nueva:not([data-sel=true]) td { background: #EAF5EE; }
 .lk-orden::after { content: ' ↕'; opacity: .4; }
 th[aria-sort=ascending] .lk-orden::after { content: ' ↑'; opacity: 1; }
 th[aria-sort=descending] .lk-orden::after { content: ' ↓'; opacity: 1; }
-#pa-filas .lk-nueva { display: block; margin-bottom: 4px; }
+#pa-filas .lk-nueva, #rz-filas .lk-nueva { display: block; margin-bottom: 4px; }
 #pa-filas td:nth-child(5) { white-space: nowrap; }
 
 /* ─── Pestañas del panel (2026-11-28): «Citas y links» y «Disponibilidad» ─── */

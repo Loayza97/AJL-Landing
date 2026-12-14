@@ -136,3 +136,31 @@ test('sin datos en la base: los intentos con la misma tarjeta y el mismo concept
   const r = await lista(d);
   assert.deepEqual(r.casos.map((c) => c.intentos.length), [1, 2]);
 });
+
+test('como en «Por agendar»: sale nuevo hasta que alguien lo ve, y un rechazo posterior lo vuelve a resaltar', async () => {
+  const rechazados = [pago('r1', '2026-12-12T02:37:00Z')];
+  const d = deps(mpFalso({ rechazados }));
+  await sembrar(d);
+  let [ana] = (await lista(d)).casos;
+  assert.equal(ana.nuevo, true);
+  assert.equal((await handleEquipoRechazos(post({ clave: 'c:ana@x.pe', que: 'visto', valor: true }), env, d)).status, 200);
+  [ana] = (await lista(d)).casos;
+  assert.deepEqual([ana.nuevo, ana.visto_por], [false, 'romi@x.pe']);
+  // Marcar contactado también cuenta como visto.
+  const d2 = deps(mpFalso({ rechazados }));
+  await sembrar(d2);
+  await handleEquipoRechazos(post({ clave: 'c:ana@x.pe', que: 'contactado', valor: true }), env, d2);
+  assert.equal((await lista(d2)).casos[0].nuevo, false);
+  // Un rechazo después de lo marcado vuelve a resaltarlo, y si estaba resuelto a mano, lo reabre.
+  await handleEquipoRechazos(post({ clave: 'c:ana@x.pe', que: 'resuelto', valor: true }), env, d);
+  rechazados.unshift(pago('r2', '2026-12-14T02:00:00Z'));
+  [ana] = (await lista({ ...d, ahora: () => new Date('2026-12-14T05:00:00Z') })).casos;
+  assert.deepEqual([ana.nuevo, ana.resuelto], [true, false]);
+});
+
+test('los nuevos sin resolver van primero', async () => {
+  const d = deps(mpFalso({ rechazados: [pago('r1', '2026-12-12T02:37:00Z'), pago('z9', '2026-12-01T10:00:00Z', { card: {} })] }));
+  await sembrar(d);
+  await handleEquipoRechazos(post({ clave: 'c:ana@x.pe', que: 'visto', valor: true }), env, d);
+  assert.deepEqual((await lista(d)).casos.map((c) => c.clave), ['p:z9', 'c:ana@x.pe']);
+});

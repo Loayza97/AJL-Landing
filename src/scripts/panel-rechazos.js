@@ -1,5 +1,6 @@
 // Panel /panel/, «Pagos rechazados» (13-dic-2026): cada persona a la que Mercado Pago le rechazó un pago en 30 días,
-// quién es, por qué y si ya se resolvió; el equipo marca «contactado» y «resuelto». Todo el texto se pinta con textContent.
+// quién es, por qué y si ya se resolvió; el equipo marca «visto», «contactado» y «resuelto». Igual que «Por agendar»: lo nuevo
+// sale resaltado con la campana hasta que alguien lo ve. Todo el texto se pinta con textContent.
 import { mostrarLogin } from './panel-links.js';
 
 const $ = (s) => document.querySelector(s);
@@ -17,8 +18,8 @@ const td = (...partes) => {
   });
   return c;
 };
-const boton = (texto, alTocar) => {
-  const b = Object.assign(document.createElement('button'), { type: 'button', className: 'lk-btn lk-btn--borde lk-btn--mini', textContent: texto });
+const boton = (texto, alTocar, className = 'lk-btn lk-btn--borde lk-btn--mini') => {
+  const b = Object.assign(document.createElement('button'), { type: 'button', className, textContent: texto });
   b.addEventListener('click', () => alTocar(b));
   return b;
 };
@@ -27,7 +28,9 @@ const hecho = (t) => Object.assign(document.createElement('span'), { className: 
 function celdaPersona(c) {
   const wa = c.whatsapp ? Object.assign(document.createElement('a'), { className: 'lk-wa', textContent: c.whatsapp, target: '_blank', rel: 'noopener',
     href: `https://wa.me/${c.whatsapp.replace(/\D/g, '')}` }) : null;
-  return td(c.nombre ?? 'Sin datos en la web', c.correo, wa, c.origen);
+  const celda = td(c.nombre ?? 'Sin datos en la web', c.correo, wa, c.origen);
+  if (c.nuevo) celda.prepend(Object.assign(document.createElement('span'), { className: 'lk-nueva lk-bloque', textContent: 'Nuevo rechazo' }));
+  return celda;
 }
 
 function celdaIntentos(c) {
@@ -40,6 +43,7 @@ function celdaIntentos(c) {
 
 function celdaSeguimiento(c) {
   const caja = document.createElement('td');
+  if (c.nuevo) caja.append(boton('Visto', (b) => marcar(c, 'visto', true, b), 'lk-btn lk-btn--mini'), ' ');
   if (c.pago_despues) caja.append(hecho(`Resuelto: pagó el ${fecha(c.pago_despues)}`));
   else if (c.resuelto_en) caja.append(hecho(`Resuelto ${fecha(c.resuelto_en)} por ${c.resuelto_por}`));
   if (c.contactado_en) caja.append(hecho(`Contactado ${fecha(c.contactado_en)} por ${c.contactado_por}`));
@@ -50,12 +54,14 @@ function celdaSeguimiento(c) {
 
 function pintar(casos) {
   const abiertos = casos.filter((c) => !c.resuelto).length;
-  $('#rz-aviso').textContent = abiertos === 1 ? '1 sin resolver' : `${abiertos} sin resolver`;
-  $('#rz-aviso').hidden = abiertos === 0;
-  $('#rz-cuenta').textContent = casos.length ? `${casos.length} en 30 días · toca para abrir` : 'ninguno en 30 días';
+  const nuevos = casos.filter((c) => c.nuevo).length;
+  $('#rz-aviso').textContent = nuevos ? `🔔 ${nuevos === 1 ? '1 rechazo nuevo' : `${nuevos} rechazos nuevos`}` : '';
+  $('#rz-aviso').hidden = !nuevos;
+  $('#rz-cuenta').textContent = casos.length ? `${abiertos} sin resolver de ${casos.length} en 30 días · toca para abrir` : 'ninguno en 30 días';
   $('#rz-filas').replaceChildren(...(casos.length ? casos.map((c) => {
     const tr = document.createElement('tr');
     if (c.resuelto) tr.style.opacity = '.6';
+    if (c.nuevo) tr.classList.add('lk-fila--nueva');
     tr.append(celdaPersona(c), td(c.plan ?? '—'), celdaIntentos(c), td(c.intentos[0].motivo),
       td(c.proximo_reintento ? fecha(c.proximo_reintento) : '—', c.proximo_reintento ? 'Mercado Pago lo vuelve a cobrar solo' : null), celdaSeguimiento(c));
     return tr;

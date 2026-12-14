@@ -125,19 +125,25 @@ export async function armarRechazos({ db, mp, ahora }) {
     const c = casos.get(claveDe(quien(p, m)));
     if (c && Date.parse(p.date_created) > Date.parse(c.ultimo) && !(Date.parse(c.pago_despues) < Date.parse(p.date_created))) c.pago_despues = p.date_created;
   }
+  // Como en «Por agendar»: nuevo hasta que alguien lo ve (Visto, contactado o resuelto). Un rechazo posterior a la
+  // última marca lo vuelve a resaltar, y si estaba resuelto a mano, lo reabre.
+  const despues = (iso, ultimo) => Boolean(iso) && Date.parse(iso) >= Date.parse(ultimo);
   const lista = [...casos.values()].map((c) => {
     const k = m.marcas.get(c.clave) ?? {};
+    const resuelto = Boolean(c.pago_despues || despues(k.resuelto_en, c.ultimo));
+    const visto = [k.visto_en, k.contactado_en, k.resuelto_en].some((iso) => despues(iso, c.ultimo));
     return { ...c, pago_despues: c.pago_despues ?? null, contactado_en: k.contactado_en ?? null, contactado_por: k.contactado_por ?? null,
-      resuelto_en: k.resuelto_en ?? null, resuelto_por: k.resuelto_por ?? null, resuelto: Boolean(c.pago_despues || k.resuelto_en), proximo_reintento: null };
+      resuelto_en: k.resuelto_en ?? null, resuelto_por: k.resuelto_por ?? null, visto_en: k.visto_en ?? null, visto_por: k.visto_por ?? null,
+      resuelto, nuevo: !resuelto && !visto, proximo_reintento: null };
   });
   // Solo a las cuotas mensuales sin resolver: Mercado Pago las reintenta solo.
   const porPreguntar = lista.filter((c) => !c.resuelto && c.intentos[0].cuota_mensual && c.intentos[0].pre).slice(0, MAX_REINTENTOS);
   await Promise.all(porPreguntar.map(async (c) => { c.proximo_reintento = await proximoReintento(mp, c.intentos[0].pre, ahora); }));
-  return lista.sort((a, b) => (a.resuelto - b.resuelto) || Date.parse(b.ultimo) - Date.parse(a.ultimo));
+  return lista.sort((a, b) => (a.resuelto - b.resuelto) || (b.nuevo - a.nuevo) || Date.parse(b.ultimo) - Date.parse(a.ultimo));
 }
 
-// Marca o desmarca «contactado» o «resuelto» en un caso. El correo es el de quien marca.
-const COLUMNAS = { contactado: ['contactado_en', 'contactado_por'], resuelto: ['resuelto_en', 'resuelto_por'] };
+// Marca o desmarca «visto», «contactado» o «resuelto» en un caso. El correo es el de quien marca.
+const COLUMNAS = { visto: ['visto_en', 'visto_por'], contactado: ['contactado_en', 'contactado_por'], resuelto: ['resuelto_en', 'resuelto_por'] };
 export async function marcar(db, { clave, que, valor, por, ahora }) {
   const [en, quien_] = COLUMNAS[que];
   const iso = ahora.toISOString();
