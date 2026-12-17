@@ -33,6 +33,18 @@ export function correoBaja({ nombre, titulo, penalidad, penalidadPagada, porCobr
   };
 }
 
+// En lugar de correoBaja cuando Mercado Pago cancela antes del primer cobro y la cita ya se confirmó con la
+// autorización (spec 2026-12-16-confirmacion-sin-espera): la cita no se cancela sola, el equipo le escribe.
+export function correoPrimerPagoNoPaso({ nombre, titulo }) {
+  return {
+    subject: 'Tu primer pago no pasó · AJL Nutrición',
+    html: marco(`
+      <h2 style="font-family:Georgia,serif;color:#173C2C">${esc(nombre)}, tu primer pago no pasó</h2>
+      <p>El primer cobro de tu plan (${esc(titulo)}) no se completó en Mercado Pago.</p>
+      <p>Te escribimos por WhatsApp para resolverlo.</p>`),
+  };
+}
+
 // Plan Parejas, cobro mensual: sale una persona y la otra sigue. Va a quien paga (salga quien salga).
 // nombre: quien paga; sale y sigue: los nombres de las dos personas; saleQuienPaga: quien paga es quien sale.
 export function correoSalidaUno({ nombre, titulo, sale, sigue, saleQuienPaga = false, cuota, penalidad, urlPagar }) {

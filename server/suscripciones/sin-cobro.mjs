@@ -34,6 +34,12 @@ function texto(f, nutricionistas, motivo, detalle) {
     + ' La web no canceló la cita: escríbanle por WhatsApp y decidan si se mantiene. Si después llega «Suscripción nueva» de esta persona, el cobro entró.';
 }
 
+// La reserva de la suscripción quedó confirmada (o pagada sin hora) solo con la autorización: todavía sin cobros.
+export async function citaSinCobro(db, susId) {
+  const f = await db.prepare('SELECT s.cobros_aprobados, r.estado FROM suscripciones s JOIN reservas r ON r.id = s.reserva_id WHERE s.id = ?1').bind(susId).first();
+  return Boolean(f) && f.cobros_aprobados === 0 && ['confirmada', 'pagada_sin_hora'].includes(f.estado);
+}
+
 // motivo: 'rechazado' | 'cancelada' | 'no_llego'; detalle: status_detail del pago. Solo avisa si la reserva está
 // confirmada (o pagada sin hora) y la suscripción sigue sin cobros. Devuelve true si este llamado avisó.
 export async function avisarSinCobro(deps, env, susId, { motivo, detalle = null }) {

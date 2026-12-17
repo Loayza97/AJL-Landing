@@ -6,7 +6,7 @@ import * as sus from './repo.mjs';
 import * as repo from '../reservas/repo.mjs';
 import { confirmarConPago, confirmarAutorizada } from '../reservas/confirmar.mjs';
 import { condicionesSuscripcion, esUltimoCobro, penalidadAlCancelar } from './calculo.mjs';
-import { correoRecibo, correoBaja, correoEquipoSuscripcion, correoPenalidadPendiente, correoRespaldo } from './correos.mjs';
+import { correoRecibo, correoBaja, correoPrimerPagoNoPaso, correoEquipoSuscripcion, correoPenalidadPendiente, correoRespaldo } from './correos.mjs';
 import { avisarFijas, avisarRespaldo } from '../reservas/aviso-equipo.mjs';
 import { correoEquipoAlerta } from '../reservas/correos.mjs';
 import { siteUrl } from '../http.mjs';
@@ -14,7 +14,7 @@ import { formatoSoles } from '../../src/data/duraciones.js';
 import { PREFIJO_PLAN } from '../reservas/mercadopago.mjs';
 import { esHechaAMano, registrarCobroExterno, avisarCobro } from './externas.mjs';
 import { conReintento, dormir, PAUSA_MS } from './reintento.mjs';
-import { marcarAutorizada, avisarSinCobro } from './sin-cobro.mjs';
+import { marcarAutorizada, avisarSinCobro, citaSinCobro } from './sin-cobro.mjs';
 
 // authorized payment que Mercado Pago ya no reintentará.
 export const ESTADO_COBRO_FALLIDO = 'cancelled';
@@ -48,10 +48,14 @@ export async function alPaciente(deps, env, s, correo) {
 }
 
 // Avisos de una baja ya escrita en la base (quien la escribió es quien avisa).
-export async function avisarBaja(deps, env, id, { tipoEquipo, penalidad, penalidadPagada = false, porCobroFallido = false }) {
+// primerPago: Mercado Pago canceló antes del primer cobro y la cita ya estaba confirmada con la autorización:
+// al paciente no se le dice que su plan quedó cancelado, sino que su primer pago no pasó (el equipo le escribe).
+export async function avisarBaja(deps, env, id, { tipoEquipo, penalidad, penalidadPagada = false, porCobroFallido = false, primerPago = false }) {
   const s = await sus.porId(deps.db, id);
+  const nombre = s.nombre?.split(' ')[0] ?? '';
   await Promise.all([
-    alPaciente(deps, env, s, correoBaja({ nombre: s.nombre?.split(' ')[0] ?? '', titulo: titulo(s), penalidad, penalidadPagada, porCobroFallido })),
+    alPaciente(deps, env, s, primerPago ? correoPrimerPagoNoPaso({ nombre, titulo: titulo(s) })
+      : correoBaja({ nombre, titulo: titulo(s), penalidad, penalidadPagada, porCobroFallido })),
     avisarFijas(deps, env, correoEquipoSuscripcion(tipoEquipo, s, { penalidad })),
   ]);
 }
@@ -303,7 +307,8 @@ export async function procesarCobro(deps, env, authorizedId) {
       const res = await sus.cancelar(deps.db, { id: s.id, motivo: 'paciente_mp', ahora: deps.ahora() });
       if (res.cambio) {
         const pagada = res.penalidad_estado === 'pagada';
-        await avisarBaja(deps, env, s.id, { tipoEquipo: pagada ? 'cancelada_pagada' : 'cancelada_pendiente', penalidad: res.penalidad_centimos, penalidadPagada: pagada });
+        await avisarBaja(deps, env, s.id, { tipoEquipo: pagada ? 'cancelada_pagada' : 'cancelada_pendiente', penalidad: res.penalidad_centimos, penalidadPagada: pagada,
+          primerPago: await citaSinCobro(deps.db, s.id) });
       }
       return { estado: 'cancelada' };
     }
@@ -311,7 +316,7 @@ export async function procesarCobro(deps, env, authorizedId) {
     if (res.cambio) {
       await cancelarEnMp(deps, env, s);
       await avisarBaja(deps, env, s.id, { tipoEquipo: 'fallido', penalidad: res.penalidad_centimos,
-        penalidadPagada: res.penalidad_estado === 'pagada', porCobroFallido: true });
+        penalidadPagada: res.penalidad_estado === 'pagada', porCobroFallido: true, primerPago: await citaSinCobro(deps.db, s.id) });
     }
     return { estado: 'cobro_fallido' };
   }
@@ -353,7 +358,8 @@ export async function procesarPreapproval(deps, env, preapprovalId, { soloDe = n
     const res = await sus.cancelar(deps.db, { id: s.id, motivo: 'paciente_mp', ahora: deps.ahora() });
     if (res.cambio) {
       const pagada = res.penalidad_estado === 'pagada';
-      await avisarBaja(deps, env, s.id, { tipoEquipo: pagada ? 'cancelada_pagada' : 'cancelada_pendiente', penalidad: res.penalidad_centimos, penalidadPagada: pagada });
+      await avisarBaja(deps, env, s.id, { tipoEquipo: pagada ? 'cancelada_pagada' : 'cancelada_pendiente', penalidad: res.penalidad_centimos, penalidadPagada: pagada,
+        primerPago: await citaSinCobro(deps.db, s.id) });
     }
     // Cancelada antes del primer cobro con la cita ya confirmada al autorizar: aviso al equipo (una vez).
     if (s.cobros_aprobados === 0) await avisarSinCobro(deps, env, s.id, { motivo: 'cancelada' });

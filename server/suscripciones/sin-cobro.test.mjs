@@ -204,3 +204,73 @@ test('las que Mercado Pago ya cobró no ocupan el cupo de avisos de la vuelta', 
   assert.equal(await revisarSinCobro(d, env, { cobradas: new Set(['prev1', 'prev2', 'prev3']) }), 1);
   assert.match(avisos(d)[0].subject, /Ana Pérez/);
 });
+
+// (b) 17-dic: si la cita se confirmó solo con la autorización y Mercado Pago cancela antes del primer cobro, al
+// paciente no se le dice «Tu plan quedó cancelado»: su primer pago no pasó y le escribimos por WhatsApp.
+const alPaciente = (d) => d.correos.filter((c) => c.to === 'ana@x.pe');
+const PRIMER_PAGO = 'Tu primer pago no pasó · AJL Nutrición';
+function primerPagoNoPaso(d) {
+  const p = alPaciente(d).filter((c) => !/^Tu primera sesión/.test(c.subject));
+  assert.deepEqual(p.map((c) => c.subject), [PRIMER_PAGO]);
+  assert.match(p[0].html, /Ana, tu primer pago no pasó/);
+  assert.match(p[0].html, /Te escribimos por WhatsApp para resolverlo/);
+  assert.doesNotMatch(p[0].html, /quedó cancelado/);
+}
+
+test('primer cobro rechazado y Mercado Pago cancela la suscripción: al paciente «Tu primer pago no pasó»; al equipo, lo de siempre', async () => {
+  const pre = { pre1: autorizado() };
+  const d = armar({ pre, cobros: { a1: cobro('a1', 'p1') }, pagos: { p1: pago('p1', 'rejected', 'cc_rejected_other_reason') } });
+  await reservaMensual(d);
+  await procesarPreapproval(d, env, 'pre1');
+  await procesarCobro(d, env, 'a1');
+  pre.pre1 = autorizado({ status: 'cancelled' });
+  await procesarPreapproval(d, env, 'pre1');
+  await procesarPreapproval(d, env, 'pre1');
+  primerPagoNoPaso(d);
+  assert.equal(d.correos.filter((c) => /Ana Pérez canceló su plan/.test(c.subject)).length, 1);
+  assert.equal(avisos(d).length, 1);
+  assert.equal(await estadoDe(d), 'confirmada');
+});
+
+test('cobro cancelado y la suscripción cancelada (llega primero el aviso del cobro): «Tu primer pago no pasó», una vez', async () => {
+  const pre = { pre1: autorizado() };
+  const d = armar({ pre, cobros: { a1: cobro('a1', 'p1', 'cancelled') }, pagos: { p1: pago('p1', 'rejected') } });
+  await reservaMensual(d);
+  await procesarPreapproval(d, env, 'pre1');
+  pre.pre1 = autorizado({ status: 'cancelled' });
+  await procesarCobro(d, env, 'a1');
+  await procesarPreapproval(d, env, 'pre1');
+  primerPagoNoPaso(d);
+  assert.equal((await sus.porId(d.db, 's1')).estado, 'cancelada');
+});
+
+test('primer cobro que Mercado Pago ya no reintenta, con la suscripción viva: baja por cobro fallido; al paciente «Tu primer pago no pasó»; al equipo «Cobro fallido»', async () => {
+  const d = armar({ pre: { pre1: autorizado() }, cobros: { a1: cobro('a1', 'p1', 'cancelled') }, pagos: { p1: pago('p1', 'rejected') } });
+  await reservaMensual(d);
+  await procesarPreapproval(d, env, 'pre1');
+  await procesarCobro(d, env, 'a1');
+  primerPagoNoPaso(d);
+  assert.equal(d.correos.filter((c) => /^Cobro fallido: Ana Pérez/.test(c.subject)).length, 1);
+  assert.equal(avisos(d).length, 1);
+});
+
+test('cancelación con cobros previos: «Tu plan quedó cancelado», como siempre', async () => {
+  const pre = { pre1: autorizado() };
+  const d = armar({ pre, cobros: { a1: cobro('a1', 'p1', 'processed') }, pagos: { p1: pago('p1', 'approved') } });
+  await reservaMensual(d);
+  await procesarPreapproval(d, env, 'pre1');
+  await procesarCobro(d, env, 'a1');
+  pre.pre1 = autorizado({ status: 'cancelled' });
+  await procesarPreapproval(d, env, 'pre1');
+  assert.equal(alPaciente(d).filter((c) => c.subject === 'Tu plan quedó cancelado · AJL Nutrición').length, 1);
+  assert.equal(alPaciente(d).filter((c) => c.subject === PRIMER_PAGO).length, 0);
+});
+
+test('cancelada antes del primer cobro sin cita confirmada (nunca autorizó): «Tu plan quedó cancelado», como siempre', async () => {
+  const pre = { pre1: autorizado({ status: 'cancelled' }) };
+  const d = armar({ pre });
+  await reservaMensual(d);
+  await procesarPreapproval(d, env, 'pre1');
+  assert.equal(await estadoDe(d), 'pagando');
+  assert.deepEqual(alPaciente(d).map((c) => c.subject), ['Tu plan quedó cancelado · AJL Nutrición']);
+});
