@@ -14,9 +14,12 @@ import { formatoSoles } from '../../src/data/duraciones.js';
 import { PREFIJO_PLAN } from '../reservas/mercadopago.mjs';
 import { esHechaAMano, registrarCobroExterno, avisarCobro } from './externas.mjs';
 import { conReintento, dormir, PAUSA_MS } from './reintento.mjs';
+import { marcarAutorizada, avisarSinCobro } from './sin-cobro.mjs';
 
 // authorized payment que Mercado Pago ya no reintentará.
 export const ESTADO_COBRO_FALLIDO = 'cancelled';
+// Estado del pago de un cobro que no entró (Mercado Pago puede reintentarlo después).
+const COBRO_RECHAZADO = new Set(['rejected', 'cancelled']);
 const remitente = (env) => env.NEWSLETTER_FROM || 'AJL Nutrición <hola@ajlnutricion.com>';
 const titulo = (s) => condicionesSuscripcion(s.producto, s.duracion_meses)?.titulo ?? s.producto;
 export const urlCancelar = (env, s) => `${siteUrl(env)}/suscripcion/cancelar/?s=${s.token}`;
@@ -97,6 +100,8 @@ export async function confirmarSiAutorizada(deps, env, s, p) {
   if (!actual || !['pendiente', 'activa'].includes(actual.estado)) return null;
   const r = await repo.reservaPorId(deps.db, actual.reserva_id);
   if (!r || r.forma_pago !== 'mensual' || !SIN_CONFIRMAR.has(r.estado)) return null;
+  // Desde aquí corre el plazo del aviso si el primer cobro no llega (sin-cobro.mjs).
+  if (actual.cobros_aprobados === 0) await marcarAutorizada(deps.db, actual.id, deps.ahora());
   return confirmarAutorizada(deps, env, r);
 }
 
@@ -280,6 +285,9 @@ export async function procesarCobro(deps, env, authorizedId) {
     return { estado: 'aprobado', numero };
   }
 
+  // Primer cobro rechazado de una reserva ya confirmada al autorizar: aviso al equipo (una vez); la cita sigue.
+  if (COBRO_RECHAZADO.has(estado) && s.cobros_aprobados === 0) await avisarSinCobro(deps, env, s.id, { motivo: 'rechazado', detalle: pago?.status_detail ?? null });
+
   if (estado !== 'approved' && ap.status === ESTADO_COBRO_FALLIDO) {
     // Si el paciente canceló desde Mercado Pago, el cobro pendiente también queda cancelado:
     // eso es una baja del paciente, no un cobro fallido.
@@ -342,6 +350,8 @@ export async function procesarPreapproval(deps, env, preapprovalId) {
       const pagada = res.penalidad_estado === 'pagada';
       await avisarBaja(deps, env, s.id, { tipoEquipo: pagada ? 'cancelada_pagada' : 'cancelada_pendiente', penalidad: res.penalidad_centimos, penalidadPagada: pagada });
     }
+    // Cancelada antes del primer cobro con la cita ya confirmada al autorizar: aviso al equipo (una vez).
+    if (s.cobros_aprobados === 0) await avisarSinCobro(deps, env, s.id, { motivo: 'cancelada' });
     return { estado: 'cancelada' };
   }
   return { estado: p.status };
