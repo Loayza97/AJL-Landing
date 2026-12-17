@@ -316,8 +316,11 @@ export async function procesarCobro(deps, env, authorizedId) {
   return { estado };
 }
 
-export async function procesarPreapproval(deps, env, preapprovalId) {
+// soloDe: id de la suscripción a la que tiene que pertenecer (lo usa la página de regreso, que recibe el
+// preapproval_id por la URL): si es de otra, no se toca nada.
+export async function procesarPreapproval(deps, env, preapprovalId, { soloDe = null } = {}) {
   const p = await deps.mp.obtenerSuscripcion(preapprovalId);
+  if (soloDe && !(await esDe(deps, soloDe, p))) return { estado: 'ajena' };
   const { s, reemplazado, delPlan, planViejo } = await suscripcionDe(deps, p);
   if (!s) return { estado: 'desconocido' };
   if (planViejo) return { estado: 'plan_viejo' };
@@ -355,6 +358,15 @@ export async function procesarPreapproval(deps, env, preapprovalId) {
     return { estado: 'cancelada' };
   }
   return { estado: p.status };
+}
+
+// Si el preapproval es de la suscripción `susId`: su preapproval guardado, uno de sus planes o su referencia externa.
+async function esDe(deps, susId, p) {
+  const s = await sus.porId(deps.db, susId);
+  if (!s || !p?.id) return false;
+  if (s.mp_preapproval_id === String(p.id) || p.external_reference === s.id) return true;
+  const dePlan = p.preapproval_plan_id ? await sus.suscripcionDePlan(deps.db, String(p.preapproval_plan_id)) : null;
+  return dePlan?.id === s.id;
 }
 
 // Revisa de nuevo todos los cobros de un preapproval (procesarCobro vuelve a pedir cada uno a Mercado Pago).

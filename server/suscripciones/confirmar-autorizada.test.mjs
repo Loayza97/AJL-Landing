@@ -228,3 +228,17 @@ test('webhook subscription_preapproval firmado: confirma', async () => {
   assert.equal(r.status, 200);
   assert.equal(await estadoDe(d), 'confirmada');
 });
+
+test('estado con el preapproval de otra suscripción: no toca esa otra (ni la confirma ni la cancela)', async () => {
+  const d = armar({ pre: { pre1: autorizado(), otro: { id: 'otro', status: 'cancelled', preapproval_plan_id: 'plan9', date_created: minutos(2) } } });
+  d.mp.buscarSuscripcionesDePlan = async () => [];
+  await reservaMensual(d);
+  // Otra paciente con su propia reserva mensual y su suscripción (preapproval «otro» guardado).
+  await repo.crearRetencion(d.db, { id: 'r2', token: 'tr2', producto: 'constancia', duracion_meses: 3, monto_centimos: 36000, peso_tope: 1,
+    nutricionista_id: 'nico', inicio_utc: '2026-10-06T19:00:00Z', fecha_lima: '2026-10-06', modalidad: 'video', tope: 600, topeNutri: 240, ahora: t0, forma_pago: 'mensual' });
+  await sus.crear(d.db, { id: 's2', token: 'ts2', reserva_id: 'r2', producto: 'constancia', duracion_meses: 3, cuota_centimos: 36000, precio_mes_centimos: 44000,
+    estado: 'pendiente', nombre: 'Bea', mp_preapproval_id: 'otro', creado_en: t0.toISOString() });
+  await handleEstado(new Request('https://x.test/api/reservas/estado?r=tr&preapproval_id=otro'), env, d);
+  assert.equal((await sus.porId(d.db, 's2')).estado, 'pendiente');
+  assert.equal(await estadoDe(d), 'pagando');
+});

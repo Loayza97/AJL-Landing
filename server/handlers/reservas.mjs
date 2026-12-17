@@ -485,8 +485,9 @@ export async function handleEstado(request, env, deps) {
   if (r.forma_pago === 'mensual' && !['confirmada', 'pagada_sin_hora'].includes(r.estado) && (q.get('preapproval_id') || q.get('sync') === '1')) {
     try {
       const pre = q.get('preapproval_id') ?? '';
-      if (PREAPPROVAL.test(pre)) {
-        await procesarPreapproval(deps, env, pre);
+      const s = PREAPPROVAL.test(pre) ? await sus.porReserva(deps.db, r.id) : null;
+      if (s) {
+        await procesarPreapproval(deps, env, pre, { soloDe: s.id });
         r = await repo.reservaPorToken(deps.db, r.token);
       }
       if (!['confirmada', 'pagada_sin_hora'].includes(r.estado)) {
