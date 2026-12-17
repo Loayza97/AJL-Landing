@@ -28,9 +28,11 @@ async function sinHora(deps, env, r) {
   const res = await repo.marcarSinHora(deps.db, r.id, deps.ahora());
   if (res.meta.changes !== 1) return { estado: 'pagada_sin_hora' };
   const urlReubicar = `${siteUrl(env)}/reservar/reubicar/?r=${r.token}`;
+  // Mensual confirmado solo con la autorización: todavía no hay cobro, así que no se dice que pagó.
+  const autorizado = await sinPrimerCobro(deps, r);
   await Promise.all([
-    deps.sendEmail({ from: remitente(env), to: r.email, ...correoSinHora({ nombre: r.nombre, urlReubicar }) }),
-    alertaEquipo(deps, env, 'Pago sin hora', `${r.nombre} (${r.whatsapp}) pagó pero su hora se ocupó. Se le pidió elegir otra: ${urlReubicar}`),
+    deps.sendEmail({ from: remitente(env), to: r.email, ...correoSinHora({ nombre: r.nombre, urlReubicar, autorizado }) }),
+    alertaEquipo(deps, env, 'Pago sin hora', `${r.nombre} (${r.whatsapp}) ${autorizado ? 'autorizó su pago mensual (el primer cobro todavía no llega)' : 'pagó'} pero su hora se ocupó. Se le pidió elegir otra: ${urlReubicar}`),
   ]);
   return { estado: 'pagada_sin_hora' };
 }
@@ -195,10 +197,11 @@ async function sinHoraPareja(deps, env, a) {
   if (res.meta.changes === 0) return { estado: 'pagada_sin_hora' };
   const urlReubicar = `${siteUrl(env)}/reservar/reubicar/?r=${a.token}`;
   const pagador = pagadorDe(a);
+  const autorizado = await sinPrimerCobro(deps, a);
   await Promise.all([
-    deps.sendEmail({ from: remitente(env), to: pagador.email, ...correoSinHora({ nombre: pagador.nombres, urlReubicar }) }),
+    deps.sendEmail({ from: remitente(env), to: pagador.email, ...correoSinHora({ nombre: pagador.nombres, urlReubicar, autorizado }) }),
     alertaEquipo(deps, env, 'Pago sin hora',
-      `${pagador.nombre} (${pagador.whatsapp}) pagó el Plan Parejas pero el bloque se ocupó. Se le pidió elegir otro: ${urlReubicar}`),
+      `${pagador.nombre} (${pagador.whatsapp}) ${autorizado ? 'autorizó el pago mensual del Plan Parejas (el primer cobro todavía no llega)' : 'pagó el Plan Parejas'} pero el bloque se ocupó. Se le pidió elegir otro: ${urlReubicar}`),
   ]);
   return { estado: 'pagada_sin_hora' };
 }

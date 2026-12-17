@@ -94,11 +94,12 @@ export function correoEquipoConfirmada(d) {
   };
 }
 
-export function correoSinHora({ nombre, urlReubicar }) {
+// autorizado: pago mensual autorizado y todavía sin el primer cobro (no se dice que el pago llegó).
+export function correoSinHora({ nombre, urlReubicar, autorizado = false }) {
   return {
-    subject: 'Tu pago está confirmado: elige tu hora · AJL Nutrición',
+    subject: `${autorizado ? 'Tu pago quedó autorizado' : 'Tu pago está confirmado'}: elige tu hora · AJL Nutrición`,
     html: marco(`
-      <h2 style="font-family:Georgia,serif;color:#173C2C">Tu pago llegó, ${esc(nombre)}.</h2>
+      <h2 style="font-family:Georgia,serif;color:#173C2C">${autorizado ? 'Tu pago quedó autorizado' : 'Tu pago llegó'}, ${esc(nombre)}.</h2>
       <p>La hora que habías elegido se ocupó mientras pagabas. No tienes que pagar de nuevo: elige otra hora aquí.</p>
       ${boton(urlReubicar, 'Elegir mi hora')}`),
   };

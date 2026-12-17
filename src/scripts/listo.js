@@ -54,3 +54,21 @@ export function htmlConfirmada(d) {
         ${nota('Por ahí terminamos tu registro y resolvemos tus dudas antes de la sesión.', true)}
         ${nota('Te enviamos la invitación y la confirmación a tu correo. Si necesitas mover tu cita, escríbenos por WhatsApp.')}`;
 }
+
+// Pagada sin hora: la hora (o el bloque de Parejas) se ocupó mientras pagaba. Si el mensual solo quedó autorizado
+// (todavía sin el primer cobro: pago_autorizado), no se dice que el pago está confirmado.
+const frasePago = (d, ya = false) => (d.pago_autorizado ? 'Tu pago quedó autorizado.' : `Tu pago ${ya ? 'ya ' : ''}está confirmado.`);
+const enlaceReubicar = (token, texto) => `<a class="rs-btn" href="/reservar/reubicar/?r=${encodeURIComponent(token)}" style="text-align:center;text-decoration:none">${texto}</a>`;
+
+export function htmlSinHora(d, token) {
+  return esPareja(d)
+    ? `<h1>${frasePago(d)}</h1><p class="rs-lead">El bloque que elegiste se ocupó mientras pagabas. No tienes que pagar de nuevo: elige otro para los dos.</p>${enlaceReubicar(token, 'Elegir otro bloque')}`
+    : `<h1>${frasePago(d)}</h1><p class="rs-lead">La hora que elegiste se ocupó mientras pagabas. No tienes que pagar de nuevo.</p>${enlaceReubicar(token, 'Elegir otra hora')}`;
+}
+
+// La bajada de /reservar/reubicar/.
+export function bajadaReubicar(d) {
+  return esPareja(d)
+    ? `${frasePago(d, true)} Solo falta la hora: cada horario es un bloque de 2 horas, primero la sesión de uno y, enseguida, la del otro, con la misma nutricionista.`
+    : `${frasePago(d, true)} Solo falta la hora.`;
+}

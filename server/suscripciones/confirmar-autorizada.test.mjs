@@ -161,9 +161,8 @@ test('otra tarjeta: el segundo preapproval del plan autorizado confirma; el prim
   assert.equal(d.creados.length, 1);
 });
 
-test('Parejas: la autorización confirma las dos citas, un evento por persona y la compra con el link para cancelar; el cobro no repite', async () => {
-  const d = armar({ pre: { pre1: autorizado() }, cobros: { a1: { ...cobro('a1', 'p1'), transaction_amount: 650 } },
-    pagos: { p1: { ...pago('p1'), transaction_amount: 650 } } });
+// Plan Parejas mensual de Ana (paga) y Beto: bloque del martes 6-oct, 4 y 5 p. m. de Lima, con Nico, presencial.
+async function parejaMensual(d) {
   const comun = { producto: 'pareja_constancia', duracion_meses: 3, monto_centimos: 32500, peso_tope: 1, nutricionista_id: 'nico',
     fecha_lima: '2026-10-06', modalidad: 'presencial', duracion_min: 60, forma_pago: 'mensual', pareja_id: 'A' };
   await repo.crearRetencionPareja(d.db, { a: { ...comun, id: 'A', token: 'tokA', inicio_utc: '2026-10-06T21:00:00Z', pareja_orden: 1 },
@@ -176,6 +175,12 @@ test('Parejas: la autorización confirma las dos citas, un evento por persona y 
   await sus.crear(d.db, { id: 's1', token: 'ts', reserva_id: 'A', producto: 'pareja_constancia', duracion_meses: 3, cuota_centimos: 65000,
     precio_mes_centimos: 84000, personas: 2, estado: 'pendiente', nombre: 'Ana Prueba', email: 'ana@ejemplo.pe', dni: '11111111', whatsapp: '900000001', creado_en: t0.toISOString() });
   await sus.guardarPlan(d.db, 's1', 'plan1', t0);
+}
+
+test('Parejas: la autorización confirma las dos citas, un evento por persona y la compra con el link para cancelar; el cobro no repite', async () => {
+  const d = armar({ pre: { pre1: autorizado() }, cobros: { a1: { ...cobro('a1', 'p1'), transaction_amount: 650 } },
+    pagos: { p1: { ...pago('p1'), transaction_amount: 650 } } });
+  await parejaMensual(d);
 
   await procesarPreapproval(d, env, 'pre1');
   assert.deepEqual([await estadoDe(d, 'A'), await estadoDe(d, 'B')], ['confirmada', 'confirmada']);
@@ -258,4 +263,59 @@ test('estado: si consultar el preapproval del regreso falla, igual sincroniza po
   d.mp.obtenerSuscripcion = async () => { throw new Error('Mercado Pago 503'); };
   const v = await (await handleEstado(new Request('https://x.test/api/reservas/estado?r=tr&preapproval_id=pre1'), env, d)).json();
   assert.equal(v.estado, 'confirmada');
+});
+
+// (a) 17-dic: con la hora ocupada y solo la autorización (sin el primer cobro), no se dice «Tu pago está confirmado».
+const ocuparHora = (d, inicio = '2026-10-06T17:00:00Z', modalidad = 'video') => repo.crearRetencion(d.db, { id: 'otro', token: 'tok2', producto: 'basico', duracion_meses: 1,
+  monto_centimos: 25000, peso_tope: 1, nutricionista_id: 'nico', inicio_utc: inicio, fecha_lima: '2026-10-06', modalidad, tope: 600, topeNutri: 240, ahora: d.ahora() });
+
+test('pagada_sin_hora solo con la autorización: «Tu pago quedó autorizado» en el correo, en el aviso al equipo y en la pantalla; con el cobro, la pantalla vuelve al texto de siempre', async () => {
+  const d = armar({ pre: { pre1: autorizado({ date_created: minutos(40) }) }, cobros: { a1: cobro('a1', 'p1') }, pagos: { p1: pago('p1') } });
+  await reservaMensual(d);
+  d.mover(40);
+  await ocuparHora(d);
+  await procesarPreapproval(d, env, 'pre1');
+  assert.equal(await estadoDe(d), 'pagada_sin_hora');
+  const [c] = d.correos.filter((x) => x.to === 'ana@x.pe');
+  assert.equal(c.subject, 'Tu pago quedó autorizado: elige tu hora · AJL Nutrición');
+  assert.match(c.html, /Tu pago quedó autorizado, Ana/);
+  assert.match(c.html, /No tienes que pagar de nuevo/);
+  assert.doesNotMatch(c.html, /Tu pago llegó|está confirmado/);
+  const [eq] = asunto(d, /Pago sin hora/);
+  assert.match(eq.html, /autorizó su pago mensual/);
+  assert.doesNotMatch(eq.html, /pagó pero/);
+  const ver = async () => (await handleEstado(new Request('https://x.test/api/reservas/estado?r=tr'), env, d)).json();
+  const v = await ver();
+  assert.equal(v.estado, 'pagada_sin_hora');
+  assert.equal(v.pago_autorizado, true);
+  await procesarCobro(d, env, 'a1');
+  assert.equal((await ver()).pago_autorizado, false);
+});
+
+test('pagada_sin_hora con el primer cobro ya registrado: el texto de siempre («Tu pago está confirmado»)', async () => {
+  const d = armar({ pre: { pre1: autorizado({ date_created: minutos(40) }) }, cobros: { a1: cobro('a1', 'p1') }, pagos: { p1: pago('p1') } });
+  await reservaMensual(d);
+  d.mover(40);
+  await ocuparHora(d);
+  await procesarCobro(d, env, 'a1');
+  assert.equal(await estadoDe(d), 'pagada_sin_hora');
+  const [c] = d.correos.filter((x) => x.to === 'ana@x.pe' && /elige tu hora/.test(x.subject));
+  assert.equal(c.subject, 'Tu pago está confirmado: elige tu hora · AJL Nutrición');
+  assert.match(asunto(d, /Pago sin hora/)[0].html, /pagó pero su hora se ocupó/);
+  const v = await (await handleEstado(new Request('https://x.test/api/reservas/estado?r=tr'), env, d)).json();
+  assert.equal(v.pago_autorizado, false);
+});
+
+test('Parejas, bloque ocupado solo con la autorización: «Tu pago quedó autorizado» a quien paga y al equipo', async () => {
+  const d = armar({ pre: { pre1: autorizado({ date_created: minutos(40) }) } });
+  await parejaMensual(d);
+  d.mover(40);
+  await ocuparHora(d, '2026-10-06T21:00:00Z', 'presencial');
+  await procesarPreapproval(d, env, 'pre1');
+  assert.deepEqual([await estadoDe(d, 'A'), await estadoDe(d, 'B')], ['pagada_sin_hora', 'pagada_sin_hora']);
+  const [c] = d.correos.filter((x) => x.to === 'ana@ejemplo.pe' && /elige tu hora/.test(x.subject));
+  assert.equal(c.subject, 'Tu pago quedó autorizado: elige tu hora · AJL Nutrición');
+  assert.match(asunto(d, /Pago sin hora/)[0].html, /autorizó el pago mensual del Plan Parejas/);
+  const v = await (await handleEstado(new Request('https://x.test/api/reservas/estado?r=tokA'), env, d)).json();
+  assert.equal(v.pago_autorizado, true);
 });

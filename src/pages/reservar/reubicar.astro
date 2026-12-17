@@ -5,7 +5,7 @@ import '../../styles/reservar.css';
 <Layout noindex title="Elige tu nueva hora · AJL Nutrición">
   <main class="rs">
     <h1 id="titulo">Elige tu hora</h1>
-    <p class="rs-lead" id="bajada">Tu pago ya está confirmado. Solo falta la hora.</p>
+    <p class="rs-lead" id="bajada">Solo falta la hora.</p>
     <div id="selector"></div>
     <p class="rs-error" id="error" role="alert"></p>
   </main>
@@ -13,6 +13,7 @@ import '../../styles/reservar.css';
 
 <script>
   import { montarSelector } from '../../scripts/selector-horas.js';
+  import { bajadaReubicar } from '../../scripts/listo.js';
   const leerGuardado = (clave) => { try { return sessionStorage.getItem(clave); } catch { return null; } };
   const token = new URLSearchParams(location.search).get('r') || leerGuardado('ajl_reserva_r');
   const error = document.getElementById('error');
@@ -27,10 +28,9 @@ import '../../styles/reservar.css';
     }
     // Plan Parejas: se vuelve a elegir el bloque entero (2 h, las dos sesiones seguidas).
     const pareja = Array.isArray(d.pareja) && d.pareja.length > 0;
-    if (pareja) {
-      document.getElementById('titulo').textContent = 'Elige el bloque de los dos';
-      document.getElementById('bajada').textContent = 'Tu pago ya está confirmado. Solo falta la hora: cada horario es un bloque de 2 horas, primero la sesión de uno y, enseguida, la del otro, con la misma nutricionista.';
-    }
+    // «Tu pago ya está confirmado» o, con el mensual solo autorizado (sin el primer cobro), «quedó autorizado».
+    document.getElementById('bajada').textContent = bajadaReubicar(d);
+    if (pareja) document.getElementById('titulo').textContent = 'Elige el bloque de los dos';
     const selector = montarSelector(document.getElementById('selector'), {
       producto: d.producto, duracion: d.duracion_meses, bloqueMin: pareja ? BLOQUE_PAREJA_MIN : null,
       // Con la venta de parejas cerrada (PAREJAS_ABIERTAS), /horas solo da bloques de pareja a quien ya pagó: va el token.

@@ -161,7 +161,9 @@ export function vista(r, deps, ultimo = null, pareja = null) {
 // La vista de una reserva: si es de una pareja, con las dos.
 async function vistaDe(deps, r, ultimo = null) {
   const pareja = r.pareja_id ? await repo.reservasDePareja(deps.db, r.pareja_id) : null;
-  return vista(r, deps, ultimo, pareja);
+  // Pagada sin hora con el mensual solo autorizado (sin el primer cobro): la página dice «quedó autorizado».
+  const s = r.forma_pago === 'mensual' && r.estado === 'pagada_sin_hora' ? await sus.porReserva(deps.db, r.id) : null;
+  return { ...vista(r, deps, ultimo, pareja), pago_autorizado: Boolean(s) && s.cobros_aprobados === 0 };
 }
 
 // En una pareja, el pago y el estado son de la reserva 1: con el token de la 2 se trabaja con la 1.
