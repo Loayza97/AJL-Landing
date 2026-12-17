@@ -35,6 +35,8 @@ import { condicionesSuscripcion } from '../suscripciones/calculo.mjs';
 import { datosPublicos } from '../../src/data/nutricionistas.js';
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+// Id de un preapproval de Mercado Pago (hexadecimal): cualquier otra cosa no se le pasa a su API.
+const PREAPPROVAL = /^[A-Za-z0-9]{1,64}$/;
 // En punto o a y media: un tramo de D1 puede empezar a las 10:30 o el almuerzo terminar a y media
 // (las horas salen de horasLibres; aquí solo se descarta lo que nunca puede ser un inicio).
 const INICIO = /^\d{4}-\d{2}-\d{2}T\d{2}:(00|30):00Z$/;
@@ -477,11 +479,25 @@ export async function handleEstado(request, env, deps) {
     }
   }
   // Pago mensual: el regreso del plan puede no traer preapproval_id, así que la página también pide
-  // sincronizar con sync=1 (en el primer sondeo y cada 5) y se busca por el plan.
+  // sincronizar con sync=1 (en el primer sondeo y cada 5) y se busca por el plan. Con el preapproval
+  // autorizado la reserva se confirma sin esperar el primer cobro (spec 2026-12-16): si el regreso lo
+  // trae, se mira directo (la búsqueda por plan puede tardar en verlo).
   if (r.forma_pago === 'mensual' && !['confirmada', 'pagada_sin_hora'].includes(r.estado) && (q.get('preapproval_id') || q.get('sync') === '1')) {
     try {
-      await sincronizarDeReserva(deps, env, r.id);
-      r = await repo.reservaPorToken(deps.db, r.token);
+      const pre = q.get('preapproval_id') ?? '';
+      const s = PREAPPROVAL.test(pre) ? await sus.porReserva(deps.db, r.id) : null;
+      if (s) {
+        try {
+          await procesarPreapproval(deps, env, pre, { soloDe: s.id });
+        } catch (e) {
+          console.error('estado/preapproval', e);
+        }
+        r = await repo.reservaPorToken(deps.db, r.token);
+      }
+      if (!['confirmada', 'pagada_sin_hora'].includes(r.estado)) {
+        await sincronizarDeReserva(deps, env, r.id);
+        r = await repo.reservaPorToken(deps.db, r.token);
+      }
     } catch (e) {
       console.error('estado/suscripción', e);
     }

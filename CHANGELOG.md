@@ -2,6 +2,14 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## Pendiente de publicar (confirmación sin espera del pago mensual)
+
+- Pago mensual: la reserva se confirma apenas Mercado Pago deja la suscripción autorizada, sin esperar el primer cobro. Al volver a `/reservar/listo/` la persona ve su cita, su Meet y el botón de WhatsApp; antes la página esperaba el cobro 2 minutos y, si no llegaba, solo decía «Recibimos tu autorización…». Se crean el evento y los correos de la cita en ese momento; cuando llega el primer cobro se registra el pago y salen el recibo y «Suscripción nueva», sin repetir la cita. Vale desde el webhook, el regreso con `preapproval_id` o con `sync=1`. Plan Parejas igual (las dos citas). Si la hora se ocupó mientras pagaba, «pagada sin hora» como siempre.
+- El correo al equipo de esa reserva dice «pago mensual autorizado» y pide emitir el comprobante cuando llegue «Suscripción nueva».
+- Aviso nuevo al equipo (Romina, Irene, Alejandro), «Cita confirmada sin primer cobro», una vez por suscripción: si Mercado Pago rechaza el primer cobro, si la suscripción se cancela antes de cobrar o si el cobro no llega en 1 h (lo revisa la revisión de cada 15 min). La cita no se cancela sola: la decide el equipo por WhatsApp. Plazo de 1 h: los 24 primeros cobros medidos desde el 01-oct-2026 llegaron a menos de 16 min.
+- Pantalla de confirmación (pago completo, mensual y Parejas): un solo botón, el de WhatsApp, **«Termina tu registro aquí»** (Alejandro, 16-dic-2026), con el mensaje ya escrito («Hola, acabo de reservar mi primera sesión en la web y quiero terminar mi registro: …»). Se quitan «Agregar a Google Calendar» y «Otro calendario (Apple, Outlook)»; la invitación llega por correo y `/api/reservas/ics` se queda. Se quedan fecha y hora, modalidad, nutricionista, Meet o dirección, requisitos, plan, monto y la nota de recibos.
+- Sin migración de D1 ni secretos nuevos (las marcas del aviso van en `sync_estado`). Spec: `docs/superpowers/specs/2026-12-16-confirmacion-sin-espera-design.md`; plan: `docs/superpowers/plans/2026-12-16-confirmacion-sin-espera.md`.
+
 ## 2026-12-13 · publicado (pagos rechazados: nombre y validación de tarjeta)
 
 - «Pagos rechazados»: si el rechazo no trae datos, toma nombre y correo de otro pago de la misma cuenta de Mercado Pago (aprobado o devuelto) y junta los intentos con la misma tarjeta y concepto desde otra cuenta. Caso que lo motivó: 3 intentos del 19-nov-2026 que salían «Sin datos en la web» y eran de una persona registrada.
