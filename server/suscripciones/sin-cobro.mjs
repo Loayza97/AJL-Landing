@@ -40,11 +40,14 @@ export async function avisarSinCobro(deps, env, susId, { motivo, detalle = null 
   const f = await deps.db.prepare(`SELECT s.nombre, s.whatsapp, s.cobros_aprobados, s.estado AS sus_estado, r.estado, r.inicio_utc, r.nutricionista_id, r.pareja_id
     FROM suscripciones s JOIN reservas r ON r.id = s.reserva_id WHERE s.id = ?1`).bind(susId).first();
   if (!f || f.cobros_aprobados > 0 || !['confirmada', 'pagada_sin_hora'].includes(f.estado)) return false;
+  // Se toma la marca antes de enviar (dos caminos a la vez mandan un solo aviso). Si el correo no sale, se
+  // suelta: la revisión de cada 15 min lo vuelve a intentar (como «no llega»).
   const tomado = await reservar(deps.db, AVISADA + susId, `${deps.ahora().toISOString()} ${motivo}`).run();
   if (tomado.meta.changes !== 1) return false;
-  await avisarFijas(deps, env, correoEquipoAlerta({ asunto: `Cita confirmada sin primer cobro: ${f.nombre}`,
+  const enviado = await avisarFijas(deps, env, correoEquipoAlerta({ asunto: `Cita confirmada sin primer cobro: ${f.nombre}`,
     detalle: texto(f, deps.nutricionistas, motivo, detalle) }));
-  return true;
+  if (!enviado) await deps.db.prepare('DELETE FROM sync_estado WHERE clave = ?1').bind(AVISADA + susId).run();
+  return enviado;
 }
 
 // Lo llama la revisión de cobros (cada 15 min). cobradas: preapprovals en los que Mercado Pago ya marca un cobro;
@@ -58,11 +61,11 @@ export async function revisarSinCobro(deps, env, { cobradas = new Set(), quedaCu
        JOIN reservas r ON r.id = s.reserva_id
      WHERE k.valor < ?2 AND s.cobros_aprobados = 0 AND r.estado IN ('confirmada', 'pagada_sin_hora')
        AND NOT EXISTS (SELECT 1 FROM sync_estado a WHERE a.clave = ?3 || s.id)
+       AND COALESCE(s.mp_preapproval_id, '') NOT IN (SELECT value FROM json_each(?5))
      ORDER BY k.valor LIMIT ?4`,
-  ).bind(AUTORIZADA, limite, AVISADA, MAX_AVISOS_POR_VUELTA).all();
+  ).bind(AUTORIZADA, limite, AVISADA, MAX_AVISOS_POR_VUELTA, JSON.stringify([...cobradas].map(String))).all();
   let avisos = 0;
   for (const c of results) {
-    if (c.mp_preapproval_id && cobradas.has(String(c.mp_preapproval_id))) continue;
     if (!quedaCupo()) break;
     if (await avisarSinCobro(deps, env, c.id, { motivo: 'no_llego' })) avisos += 1;
   }

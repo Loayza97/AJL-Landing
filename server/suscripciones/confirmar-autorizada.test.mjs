@@ -242,3 +242,20 @@ test('estado con el preapproval de otra suscripción: no toca esa otra (ni la co
   assert.equal((await sus.porId(d.db, 's2')).estado, 'pendiente');
   assert.equal(await estadoDe(d), 'pagando');
 });
+
+test('suscripción que ya tiene un cobro y la reserva sin confirmar (por ejemplo, monto distinto): la autorización no la confirma', async () => {
+  const d = armar({ pre: { pre1: autorizado() } });
+  await reservaMensual(d);
+  await d.db.prepare("UPDATE suscripciones SET cobros_aprobados = 1, estado = 'activa', mp_preapproval_id = 'pre1' WHERE id = 's1'").run();
+  await procesarPreapproval(d, env, 'pre1');
+  assert.equal(await estadoDe(d), 'pagando');
+  assert.equal(d.creados.length, 0);
+});
+
+test('estado: si consultar el preapproval del regreso falla, igual sincroniza por el plan', async () => {
+  const d = armar({ pre: { pre1: autorizado() } });
+  await reservaMensual(d);
+  d.mp.obtenerSuscripcion = async () => { throw new Error('Mercado Pago 503'); };
+  const v = await (await handleEstado(new Request('https://x.test/api/reservas/estado?r=tr&preapproval_id=pre1'), env, d)).json();
+  assert.equal(v.estado, 'confirmada');
+});

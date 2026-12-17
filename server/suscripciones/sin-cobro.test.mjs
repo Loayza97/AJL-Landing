@@ -173,3 +173,34 @@ test('sin cupo de consultas en la vuelta: no consulta nada y queda para la sigui
   assert.equal(consultas, 0);
   assert.equal(await revisarSinCobro(d, env), 1);
 });
+
+test('si el correo del aviso falla, no se da por avisado: sale en la siguiente vuelta', async () => {
+  const d = armar({ pre: { pre1: autorizado() } });
+  await reservaMensual(d);
+  await procesarPreapproval(d, env, 'pre1');
+  d.mover(120);
+  const enviar = d.sendEmail;
+  d.sendEmail = async (c) => (/Cita confirmada sin primer cobro/.test(c.subject) ? false : enviar(c));
+  assert.equal(await revisarSinCobro(d, env), 0);
+  d.sendEmail = enviar;
+  assert.equal(await revisarSinCobro(d, env), 1);
+  assert.equal(avisos(d).length, 1);
+});
+
+test('las que Mercado Pago ya cobró no ocupan el cupo de avisos de la vuelta', async () => {
+  const d = armar({ pre: { pre1: autorizado() } });
+  await reservaMensual(d);
+  // Tres suscripciones más viejas, confirmadas al autorizar, en las que Mercado Pago ya marca un cobro.
+  for (const n of [1, 2, 3]) {
+    await repo.crearRetencion(d.db, { id: `v${n}`, token: `tv${n}`, producto: 'constancia', duracion_meses: 3, monto_centimos: 36000, peso_tope: 1,
+      nutricionista_id: 'paola', inicio_utc: `2026-10-07T1${n + 3}:00:00Z`, fecha_lima: '2026-10-07', modalidad: 'video', tope: 600, topeNutri: 600, ahora: t0, forma_pago: 'mensual' });
+    await d.db.prepare(`UPDATE reservas SET estado = 'confirmada' WHERE id = 'v${n}'`).run();
+    await sus.crear(d.db, { id: `sv${n}`, token: `tsv${n}`, reserva_id: `v${n}`, producto: 'constancia', duracion_meses: 3, cuota_centimos: 36000, precio_mes_centimos: 44000,
+      estado: 'pendiente', nombre: `Vieja ${n}`, mp_preapproval_id: `prev${n}`, creado_en: t0.toISOString() });
+    await d.db.prepare("INSERT INTO sync_estado (clave, valor) VALUES (?1, '2026-10-01T00:00:00.000Z')").bind(`sus_autorizada:sv${n}`).run();
+  }
+  await procesarPreapproval(d, env, 'pre1');
+  d.mover(120);
+  assert.equal(await revisarSinCobro(d, env, { cobradas: new Set(['prev1', 'prev2', 'prev3']) }), 1);
+  assert.match(avisos(d)[0].subject, /Ana Pérez/);
+});

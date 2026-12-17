@@ -97,11 +97,13 @@ const SIN_CONFIRMAR = new Set(['apartada', 'pagando', 'expirada']);
 export async function confirmarSiAutorizada(deps, env, s, p) {
   if (p?.status !== 'authorized' || !s?.reserva_id) return null;
   const actual = await sus.porId(deps.db, s.id);
-  if (!actual || !['pendiente', 'activa'].includes(actual.estado)) return null;
+  // Con un cobro ya registrado, la reserva la confirma ese cobro: si sigue sin confirmar es porque el cobro no
+  // cuadró (monto distinto) y lo ve el equipo.
+  if (!actual || actual.estado !== 'pendiente' || actual.cobros_aprobados !== 0) return null;
   const r = await repo.reservaPorId(deps.db, actual.reserva_id);
   if (!r || r.forma_pago !== 'mensual' || !SIN_CONFIRMAR.has(r.estado)) return null;
   // Desde aquí corre el plazo del aviso si el primer cobro no llega (sin-cobro.mjs).
-  if (actual.cobros_aprobados === 0) await marcarAutorizada(deps.db, actual.id, deps.ahora());
+  await marcarAutorizada(deps.db, actual.id, deps.ahora());
   return confirmarAutorizada(deps, env, r);
 }
 

@@ -487,7 +487,11 @@ export async function handleEstado(request, env, deps) {
       const pre = q.get('preapproval_id') ?? '';
       const s = PREAPPROVAL.test(pre) ? await sus.porReserva(deps.db, r.id) : null;
       if (s) {
-        await procesarPreapproval(deps, env, pre, { soloDe: s.id });
+        try {
+          await procesarPreapproval(deps, env, pre, { soloDe: s.id });
+        } catch (e) {
+          console.error('estado/preapproval', e);
+        }
         r = await repo.reservaPorToken(deps.db, r.token);
       }
       if (!['confirmada', 'pagada_sin_hora'].includes(r.estado)) {
