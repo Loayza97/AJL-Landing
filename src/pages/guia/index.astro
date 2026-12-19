@@ -54,7 +54,7 @@ import '../../styles/reservar.css';
       </div>
       <label class="gu-check"><input type="checkbox" name="novedades" /> <span>{NOVEDADES_GUIA}</span></label>
       <p class="rs-error" role="alert"></p>
-      <button class="rs-btn" type="submit">Recibir mi guía</button>
+      <button class="rs-btn" type="submit" data-texto-lista="Anotarme">Recibir mi guía</button>
     </form>
 
     <section class="rs-paso gu-caja" data-paso="respuestas" hidden>
@@ -70,7 +70,7 @@ import '../../styles/reservar.css';
     <section class="rs-paso gu-caja" data-paso="reconocido" hidden>
       <h1 class="gu-pregunta">Hola de nuevo, <span data-nombre></span>.</h1>
       <p class="rs-nota" data-guia-promesa></p>
-      <button type="button" class="rs-btn" data-abrir-reconocido>Abrir la guía</button>
+      <button type="button" class="rs-btn" data-abrir-reconocido data-texto-lista="Anotarme con mis datos">Abrir la guía</button>
       <button type="button" class="rs-link" data-no-soy>¿No eres <span data-nombre></span>? Escribe tus datos</button>
     </section>
 
@@ -94,6 +94,12 @@ import '../../styles/reservar.css';
         <p class="rs-nota" data-taller-ok hidden>Anotado. Te avisamos por WhatsApp.</p>
       </div>
       <a class="rs-btn rs-btn--wa" data-wa-section="guia" href={WA_FALLBACK_URL}>Escribir por WhatsApp</a>
+    </section>
+
+    <section class="rs-paso gu-caja" data-paso="final-lista" hidden>
+      <h1 class="gu-pregunta">Listo, <span data-nombre></span>. Estás en la lista.</h1>
+      <p class="rs-nota">Te escribimos por WhatsApp cuando abra la inscripción, antes que al público.</p>
+      <a class="rs-btn rs-btn--ghost" href="/recursos/">Ver los recursos gratis</a>
     </section>
 
     <section class="rs-paso gu-caja" data-paso="no-disponible" hidden>

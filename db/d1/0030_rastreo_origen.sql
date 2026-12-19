@@ -6,7 +6,8 @@ CREATE TABLE guias (
   id             TEXT PRIMARY KEY,           -- nombre corto, va en el enlace: snacks-de-cine
   titulo         TEXT NOT NULL,
   promesa        TEXT NOT NULL DEFAULT '',
-  enlace         TEXT NOT NULL CHECK (enlace LIKE 'https://%'),
+  tipo           TEXT NOT NULL DEFAULT 'archivo' CHECK (tipo IN ('archivo', 'lista')),  -- lista: inscripción sin archivo (la clase)
+  enlace         TEXT NOT NULL CHECK ((tipo = 'archivo' AND enlace LIKE 'https://%') OR (tipo = 'lista' AND enlace = '')),
   activa         INTEGER NOT NULL DEFAULT 1,
   creado_por     TEXT,
   creado_en      TEXT NOT NULL,

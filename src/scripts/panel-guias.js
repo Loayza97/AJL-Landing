@@ -39,19 +39,27 @@ async function cargarGuias() {
     editar.type = 'button'; editar.className = 'gp-enlace'; editar.textContent = 'Editar';
     editar.addEventListener('click', () => {
       $('#g-id').value = g.id; $('#g-titulo').value = g.titulo; $('#g-promesa').value = g.promesa; $('#g-enlace').value = g.enlace;
+      $('#g-lista').checked = g.tipo === 'lista'; ajustarLista();
       $('#g-activa').checked = g.activa; $('#g-id').focus();
     });
     const acc = td(); acc.append(editar);
-    return fila(td(g.id), td(g.titulo), td(g.enlace), td(g.activa ? 'Activa' : 'Apagada'), acc);
+    return fila(td(g.id), td(g.titulo), td(g.tipo === 'lista' ? 'Lista de interesados' : g.enlace), td(g.activa ? 'Activa' : 'Apagada'), acc);
   }) : [vacio(5, 'Todavía no hay guías. Crea la primera aquí arriba.')]));
   armar();
   return true;
 }
+// Una lista de interesados (la clase) no lleva archivo.
+function ajustarLista() {
+  const lista = $('#g-lista').checked;
+  $('#g-enlace').disabled = lista;
+  $('#g-enlace').required = !lista;
+}
+$('#g-lista').addEventListener('change', ajustarLista);
 $('#guia').addEventListener('submit', async (e) => {
   e.preventDefault();
   $('#g-btn').disabled = true;
   const r = await enviar('/api/equipo/guias', { id: $('#g-id').value, titulo: $('#g-titulo').value, promesa: $('#g-promesa').value,
-    enlace: $('#g-enlace').value, activa: $('#g-activa').checked });
+    tipo: $('#g-lista').checked ? 'lista' : 'archivo', enlace: $('#g-enlace').value, activa: $('#g-activa').checked });
   $('#g-btn').disabled = false;
   if (r.status === 401) return mostrar('login');
   if (!r.ok) { $('#g-msg').textContent = await errorDe(r, 'No se pudo guardar. Intenta de nuevo.'); return; }

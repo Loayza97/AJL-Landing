@@ -72,7 +72,7 @@ test('guia: datos inválidos se rechazan; un número de Perú tiene 9 dígitos q
 test('guia: al cargar no sale el enlace; guía apagada o inexistente se anota como enlace roto', async () => {
   const deps = await preparar();
   const ok = await cuerpo(await handleGuia(get({ g: 'snacks', v: 'v1234567', o: 'ig-reel-a-261209' }), {}, deps));
-  assert.deepEqual(ok, { ok: true, guia: { id: 'snacks', titulo: 'Snacks de cine', promesa: 'Una línea' }, reconocido: null, prueba: false });
+  assert.deepEqual(ok, { ok: true, guia: { id: 'snacks', tipo: 'archivo', titulo: 'Snacks de cine', promesa: 'Una línea' }, reconocido: null, prueba: false });
   assert.ok(!JSON.stringify(ok).includes('drive.google'));
   for (const g of ['vieja', 'no-existe']) {
     const r = await cuerpo(await handleGuia(get({ g, v: 'v1234567', o: 'ig-reel-a-261209' }), {}, deps));
@@ -139,4 +139,47 @@ test('guia: respuestas válidas se guardan, las inventadas no; pedir el taller q
   await handleGuia(post({ accion: 'abierta', ...base }), {}, deps);
   const { results } = await deps.db.prepare("SELECT evento FROM rastreo_eventos WHERE evento IN ('taller', 'guia_abierta') ORDER BY id").all();
   assert.deepEqual(results.map((e) => e.evento), ['taller', 'guia_abierta']);
+});
+
+async function conLista(deps) {
+  await deps.db.prepare("INSERT INTO guias (id, tipo, titulo, promesa, enlace, activa, creado_en, actualizado_en) VALUES ('clase', 'lista', 'Clase arma tu plan', 'Aprende a armar tu plan', '', 1, 'x', 'x')").run();
+  return deps;
+}
+
+test('guia lista: al completar no hay enlace, responde lista y la fila queda completa', async () => {
+  const deps = await conLista(await preparar());
+  const ex = { g: 'clase' };
+  await handleGuia(post({ accion: 'paso', ...base, ...ex, paso: 'nombre', valor: 'Ana' }), {}, deps);
+  await handleGuia(post({ accion: 'paso', ...base, ...ex, paso: 'email', valor: 'ana@correo.com' }), {}, deps);
+  const r = await cuerpo(await handleGuia(post({ accion: 'paso', ...base, ...ex, paso: 'whatsapp', valor: '987654321', codigo: '51' }), {}, deps));
+  assert.deepEqual(r, { ok: true, enlace: null, lista: true, nombre: 'Ana' });
+  const [f] = await filas(deps.db);
+  assert.equal(f.guia_id, 'clase');
+  assert.equal(f.estado, 'completa');
+  const g = await cuerpo(await handleGuia(get({ g: 'clase', v: 'v1234567' }), {}, deps));
+  assert.equal(g.guia.tipo, 'lista');
+});
+
+test('guia recursos: GET ?recursos=1 lista las activas sin enlace, las listas al final', async () => {
+  const deps = await conLista(await preparar());
+  const r = await cuerpo(await handleGuia(get({ recursos: '1' }), {}, deps));
+  assert.deepEqual(r.recursos, [
+    { id: 'snacks', tipo: 'archivo', titulo: 'Snacks de cine', promesa: 'Una línea' },
+    { id: 'clase', tipo: 'lista', titulo: 'Clase arma tu plan', promesa: 'Aprende a armar tu plan' },
+  ]);
+  assert.ok(!JSON.stringify(r).includes('drive.google'));
+});
+
+test('guia taller: sin registro de esa visita no responde ok ni anota el evento (no hay error silencioso)', async () => {
+  const deps = await preparar();
+  const r = await handleGuia(post({ accion: 'taller', ...base }), {}, deps);
+  assert.equal(r.status, 409);
+  assert.equal((await cuerpo(r)).reiniciar, true);
+  const ev = (await deps.db.prepare("SELECT * FROM rastreo_eventos WHERE evento = 'taller'").all()).results;
+  assert.equal(ev.length, 0);
+  await completar(deps);
+  const r2 = await handleGuia(post({ accion: 'taller', ...base }), {}, deps);
+  assert.equal(r2.status, 200);
+  const [f] = await filas(deps.db);
+  assert.equal(f.quiere_taller, 1);
 });

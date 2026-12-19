@@ -15,7 +15,7 @@ if (!pestana || typeof pestana.v !== 'string') {
   try { sessionStorage.setItem('ajl_origen', JSON.stringify(pestana)); } catch {}
 }
 const comun = { visita: pestana.v, g, o: pestana.o, oe: pestana.en };
-const estado = { nombre: '', enlace: '', respuestas: {} };
+const estado = { nombre: '', enlace: '', lista: false, respuestas: {} };
 
 function mostrar(paso) {
   for (const s of $$('.rs-paso[data-paso]')) s.hidden = s.dataset.paso !== paso;
@@ -56,8 +56,9 @@ function resolver(form, r) {
 
 function alCompletar(r) {
   estado.enlace = r.enlace;
+  estado.lista = Boolean(r.lista);
   if (r.nombre) ponerNombre(r.nombre);
-  $('[data-enlace-guia]').href = r.enlace;
+  if (r.enlace) $('[data-enlace-guia]').href = r.enlace;
   try { window.gtag?.('event', 'generate_lead', { guia: g }); } catch {}
 }
 
@@ -75,7 +76,7 @@ function enviarPaso(paso, extraer, siguiente) {
 }
 
 enviarPaso('nombre', (f) => ({ valor: $('input[name=nombre]', f).value }), (r, d) => {
-  if (r.enlace) { alCompletar(r); mostrar('final'); return; } // campo trampa
+  if (r.enlace || r.lista) { alCompletar(r); mostrar(pantallaFinal()); return; } // campo trampa
   ponerNombre(d.valor.trim().replace(/\s+/g, ' ').split(' ')[0]);
   mostrar('email');
 });
@@ -85,9 +86,11 @@ enviarPaso('whatsapp', (f) => ({
 }), (r) => { alCompletar(r); mostrar('respuestas'); });
 
 // Las dos preguntas: un toque cada una; con las dos (o con «Saltar») se pasa al final.
+// Una lista (la clase) no tiene archivo: su final dice «estás en la lista».
+const pantallaFinal = () => (estado.lista ? 'final-lista' : 'final');
 async function cerrarRespuestas() {
   if (Object.keys(estado.respuestas).length) await pedir({ accion: 'paso', paso: 'respuestas', valor: estado.respuestas }, 1);
-  mostrar('final');
+  mostrar(pantallaFinal());
 }
 for (const grupo of $$('[data-pregunta]')) {
   grupo.addEventListener('click', (e) => {
@@ -106,7 +109,7 @@ $('[data-abrir-reconocido]').addEventListener('click', async (e) => {
   boton.disabled = true;
   const r = await pedir({ accion: 'abrir' });
   boton.disabled = false;
-  if (r.status === 200 && r.ok) { alCompletar(r); mostrar('final'); return; }
+  if (r.status === 200 && r.ok) { alCompletar(r); mostrar(pantallaFinal()); return; }
   if (r.reiniciar) { mostrar('nombre'); return; }
   mostrar(r.status === 404 ? 'no-disponible' : 'error');
 });
@@ -118,10 +121,15 @@ $('[data-no-soy]').addEventListener('click', async () => {
 
 // Pantalla final.
 $('[data-enlace-guia]').addEventListener('click', () => { pedir({ accion: 'abierta' }, 1); });
+// Solo se confirma si el servidor lo guardó con un WhatsApp; si no, se vuelven a pedir los datos.
 $('[data-taller]')?.addEventListener('click', async (e) => {
-  e.currentTarget.disabled = true;
-  await pedir({ accion: 'taller' }, 1);
-  $('[data-taller-ok]').hidden = false;
+  const boton = e.currentTarget;
+  boton.disabled = true;
+  const r = await pedir({ accion: 'taller' });
+  if (r.status === 200 && r.ok) { $('[data-taller-ok]').hidden = false; return; }
+  boton.disabled = false;
+  if (r.reiniciar) { mostrar('nombre'); return; }
+  mostrar('error');
 });
 
 // Arranque.
@@ -138,6 +146,10 @@ $('[data-taller]')?.addEventListener('click', async (e) => {
     if (!d.guia) { mostrar('no-disponible'); return; }
     for (const el of $$('[data-guia-titulo]')) el.textContent = d.guia.titulo;
     for (const el of $$('[data-guia-promesa]')) el.textContent = d.guia.promesa;
+    if (d.guia.tipo === 'lista') {
+      estado.lista = true;
+      for (const el of $$('[data-texto-lista]')) el.textContent = el.dataset.textoLista;
+    }
     if (d.reconocido) { ponerNombre(d.reconocido.nombre); mostrar('reconocido'); return; }
     mostrar('nombre');
   } catch {

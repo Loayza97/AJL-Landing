@@ -57,3 +57,13 @@ test('quitar de novedades y borrar datos: 403 si no es súper usuario', async ()
   assert.equal(r.status, 200);
   assert.equal((await handleOrigen(req('/api/equipo/origen', 'POST', { accion: 'otra' }), {}, admin)).status, 400);
 });
+
+test('guía tipo lista (la clase): sin enlace; un archivo sigue exigiendo https', async () => {
+  const d = deps();
+  const CLASE = { id: 'clase-arma-tu-plan', tipo: 'lista', titulo: 'Clase', promesa: 'Lista de interesados' };
+  assert.equal((await handleGuias(req('/api/equipo/guias', 'POST', CLASE), {}, d)).status, 200);
+  assert.equal((await handleGuias(req('/api/equipo/guias', 'POST', { ...GUIA, tipo: 'archivo', enlace: '' }), {}, d)).status, 400);
+  assert.equal((await handleGuias(req('/api/equipo/guias', 'POST', { ...GUIA, tipo: 'otro' }), {}, d)).status, 400);
+  const r = await (await handleGuias(req('/api/equipo/guias'), {}, d)).json();
+  assert.deepEqual(r.guias.map((g) => [g.id, g.tipo, g.enlace]), [['clase-arma-tu-plan', 'lista', '']]);
+});

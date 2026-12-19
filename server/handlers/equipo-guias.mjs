@@ -1,6 +1,6 @@
 // ─── Panel del equipo · guías y resultados por video ────────────────────────
 // GET  /api/equipo/guias                  lista de guías
-// POST /api/equipo/guias                  { id, titulo, promesa, enlace, activa } crea o edita
+// POST /api/equipo/guias                  { id, tipo ('archivo' | 'lista'), titulo, promesa, enlace, activa } crea o edita
 // GET  /api/equipo/origen?desde&hasta     resultados por video, enlaces vistos y rotos, personas
 // GET  /api/equipo/origen?...&csv=1       lo mismo, personas en CSV para Excel
 // POST /api/equipo/origen                 { accion: quitar_novedades|borrar_datos, whatsapp?, correo? } solo súper usuarios
@@ -29,25 +29,30 @@ export async function handleGuias(request, env, deps) {
   const { acceso, error } = await conSesion(request, env, deps);
   if (error) return error;
   if (request.method === 'GET') {
-    const { results } = await deps.db.prepare('SELECT id, titulo, promesa, enlace, activa, creado_por, actualizado_en FROM guias ORDER BY activa DESC, actualizado_en DESC').all();
+    const { results } = await deps.db.prepare('SELECT id, tipo, titulo, promesa, enlace, activa, creado_por, actualizado_en FROM guias ORDER BY activa DESC, actualizado_en DESC').all();
     return json(200, { ok: true, email: acceso.email, admin: Boolean(acceso.admin), guias: results.map((g) => ({ ...g, activa: Boolean(g.activa) })) });
   }
   const d = await readJson(request);
   const id = typeof d.id === 'string' ? d.id.trim().toLowerCase() : '';
   const titulo = texto(d.titulo, 80);
   const promesa = texto(d.promesa, 160);
-  const enlace = typeof d.enlace === 'string' ? d.enlace.trim() : '';
+  const tipo = d.tipo === undefined ? 'archivo' : d.tipo;
+  if (tipo !== 'archivo' && tipo !== 'lista') return bad(400, 'Tipo de guía no reconocido.');
+  // Una lista (la clase) no entrega archivo: su enlace queda vacío.
+  const enlace = tipo === 'lista' ? '' : (typeof d.enlace === 'string' ? d.enlace.trim() : '');
   if (!ID_GUIA.test(id) || id.length > 40) return bad(400, 'El nombre corto va en minúsculas, sin tildes ni espacios, con guiones (ej. snacks-de-cine).');
   if (!titulo) return bad(400, 'Escribe el título de la guía.');
-  let url = null;
-  try { url = new URL(enlace); } catch {}
-  if (!url || url.protocol !== 'https:' || enlace.length > 500) return bad(400, 'El enlace de la guía debe empezar con https://');
+  if (tipo === 'archivo') {
+    let url = null;
+    try { url = new URL(enlace); } catch {}
+    if (!url || url.protocol !== 'https:' || enlace.length > 500) return bad(400, 'El enlace de la guía debe empezar con https://');
+  }
   const iso = deps.ahora().toISOString();
   await deps.db.prepare(
-    `INSERT INTO guias (id, titulo, promesa, enlace, activa, creado_por, creado_en, actualizado_en) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)
-     ON CONFLICT (id) DO UPDATE SET titulo = excluded.titulo, promesa = excluded.promesa, enlace = excluded.enlace,
+    `INSERT INTO guias (id, titulo, promesa, enlace, activa, creado_por, creado_en, actualizado_en, tipo) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7, ?8)
+     ON CONFLICT (id) DO UPDATE SET tipo = excluded.tipo, titulo = excluded.titulo, promesa = excluded.promesa, enlace = excluded.enlace,
        activa = excluded.activa, actualizado_en = excluded.actualizado_en`,
-  ).bind(id, titulo, promesa, enlace, d.activa === false ? 0 : 1, acceso.email, iso).run();
+  ).bind(id, titulo, promesa, enlace, d.activa === false ? 0 : 1, acceso.email, iso, tipo).run();
   return json(200, { ok: true });
 }
 

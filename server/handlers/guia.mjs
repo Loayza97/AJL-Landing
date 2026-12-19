@@ -10,7 +10,10 @@
 //        responde el enlace del archivo y pone la cookie del aparato.
 // POST /api/guia { accion: 'abrir', visita, g, o, oe }   aparato reconocido: nueva pasada con
 //        los datos de la anterior y el origen nuevo; responde el enlace.
-// POST /api/guia { accion: 'abierta' | 'taller', visita, g, o }   tocó «Abrir la guía» / pidió el taller.
+// GET  /api/guia?recursos=1             guías activas para /recursos/ (sin enlace).
+// POST /api/guia { accion: 'abierta' | 'taller', visita, g, o }   tocó «Abrir la guía» / pidió el taller
+//        (taller sin registro con WhatsApp → 409 reiniciar, nunca un ok vacío).
+// Una guía tipo 'lista' (la clase) no tiene archivo: al completar responde { enlace: null, lista: true }.
 // POST /api/guia { accion: 'salir' }                     «¿No eres …?»: borra la cookie.
 //
 // Reglas: el enlace del archivo solo sale con el registro completo o el aparato
@@ -39,7 +42,7 @@ const primerNombre = (n) => (n || '').split(' ')[0];
 
 async function guiaActiva(db, id) {
   if (!id) return null;
-  return db.prepare('SELECT id, titulo, promesa, enlace FROM guias WHERE id = ?1 AND activa = 1').bind(id).first();
+  return db.prepare('SELECT id, tipo, titulo, promesa, enlace FROM guias WHERE id = ?1 AND activa = 1').bind(id).first();
 }
 
 // El último registro completo de este aparato, si la cookie es de verdad.
@@ -60,8 +63,20 @@ function conCookie(body, cookie) {
   });
 }
 
+// Lo que entrega al completar: el enlace del archivo, o nada si es una lista (la clase).
+const entrega = (guia) => (guia.tipo === 'lista' ? { enlace: null, lista: true } : { enlace: guia.enlace });
+
+// Página /recursos/: las guías activas, sin enlace (el archivo sale solo al completar).
+async function recursos(deps) {
+  const { results } = await deps.db.prepare(
+    "SELECT id, tipo, titulo, promesa FROM guias WHERE activa = 1 ORDER BY tipo = 'lista', actualizado_en DESC",
+  ).all();
+  return json(200, { ok: true, recursos: results });
+}
+
 async function cargar(request, deps) {
   const u = new URL(request.url);
+  if (u.searchParams.get('recursos') === '1') return recursos(deps);
   const ahora = deps.ahora();
   const visita = visitaValida(u.searchParams.get('v'));
   const id = guiaId(u.searchParams.get('g'));
@@ -74,7 +89,7 @@ async function cargar(request, deps) {
   const previo = guia ? await aparatoReconocido(deps.db, request) : null;
   return json(200, {
     ok: true,
-    guia: guia ? { id: guia.id, titulo: guia.titulo, promesa: guia.promesa } : null,
+    guia: guia ? { id: guia.id, tipo: guia.tipo, titulo: guia.titulo, promesa: guia.promesa } : null,
     reconocido: previo ? { nombre: primerNombre(previo.nombre) } : null,
     prueba: esPrueba(request),
   });
@@ -128,7 +143,7 @@ async function paso(request, d, deps, guia, visita) {
       `UPDATE guia_registros SET whatsapp = ?1, estado = 'completa', paso = 'whatsapp', acepta_novedades = ?2,
          permiso_texto = ?3, dispositivo = ?4, actualizado_en = ?5 WHERE id = ?6`,
     ).bind(numero, novedades, permiso, await sha256Hex(token), iso, fila.id).run();
-    return conCookie({ ok: true, enlace: guia.enlace, nombre: primerNombre(fila.nombre) }, cookieGuia(token));
+    return conCookie({ ok: true, ...entrega(guia), nombre: primerNombre(fila.nombre) }, cookieGuia(token));
   }
 
   if (d.paso === 'respuestas') {
@@ -163,7 +178,7 @@ async function abrir(request, d, deps, guia, visita) {
     ).bind(visita, guia.id, origen, origen ? horaOrigen(d.oe, ahora) : null, previo.nombre, previo.email, previo.whatsapp,
       previo.acepta_novedades, previo.permiso_texto, previo.permiso_en, previo.dispositivo, esPrueba(request) ? 1 : 0, iso).run();
   }
-  return json(200, { ok: true, enlace: guia.enlace, nombre: primerNombre(previo.nombre) });
+  return json(200, { ok: true, ...entrega(guia), nombre: primerNombre(previo.nombre) });
 }
 
 export async function handleGuia(request, env, deps) {
@@ -179,7 +194,7 @@ export async function handleGuia(request, env, deps) {
 
   // Campo trampa lleno: un robot. Se responde como si todo estuviera bien.
   if (typeof d.trampa === 'string' && d.trampa.trim()) {
-    return json(200, d.paso === 'whatsapp' || d.accion === 'abrir' ? { ok: true, enlace: guia.enlace } : { ok: true });
+    return json(200, d.paso === 'whatsapp' || d.accion === 'abrir' ? { ok: true, ...entrega(guia) } : { ok: true });
   }
 
   if (d.accion === 'paso') return paso(request, d, deps, guia, visita);
@@ -187,8 +202,11 @@ export async function handleGuia(request, env, deps) {
   if (d.accion === 'abierta' || d.accion === 'taller') {
     const ahora = deps.ahora();
     if (d.accion === 'taller') {
-      await deps.db.prepare('UPDATE guia_registros SET quiere_taller = 1, actualizado_en = ?1 WHERE visita = ?2 AND guia_id = ?3')
-        .bind(ahora.toISOString(), visita, guia.id).run();
+      // Sin registro con WhatsApp no hay a quién avisar: no se responde ok (17-dic, sin errores silenciosos).
+      const res = await deps.db.prepare(
+        "UPDATE guia_registros SET quiere_taller = 1, actualizado_en = ?1 WHERE visita = ?2 AND guia_id = ?3 AND whatsapp IS NOT NULL",
+      ).bind(ahora.toISOString(), visita, guia.id).run();
+      if (!res.meta?.changes) return bad(409, 'Escribe tus datos', { reiniciar: true });
     }
     await anotarEvento(deps.db, request, ahora, {
       visita, evento: d.accion === 'taller' ? 'taller' : 'guia_abierta', origen: d.o, guia_id: guia.id, pagina: '/guia/',

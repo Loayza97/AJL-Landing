@@ -5,10 +5,10 @@ import { d1DePrueba } from '../reservas/d1-prueba.mjs';
 const columnas = async (db, tabla) =>
   (await db.prepare(`SELECT name FROM pragma_table_info('${tabla}')`).all()).results.map((c) => c.name);
 
-test('migración 0028: tablas del rastreo y columnas de origen en reservas', async () => {
+test('migración 0030: tablas del rastreo y columnas de origen en reservas', async () => {
   const db = d1DePrueba();
   assert.deepEqual(await columnas(db, 'guias'),
-    ['id', 'titulo', 'promesa', 'enlace', 'activa', 'creado_por', 'creado_en', 'actualizado_en']);
+    ['id', 'titulo', 'promesa', 'tipo', 'enlace', 'activa', 'creado_por', 'creado_en', 'actualizado_en']);
   assert.deepEqual(await columnas(db, 'rastreo_eventos'),
     ['id', 'creado_en', 'visita', 'evento', 'origen', 'guia_id', 'pagina', 'detalle', 'prueba']);
   for (const c of ['visita', 'guia_id', 'origen', 'origen_en', 'estado', 'paso', 'nombre', 'email', 'whatsapp',

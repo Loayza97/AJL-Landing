@@ -146,13 +146,14 @@ const reservas = LINKS_RESERVA.flatMap((l) => [
           <label>Nombre corto (va en el enlace)<input id="g-id" placeholder="snacks-de-cine" maxlength="40" autocomplete="off" required></label>
           <label>Título<input id="g-titulo" maxlength="80" autocomplete="off" required></label>
           <label>Qué recibe (una línea)<input id="g-promesa" maxlength="160" autocomplete="off"></label>
+          <label class="gp-check"><input type="checkbox" id="g-lista"> Es una lista de interesados, sin archivo (p. ej. la clase)</label>
           <label>Enlace del archivo<input id="g-enlace" type="url" placeholder="https://" autocomplete="off" required></label>
           <label class="gp-check"><input type="checkbox" id="g-activa" checked> Activa</label>
           <button type="submit" class="gp-btn" id="g-btn">Guardar guía</button>
         </form>
         <p class="gp-nota" id="g-msg" role="status"></p>
         <div class="gp-scroll"><table>
-          <thead><tr><th>Nombre corto</th><th>Título</th><th>Enlace</th><th>Estado</th><th></th></tr></thead>
+          <thead><tr><th>Nombre corto</th><th>Título</th><th>Enlace o tipo</th><th>Estado</th><th></th></tr></thead>
           <tbody id="guias"></tbody>
         </table></div>
       </section>
