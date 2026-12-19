@@ -38,7 +38,7 @@
 
 ### Task 1: Migración 0028
 
-**Files:** Create `db/d1/0028_rastreo_origen.sql` · Test `server/rastreo/migracion.test.mjs`
+**Files:** Create `db/d1/0030_rastreo_origen.sql` · Test `server/rastreo/migracion.test.mjs`
 
 - [ ] Test: las tablas `guias`, `rastreo_eventos`, `guia_registros`, `rastreo_dia` existen; `reservas` tiene `origen` y `origen_en`; `rastreo_eventos.evento` rechaza un valor fuera de `visita|guia_no_encontrada|guia_abierta|taller|whatsapp`; `guia_registros (visita, guia_id)` es único.
 - [ ] SQL: tablas de la sección 6.4 del diseño; índice `rastreo_eventos_creado (creado_en)`; índices `guia_registros_whatsapp`, `guia_registros_email`, `guia_registros_dispositivo`.

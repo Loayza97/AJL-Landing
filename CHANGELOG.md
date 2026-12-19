@@ -7,9 +7,30 @@ Cambios visibles del sitio y de la reserva web, del más reciente al más antigu
 - Nueva página `/guia/`: la persona deja nombre, correo y WhatsApp (uno por pantalla) y recibe la guía en pantalla; dos preguntas opcionales y aviso del taller. Sin Meta Pixel, sin Clarity, sin aviso de cookies. Si el teléfono ya dejó sus datos, no se los vuelve a pedir.
 - Enlaces cortos con la etiqueta del video: `/guia/<guía>/<etiqueta>` y `/v/<etiqueta>[/…]` (`public/_redirects`). La etiqueta se guarda en la pestaña, se borra de la barra junto con el `mcp_token` de ManyChat y queda en la reserva (`reservas.origen`).
 - Panel → «Guías y videos»: armador de enlaces para ManyChat, guías, resultados por video (la compra web va al último video antes de pagar, hasta 60 días; aparte, en cuántas fue el primero), personas con su historial y CSV.
-- Migración `0028_rastreo_origen.sql`: tablas `guias`, `rastreo_eventos`, `guia_registros`, `rastreo_dia` y columnas `reservas.origen`, `reservas.origen_en`.
+- Migración `0030_rastreo_origen.sql`: tablas `guias`, `rastreo_eventos`, `guia_registros`, `rastreo_dia` y columnas `reservas.origen`, `reservas.origen_en`.
 - Política de privacidad 1.12 (sección 2.8 nueva; 3, 4, 5, 9.1, 10 y 11).
 - Falta para publicar: «publica» de Alejandro o Joaquín, migración en producción y crear las guías reales en el panel.
+## 2026-12-13 · publicado (pagos rechazados: nombre y validación de tarjeta)
+
+- «Pagos rechazados»: si el rechazo no trae datos, toma nombre y correo de otro pago de la misma cuenta de Mercado Pago (aprobado o devuelto) y junta los intentos con la misma tarjeta y concepto desde otra cuenta. Caso que lo motivó: 3 intentos del 19-nov-2026 que salían «Sin datos en la web» y eran de una persona registrada.
+- Los intentos de hasta S/5 se muestran como «validación de tarjeta al suscribirse (no es un cobro)»: Mercado Pago cobra unos soles para validar la tarjeta y los devuelve (Alejandro: «sí, agrega las dos mejoras y publícalo», 13-dic-2026).
+
+## 2026-12-13 · publicado (pagos rechazados en el panel)
+
+- Panel, apartado nuevo «Pagos rechazados», debajo de «Por agendar»: todo lo que Mercado Pago rechazó en 30 días (pagos de la web, links del panel y planes hechos a mano en Mercado Pago), junto por persona. Muestra quién es (nombre, correo y WhatsApp que tenga la base), el plan, cuántos intentos, el motivo en palabras simples, si la tarjeta es de crédito o de débito y cuándo vuelve a cobrar Mercado Pago una cuota mensual. Antes los rechazos de los planes hechos a mano no se veían en ninguna parte.
+- Sale como resuelto si después pagó por Mercado Pago. El equipo marca «contactado» y «resuelto» (si pagó por otra vía) en cada caso. Lo ve todo el equipo (Alejandro, 13-dic-2026).
+- Igual que «Por agendar» (Alejandro: «¿Podemos alinear ambos?», 13-dic-2026): lo nuevo sale en verde con la etiqueta «Nuevo rechazo» y la campana «🔔 N rechazos nuevos» hasta que alguien toca «Visto» o lo marca contactado o resuelto. Si vuelven a rechazarle un pago después, se resalta otra vez, y si estaba resuelto a mano, se reabre.
+- Base: tabla nueva `rechazos_marcas` (migraciones `0028` y `0029`), aplicadas en producción antes de unir.
+
+## 2026-12-12 · publicado (cupón en una línea, botón grande y WhatsApp «Te ayudamos a elegir»)
+
+- Portada, Navidad: el cupón grande se cambia por una línea («−40 % · Navidad de a dos: quien traigas paga 40 % menos, hasta el 21-dic. Ver →»). Con el cupón grande, los clics al botón principal bajaron de 19,5 % a 6,3 % de las visitas. El cupón grande sigue en `/reservar/`.
+- Portada, celular: el botón «Mira nuestros planes» ocupa todo el ancho y es un poco más alto. Se queda cuando se apague Navidad.
+- Botón flotante de WhatsApp: vuelve a tener texto, ahora «Te ayudamos a elegir» (menos imperativo que el «Escribir ahora» de antes del 29-nov). Con el círculo, los toques bajaron de 5,1 % a 3,2 % de las visitas. Se queda cuando se apague Navidad.
+- Mensaje que se escribe solo al tocar el WhatsApp flotante o el del final de la portada: «Hola, vengo de la web y quiero ayuda para elegir mi plan.» (antes «…y quiero agendar una cita.»). Mantiene el comienzo «Hola, vengo de la web y» que lee el equipo.
+- Medición: el clic al cupón de la portada se cuenta en `ab_eventos` (experimento `hero_navidad`); antes no se contaba. Sin migración.
+- Desde ahora, con `NAVIDAD = false` la portada ya no es igual al tag `default-2026-12-07`: quedan el botón grande en celular y el WhatsApp con texto.
+- Diagnóstico de donde sale: `ailab/02-comercial/rediseno-web-conversion/diagnostico-sin-ventas-2026-12-11/REPORTE.md`. Pedido por Alejandro el 12-dic-2026; se publica con su OK.
 
 ## 2026-12-08 · publicado (condiciones y apagado automático de Navidad)
 

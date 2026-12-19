@@ -146,3 +146,13 @@ test('ab: el paso 4 de /reservar/ cuenta hasta dónde llega cada hora apartada, 
     { experimento: 'reservar_p4_escribe', evento: 'vista', n: 2 },
   ]);
 });
+
+test('ab: el clic al cupón de Navidad de la portada cuenta aparte del botón (12-dic-2026)', async () => {
+  const deps = { db: d1DePrueba(), ahora: () => t0 };
+  assert.equal((await handleAb(post({ experimento: 'hero_navidad', evento: 'click', variante: 'a' }), {}, deps)).status, 204);
+  for (const d of [{ experimento: 'hero_navidad', evento: 'vista', variante: 'a' }, { experimento: 'hero_navidad', evento: 'click', variante: '-' }]) {
+    assert.equal((await handleAb(post(d), {}, deps)).status, 400, JSON.stringify(d));
+  }
+  const { results } = await deps.db.prepare('SELECT experimento, variante, evento FROM ab_eventos ORDER BY id').all();
+  assert.deepEqual(results, [{ experimento: 'hero_navidad', variante: 'a', evento: 'click' }]);
+});

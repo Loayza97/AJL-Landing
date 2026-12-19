@@ -40,7 +40,9 @@ export const EVALUACION_NAME = EVALUACION.name;
 //    desincroniza el día que suba.
 // 3. PIDE AGENDAR. "Agendar" le da al asesor un trabajo concreto; "me interesa"
 //    solo abre una conversación que alguien tiene que empujar.
-export const WA_DEFAULT_MESSAGE = 'Hola, vengo de la web y quiero agendar una cita.';
+// Botón flotante y CTA final. Desde el 12-dic-2026 acompaña al texto «Te ayudamos a elegir» del botón flotante
+// (antes: «…y quiero agendar una cita.»). Nada del proceso de leads ni de Chatwoot depende de la frase exacta.
+export const WA_DEFAULT_MESSAGE = 'Hola, vengo de la web y quiero ayuda para elegir mi plan.';
 export const WA_FALLBACK_URL = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(WA_DEFAULT_MESSAGE)}`;
 
 // Mensaje de los botones que están junto a los planes y sus precios (hoy, el de dudas de

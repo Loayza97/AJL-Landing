@@ -2,6 +2,8 @@
 // POST /api/ab  { evento: 'vista' | 'click', variante: 'a' | 'b' }
 //   Cuenta, sin identificar a nadie, cuántas personas ven y tocan cada versión
 //   del botón. Las reservas pagadas por versión salen de reservas.variante.
+// POST /api/ab  { experimento: 'hero_navidad', evento: 'click', variante: 'a' | 'b' }
+//   Clic al cupón de Navidad de la portada, para compararlo con los clics al botón.
 // POST /api/ab  { experimento: 'video_como_trabajamos', evento: 'play' | 'p50' | 'p100', variante: 'a' | 'b' }
 //   Cuenta cuántas veces se da play al video «cómo trabajamos» de la portada y
 //   cuántas llegan a la mitad y al final. La variante es la del botón que vio
@@ -16,6 +18,8 @@ import { json, empty, readJson } from '../http.mjs';
 
 const EXPERIMENTOS = {
   hero_cta: new Set(['vista', 'click']),
+  // Cupón de Navidad de la portada (12-dic-2026): solo el clic; las vistas son las de hero_cta.
+  hero_navidad: new Set(['click']),
   video_como_trabajamos: new Set(['play', 'p50', 'p100']),
   // Video del paso 1 de /reservar/ (29-nov-2026). Arranca solo y en silencio, así que «play» es quien activó el sonido.
   video_reservar: new Set(['vista', 'play', 'p50', 'p100']),
