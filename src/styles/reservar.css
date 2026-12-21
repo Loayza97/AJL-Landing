@@ -188,7 +188,9 @@ button.sel-d[aria-pressed=true] { background: var(--ink); color: #fff; }
 .rs-sigue li b, .rs-sigue li span { grid-column: 2; }
 /* Cajas de «código de operación» y «pago mensual activo»: centradas, y el valor en un solo renglón */
 .rs-res { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; background: var(--crema); border-radius: 12px; padding: 12px 14px; margin: 16px 0 0; font-size: .85rem; }
-.rs-res b { font-size: 1.05rem; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.rs-res b { font-size: 1.05rem; text-wrap: balance; }
+/* Un código no se parte nunca; el nombre de un plan largo, en un celular angosto, baja en dos renglones parejos en vez de cortarse. */
+.rs-res--codigo b { white-space: nowrap; }
 .rs-cargando { min-height: 40vh; }
 
 /* Privacidad, abajo y en letra chica */

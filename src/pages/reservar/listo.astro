@@ -66,7 +66,7 @@ import '../../styles/reservar.css';
       + boton(wa(`Hola, mi pago con tarjeta no pasó y quiero pagar por Yape o transferencia: ${reserva}.${op}`), 'Pagar por WhatsApp (Yape o transferencia)', 'rs-btn--wa');
     return `${etiquetaEstado('No pasó', 'mal')}<h1>Tu pago no pasó.</h1>
       <p class="rs-lead">${esc(d.ultimo_pago === 'rejected' ? motivoRechazo(d.ultimo_pago_detalle) : 'El pago no se completó.')} <b>Tu horario sigue guardado unos minutos.</b></p>
-      ${consejos}${botones}${d.ultimo_pago_id ? `<div class="rs-res"><span>Código de operación</span><b>${esc(d.ultimo_pago_id)}</b></div><p class="rs-nota" style="text-align:center">Guarda el código si nos escribes.</p>` : ''}`;
+      ${consejos}${botones}${d.ultimo_pago_id ? `<div class="rs-res rs-res--codigo"><span>Código de operación</span><b>${esc(d.ultimo_pago_id)}</b></div><p class="rs-nota" style="text-align:center">Guarda el código si nos escribes.</p>` : ''}`;
   }
 
   function enlaceWhatsApp(d) {

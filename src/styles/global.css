@@ -116,7 +116,6 @@ h1, h2, h3,
   border: 2px solid var(--dorado-texto);
   cursor: pointer;
   min-height: 52px;
-  transition: all var(--transition);
   white-space: nowrap;
 }
 .btn-outline:hover { background: var(--dorado); border-color: var(--dorado); color: var(--tinta-boton); }
