@@ -622,3 +622,60 @@ test('correo del paciente: siempre a la vista, opcional, y si se escribe se vali
   await tomar('#p4-form').disparar('submit', { preventDefault() {} });
   assert.equal(pagos[0].paciente_email, 'lucia@ejemplo.pe');
 });
+
+// ─── Pago por transferencia (21-dic-2026) ───────────────────────────────────
+const respuestasRetomar = (reserva, extra = {}) => (url) => {
+  if (url.startsWith('/api/reservas/opciones')) return json(200, { suscripciones: true });
+  if (url.startsWith('/api/reservas/estado')) return json(200, reserva);
+  if (extra[url.split('?')[0]]) return extra[url.split('?')[0]](url);
+  throw new Error(`fetch inesperado: ${url}`);
+};
+
+test('transferencia: el botón sale solo en pago completo, no en el cobro mensual', async () => {
+  const completo = await cargarReservar({ search: '?r=tok-c', responder: respuestasRetomar(reservaApartada('tok-c')) });
+  assert.equal(completo.tomar('#p4-transferir').hidden, false);
+  const mensual = await cargarReservar({ search: '?r=tok-m',
+    responder: respuestasRetomar({ ...reservaApartada('tok-m'), forma: undefined, forma_pago: 'mensual', cobros: 3 }) });
+  assert.equal(mensual.tomar('#p4-transferir').hidden, true);
+});
+
+test('transferencia: valida, llama al endpoint nuevo y arma el enlace de WhatsApp al 912 con el mensaje', async () => {
+  const hasta = '2026-12-01T00:15:00Z'; // 7:15 p. m. en Lima
+  const { tomar, llamadas } = await cargarReservar({
+    search: '?r=tok-t',
+    responder: respuestasRetomar(reservaApartada('tok-t'), {
+      '/api/reservas/transferencia': () => json(200, { ...reservaApartada('tok-t'), estado: 'pagando', forma_pago: 'transferencia',
+        codigo: 'AB12CD', retencion_hasta: hasta, nombre: 'Ana' }),
+    }),
+  });
+  // Sin datos: no llama al servidor (misma validación que Mercado Pago) y el botón vuelve a quedar activo.
+  await tomar('#p4-transferir').disparar('click', { preventDefault() {} });
+  assert.ok(!llamadas.some((l) => l.url.startsWith('/api/reservas/transferencia')));
+  assert.equal(tomar('#p4-transferir').disabled, false);
+
+  llenarDatos(tomar);
+  await tomar('#p4-transferir').disparar('click', { preventDefault() {} });
+  const envio = llamadas.find((l) => l.url === '/api/reservas/transferencia');
+  assert.ok(envio, 'se llamó al endpoint de transferencia');
+  assert.equal(JSON.parse(envio.init.body).token, 'tok-t');
+  assert.ok(!llamadas.some((l) => l.url.startsWith('/api/reservas/pagar')), 'no abre Mercado Pago');
+  assert.equal(tomar('#pt-monto').textContent, 'S/250');
+  assert.equal(tomar('#pt-codigo').textContent, 'AB12CD');
+  assert.equal(tomar('#pt-hasta').textContent, '7:15 p. m.');
+  const href = tomar('#pt-wa').href;
+  assert.ok(href.startsWith('https://wa.me/51912846283?text='), href);
+  const texto = decodeURIComponent(href.split('?text=')[1]);
+  assert.match(texto, /transferencia de S\/250/);
+  assert.match(texto, /AB12CD/);
+  assert.match(texto, /Plan básico/);
+  assert.match(texto, /Lunes 1 de diciembre, 10:00 a\. m\./);
+  assert.match(texto, /Ana Pérez/);
+  assert.match(texto, /Adjunto mi comprobante\.$/);
+});
+
+test('transferencia: al volver con ?r= de una transferencia en curso, abre la pantalla de la cuenta', async () => {
+  const { tomar } = await cargarReservar({ search: '?r=tok-v',
+    responder: respuestasRetomar({ ...reservaApartada('tok-v'), estado: 'pagando', forma_pago: 'transferencia', codigo: 'ZZ99YY', nombre: 'Ana' }) });
+  assert.equal(tomar('#pt-codigo').textContent, 'ZZ99YY');
+  assert.match(decodeURIComponent(tomar('#pt-wa').href), /A nombre de Ana\./);
+});

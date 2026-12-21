@@ -1,5 +1,5 @@
 // Controlador del flujo /reservar/: P1 acompañamiento → P2 duración → P3 hora
-// → P4 datos → Mercado Pago. Montos, disponibilidad y vencimientos los decide
+// → P4 datos → Mercado Pago, o pantalla «Transfiere…» (pt) si paga por transferencia. Montos, disponibilidad y vencimientos los decide
 // el servidor; esta página solo guía.
 import { NOMBRE_MODALIDAD, nodoDonde } from './donde.js';
 import { montarSelector } from './selector-horas.js';
@@ -15,6 +15,7 @@ import { mejorarFechas } from './fecha-nacimiento.js';
 import { datosParaQuien } from '../data/para-quien.js';
 import { OPCIONES_PAREJA, FALTA_FORMA, preguntaForma, totalPareja } from '../data/pago-parejas.js';
 import { mejorarDesplegables } from './desplegable.js';
+import { enlaceComprobante, horaLimite } from '../data/transferencia.js';
 
 const catalogo = JSON.parse(document.getElementById('catalogo').textContent);
 const $ = (s) => document.querySelector(s);
@@ -214,10 +215,10 @@ function elegirDuracion(meses) {
 }
 
 // «¿Cómo quieres pagar?» (mockup del 20-dic-2026; Alejandro, 21-dic-2026): una línea por opción, sin condiciones ni cuotas.
-// Todo ahora: Yape o tarjeta. Cada mes: solo tarjeta.
+// Todo ahora: transferencia, Yape o tarjeta (transferencia desde el 21-dic-2026). Cada mes: solo tarjeta.
 function opcionesForma(d) {
   const linea = (titulo, detalle) => [h('b', null, titulo), h('small', null, detalle)];
-  $('#p2-completo').replaceChildren(...linea('Todo ahora', `${soles(d.total * 100)} · con Yape o tarjeta`));
+  $('#p2-completo').replaceChildren(...linea('Todo ahora', `${soles(d.total * 100)} · con transferencia, Yape o tarjeta`));
   // Alejandro, 21-dic-2026: «más simple, es como que 375 al mes, durante 3 meses, eh, se paga solo con tarjeta».
   $('#p2-mensual').replaceChildren(...linea('Un cobro cada mes',
     `${soles(d.sus.cuota_centimos)} al mes, durante ${d.meses} meses · solo con tarjeta`));
@@ -320,6 +321,9 @@ function abrirP4(reserva) {
   // Al entrar al paso 4, «Pagar» siempre activo: tras un 410 (hora vencida) quedaba
   // desactivado y no respondía hasta recargar (auditoría 23-nov-2026).
   $('#p4-pagar').disabled = false;
+  // Pagar por transferencia: solo en pago completo (el cobro mensual es solo con tarjeta).
+  $('#p4-transferir').hidden = mensual;
+  $('#p4-transferir').disabled = false;
   $('#p4-error').textContent = '';
   clearInterval(estado.reloj);
   const tick = () => {
@@ -580,16 +584,18 @@ function datosPaciente() {
   };
 }
 
-async function pagar(e) {
+// transferencia: el botón «Pagar por transferencia» (21-dic-2026). Mismos datos y mismas validaciones que
+// Mercado Pago; cambia solo a dónde se mandan y qué pasa después.
+async function pagar(e, { transferencia = false } = {}) {
   e.preventDefault();
-  const boton = $('#p4-pagar');
+  const boton = transferencia ? $('#p4-transferir') : $('#p4-pagar');
   boton.disabled = true;
   $('#p4-error').textContent = '';
   medirPaso4('reservar_p4', 'click');
   if (estado.pareja) {
     // Enter en un campo de los bloques 1 o 2 no paga: hace lo mismo que su botón «Seguir…».
     if (bloques.abierto !== 3) { boton.disabled = false; seguirBloque(bloques.abierto); return; }
-    return enviarPago(datosPareja(), validarDatosPareja);
+    return enviarPago(datosPareja(), validarDatosPareja, { boton, transferencia });
   }
   // Sin elegir para quién es la sesión no se paga: el aviso va junto a la pregunta.
   const quien = datosParaQuien(paraQuien());
@@ -610,12 +616,12 @@ async function pagar(e) {
     // Device ID del script de seguridad de Mercado Pago (si cargó).
     dispositivo: typeof window.MP_DEVICE_SESSION_ID === 'string' ? window.MP_DEVICE_SESSION_ID : null,
   };
-  return enviarPago(datos, validarDatos);
+  return enviarPago(datos, validarDatos, { boton, transferencia });
 }
 
-// Valida en el navegador (para avisar antes; decide el servidor) y abre Mercado Pago.
-async function enviarPago(datos, validar) {
-  const boton = $('#p4-pagar');
+// Valida en el navegador (para avisar antes; decide el servidor) y abre Mercado Pago o, con `transferencia`,
+// guarda los datos y muestra la cuenta para transferir.
+async function enviarPago(datos, validar, { boton = $('#p4-pagar'), transferencia = false } = {}) {
   const previa = validar(datos, hoyEnLima(new Date()));
   if (!previa.ok) { boton.disabled = false; mostrarError(previa); return; }
   if (estado.forma === 'mensual' && !datos.acepto_suscripcion) {
@@ -624,7 +630,7 @@ async function enviarPago(datos, validar) {
     return;
   }
   try {
-    const r = await fetch('/api/reservas/pagar', {
+    const r = await fetch(transferencia ? '/api/reservas/transferencia' : '/api/reservas/pagar', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(datos),
     });
@@ -633,12 +639,56 @@ async function enviarPago(datos, validar) {
     // Con penalidad pendiente el servidor no da link: el aviso va por correo.
     if (r.status === 409 && d.motivo === 'penalidad') { $('#p4-error').textContent = d.error; boton.disabled = false; return; }
     if (!r.ok) { boton.disabled = false; mostrarError({ error: d.error || 'Revisa tus datos.', campo: d.campo }); return; }
+    if (transferencia) {
+      medirPaso4('reservar_p4_transferencia');
+      mostrarTransferencia({ ...d, token: estado.reserva.token }, nombreDeQuienPaga(datos));
+      return;
+    }
     medirPaso4('reservar_p4_enviado');
     location.href = d.url;
   } catch {
-    $('#p4-error').textContent = 'No pudimos conectar con Mercado Pago. Intenta de nuevo.';
+    $('#p4-error').textContent = transferencia ? 'No pudimos guardar tus datos. Revisa tu conexión e intenta de nuevo.'
+      : 'No pudimos conectar con Mercado Pago. Intenta de nuevo.';
     boton.disabled = false;
   }
+}
+
+// Nombre y apellido de quien paga, para el mensaje del comprobante. En pareja, el de quien paga.
+function nombreDeQuienPaga(datos) {
+  const p = datos.quien_paga ? (datos.quien_paga === 'otro' ? datos.pagador : datos[datos.quien_paga]) : datos;
+  return [p?.nombres, p?.apellido_paterno].map((x) => String(x ?? '').trim()).filter(Boolean).join(' ');
+}
+
+// Pantalla «Transfiere S/…» (21-dic-2026): monto, cuenta (en la página), hasta qué hora guardamos el horario
+// y el botón de WhatsApp con el mensaje ya escrito. `d` es la vista de la reserva que da el servidor.
+export function mostrarTransferencia(d, nombre = '') {
+  clearInterval(estado.reloj); // el reloj del paso 4 ya no corre: ahora manda el plazo de la transferencia
+  const monto = soles(d.monto_centimos);
+  const segunda = d.pareja?.find((x) => x.orden === 2)?.inicio;
+  const cuando = segunda ? `${d.etiqueta} (y ${horaLima(segunda)})` : d.etiqueta;
+  $('#pt-monto').textContent = monto;
+  $('#pt-resumen').textContent = [d.titulo, cuando].filter(Boolean).join(' · ');
+  $('#pt-hasta').textContent = horaLimite(d.retencion_hasta);
+  $('#pt-codigo').textContent = d.codigo;
+  $('#pt-wa').href = enlaceComprobante({ monto, codigo: d.codigo, plan: d.titulo, cuando, nombre: nombre || d.nombre });
+  try {
+    // Si elige otra hora, se suelta esta; si recarga, vuelve a esta pantalla.
+    localStorage.setItem(CLAVE_APARTADA, JSON.stringify({ token: d.token, hasta: d.retencion_hasta }));
+    sessionStorage.setItem('ajl_reserva_r', d.token);
+  } catch {}
+  irA('pt');
+}
+
+// «Copiar» de la cuenta, el CCI y el titular. Si el navegador no deja copiar, el dato sigue a la vista.
+async function copiarDato(b) {
+  const texto = b.textContent;
+  try {
+    await navigator.clipboard.writeText(b.dataset.copiar);
+    b.textContent = 'Copiado';
+  } catch {
+    b.textContent = 'Cópialo a mano';
+  }
+  setTimeout(() => { b.textContent = texto; }, 2000);
 }
 
 document.addEventListener('click', (e) => {
@@ -650,6 +700,8 @@ document.addEventListener('click', (e) => {
   if (seguir) { seguirBloque(Number(seguir.dataset.seguir)); return; }
   const cabecera = e.target.closest('[data-bloque]');
   if (cabecera) { irABloque(Number(cabecera.dataset.bloque)); return; }
+  const copiar = e.target.closest('[data-copiar]');
+  if (copiar) { copiarDato(copiar); return; }
   const tarjeta = e.target.closest('[data-pp-op]');
   if (tarjeta) { elegirTarjetaPareja(tarjeta.dataset.ppOp); return; }
   if (e.target.closest('#pp-ir')) { seguirConPareja(); return; }
@@ -664,6 +716,7 @@ document.addEventListener('click', (e) => {
   }
 });
 $('#p4-form').addEventListener('submit', pagar);
+$('#p4-transferir').addEventListener('click', (e) => pagar(e, { transferencia: true }));
 document.addEventListener('change', (e) => {
   if (e.target.name === 'forma-pareja') pintarFormaPareja();
   if (e.target.name === 'dur') { elegirDuracion(Number(e.target.value)); return; }
@@ -690,6 +743,14 @@ async function retomar(token) {
   try {
     const r = await fetch(`/api/reservas/estado?r=${encodeURIComponent(token)}`);
     const d = await r.json();
+    // Ya eligió transferencia: vuelve a la cuenta y al botón del comprobante.
+    if (r.ok && d.estado === 'pagando' && d.forma_pago === 'transferencia') {
+      estado.producto = d.producto;
+      estado.duracion = d.duracion_meses;
+      estado.reserva = { ...d, token };
+      mostrarTransferencia({ ...d, token });
+      return true;
+    }
     if (r.ok && ['apartada', 'pagando'].includes(d.estado)) {
       estado.producto = d.producto;
       estado.duracion = d.duracion_meses;

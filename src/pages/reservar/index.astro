@@ -17,6 +17,7 @@ import FechaNacimiento from '../../components/reserva/FechaNacimiento.astro';
 import { duracionesDe, formatoSoles } from '../../data/duraciones.js';
 import { condicionesSuscripcion } from '../../../server/suscripciones/calculo.mjs';
 import { NOVEDADES_TEXTO, RESUMEN_CONDICIONES, RESUMEN_PRIVACIDAD } from '../../data/condiciones.js';
+import { transferencia, soloDigitos, HORAS_TRANSFERENCIA } from '../../data/transferencia.js';
 import '../../styles/reservar.css';
 
 // Todo lo que trae cada plan, para el recuadro «Incluye» de la pantalla 2: sus sesiones y las ideas 2 y 3
@@ -299,9 +300,29 @@ const BLOQUES_PAREJA = [
         <p class="rs-aviso" id="p4-yape" hidden>¿Pagarás con Yape? Revisa tu límite en la app: este monto puede superarlo. Con tarjeta no hay límite.</p>
         <p class="rs-error" id="p4-error" role="alert"></p>
         <button type="submit" class="rs-btn" id="p4-pagar">Pagar con Mercado Pago</button>
+        <!-- Solo en pago completo (reservar.js): transfiere y manda el comprobante por WhatsApp (21-dic-2026). -->
+        <button type="button" class="rs-btn" id="p4-transferir" hidden>Pagar por transferencia</button>
         <p class="rs-priv">Mercado Pago recibe tu tarjeta; nosotros no vemos esos datos. Cómo usamos los tuyos está en la <button type="button" class="rs-link" data-ventana="privacidad">política de privacidad</button>.</p>
         </div>
       </form>
+    </section>
+
+    <!-- Pago por transferencia (21-dic-2026): la cuenta, hasta cuándo guardamos el horario y el comprobante por WhatsApp.
+         Monto, código, hora límite y enlace los llena reservar.js con lo que respondió el servidor. -->
+    <section class="rs-paso" data-paso="pt" hidden>
+      <Bolitas paso="pt" />
+      <h1 class="rs-transf-monto">Transfiere <span id="pt-monto"></span></h1>
+      <p class="rs-lead" id="pt-resumen"></p>
+      <dl class="rs-cuenta">
+        <div><dt>Banco</dt><dd>{transferencia.banco} · Cuenta en {transferencia.moneda.toLowerCase()}</dd></div>
+        <div><dt>Cuenta</dt><dd><span>{transferencia.cuenta}</span><button type="button" class="rs-copiar" data-copiar={soloDigitos(transferencia.cuenta)} aria-label="Copiar el número de cuenta">Copiar</button></dd></div>
+        <div><dt>Cuenta interbancaria (CCI)</dt><dd><span>{transferencia.cci}</span><button type="button" class="rs-copiar" data-copiar={soloDigitos(transferencia.cci)} aria-label="Copiar el CCI">Copiar</button></dd></div>
+        <div><dt>Titular</dt><dd><span>{transferencia.titular}</span><button type="button" class="rs-copiar" data-copiar={transferencia.titular} aria-label="Copiar el nombre del titular">Copiar</button></dd></div>
+      </dl>
+      <p class="rs-guardamos">Te guardamos tu horario hasta las <b id="pt-hasta"></b>.</p>
+      <a class="rs-btn rs-btn--wa" id="pt-wa" href={`https://wa.me/${transferencia.whatsapp}`} target="_blank" rel="noopener">Enviar mi comprobante por WhatsApp</a>
+      <p class="rs-nota">Al WhatsApp {transferencia.whatsappTexto}. Código de tu reserva: <b id="pt-codigo"></b>.</p>
+      <p class="rs-nota">Si no recibimos tu comprobante en {HORAS_TRANSFERENCIA} horas, el horario se libera.</p>
     </section>
 
     {VENTANAS.map(([id, titulo, puntos, ruta]) => (

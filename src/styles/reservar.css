@@ -303,3 +303,15 @@ button.sel-d[aria-pressed=true] { background: var(--ink); color: #fff; }
 #p2-forma .rs-ops { margin-top: 0; }
 .rs-error--campo { margin: 6px 0 0; }
 @media (prefers-reduced-motion: reduce) { .rs .rs-op, .rs .rs-op input { transition: none; } }
+
+/* Pago por transferencia (21-dic-2026): monto grande, la cuenta con «Copiar» en cada dato. */
+.rs-transf-monto span { display: block; font-size: 1.6em; line-height: 1.1; }
+.rs-cuenta { margin: 0 0 18px; border: 1px solid var(--hair); border-radius: 14px; overflow: hidden; }
+.rs-cuenta > div { padding: 12px 14px; }
+.rs-cuenta > div + div { border-top: 1px solid var(--hair); }
+.rs-cuenta dt { font-size: .78rem; color: var(--muted); margin: 0 0 2px; }
+.rs-cuenta dd { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 700; overflow-wrap: anywhere; }
+.rs-copiar { flex: none; background: none; border: 1.5px solid var(--hair); border-radius: 999px; padding: 6px 14px; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; color: inherit; }
+.rs-copiar:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+#p4-transferir[hidden] { display: none; }
+#p4-transferir { margin-top: 10px; }
