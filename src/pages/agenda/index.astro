@@ -6,6 +6,7 @@
 import '../../styles/tokens.css';
 import '../../styles/reservar.css';
 import { PAISES } from '../../data/telefono.js';
+import Campo from '../../components/reserva/Campo.astro';
 const DIAS = Array.from({ length: 31 }, (_, i) => i + 1);
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const ANIO = new Date().getFullYear();
@@ -41,16 +42,14 @@ const ANIOS = Array.from({ length: 96 }, (_, i) => ANIO - 5 - i); // de los 5 a 
 
     <section class="rs-paso" data-paso="dni" hidden>
       <button type="button" class="rs-volver" data-volver="horario">‹ Cambiar hora</button>
-      <div class="rs-resumen" data-resumen></div>
+      <div data-resumen></div>
       <h1>¿Cuál es tu documento?</h1>
-      <p class="rs-lead">Si ya eres paciente, no tienes que llenar nada más.</p>
       <form id="a-form-dni" novalidate>
-        <label for="a-tipo-doc">Tipo de documento</label>
-        <select id="a-tipo-doc">
-          <option value="dni">DNI</option><option value="ce">Carné de Extranjería</option><option value="pasaporte">Pasaporte</option>
-        </select>
-        <label for="a-dni">Número de documento</label>
-        <input type="text" id="a-dni" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="8 dígitos" required>
+        <Campo id="a-dni" etiqueta="Documento" ayuda="Si ya eres paciente, no llenas nada más" regla="documento" type="text" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="8 dígitos" required>
+          <select slot="antes" id="a-tipo-doc" aria-label="Tipo de documento">
+            <option value="dni">DNI</option><option value="ce">Carné de Extranjería</option><option value="pasaporte">Pasaporte</option>
+          </select>
+        </Campo>
         <button type="submit" class="rs-btn">Continuar</button>
         <p class="rs-error" id="a-error-dni" role="alert"></p>
       </form>
@@ -61,7 +60,7 @@ const ANIOS = Array.from({ length: 96 }, (_, i) => ANIO - 5 - i); // de los 5 a 
       <h1 id="a-hola"></h1>
       <p class="rs-lead">Ya tenemos tus datos. Te avisamos a estos contactos:</p>
       <ul class="rs-lista" id="a-contactos"></ul>
-      <div class="rs-resumen" data-resumen></div>
+      <div data-resumen></div>
       <button type="button" class="rs-btn" id="a-confirmar-conocido">Confirmar cita</button>
       <button type="button" class="rs-btn rs-btn--ghost" data-ir="datos">Mis datos cambiaron</button>
       <p class="rs-error" id="a-error-conocido" role="alert"></p>
@@ -71,7 +70,7 @@ const ANIOS = Array.from({ length: 96 }, (_, i) => ANIO - 5 - i); // de los 5 a 
     <section class="rs-paso" data-paso="pareja" hidden>
       <button type="button" class="rs-volver" data-volver="horario">‹ Cambiar hora</button>
       <h1>Confirma las dos citas</h1>
-      <div class="rs-resumen" data-resumen></div>
+      <div data-resumen></div>
       <ul class="rs-lista" id="a-pareja-citas"></ul>
       <button type="button" class="rs-btn" id="a-confirmar-pareja">Confirmar las dos citas</button>
       <p class="rs-error" id="a-error-pareja" role="alert"></p>
@@ -81,23 +80,19 @@ const ANIOS = Array.from({ length: 96 }, (_, i) => ANIO - 5 - i); // de los 5 a 
       <button type="button" class="rs-volver" data-volver="dni">‹ Volver</button>
       <h1>Tus datos</h1>
       <p class="rs-lead">Los pedimos una sola vez.</p>
-      <div class="rs-resumen" data-resumen></div>
+      <div data-resumen></div>
       <form id="a-form-datos" novalidate>
         <div class="rs-dos">
-          <div><label for="a-paterno">Apellido paterno</label><input type="text" id="a-paterno" autocomplete="family-name" maxlength="60" required></div>
-          <div><label for="a-materno">Apellido materno <small>(si tienes)</small></label><input type="text" id="a-materno" maxlength="60"></div>
+          <Campo id="a-paterno" etiqueta="Apellido paterno" regla="nombre" type="text" autocomplete="family-name" maxlength="60" required />
+          <Campo id="a-materno" etiqueta="Apellido materno" nota="(si tienes)" regla="nombre-opcional" type="text" maxlength="60" />
         </div>
-        <label for="a-nombres">Nombres</label>
-        <input type="text" id="a-nombres" autocomplete="given-name" maxlength="60" required>
-        <label for="a-email">Correo · aquí llega la invitación para tu calendario</label>
-        <input type="email" id="a-email" autocomplete="email" required>
-        <label for="a-whatsapp">WhatsApp</label>
-        <div class="rs-tel">
-          <select id="a-pais" aria-label="Código de país">
+        <Campo id="a-nombres" etiqueta="Nombres" regla="nombre" type="text" autocomplete="given-name" maxlength="60" required />
+        <Campo id="a-email" etiqueta="Correo" ayuda="Aquí llega la invitación para tu calendario" regla="correo" type="email" autocomplete="email" required />
+        <Campo id="a-whatsapp" etiqueta="WhatsApp" regla="whatsapp" type="tel" autocomplete="tel-national" inputmode="tel" placeholder="9__ ___ ___" required>
+          <select slot="antes" id="a-pais" aria-label="Código de país">
             {PAISES.map(([bandera, nombre, codigo]) => <option value={codigo}>{bandera} {nombre} +{codigo}</option>)}
           </select>
-          <input type="tel" id="a-whatsapp" autocomplete="tel-national" inputmode="tel" placeholder="9__ ___ ___" required>
-        </div>
+        </Campo>
         <label for="a-nac-dia" id="a-l-nac">Fecha de nacimiento</label>
         <div class="rs-fecha" role="group" aria-labelledby="a-l-nac">
           <select id="a-nac-dia" aria-label="Día" required><option value="">Día</option>{DIAS.map((d) => <option value={String(d).padStart(2, '0')}>{d}</option>)}</select>
@@ -107,8 +102,9 @@ const ANIOS = Array.from({ length: 96 }, (_, i) => ANIO - 5 - i); // de los 5 a 
         <!-- Paciente menor de 14 (política de privacidad, sección 10): la muestra agenda.js. -->
         <label class="rs-check" id="a-l-tutor" hidden><input type="checkbox" id="a-tutor"> <span>Soy su padre, madre o tutor y doy mi consentimiento para el tratamiento de sus datos.</span></label>
         <label class="rs-check"><input type="checkbox" id="a-acepto" required> <span>Acepto las <a href="/condiciones/" target="_blank" rel="noopener">condiciones del servicio</a> y he leído la <a href="/privacidad/" target="_blank" rel="noopener">política de privacidad</a>.</span></label>
-        <button type="submit" class="rs-btn">Confirmar cita</button>
         <p class="rs-error" id="a-error-datos" role="alert"></p>
+        <button type="submit" class="rs-btn">Agendar mi cita</button>
+        <p class="rs-priv">Usamos tus datos solo para tu cita y tus recordatorios.</p>
       </form>
     </section>
 

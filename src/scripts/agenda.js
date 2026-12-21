@@ -6,6 +6,8 @@ import { NOMBRE_MODALIDAD as MOD, nodoDonde, nodoRequisitos } from './donde.js';
 import { validarDatos, hoyEnLima, revisarDocumento, pideConsentimientoTutor } from '../data/validar-datos.js';
 import { contacto } from '../data/contacto.js';
 import { telefonoCompleto, placeholderTelefono } from '../data/telefono.js';
+import { nodoResumen } from './resumen.js';
+import { vigilarCampos } from './campos.js';
 
 const $ = (s) => document.querySelector(s);
 const token = new URLSearchParams(location.search).get('l') || '';
@@ -42,13 +44,9 @@ function pintarResumen() {
       return li;
     }));
   }
+  // El mismo resumen de /reservar/: aquí la cita ya está pagada, así que en vez del precio va «✓ pagada».
   document.querySelectorAll('[data-resumen]').forEach((el) => {
-    el.replaceChildren();
-    const b = document.createElement('b');
-    b.textContent = h.etiqueta;
-    const s = document.createElement('span');
-    s.textContent = `${t.nombre} · ${MOD[h.modalidad]} · con ${h.nutricionistaNombre}`;
-    el.append(b, document.createElement('br'), s);
+    el.replaceChildren(nodoResumen({ titulo: t.nombre, detalle: `${h.etiqueta} · ${MOD[h.modalidad]} · con ${h.nutricionistaNombre}`, precio: '✓', sufijo: 'pagada' }));
   });
 }
 
@@ -256,3 +254,6 @@ $('#a-tipo-doc').addEventListener('change', () => {
   $('#a-dni').placeholder = dni ? '8 dígitos' : '';
   $('#a-error-dni').textContent = '';
 });
+
+// El ✓ verde de los campos válidos (solo pinta; los errores se siguen diciendo al enviar).
+vigilarCampos();
