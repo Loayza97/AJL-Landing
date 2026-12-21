@@ -9,8 +9,9 @@
 //     cada cuánto nos vemos.
 //   - Un solo nombre para la cita: "sesión".
 //   - Una idea por paso, máximo 12 palabras por línea, el dibujo carga el peso.
-// Los pasos 4 y 5 son la bifurcación: solo existen en los planes con
-// acompañamiento. La sesión única termina en el 3.
+// Los pasos 4 y 5 son los del acompañamiento continuo, que traen todos los
+// planes (la sesión suelta dejó de ofrecerse el 21-dic-2026). Sin «en la app»
+// ni clases en vivo (20-dic-2026).
 
 const steps = [
   {
@@ -27,7 +28,7 @@ const steps = [
   },
   {
     n: 3,
-    title: 'Recibes tu plan en la app.',
+    title: 'Recibes tu plan.',
     lines: [
       'Incluye todo lo que conversamos en tu sesión.',
       'Desde que lo recibes corre tu mes.',
@@ -39,7 +40,6 @@ const steps = [
     title: 'Arranca tu acompañamiento.',
     lines: [
       'Escribes al equipo por WhatsApp de lunes a sábado.',
-      'Y hay dos clases en vivo por semana, si quieres entrar.',
     ],
     art: 'acompanamiento',
   },
@@ -253,8 +253,6 @@ const acompanados = steps.filter(s => s.n >= 4);
         </li>
       ))}
     </ol>
-
-    <p class="hiw__foot">La sesión única incluye los pasos 1 al 3.</p>
 
     <div class="hiw__cta">
       <a href="#section-packages" class="btn-primary" data-cta="hiw_primary">Ver los planes →</a>
