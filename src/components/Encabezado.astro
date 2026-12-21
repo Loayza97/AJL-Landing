@@ -1,0 +1,45 @@
+---
+// ─── Encabezado de la web (20-dic-2026) ─────────────────────────────────────
+// Marca a la izquierda y, en computadora, el menú con el botón «Agendar» (antes del 20-dic la
+// web no tenía menú). En celular queda solo la marca: el botón principal de cada pantalla ya
+// está a la vista y un menú le competiría.
+// Los enlaces llevan a secciones de la portada; desde otra página, vuelven a ella.
+const enlaces = [
+  { texto: 'Cómo trabajamos', destino: '/#section-video' },
+  { texto: 'Planes', destino: '/#section-packages' },
+  { texto: 'Testimonios', destino: '/#section-testimonials' },
+];
+---
+
+<header class="enc">
+  <div class="enc__in">
+    <a class="enc__marca" href="/" aria-label="AJL Nutrición, inicio">AJL <span>NUTRICIÓN</span></a>
+    <nav class="enc__menu" aria-label="Principal">
+      {enlaces.map((e) => <a href={e.destino}>{e.texto}</a>)}
+      <a class="enc__agendar" href="/reservar/" data-cta="menu_agendar">Agendar</a>
+    </nav>
+  </div>
+</header>
+
+<style>
+.enc { background: var(--fondo); border-bottom: 1px solid var(--linea); }
+.enc__in {
+  max-width: var(--container-max, 1200px); margin-inline: auto; padding: 13px var(--container-px, 1.25rem);
+  display: flex; align-items: center; justify-content: center;
+}
+.enc__marca { font-weight: 800; font-size: 15px; letter-spacing: .06em; color: var(--azul); white-space: nowrap; }
+.enc__marca span { color: var(--dorado-texto); }
+.enc__menu { display: none; }
+
+@media (min-width: 769px) {
+  .enc__in { justify-content: space-between; padding-block: 16px; }
+  .enc__menu { display: flex; align-items: center; gap: 28px; font-weight: 600; font-size: 14.5px; }
+  .enc__menu a { color: var(--gris); transition: color var(--transition, 220ms ease); }
+  .enc__menu a:hover { color: var(--azul); }
+  .enc__menu .enc__agendar {
+    background: var(--dorado); color: var(--tinta-boton); font-weight: 800; border-radius: 999px; padding: 9px 22px;
+    transition: background var(--transition, 220ms ease);
+  }
+  .enc__menu .enc__agendar:hover { background: var(--dorado-osc); color: var(--tinta-boton); }
+}
+</style>

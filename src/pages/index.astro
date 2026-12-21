@@ -1,5 +1,6 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import Encabezado from '../components/Encabezado.astro';
 import Hero from '../components/Hero.astro';
 import VideoComoTrabajamos from '../components/VideoComoTrabajamos.astro';
 // «Así funciona» (HowItWorks.astro) salió de la portada el 2026-11-22: en su lugar va
@@ -23,7 +24,8 @@ import FloatingWhatsApp from '../components/FloatingWhatsApp.astro';
 
 <Layout>
   <!-- Distribución:
-       Hero → Video «cómo trabajamos» → Planes (con Plan Parejas y, debajo, una sola sesión) → Testimonios → Evaluación → FAQ → Ubicación → CTA final → Footer -->
+       Encabezado → Hero → Video «cómo trabajamos» → Planes (con Plan Parejas y, debajo, una sola sesión) → Testimonios → Evaluación → FAQ → Ubicación → CTA final → Footer -->
+  <Encabezado />
   <Hero />
   <VideoComoTrabajamos />
   <Plans>
