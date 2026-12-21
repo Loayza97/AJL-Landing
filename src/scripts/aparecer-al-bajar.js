@@ -3,8 +3,8 @@
 // se ve o quedó arriba no se toca. En /reservar/ los pasos se muestran y ocultan con `hidden`: al cambiar de paso, se
 // vuelve a mirar lo nuevo. Con «menos movimiento» no hace nada.
 const SEL = [
-  'main section:not(.hero) :is(h2, h3, article, figure, details, video, .pbtn, .btn-primary, .btn-outline, .ap-card, .vt-card)',
-  'main section:not(.hero) h2 + p',
+  'section:not(.hero) :is(h2, h3, article, figure, details, video, .pbtn, .btn-primary, .btn-outline, .ap-card, .vt-card)',
+  'section:not(.hero) h2 + p',
   '.rs-op', '.rs-ops > .rs-k', '.rs-consultas', '.rs-forma > h2', '.rs-seguir', '.rs-paso > .rs-nota',
 ].join(', ');
 
@@ -42,6 +42,6 @@ if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: re
   let cola = 0;
   const pronto = () => { cancelAnimationFrame(cola); cola = requestAnimationFrame(() => requestAnimationFrame(revisar)); };
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', pronto); else pronto();
-  const main = document.querySelector('main');
-  if (main) new MutationObserver(pronto).observe(main, { attributes: true, attributeFilter: ['hidden'], subtree: true, childList: true });
+  // La portada no tiene <main>: se mira todo el body.
+  new MutationObserver(pronto).observe(document.body, { attributes: true, attributeFilter: ['hidden'], subtree: true, childList: true });
 }
