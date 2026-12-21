@@ -90,12 +90,14 @@ export async function avisarRespaldo(deps, env, c) {
   }
 }
 
+// Devuelve true si el correo salió (nunca lanza).
 export async function avisarFijas(deps, env, c) {
   const to = destinatarios(env, FIJAS);
-  if (!to.length) return;
+  if (!to.length) return false;
   try {
-    await deps.sendEmail({ from: remitente(env), to, ...c });
+    return Boolean(await deps.sendEmail({ from: remitente(env), to, ...c }));
   } catch (e) {
     console.error('aviso-equipo suscripción', e);
+    return false;
   }
 }

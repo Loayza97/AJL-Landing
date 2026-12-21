@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { pantallaDePago, sigueConsultando, SONDEO } from '../../src/data/destino-pago.js';
-import { LO_QUE_SIGUE, BOTON_WHATSAPP } from '../../src/data/lo-que-sigue.js';
+import { LO_QUE_SIGUE, LO_QUE_SIGUE_RESERVA, BOTON_WHATSAPP, BOTON_REGISTRO } from '../../src/data/lo-que-sigue.js';
 
 const leer = (ruta) => readFileSync(new URL(`../../${ruta}`, import.meta.url), 'utf8');
 const vino = { pagoReal: true, mensual: false };
@@ -70,7 +70,7 @@ test('la espera tiene un máximo: 2 minutos, y después se deja de preguntar', (
   assert.equal(SONDEO.cadaMs * SONDEO.intentos, 120000);
 });
 
-test('«Lo que sigue»: los tres pasos y el botón, letra por letra', () => {
+test('«Lo que sigue» de /agenda/: los tres pasos y el botón, letra por letra (no cambian)', () => {
   assert.deepEqual(LO_QUE_SIGUE, [
     { titulo: 'Revisa tu correo', texto: 'Te llega la invitación para tu calendario.' },
     { titulo: 'Escríbenos por WhatsApp', texto: 'Cuéntanos qué quieres lograr, así tu nutricionista llega preparada a tu sesión.' },
@@ -79,18 +79,42 @@ test('«Lo que sigue»: los tres pasos y el botón, letra por letra', () => {
   assert.equal(BOTON_WHATSAPP, 'Escribir ahora por WhatsApp');
 });
 
+test('«Lo que sigue» después del pago: el paso 2 cuadra con el botón «Termina tu registro aquí» (21-dic-2026)', () => {
+  assert.deepEqual(LO_QUE_SIGUE_RESERVA, [
+    { titulo: 'Revisa tu correo', texto: 'Te llega la invitación para tu calendario.' },
+    { titulo: 'Termina tu registro por WhatsApp', texto: 'Cuéntanos qué quieres lograr, así tu nutricionista llega preparada a tu sesión.' },
+    { titulo: 'Te recordamos tu sesión', texto: 'Te escribimos 24 horas antes.' },
+  ]);
+  assert.equal(BOTON_REGISTRO, 'Termina tu registro aquí');
+});
+
 test('«Lo que sigue» es un solo componente, usado en la página final y en la agenda', () => {
   for (const pagina of ['src/pages/reservar/listo.astro', 'src/pages/agenda/index.astro']) {
     const s = leer(pagina);
     assert.ok(s.includes('<LoQueSigue'), pagina);
     assert.ok(!s.includes('Revisa tu correo'), `${pagina} no copia los textos`);
   }
+  // Cada página elige sus pasos: la final, los del registro; la agenda, los de siempre (sin `pasos`).
+  assert.ok(leer('src/pages/reservar/listo.astro').includes('pasos={LO_QUE_SIGUE_RESERVA}'));
+  assert.ok(!leer('src/pages/agenda/index.astro').includes('pasos='));
+  assert.ok(leer('src/components/reserva/LoQueSigue.astro').includes('pasos = LO_QUE_SIGUE'));
+});
+
+test('la página final: un solo botón y sin calendarios (los de /agenda/ se quedan)', () => {
+  const pagina = leer('src/pages/reservar/listo.astro');
+  for (const s of [pagina, leer('src/scripts/listo.js')]) {
+    assert.ok(!/Google Calendar|Otro calendario|\/api\/reservas\/ics|google_calendar/.test(s));
+    assert.ok(!s.includes('BOTON_WHATSAPP'), 'la página final no usa el botón de la agenda');
+  }
+  assert.ok(pagina.includes('htmlConfirmada('), 'la pantalla confirmada la arma src/scripts/listo.js');
+  const agenda = leer('src/pages/agenda/index.astro');
+  assert.ok(agenda.includes('Agregar a Google Calendar') && agenda.includes('{BOTON_WHATSAPP}'));
 });
 
 test('la página final decide con pantallaDePago y no vuelve a escribir la regla', () => {
   const s = leer('src/pages/reservar/listo.astro');
   assert.ok(s.includes('pantallaDePago('));
-  assert.ok(s.includes('✓ Pago aceptado'));
+  assert.ok(leer('src/scripts/listo.js').includes('✓ Pago aceptado'));
   assert.ok(!/estado === 'confirmada'/.test(s), 'la regla vive en src/data/destino-pago.js');
   assert.ok(!/catch\s*\{\s*\}/.test(s), 'ningún catch vacío');
 });

@@ -1,12 +1,13 @@
 ---
 // Caja «Lo que sigue» con sus tres pasos (src/data/lo-que-sigue.js). La usan /reservar/listo/ y /agenda/.
 // Con `oculto` nace escondida: la página la muestra cuando ya hay cita (el script le quita `hidden`).
+// `pasos`: sin él, los de /agenda/ (LO_QUE_SIGUE); /reservar/listo/ pasa LO_QUE_SIGUE_RESERVA.
 import { LO_QUE_SIGUE } from '../../data/lo-que-sigue.js';
-const { id, oculto = false } = Astro.props;
+const { id, oculto = false, pasos = LO_QUE_SIGUE } = Astro.props;
 ---
 <div class="rs-sigue" id={id} hidden={oculto}>
   <h2>Lo que sigue</h2>
   <ol>
-    {LO_QUE_SIGUE.map((p) => <li><b>{p.titulo}</b><span>{p.texto}</span></li>)}
+    {pasos.map((p) => <li><b>{p.titulo}</b><span>{p.texto}</span></li>)}
   </ol>
 </div>

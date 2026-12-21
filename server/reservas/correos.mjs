@@ -78,7 +78,7 @@ export function correoEquipoConfirmada(d) {
   return {
     subject: pareja ? `Nueva reserva web (pareja): ${d.nombre} y ${pareja.nombre} · ${d.etiqueta}` : `Nueva reserva web: ${d.nombre} · ${d.etiqueta}`,
     html: marco(`
-      <h2 style="color:#BE6E42">Reserva pagada en la web${pareja ? ': Plan Parejas, dos citas seguidas' : ''}</h2>
+      <h2 style="color:#BE6E42">${d.porCobrar ? 'Reserva en la web, pago mensual autorizado' : 'Reserva pagada en la web'}${pareja ? ': Plan Parejas, dos citas seguidas' : ''}</h2>
       ${d.calendarioPendiente ? '<p style="color:#b00020"><strong>No se pudo crear el evento en el calendario: créalo a mano.</strong></p>' : ''}
       ${pareja ? `<p>${esc(d.titulo)} · S/${esc(d.monto)} (los dos)</p>
       ${paciente(d)}
@@ -88,7 +88,9 @@ export function correoEquipoConfirmada(d) {
       ${d.fecha_nacimiento ? `<p>Fecha de nacimiento: ${esc(d.fecha_nacimiento)}</p>` : ''}`}
       ${d.pagador ? `<p><strong>${pareja ? 'Pagó' : 'Pagó otra persona'}:</strong> ${esc(d.pagador.nombre)} · ${esc(d.pagador.whatsapp)} · ${esc(d.pagador.email)}${d.pagador.documento ? ` · ${etiquetaDocumento(d.pagador.tipo_documento)} ${esc(d.pagador.documento)}` : ''}</p>` : ''}
       <p>Novedades por correo: ${d.novedades ? 'sí' : 'no'}</p>
-      <p>Emitir el comprobante de pago${d.pagador ? ' a nombre de quien pagó' : ''}.</p>`),
+      ${d.porCobrar
+    ? `<p>El primer cobro de Mercado Pago todavía no llega. Emitir el comprobante${d.pagador ? ' a nombre de quien paga' : ''} cuando llegue (correo «Suscripción nueva»). Si sale rechazado o no llega, llega el aviso «Cita confirmada sin primer cobro».</p>`
+    : `<p>Emitir el comprobante de pago${d.pagador ? ' a nombre de quien pagó' : ''}.</p>`}`),
   };
 }
 
