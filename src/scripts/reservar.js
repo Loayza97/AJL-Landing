@@ -253,7 +253,6 @@ function abrirP4(reserva) {
   $('.rs-cuotas').hidden = mensual;
   $('#l-acepto-sus').hidden = !mensual;
   // Pago mensual: solo tarjeta (Yape no permite cobros automáticos).
-  $('#p4-consejo-yape').hidden = mensual;
   $('#p4-solo-tarjeta').hidden = !mensual;
   $('#f-acepto-sus').checked = false;
   if (mensual) {

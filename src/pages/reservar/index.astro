@@ -305,17 +305,7 @@ const VENTANAS = [
         <label class="rs-check" id="l-acepto-sus" hidden><input type="checkbox" id="f-acepto-sus"> <span id="t-acepto-sus"></span></label>
         <label class="rs-check"><input type="checkbox" id="f-acepto" required> <span>Acepto las <button type="button" class="rs-link" data-ventana="condiciones">condiciones del servicio</button> y he leído la <button type="button" class="rs-link" data-ventana="privacidad">política de privacidad</button>.</span></label>
         <label class="rs-check"><input type="checkbox" id="f-novedades"> <span>{NOVEDADES_TEXTO.replace(/ \(v[\d-]+\)$/, '')} (opcional)</span></label>
-        <p class="rs-nota">Mover tu cita es gratis hasta 48 h antes; después cuesta S/80.</p>
-        <div class="rs-consejos">
-          <b>Antes de pagar, para que pase a la primera</b>
-          <ol>
-            <li>Paga desde <b>tu</b> celular o computadora de siempre, con el wifi de tu casa o tus datos móviles. Evita redes ajenas o equipos prestados.</li>
-            <li>Revisa en la app de tu banco que tu tarjeta tenga <b>activas las compras por internet</b> y cupo suficiente.</li>
-            <li>Si tienes cuenta de Mercado Pago, <b>entra con ella</b> al pagar.<span id="p4-consejo-yape"> Si no, puedes pagar como invitado o con <b>Yape</b>.</span></li>
-            <li>Si te sale rechazado, <b>no lo repitas enseguida</b>: te mostramos otras formas de pagar.</li>
-          </ol>
-          <p id="p4-solo-tarjeta" hidden>En pago mensual: solo tarjeta de crédito o débito (Yape no permite cobros automáticos).</p>
-        </div>
+        <p class="rs-aviso" id="p4-solo-tarjeta" hidden>En pago mensual: solo tarjeta de crédito o débito (Yape no permite cobros automáticos).</p>
         <p class="rs-aviso" id="p4-yape" hidden>¿Pagarás con Yape? Revisa tu límite en la app: este monto puede superarlo. Con tarjeta no hay límite.</p>
         <p class="rs-error" id="p4-error" role="alert"></p>
         <button type="submit" class="rs-btn" id="p4-pagar">Pagar con Mercado Pago</button>
