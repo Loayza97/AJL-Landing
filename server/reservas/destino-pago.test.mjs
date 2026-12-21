@@ -1,0 +1,95 @@
+// Después del pago (encargo del 20-dic-2026, parte 5): qué pantalla ve la persona al volver de Mercado Pago.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { pantallaDePago, sigueConsultando, SONDEO } from '../../src/data/destino-pago.js';
+import { LO_QUE_SIGUE, BOTON_WHATSAPP } from '../../src/data/lo-que-sigue.js';
+
+const leer = (ruta) => readFileSync(new URL(`../../${ruta}`, import.meta.url), 'utf8');
+const vino = { pagoReal: true, mensual: false };
+
+test('pago aprobado: directo a la página final', () => {
+  assert.equal(pantallaDePago({ estado: 'confirmada', ultimo_pago: 'approved' }, vino), 'aceptado');
+  assert.equal(sigueConsultando('aceptado'), false);
+});
+
+test('pago en revisión: pantalla de espera «Recibimos tu pedido», y se sigue consultando', () => {
+  assert.equal(pantallaDePago({ estado: 'pagando', ultimo_pago: 'in_process' }, vino), 'en_revision');
+  assert.equal(pantallaDePago({ estado: 'pagando', ultimo_pago: 'pending' }, vino), 'en_revision');
+  assert.equal(sigueConsultando('en_revision'), true);
+});
+
+test('pago rechazado: «Tu pago no pasó»', () => {
+  assert.equal(pantallaDePago({ estado: 'pagando', ultimo_pago: 'rejected' }, vino), 'rechazado');
+  assert.equal(sigueConsultando('rechazado'), false);
+});
+
+test('estado desconocido o sin respuesta: espera, nunca «Pago aceptado»', () => {
+  const raros = [null, undefined, {}, '', 'confirmada', 42, [], { estado: 'inventado' }, { estado: null, ultimo_pago: 'approved' },
+    { estado: 'pagando', ultimo_pago: 'approved' }, { estado: 'pagando', ultimo_pago: 'authorized' }, { estado: 'CONFIRMADA' }, { ok: false, error: 'x' }];
+  for (const d of raros) {
+    assert.equal(pantallaDePago(d, vino), 'espera', JSON.stringify(d));
+    assert.equal(pantallaDePago(d, { pagoReal: true, mensual: true }), 'espera', JSON.stringify(d));
+  }
+  assert.equal(sigueConsultando('espera'), true);
+});
+
+test('solo «confirmada» lleva a «Pago aceptado»: que Mercado Pago diga «approved» no alcanza', () => {
+  // La web confirma la cita después de cobrar; mientras no lo haga, no se promete nada.
+  for (const estado of ['apartada', 'pagando', 'expirada', 'cancelada', undefined]) {
+    assert.notEqual(pantallaDePago({ estado, ultimo_pago: 'approved' }, vino), 'aceptado', String(estado));
+  }
+});
+
+test('pagó pero la hora se ocupó: elige otra, sin pagar de nuevo', () => {
+  assert.equal(pantallaDePago({ estado: 'pagada_sin_hora', ultimo_pago: 'approved' }, vino), 'sin_hora');
+});
+
+test('volvió de Mercado Pago sin pagar: se le ofrece volver a pagar', () => {
+  assert.equal(pantallaDePago({ estado: 'apartada' }, { pagoReal: false, mensual: false }), 'no_completo');
+  assert.equal(pantallaDePago({ estado: 'pagando', ultimo_pago: null }, { pagoReal: false, mensual: false }), 'no_completo');
+  // Con un número de pago en la dirección hay algo que esperar.
+  assert.equal(pantallaDePago({ estado: 'pagando' }, vino), 'espera');
+});
+
+test('pago mensual: el primer cobro tarda; no se le dice «no completaste» a quien sí autorizó', () => {
+  assert.equal(pantallaDePago({ estado: 'pagando', forma_pago: 'mensual' }, { pagoReal: false, mensual: false }), 'espera');
+  // Una respuesta anterior ya dijo que era mensual.
+  assert.equal(pantallaDePago({ estado: 'apartada' }, { pagoReal: false, mensual: true }), 'espera');
+});
+
+test('se venció el tiempo para pagar', () => {
+  assert.equal(pantallaDePago({ estado: 'expirada' }, vino), 'vencida');
+  assert.equal(pantallaDePago({ estado: 'expirada', ultimo_pago: 'rejected' }, vino), 'vencida');
+  assert.equal(sigueConsultando('vencida'), false);
+});
+
+test('la espera tiene un máximo: 2 minutos, y después se deja de preguntar', () => {
+  assert.deepEqual(SONDEO, { cadaMs: 3000, intentos: 40 });
+  assert.equal(SONDEO.cadaMs * SONDEO.intentos, 120000);
+});
+
+test('«Lo que sigue»: los tres pasos y el botón, letra por letra', () => {
+  assert.deepEqual(LO_QUE_SIGUE, [
+    { titulo: 'Revisa tu correo', texto: 'Te llega la invitación para tu calendario.' },
+    { titulo: 'Escríbenos por WhatsApp', texto: 'Cuéntanos qué quieres lograr, así tu nutricionista llega preparada a tu sesión.' },
+    { titulo: 'Te recordamos tu sesión', texto: 'Te escribimos 24 horas antes.' },
+  ]);
+  assert.equal(BOTON_WHATSAPP, 'Escribir ahora por WhatsApp');
+});
+
+test('«Lo que sigue» es un solo componente, usado en la página final y en la agenda', () => {
+  for (const pagina of ['src/pages/reservar/listo.astro', 'src/pages/agenda/index.astro']) {
+    const s = leer(pagina);
+    assert.ok(s.includes('<LoQueSigue'), pagina);
+    assert.ok(!s.includes('Revisa tu correo'), `${pagina} no copia los textos`);
+  }
+});
+
+test('la página final decide con pantallaDePago y no vuelve a escribir la regla', () => {
+  const s = leer('src/pages/reservar/listo.astro');
+  assert.ok(s.includes('pantallaDePago('));
+  assert.ok(s.includes('✓ Pago aceptado'));
+  assert.ok(!/estado === 'confirmada'/.test(s), 'la regla vive en src/data/destino-pago.js');
+  assert.ok(!/catch\s*\{\s*\}/.test(s), 'ningún catch vacío');
+});
