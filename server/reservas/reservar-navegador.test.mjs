@@ -485,19 +485,20 @@ test('venta de parejas abierta: el paso `pp` muestra los botones de compra y ocu
   assert.ok(pp.info.every((e) => e.hidden), '«Quiero el Plan Parejas» se oculta');
 });
 
-test('paso `pp`: 3 meses pregunta cómo pagan; sin elegir, avisa y no sigue', async () => {
+test('paso `pp`: 3 meses pregunta cómo pagan con dos filas; «Todo ahora» viene marcado y se puede cambiar', async () => {
   const { tomar, llamadas } = await cargarReservar({ search: '?plan=parejas', responder: rutasPareja() });
+  // Sin nada marcado (no pasa en la página, que trae «Todo ahora» marcado), avisa y no sigue.
   tomar('#pp-pago').inert = true;
   await elegirTarjeta('pareja_constancia');
   assert.equal(tomar('#pp-pago').inert, false, 'se abre la forma de pago');
   assert.equal(tomar('#pp-forma').hidden, false);
-  assert.equal(tomar('#pp-total').textContent, '', 'nada marcado, sin total');
   await elegirHorario();
   assert.equal(tomar('#pp-total').textContent, 'Elige cómo quieren pagar.');
   assert.ok(!llamadas.some((l) => l.url.startsWith('/api/reservas/horas')));
+  await elegirForma(tomar, 'completo');
+  assert.equal(tomar('#pp-total').textContent, 'S/1.950 los dos, en un solo pago');
   await elegirForma(tomar, 'mensual');
   assert.equal(tomar('#pp-total').textContent, 'S/650 al mes los dos · 3 cobros automáticos con tarjeta');
-  assert.equal(tomar('#pp-forma-seg').dataset.sel, 'mensual');
   await elegirTarjeta('pareja_acompanamiento');
   assert.equal(tomar('#pp-total').textContent, 'S/550 al mes los dos · 3 cobros automáticos con tarjeta', 'al cambiar de tarjeta, el total la sigue');
 });

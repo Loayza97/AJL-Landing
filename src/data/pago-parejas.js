@@ -22,6 +22,18 @@ export const FALTA_FORMA = 'Elige cómo quieren pagar.';
 /** ¿Hay que preguntar cómo pagan? Solo en las de 3 meses y con el pago mensual abierto; si no, es un solo pago. */
 export const preguntaForma = (opcion, mensualAbierto) => opcion.meses > 1 && mensualAbierto === true;
 
+/**
+ * Las dos filas de «¿Cómo quieren pagar?» (como opcionesForma del paso 2, Alejandro, 21-dic-2026), con los montos de la opción:
+ * «Todo ahora · S/1.950 los dos · con transferencia, Yape o tarjeta» y «Un cobro cada mes · S/650 al mes, los dos, durante 3 meses · solo con tarjeta».
+ */
+export function lineasFormaPareja(opcion) {
+  return {
+    completo: { titulo: 'Todo ahora', detalle: `${formatoSoles(opcion.total)} los dos · con transferencia, Yape o tarjeta` },
+    mensual: opcion.cuota == null ? null
+      : { titulo: 'Un cobro cada mes', detalle: `${formatoSoles(opcion.cuota)} al mes, los dos, durante ${opcion.meses} meses · solo con tarjeta` },
+  };
+}
+
 /** Lo que pagan los dos: «S/650 al mes los dos · 3 cobros automáticos con tarjeta», «S/1.950 los dos, en un solo pago». */
 export function totalPareja(opcion, forma) {
   if (forma === 'mensual') return `${formatoSoles(opcion.cuota)} al mes los dos · ${opcion.meses} cobros automáticos con tarjeta`;

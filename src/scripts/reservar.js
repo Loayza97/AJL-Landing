@@ -13,7 +13,7 @@ import { vigilarCampos } from './campos.js';
 import { armarFecha } from '../data/fecha-nacimiento.js';
 import { mejorarFechas } from './fecha-nacimiento.js';
 import { datosParaQuien } from '../data/para-quien.js';
-import { OPCIONES_PAREJA, FALTA_FORMA, preguntaForma, totalPareja } from '../data/pago-parejas.js';
+import { OPCIONES_PAREJA, FALTA_FORMA, preguntaForma, totalPareja, lineasFormaPareja } from '../data/pago-parejas.js';
 import { mejorarDesplegables } from './desplegable.js';
 import { enlaceComprobante, horaLimite } from '../data/transferencia.js';
 
@@ -146,6 +146,11 @@ async function elegirTarjetaPareja(id, { mover = true } = {}) {
   document.querySelectorAll('[data-pp-op]').forEach((t) => t.classList.toggle('pp-op--elegida', t.dataset.ppOp === id));
   document.querySelectorAll('[data-pp-elegir]').forEach((b) => { b.checked = b.dataset.ppElegir === id; });
   $('#pp-forma').hidden = !pregunta;
+  // Las dos filas con los montos de esta opción (1 mes, o el mensual cerrado: la pregunta ni se muestra).
+  const lineas = lineasFormaPareja(opcion);
+  const linea = (l) => (l ? [h('b', null, l.titulo), h('small', null, l.detalle)] : []);
+  $('#pp-completo-tx').replaceChildren(...linea(lineas.completo));
+  $('#pp-mensual-tx').replaceChildren(...linea(lineas.mensual));
   pintarFormaPareja();
   const caja = $('#pp-pago');
   abrirBloque(caja, true);
@@ -157,7 +162,6 @@ function pintarFormaPareja() {
   if (!opcion) return;
   const marcada = $('#pp-mensual').checked ? 'mensual' : $('#pp-completo').checked ? 'completo' : null;
   enPp.forma = $('#pp-forma').hidden ? 'completo' : marcada;
-  marcarSelector($('#pp-forma-seg'), marcada);
   $('#pp-total').classList.remove('pp-total--falta');
   $('#pp-total').textContent = totalPareja(opcion, enPp.forma);
 }

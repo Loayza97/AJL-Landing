@@ -63,3 +63,18 @@ test('paso `pp`: filas con bolita como la lista de planes, la recomendada marcad
 test('bolitas: la pantalla de la transferencia es «Pago»', () => {
   assert.equal(bolitaDe('pt'), 4);
 });
+
+test('paso `pp`: «¿Cómo quieren pagar?» con las filas del paso 2, «Todo ahora» marcado y los montos de los datos', async () => {
+  const { lineasFormaPareja } = await import('../../src/data/pago-parejas.js');
+  const pp = sinComentarios(leer('src/components/PlanParejas.astro'));
+  assert.ok(!/rs-seg\b(?!uir)|rs-seg-op/.test(pp), 'sin el selector deslizante');
+  assert.match(pp, /<h2 id="pp-forma-t">¿Cómo quieren pagar\?<\/h2>/);
+  assert.match(pp, /<label class="rs-op"><input type="radio" name="forma-pareja" id="pp-completo" value="completo" checked/);
+  assert.ok(pp.indexOf('id="pp-completo"') < pp.indexOf('id="pp-mensual"'), '«Todo ahora» primero');
+  const constancia = OPCIONES_PAREJA.find((o) => o.id === 'pareja_constancia');
+  assert.deepEqual(lineasFormaPareja(constancia), {
+    completo: { titulo: 'Todo ahora', detalle: 'S/1.950 los dos · con transferencia, Yape o tarjeta' },
+    mensual: { titulo: 'Un cobro cada mes', detalle: 'S/650 al mes, los dos, durante 3 meses · solo con tarjeta' },
+  });
+  assert.equal(lineasFormaPareja(OPCIONES_PAREJA.find((o) => o.id === 'pareja_mes')).mensual, null, '1 mes: sin cobro mensual');
+});
