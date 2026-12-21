@@ -1,0 +1,69 @@
+// Planes de la portada remasterizada (encargo del 20-dic-2026, parte 3).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { incluyenTodos, monthlyPlans, formasDePagoTexto } from '../../src/data/plans.js';
+
+const leer = (ruta) => readFileSync(new URL(`../../${ruta}`, import.meta.url), 'utf8');
+const planes = leer('src/components/Plans.astro');
+
+test('planes: la franja «Todos los planes incluyen», tres ideas letra por letra', () => {
+  assert.deepEqual(incluyenTodos.map((x) => x.idea), [
+    'Sesiones uno a uno con tu nutricionista',
+    'Tu plan con tus comidas favoritas, y alternativas para cuando comes fuera',
+    'Acompañamiento por WhatsApp, de lunes a sábado',
+  ]);
+});
+
+test('planes: «Ver qué incluye» tiene un detalle por idea, con su título', () => {
+  assert.deepEqual(incluyenTodos.map((x) => x.titulo), ['Tus sesiones', 'Tu plan', 'Tu acompañamiento por WhatsApp']);
+  for (const x of incluyenTodos) assert.ok(x.detalle.length > 60, x.titulo);
+  // Fuera de la web por ahora (Alejandro, 20-dic-2026): el recurso gratis y la sesión grupal.
+  // «No decir en la app» (Alejandro, 20-dic-2026).
+  for (const x of incluyenTodos) assert.ok(!/grupal|recurso gratis|en la app/i.test(`${x.idea} ${x.detalle}`), x.titulo);
+});
+
+test('planes: una sola recomendada, con su cinta', () => {
+  assert.deepEqual(monthlyPlans.filter((p) => p.highlight).map((p) => [p.id, p.badge]), [['constancia', 'El que recomendamos']]);
+});
+
+test('planes: los precios y los textos no se escriben dentro del componente', () => {
+  assert.ok(!/S\/\s?\d/.test(planes), 'hay un precio escrito a mano en Plans.astro');
+  assert.ok(planes.includes('preciosAlMes(p.id)'), 'las tarjetas leen el precio de preciosAlMes');
+  assert.ok(!planes.includes('perMes'), 'ya no se lee el precio de un texto');
+  assert.ok(!leer('src/data/plans.js').includes('perMes:'), 'el precio al mes se calcula; no se guarda dos veces');
+  assert.ok(!planes.includes('Sesiones uno a uno'), 'las ideas de la franja salen de plans.js');
+});
+
+test('planes: las tarjetas ya no llevan la línea de sesiones y controles', () => {
+  assert.ok(!planes.includes('consultasMes') && !planes.includes('p.checkoutSummary'));
+  // La sesión suelta conserva su «i»: no tiene acompañamiento y hay que decir qué trae.
+  assert.ok(planes.includes('singlePlan.checkoutSummary'));
+});
+
+test('planes: los botones conservan lo que usa la medición', () => {
+  assert.match(planes, /href=\{`\/reservar\/\?plan=\$\{p\.id\}`\}/);
+  assert.match(planes, /'pbtn'/);
+  assert.match(planes, /data-section="paquetes"/);
+  assert.match(planes, /data-pkg=\{p\.name\}/);
+});
+
+test('planes: formas de pago en una frase', () => {
+  assert.equal(formasDePagoTexto(), 'Pagas con Yape, transferencia o tarjeta.');
+});
+
+test('conteo de precios: empieza en el valor actual y termina exacto en el nuevo', async () => {
+  const { valorEnConteo } = await import('../../src/data/conteo.js');
+  assert.equal(valorEnConteo(325, 440, 0), 325);
+  assert.equal(valorEnConteo(325, 440, 1), 440);
+  assert.equal(valorEnConteo(440, 325, 1), 325);
+  const medio = valorEnConteo(325, 440, 0.5);
+  assert.ok(medio > 325 && medio < 440 && Number.isInteger(medio));
+});
+
+test('conteo de precios: ante un avance raro muestra el precio verdadero, nunca uno a medias', async () => {
+  const { valorEnConteo } = await import('../../src/data/conteo.js');
+  assert.equal(valorEnConteo(325, 440, 1.7), 440);
+  assert.equal(valorEnConteo(325, 440, NaN), 440);
+  assert.equal(valorEnConteo(325, 440, -3), 325);
+});
