@@ -24,3 +24,14 @@ export function duracionesDe(id) {
 
 // Orden del paso 2 de /reservar/: de la más barata al mes a la más cara (Alejandro, 23-nov-2026).
 export const ordenDuraciones = (durs) => [...durs].sort((a, b) => a.porMes - b.porMes);
+
+/**
+ * Lo que se paga al mes en cada duración: `{ 1: 440, 3: 360, 6: 325 }`. De aquí leen el precio las
+ * tarjetas de planes de la portada. `null` si el plan no tiene duraciones (sesión única, ids raros).
+ * @param {string} id
+ * @returns {Record<number, number> | null}
+ */
+export function preciosAlMes(id) {
+  const durs = duracionesDe(id);
+  return durs ? Object.fromEntries(durs.map((d) => [d.meses, d.porMes])) : null;
+}

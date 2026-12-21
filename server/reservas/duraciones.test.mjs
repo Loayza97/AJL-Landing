@@ -38,3 +38,18 @@ test('el paso 2 ordena las duraciones de la más barata al mes a la más cara: 6
     assert.deepEqual(original.map((d) => d.meses), [1, 3, 6], 'no cambia el arreglo que recibe');
   }
 });
+
+// Web remasterizada, parte 3 (20-dic-2026): las tarjetas de planes de la portada leen el precio al mes
+// de cada duración de esta sola función.
+test('preciosAlMes: lo que se paga al mes en 1, 3 y 6 meses', async () => {
+  const { preciosAlMes } = await import('../../src/data/duraciones.js');
+  assert.deepEqual(preciosAlMes('acompanamiento'), { 1: 320, 3: 270, 6: 250 });
+  assert.deepEqual(preciosAlMes('constancia'), { 1: 440, 3: 360, 6: 325 });
+  assert.deepEqual(preciosAlMes('transformacion'), { 1: 600, 3: 510, 6: 468 });
+});
+
+test('preciosAlMes: nada para lo que no tiene duraciones', async () => {
+  const { preciosAlMes } = await import('../../src/data/duraciones.js');
+  assert.equal(preciosAlMes('basico'), null);
+  assert.equal(preciosAlMes('inventado'), null);
+});

@@ -57,8 +57,8 @@ export const plans = {
     badge: null,
     highlight: false,
     programs: [
-      { label: '3 meses', months: 3, total: 'S/810', perMes: 'S/270 al mes', totalSoles: 810 },
-      { label: '6 meses', months: 6, total: 'S/1.500', perMes: 'S/250 al mes', totalSoles: 1500 },
+      { label: '3 meses', months: 3, total: 'S/810', totalSoles: 810 },
+      { label: '6 meses', months: 6, total: 'S/1.500', totalSoles: 1500 },
     ],
     consultasMes: ['1 sesión de 60 min · recibes o actualizas tu plan'],
     // Lo que incluye: globo «i» de la tabla y resumen del checkout.
@@ -84,8 +84,8 @@ export const plans = {
     badge: 'El que recomendamos',
     highlight: true,
     programs: [
-      { label: '3 meses', months: 3, total: 'S/1.080', perMes: 'S/360 al mes', totalSoles: 1080 },
-      { label: '6 meses', months: 6, total: 'S/1.950', perMes: 'S/325 al mes', totalSoles: 1950 },
+      { label: '3 meses', months: 3, total: 'S/1.080', totalSoles: 1080 },
+      { label: '6 meses', months: 6, total: 'S/1.950', totalSoles: 1950 },
     ],
     consultasMes: ['1ª sesión de 60 min · recibes o actualizas tu plan', '2ª control de 30 min'],
     firstMonthEval: true,
@@ -113,8 +113,8 @@ export const plans = {
     badge: null,
     highlight: false,
     programs: [
-      { label: '3 meses', months: 3, total: 'S/1.530', perMes: 'S/510 al mes', totalSoles: 1530 },
-      { label: '6 meses', months: 6, total: 'S/2.808', perMes: 'S/468 al mes', totalSoles: 2808 },
+      { label: '3 meses', months: 3, total: 'S/1.530', totalSoles: 1530 },
+      { label: '6 meses', months: 6, total: 'S/2.808', totalSoles: 2808 },
     ],
     consultasMes: ['1ª y 3ª sesión de 60 min · recibes o actualizas tu plan', '2ª y 4ª control de 30 min'],
     firstMonthEval: true,
@@ -141,12 +141,27 @@ export const monthlyPlans = [
 // La sesión suelta, fuera del bloque de acompañamiento.
 export const singlePlan = plans.basico;
 
-// Lo que incluye el acompañamiento continuo (banner v2, 25-sep-2026).
-export const includedInAll = [
-  { icon: 'chat',  text: 'Un equipo de nutricionistas respondiéndote' },
-  { icon: 'group', text: '2 clases grupales en vivo por semana' },
-  { icon: 'cal',   text: 'Sesiones presenciales en Lince o virtuales' },
-  { icon: 'phone', text: 'Tu plan en la app, con todo lo que conversamos en tu sesión' },
+// «Todos los planes incluyen» (web remasterizada, 20-dic-2026): tres ideas en la franja de la portada
+// y, en «Ver qué incluye», el detalle de cada una. Fuera por ahora: el recurso gratis y la sesión
+// grupal (Alejandro, 20-dic-2026). No decir «en la app».
+/** @typedef {{ idea: string, titulo: string, detalle: string }} IncluidoEnTodos */
+/** @type {IncluidoEnTodos[]} */
+export const incluyenTodos = [
+  {
+    idea: 'Sesiones uno a uno con tu nutricionista',
+    titulo: 'Tus sesiones',
+    detalle: 'Una nutricionista conversa contigo a solas para entender tu vida: tu rutina, cómo comes hoy, lo que te gusta y tu objetivo.',
+  },
+  {
+    idea: 'Tu plan con tus comidas favoritas, y alternativas para cuando comes fuera',
+    titulo: 'Tu plan',
+    detalle: 'Todo el equipo lo arma con lo que conversamos en tu sesión: tu rutina y lo que te gusta comer, incluidas opciones para cuando comes en la calle. Cada comida tiene varias opciones, así no comes lo mismo todos los días.',
+  },
+  {
+    idea: 'Acompañamiento por WhatsApp, de lunes a sábado',
+    titulo: 'Tu acompañamiento por WhatsApp',
+    detalle: 'Escríbenos cuando tengas cualquier duda: qué pedir en un restaurante, cómo hacer un reemplazo o qué hacer si te saliste del plan. Nuestro equipo de nutricionistas te atiende de lunes a viernes de 9 a. m. a 6 p. m. y los sábados de 9 a. m. a 1 p. m.',
+  },
 ];
 
 // ─── Plan Parejas (producto de lanzamiento, 22-nov-2026) ─────────────────────
@@ -194,3 +209,9 @@ export const paymentMethods = [
   { id: 'transferencia', label: 'Transferencia', icon: '🏦', note: null },
   { id: 'tarjeta',       label: 'Tarjeta',       icon: '💳', note: null },
 ];
+
+// «Pagas con Yape, transferencia o tarjeta.»: las formas de pago en una frase.
+export function formasDePagoTexto() {
+  const n = paymentMethods.map((m, i) => (i === 0 ? m.label : m.label.toLowerCase()));
+  return `Pagas con ${n.slice(0, -1).join(', ')} o ${n.at(-1)}.`;
+}
