@@ -21,6 +21,23 @@ const enlaces = [
   </div>
 </header>
 
+<script is:inline>
+  // Cuenta el clic a «Agendar» (experimento «menu_agendar» de /api/ab), con la versión de portada que le
+  // tocó a la persona o «-» si nunca pasó por ella. ?version=a|b es una revisión y no se cuenta, como en el Hero.
+  (function () {
+    var boton = document.querySelector('[data-cta="menu_agendar"]');
+    if (!boton) return;
+    boton.addEventListener('click', function () {
+      if (/^[ab]$/.test(new URLSearchParams(location.search).get('version') || '')) return;
+      var v = null;
+      try { v = localStorage.getItem('ajl_ab_hero'); } catch (e) { /* sin almacenamiento: se cuenta sin versión */ }
+      var cuerpo = JSON.stringify({ experimento: 'menu_agendar', evento: 'click', variante: v === 'a' || v === 'b' ? v : '-' });
+      if (navigator.sendBeacon) navigator.sendBeacon('/api/ab', cuerpo);
+      else fetch('/api/ab', { method: 'POST', body: cuerpo, keepalive: true });
+    });
+  })();
+</script>
+
 <style>
 .enc { background: var(--fondo); border-bottom: 1px solid var(--linea); }
 .enc__in {

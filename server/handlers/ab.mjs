@@ -4,6 +4,8 @@
 //   del botón. Las reservas pagadas por versión salen de reservas.variante.
 // POST /api/ab  { experimento: 'hero_navidad', evento: 'click', variante: 'a' | 'b' }
 //   Clic al cupón de Navidad de la portada, para compararlo con los clics al botón.
+// POST /api/ab  { experimento: 'menu_agendar', evento: 'click', variante: 'a' | 'b' | '-' }
+//   El botón «Agendar» del menú; «-» es quien no pasó por la portada.
 // POST /api/ab  { experimento: 'video_como_trabajamos', evento: 'play' | 'p50' | 'p100', variante: 'a' | 'b' }
 //   Cuenta cuántas veces se da play al video «cómo trabajamos» de la portada y
 //   cuántas llegan a la mitad y al final. La variante es la del botón que vio
@@ -23,6 +25,9 @@ const EXPERIMENTOS = {
   hero_cta: new Set(['vista', 'click']),
   // Cupón de Navidad de la portada (12-dic-2026): solo el clic; las vistas son las de hero_cta.
   hero_navidad: new Set(['click']),
+  // Botón «Agendar» del menú (20-dic-2026): solo el clic. En computadora compite con el botón de la portada;
+  // se cuenta aparte para que el clic/vista de hero_cta se siga pudiendo comparar con lo anterior.
+  menu_agendar: new Set(['click']),
   video_como_trabajamos: new Set(['play', 'p50', 'p100']),
   // Video del paso 1 de /reservar/ (29-nov-2026). Arranca solo y en silencio, así que «play» es quien activó el sonido.
   video_reservar: new Set(['vista', 'play', 'p50', 'p100']),
@@ -46,7 +51,7 @@ const VARIANTES = new Set(['a', 'b']);
 const SIN_VERSION = '-';
 const ADMITEN_SIN_VERSION = new Set(['video_reservar', 'video_reservar_silencio',
   'reservar_p4', 'reservar_p4_escribe', 'reservar_p4_contacto', 'reservar_p4_enviado',
-  'reservar_p1', 'reservar_p3', 'reservar_hora']);
+  'reservar_p1', 'reservar_p3', 'reservar_hora', 'menu_agendar']);
 
 export async function handleAb(request, env, deps) {
   if (request.method !== 'POST') return json(405, { ok: false, error: 'Método no permitido' });
