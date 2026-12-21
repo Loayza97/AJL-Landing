@@ -1,16 +1,16 @@
 ---
 // ─── Plan Parejas: paso `pp` de /reservar/ ──────────────────────────────────
-// Elegir plan y forma de pago (diseño aprobado por Alejandro el 21-dic-2026): las mismas tarjetas y
-// botones que la duración de los planes individuales (.rs-dur, .rs-btn), una debajo de otra, y después
-// «¿Cómo quieren pagar?» con el selector deslizante (.rs-seg). En la portada, Parejas va en la fila
+// Elegir plan y forma de pago (Alejandro, 21-dic-2026): filas con bolita como la duración de los planes
+// individuales (.rs-op, como filaDuracion del paso 2), la recomendada ya marcada, después «¿Cómo quieren
+// pagar?» con el selector deslizante (.rs-seg) y un solo «Continuar» (.rs-btn.rs-seguir), como #p2-seguir. En la portada, Parejas va en la fila
 // «Planes familiares» de Plans.astro, que trae aquí con la opción ya elegida (?plan=parejas&opcion=…).
 //
 // Reglas que no se deben romper:
-//   - Un solo precio por tarjeta, el de cada uno; el total de los dos sale al elegir cómo pagar.
+//   - Un solo precio por fila, el de cada uno; el total de los dos sale al elegir cómo pagar.
 //   - Sin tachados, sin porcentajes, sin urgencia, nunca «el más elegido».
-//   - Al elegir se encienden suave el borde y el color de la tarjeta; ningún fondo se arrastra entre ellas.
-//   - Interruptor PAREJAS_ABIERTAS: lo de compra (data-pp-compra) nace oculto y se ve «Quiero el Plan
-//     Parejas →» por WhatsApp (data-pp-info). reservar.js cambia a compra solo si
+//   - Al elegir se marca la bolita y se enciende el borde de la fila; ningún fondo se arrastra entre ellas.
+//   - Interruptor PAREJAS_ABIERTAS: lo de compra (data-pp-compra: «Continuar» y «¿Dudas?») nace oculto y se
+//     ve «Quiero el Plan Parejas →» por WhatsApp (data-pp-info); las filas quedan solo para mirar. reservar.js cambia a compra solo si
 //     /api/reservas/opciones dice `parejas: true`.
 //   - La forma de pago se pregunta solo en las de 3 meses y con el pago mensual abierto
 //     (preguntaForma, src/data/pago-parejas.js). Ninguna viene marcada.
@@ -31,19 +31,20 @@ const waHref = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(pp.waMensaj
   <h1>{pp.name}</h1>
   <p class="rs-lead">{pp.bajada}</p>
 
-  <div class="pp-opciones">
+  <!-- Igual que la lista de planes del paso 1 (Alejandro, 21-dic-2026: «Debería estar todo igual que en la lista de
+       planes»): bolita a la izquierda, nombre, precio de cada uno y detalle, la etiqueta a la derecha. -->
+  <div class="rs-ops pp-opciones" role="radiogroup" aria-labelledby="pp-k">
+    <p class="rs-k" id="pp-k">Elijan su plan</p>
     {OPCIONES_PAREJA.map((o) => (
-      <div class:list={['rs-dur', 'pp-op', { 'pp-op--star': o.recomendada }]} data-pp-op={o.id}>
-        {o.recomendada && <span class="rs-badge pp-tag">{pp.badgeRecomendado}</span>}
-        <b class="rs-dur-t" id={`pp-t-${o.id}`}>{o.nombre}</b>
-        <span class="rs-dur-d">{o.detalle}</span>
-        <span class="rs-dur-p"><strong>{formatoSoles(o.precio)}</strong><small>{o.unidad}</small></span>
-        <button type="button" class="rs-btn rs-dur-cta" data-pp-elegir={o.id} aria-pressed="false" aria-describedby={`pp-t-${o.id}`} data-pp-compra hidden>Elegir</button>
-      </div>
+      <label class:list={['rs-op', 'pp-op', { 'pp-op--elegida': o.recomendada }]} data-pp-op={o.id}>
+        <input type="radio" name="pp-plan" value={o.id} checked={o.recomendada} data-pp-elegir={o.id} />
+        <span class="rs-op-tx"><b>{o.nombre}</b><small>{formatoSoles(o.precio)} {o.unidad}</small><small>{o.detalle}</small></span>
+        {o.recomendada && <span class="rs-badge">{pp.badgeRecomendado}</span>}
+      </label>
     ))}
   </div>
 
-  <!-- Se abre al elegir una tarjeta (reservar.js). -->
+  <!-- Se abre con la fila marcada (reservar.js). -->
   <div class="rs-pac pp-pago" id="pp-pago" inert>
     <div class="rs-pac-in">
       <fieldset class="rs-para" id="pp-forma">
@@ -54,9 +55,9 @@ const waHref = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(pp.waMensaj
         </div>
       </fieldset>
       <p class="pp-total" id="pp-total" role="status"></p>
-      <button type="button" class="rs-btn" id="pp-ir">Elegir horario</button>
     </div>
   </div>
+  <button type="button" class="rs-btn rs-seguir" id="pp-ir" data-pp-compra hidden>Continuar</button>
 
   <IncluyenFranja soloBoton ideas={incluyenTodos.map((x) => x.idea)} detalle={pp.incluye} id="pp-incluye-detalle"
     etiqueta={`Qué incluye el ${pp.name}`} />
@@ -71,16 +72,8 @@ const waHref = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(pp.waMensaj
 </div>
 
 <style>
-.pp-opciones { display: grid; gap: 16px; }
-.pp-op { position: relative; border-width: 1.5px; cursor: default; transition: border-color .28s, background-color .28s; }
-.pp-op--star { border-color: var(--gold); margin-top: 12px; }
-.pp-tag { position: absolute; top: 0; left: 18px; transform: translateY(-50%); font-size: .8rem; }
-.pp-op .rs-dur-cta { margin-top: 4px; transition: background-color .25s, color .25s, transform .15s; }
-.pp-op .rs-dur-cta[hidden], .pp-wa[hidden], .pp-pie a[hidden] { display: none; }
-.pp-op.pp-op--elegida { border-color: var(--gold-ink); background: var(--crema); }
-.pp-op.pp-op--elegida .rs-dur-cta { background: var(--azul); border-color: var(--azul); color: #fff; }
-/* Con la venta abierta, toda la tarjeta se puede tocar, como en los planes individuales. */
-.pp-op:has(.rs-dur-cta:not([hidden])) { cursor: pointer; }
+.pp-opciones { margin-bottom: 4px; }
+#pp-ir[hidden], .pp-wa[hidden], .pp-pie a[hidden] { display: none; }
 .pp-pago { scroll-margin-bottom: 88px; }
 .pp-pago .rs-para[hidden] { display: none; }
 legend.pp-pregunta { font-size: 1.25rem; font-weight: 700; margin-bottom: 10px; }
@@ -89,5 +82,4 @@ legend.pp-pregunta { font-size: 1.25rem; font-weight: 700; margin-bottom: 10px; 
 .pp-wa { display: flex; align-items: center; justify-content: center; gap: 10px; text-transform: none; }
 .pp-pie { margin: 14px 0 0; text-align: center; font-size: .88rem; line-height: 1.6; color: var(--muted); }
 .pp-pie a { white-space: nowrap; color: var(--gold-ink); font-weight: 600; text-underline-offset: 3px; }
-@media (prefers-reduced-motion: reduce) { .pp-op, .pp-op .rs-dur-cta { transition: none; } }
 </style>

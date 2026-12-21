@@ -133,26 +133,24 @@ async function elegirPareja(id, { duracion, forma }) {
   abrirP3();
 }
 
-// Paso `pp`: la tarjeta elegida enciende su borde y su color (la anterior los apaga) y se abre «¿Cómo quieren
-// pagar?», que con una sola forma de pago muestra solo el total. `enPp.forma` es null mientras falte elegirla.
+// Paso `pp` (filas con bolita desde el 21-dic-2026): la fila elegida marca su bolita (data-pp-elegir) y se abre
+// «¿Cómo quieren pagar?», que con una sola forma de pago muestra solo el total. `enPp.forma` es null mientras
+// falte elegirla. mover: false al abrir el paso con la recomendada ya marcada (no se baja la página).
 const enPp = { opcion: null, forma: null };
-async function elegirTarjetaPareja(id) {
+async function elegirTarjetaPareja(id, { mover = true } = {}) {
   const opcion = OPCIONES_PAREJA.find((o) => o.id === id);
-  if (!opcion || !$('#pp-pago') || !(await parejasAbiertas)) return; // con la oferta de Navidad el paso no tiene tarjetas
+  if (!opcion || !$('#pp-pago') || !(await parejasAbiertas)) return; // con la oferta de Navidad el paso no tiene filas
   const pregunta = preguntaForma(opcion, await suscripcionesAbiertas);
+  const otra = enPp.opcion?.id !== id;
   enPp.opcion = opcion;
   document.querySelectorAll('[data-pp-op]').forEach((t) => t.classList.toggle('pp-op--elegida', t.dataset.ppOp === id));
-  document.querySelectorAll('[data-pp-elegir]').forEach((b) => {
-    const esta = b.dataset.ppElegir === id;
-    b.textContent = esta ? 'Elegido' : 'Elegir';
-    b.setAttribute('aria-pressed', String(esta));
-  });
+  document.querySelectorAll('[data-pp-elegir]').forEach((b) => { b.checked = b.dataset.ppElegir === id; });
   $('#pp-forma').hidden = !pregunta;
   pintarFormaPareja();
   const caja = $('#pp-pago');
   abrirBloque(caja, true);
-  // Baja hasta el botón cuando la caja terminó de abrirse; si ya se ve entero, no se mueve.
-  setTimeout(() => caja.scrollIntoView({ behavior: menosMovimiento() ? 'auto' : 'smooth', block: 'nearest' }), menosMovimiento() ? 0 : 430);
+  // Baja hasta «Continuar» cuando la caja terminó de abrirse; si ya se ve entero, no se mueve.
+  if (mover && otra) setTimeout(() => $('#pp-ir').scrollIntoView({ behavior: menosMovimiento() ? 'auto' : 'smooth', block: 'nearest' }), menosMovimiento() ? 0 : 430);
 }
 function pintarFormaPareja() {
   const { opcion } = enPp;
@@ -438,7 +436,9 @@ window.addEventListener('pageshow', sincronizarParaQuien);
 // hay nada que elegir (se compra por WhatsApp).
 function abrirParejas({ opcion }) {
   irA('pp');
+  // Sin opción en el link, la recomendada (ya marcada en la página) abre su forma de pago.
   if (opcion) elegirTarjetaPareja(opcion);
+  else elegirTarjetaPareja(OPCIONES_PAREJA.find((o) => o.recomendada)?.id, { mover: false });
 }
 
 // Datos de una persona del formulario de pareja: `pre` es '#f-p1', '#f-p2' o '#f-pg' (quien paga, sin casilla de tutor).
@@ -719,6 +719,7 @@ $('#p4-form').addEventListener('submit', pagar);
 $('#p4-transferir').addEventListener('click', (e) => pagar(e, { transferencia: true }));
 document.addEventListener('change', (e) => {
   if (e.target.name === 'forma-pareja') pintarFormaPareja();
+  if (e.target.name === 'pp-plan') { elegirTarjetaPareja(e.target.value); return; }
   if (e.target.name === 'dur') { elegirDuracion(Number(e.target.value)); return; }
   if (e.target.name !== 'forma') return;
   estado.forma = e.target.value;
