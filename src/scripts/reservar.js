@@ -4,7 +4,7 @@
 import { NOMBRE_MODALIDAD, nodoDonde } from './donde.js';
 import { montarSelector } from './selector-horas.js';
 import { formatoSoles, ordenDuraciones } from '../data/duraciones.js';
-import { validarDatos, validarDatosPareja, hoyEnLima, pideConsentimientoTutor } from '../data/validar-datos.js';
+import { validarDatos, validarDatosPareja, validarPacientePareja, hoyEnLima, pideConsentimientoTutor } from '../data/validar-datos.js';
 import { telefonoCompleto, placeholderTelefono, whatsappCompleto } from '../data/telefono.js';
 import { destinoLink } from '../data/links-reserva.js';
 import { resumenReserva, textoBotonPago, esMensual, esPareja } from '../data/resumen-reserva.js';
@@ -287,10 +287,16 @@ function abrirP4(reserva) {
   const mensual = esMensual(reserva);
   estado.forma = mensual ? 'mensual' : 'completo';
   // Arriba, el resumen: plan y duración, día y hora, nutricionista y precio (todo del servidor).
-  $('#p4-resumen').replaceChildren(nodoResumen(resumenReserva(reserva)));
+  const segunda = estado.pareja ? reserva.inicio_segunda ?? reserva.pareja?.find((x) => x.orden === 2)?.inicio : null;
+  $('#p4-resumen').replaceChildren(nodoResumen(resumenReserva(reserva, { segundaHora: segunda ? horaLima(segunda) : '' })));
   if (estado.pareja) {
-    const segunda = reserva.inicio_segunda ?? reserva.pareja?.find((x) => x.orden === 2)?.inicio;
-    if (reserva.inicio && segunda) $('#p4-resumen').append(h('p', 'rs-nota', `Paciente 1 a las ${horaLima(reserva.inicio)} y Paciente 2 a las ${horaLima(segunda)}, una sesión después de la otra.`));
+    if (segunda) $('#p4-resumen').append(h('p', 'rs-nota', 'Primero va tu sesión y después la de tu pareja.'));
+    $('#p4-guardamos').textContent = 'Guardamos su horario por';
+    $('#f-b3-final').append($('#p4-final'));
+    abrirBloquePareja(primeroPendiente(), { mover: false });
+  } else {
+    $('#p4-guardamos').textContent = 'Guardamos tu horario por';
+    $('#p4-form').append($('#p4-final'));
   }
   $('#f-individual').hidden = estado.pareja;
   $('#f-pareja').hidden = !estado.pareja;
@@ -298,7 +304,8 @@ function abrirP4(reserva) {
   $('#p4-resumen').append(nodoDonde(reserva.modalidad));
   // Pago mensual: solo tarjeta, así que la nota de Yape no va (en pareja la cuota es de los dos).
   $('#p4-yape').hidden = mensual || reserva.monto_centimos <= 50000;
-  $('.rs-cuotas').hidden = mensual;
+  $('#p4-cuotas').hidden = mensual;
+  $('#p4-cuotas').textContent = estado.pareja ? 'Un solo pago por los dos. Con tarjeta de crédito, en hasta 12 cuotas' : 'Con tarjeta de crédito, en hasta 12 cuotas';
   $('#l-acepto-sus').hidden = !mensual;
   // Pago mensual: solo tarjeta (Yape no permite cobros automáticos).
   $('#p4-solo-tarjeta').hidden = !mensual;
@@ -387,10 +394,12 @@ for (const s of ['dia', 'mes', 'anio']) $(`#f-pac-nac-${s}`).addEventListener('i
 // Plan Parejas: casilla del tutor de cada paciente menor de 14, y los datos de quien paga solo con «Otra persona».
 function sincronizarPareja() {
   for (const n of [1, 2]) $(`#l-p${n}-tutor`).hidden = !pideConsentimientoTutor(fechaNacimiento(`#f-p${n}-nac`), hoyEnLima(new Date()));
-  $('#f-pagador').hidden = $('#f-quien-paga').value !== 'otro';
+  marcarSelector($('#f-paga-seg'), quienPaga());
+  abrirBloque($('#f-pagador'), quienPaga() === 'otro');
 }
+const quienPaga = () => ($('#f-paga-p2').checked ? 'p2' : $('#f-paga-otro').checked ? 'otro' : 'p1');
 for (const n of [1, 2]) for (const s of ['dia', 'mes', 'anio']) $(`#f-p${n}-nac-${s}`).addEventListener('input', sincronizarPareja);
-$('#f-quien-paga').addEventListener('change', () => { sincronizarPareja(); if ($('#f-quien-paga').value === 'otro') $('#f-pg-nombres').focus(); });
+for (const q of ['p1', 'p2', 'otro']) $(`#f-paga-${q}`).addEventListener('change', () => { sincronizarPareja(); $('#p4-error').textContent = ''; });
 sincronizarPareja();
 window.addEventListener('pageshow', sincronizarPareja);
 
@@ -432,45 +441,110 @@ function abrirParejas({ opcion }) {
   if (opcion) elegirTarjetaPareja(opcion);
 }
 
-// Datos de una persona del formulario de pareja: `pre` es '#f-p1', '#f-p2' o '#f-pg' (quien paga, sin fecha de nacimiento).
-function datosPersona(pre, { nacimiento = true } = {}) {
+// Datos de una persona del formulario de pareja: `pre` es '#f-p1', '#f-p2' o '#f-pg' (quien paga, sin casilla de tutor).
+function datosPersona(pre) {
   const pais = $(`${pre}-pais`).value;
   const d = {
     nombres: $(`${pre}-nombres`).value, apellido_paterno: $(`${pre}-paterno`).value, apellido_materno: $(`${pre}-materno`).value,
     tipo_documento: $(`${pre}-tipo-doc`).value, documento: $(`${pre}-doc`).value,
   };
-  if (nacimiento) d.fecha_nacimiento = fechaNacimiento(`${pre}-nac`);
-  Object.assign(d, { pais, whatsapp: telefonoCompleto(pais, $(`${pre}-whatsapp`).value), email: $(`${pre}-email`).value });
-  if (nacimiento) d.consentimiento_tutor = !$(`${pre}-tutor`.replace('#f-', '#l-')).hidden && $(`${pre}-tutor`).checked;
+  Object.assign(d, { fecha_nacimiento: fechaNacimiento(`${pre}-nac`), pais, whatsapp: telefonoCompleto(pais, $(`${pre}-whatsapp`).value), email: $(`${pre}-email`).value });
+  if (pre !== '#f-pg') d.consentimiento_tutor = !$(`${pre}-tutor`.replace('#f-', '#l-')).hidden && $(`${pre}-tutor`).checked;
   return d;
 }
 
-// Campo del error de pareja (`p1`, `p2.documento`, `pagador`, `autorizo_p2`…) → lo que recibe el foco.
-const CAMPO_PAREJA = { documento: 'doc', whatsapp: 'whatsapp', email: 'email', nombres: 'nombres' };
-function marcarCampo(campo) {
-  if (!campo) return;
-  const [quien, dato] = String(campo).split('.');
-  const destino = quien === 'quien_paga' ? '#f-quien-paga'
+// ─── Paso 4 del Plan Parejas: tres bloques, uno abierto a la vez (21-dic-2026) ───────────────
+// 1 «Tus datos» · 2 «Los datos de tu pareja» · 3 «¿Quién paga?». Un bloque se da por terminado cuando sus datos
+// son válidos (validarPacientePareja) y solo entonces deja pasar al siguiente. Un terminado se puede reabrir.
+const bloques = { abierto: 1, listos: { 1: false, 2: false } };
+const primeroPendiente = () => [1, 2].find((n) => !bloques.listos[n]) ?? 3;
+const errorDeBloque = (n) => $(n === 3 ? '#p4-error' : `#f-b${n}-error`);
+
+function abrirBloquePareja(abierto, { mover = true } = {}) {
+  bloques.abierto = abierto;
+  for (const n of [1, 2, 3]) {
+    const act = n === abierto;
+    const ok = !act && bloques.listos[n] === true;
+    const espera = !act && !ok && n > primeroPendiente(); // falta terminar uno de antes
+    const caja = $(`#f-b${n}`);
+    caja.classList.toggle('rs-per--act', act);
+    caja.classList.toggle('rs-per--ok', ok);
+    caja.classList.toggle('rs-per--espera', espera);
+    const cab = $(`#f-b${n}-cab`);
+    cab.disabled = espera;
+    cab.setAttribute('aria-expanded', String(act));
+    cab.querySelector('.rs-per-n').textContent = ok ? '✓' : String(n);
+    if (n < 3) $(`#f-b${n}-nombre`).textContent = ok ? `${$(`#f-p${n}-nombres`).value} ${$(`#f-p${n}-paterno`).value}`.replace(/\s+/g, ' ').trim() : '';
+    abrirBloque($(`#f-b${n}-panel`), act);
+  }
+  if (!mover) return;
+  // El botón tocado queda en un bloque cerrado: el foco pasa a la cabecera del que se abrió, y la página lo sigue
+  // cuando termina de abrirse.
+  $(`#f-b${abierto}-cab`).focus({ preventScroll: true });
+  setTimeout(() => {
+    if (bloques.abierto === abierto) $(`#f-b${abierto}`).scrollIntoView({ behavior: menosMovimiento() ? 'auto' : 'smooth', block: 'start' });
+  }, menosMovimiento() ? 0 : 450);
+}
+
+// Revisa los datos del bloque 1 o 2 y anota si quedó listo. Con `avisar`, muestra el error y lleva el foco al campo.
+function revisarBloque(n, { avisar = true } = {}) {
+  const v = validarPacientePareja(`p${n}`, datosPareja(), hoyEnLima(new Date()));
+  bloques.listos[n] = v.ok;
+  errorDeBloque(n).textContent = v.ok || !avisar ? '' : v.error;
+  if (!v.ok && avisar) enfocarCampo(v.campo);
+  return v.ok;
+}
+function seguirBloque(n) {
+  if (revisarBloque(n)) abrirBloquePareja(primeroPendiente());
+}
+// Tocar una cabecera: hacia adelante solo con los datos de este bloque en orden; hacia atrás, siempre.
+function irABloque(n) {
+  const desde = bloques.abierto;
+  if (n === desde) return;
+  if (desde < 3 && !revisarBloque(desde, { avisar: n > desde }) && n > desde) return;
+  abrirBloquePareja(n);
+}
+
+// Campo del error de pareja (`p1.documento`, `p2.whatsapp`, `pagador.email`, `quien_paga`, `autorizo_p2`…) → lo que
+// recibe el foco. Los desplegables propios dejan el <select> oculto: el foco va a su botón.
+const SUFIJO_CAMPO = { nombres: 'nombres', apellido_paterno: 'paterno', apellido_materno: 'materno', tipo_documento: 'tipo-doc-boton', documento: 'doc',
+  fecha_nacimiento: 'nac-dia', whatsapp: 'whatsapp', email: 'email', consentimiento_tutor: 'tutor' };
+function bloqueDeCampo(campo) {
+  const quien = String(campo ?? '').split('.')[0];
+  return quien === 'p1' ? 1 : quien === 'p2' || quien === 'autorizo_p2' ? 2 : 3;
+}
+function enfocarCampo(campo, { mover = true } = {}) {
+  const [quien, dato] = String(campo ?? '').split('.');
+  const pre = { p1: 'p1', p2: 'p2', pagador: 'pg' }[quien];
+  const id = quien === 'quien_paga' ? `#f-paga-${quienPaga()}`
     : quien === 'autorizo_p2' ? '#f-autorizo-p2'
-    : quien === 'pagador' ? '#f-pg-nombres'
-    : ['p1', 'p2'].includes(quien) ? `#f-${quien}-${CAMPO_PAREJA[dato] ?? 'nombres'}` : null;
-  if (!destino) return;
-  // Los desplegables propios dejan el <select> oculto: el foco va a su botón.
-  const el = $(destino === '#f-quien-paga' ? '#f-quien-paga-boton' : destino);
-  if (!el) return;
-  el.scrollIntoView?.({ behavior: 'auto', block: 'center' });
-  el.focus?.();
+    : pre ? `#f-${pre}-${SUFIJO_CAMPO[dato] ?? 'nombres'}` : null;
+  if (!id) return;
+  $(id).focus({ preventScroll: true });
+  if (mover) $(id).scrollIntoView({ behavior: 'auto', block: 'center' });
+}
+
+// Un error al pagar, del navegador o del servidor. En pareja se abre el bloque que hay que corregir.
+function mostrarError({ error, campo }) {
+  if (!estado.pareja) { $('#p4-error').textContent = error; return; }
+  const n = bloqueDeCampo(campo);
+  if (n < 3) bloques.listos[n] = false;
+  const cambia = bloques.abierto !== n;
+  if (cambia) abrirBloquePareja(n, { mover: false });
+  errorDeBloque(n).textContent = error;
+  enfocarCampo(campo, { mover: !cambia });
+  if (cambia) setTimeout(() => enfocarCampo(campo), menosMovimiento() ? 0 : 450); // cuando terminó de abrirse
 }
 
 function datosPareja() {
-  const quien = $('#f-quien-paga').value;
+  const quien = quienPaga();
   const datos = {
     token: estado.reserva.token, p1: datosPersona('#f-p1'), p2: datosPersona('#f-p2'), quien_paga: quien,
     autorizo_p2: $('#f-autorizo-p2').checked,
     acepto: $('#f-acepto').checked, novedades: $('#f-novedades').checked, acepto_suscripcion: $('#f-acepto-sus').checked,
     dispositivo: typeof window.MP_DEVICE_SESSION_ID === 'string' ? window.MP_DEVICE_SESSION_ID : null,
   };
-  if (quien === 'otro') datos.pagador = datosPersona('#f-pg', { nacimiento: false });
+  if (quien === 'otro') datos.pagador = datosPersona('#f-pg');
   return datos;
 }
 
@@ -492,7 +566,11 @@ async function pagar(e) {
   boton.disabled = true;
   $('#p4-error').textContent = '';
   medirPaso4('reservar_p4', 'click');
-  if (estado.pareja) return enviarPago(datosPareja(), validarDatosPareja);
+  if (estado.pareja) {
+    // Enter en un campo de los bloques 1 o 2 no paga: hace lo mismo que su botón «Seguir…».
+    if (bloques.abierto !== 3) { boton.disabled = false; seguirBloque(bloques.abierto); return; }
+    return enviarPago(datosPareja(), validarDatosPareja);
+  }
   // Sin elegir para quién es la sesión no se paga: el aviso va junto a la pregunta.
   const quien = datosParaQuien(paraQuien());
   if (!quien.ok) {
@@ -519,7 +597,7 @@ async function pagar(e) {
 async function enviarPago(datos, validar) {
   const boton = $('#p4-pagar');
   const previa = validar(datos, hoyEnLima(new Date()));
-  if (!previa.ok) { $('#p4-error').textContent = previa.error; boton.disabled = false; marcarCampo(previa.campo); return; }
+  if (!previa.ok) { boton.disabled = false; mostrarError(previa); return; }
   if (estado.forma === 'mensual' && !datos.acepto_suscripcion) {
     $('#p4-error').textContent = 'Para continuar, acepta los cobros mensuales automáticos.';
     boton.disabled = false;
@@ -534,7 +612,7 @@ async function enviarPago(datos, validar) {
     if (r.status === 410) { abrirP3(d.error); return; }
     // Con penalidad pendiente el servidor no da link: el aviso va por correo.
     if (r.status === 409 && d.motivo === 'penalidad') { $('#p4-error').textContent = d.error; boton.disabled = false; return; }
-    if (!r.ok) { $('#p4-error').textContent = d.error || 'Revisa tus datos.'; boton.disabled = false; marcarCampo(d.campo); return; }
+    if (!r.ok) { boton.disabled = false; mostrarError({ error: d.error || 'Revisa tus datos.', campo: d.campo }); return; }
     medirPaso4('reservar_p4_enviado');
     location.href = d.url;
   } catch {
@@ -548,6 +626,10 @@ document.addEventListener('click', (e) => {
   if (abrir) { e.preventDefault(); document.getElementById(`ventana-${abrir.dataset.ventana}`).showModal(); return; }
   const cerrar = e.target.closest('[data-cerrar]');
   if (cerrar) { cerrar.closest('dialog').close(); return; }
+  const seguir = e.target.closest('[data-seguir]');
+  if (seguir) { seguirBloque(Number(seguir.dataset.seguir)); return; }
+  const cabecera = e.target.closest('[data-bloque]');
+  if (cabecera) { irABloque(Number(cabecera.dataset.bloque)); return; }
   const tarjeta = e.target.closest('[data-pp-op]');
   if (tarjeta) { elegirTarjetaPareja(tarjeta.dataset.ppOp); return; }
   if (e.target.closest('#pp-ir')) { seguirConPareja(); return; }

@@ -87,6 +87,12 @@
 }
 .rs-seg[data-sel]::before { opacity: 1; }
 .rs-seg:is([data-sel="otra"], [data-sel="completo"])::before { transform: translateX(100%); }
+/* De tres opciones: «¿Quién paga?» del Plan Parejas. */
+.rs-seg--tres::before { width: calc((100% - 8px) / 3); }
+.rs-seg--tres[data-sel="p2"]::before { transform: translateX(100%); }
+.rs-seg--tres[data-sel="otro"]::before { transform: translateX(200%); }
+.rs-seg--tres .rs-seg-op span { padding: 12px 2px; white-space: nowrap; }
+@media (max-width: 420px) { .rs-seg--tres .rs-seg-op span { font-size: 14px; } }
 .rs-seg.rs-seg--primera::before { transition: opacity .24s ease-out; }
 .rs .rs-seg-op { flex: 1; margin: 0; position: relative; font-weight: 400; }
 .rs-seg-op:first-child::after { content: ""; position: absolute; right: 0; top: 25%; height: 50%; width: 1.5px; background: var(--linea-campo); transition: opacity .24s; }

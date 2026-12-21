@@ -25,10 +25,11 @@ export const esPareja = (r) => r.pareja === true || Array.isArray(r.pareja);
 
 /**
  * @param {ReservaApartada} r
+ * @param {{ segundaHora?: string }} [extra]  Plan Parejas: la hora de la segunda sesión
  * @returns {{ titulo: string, detalle: string, precio: string, sufijo: string }}
  */
-export function resumenReserva(r) {
-  const detalle = [r.etiqueta, NOMBRE_MODALIDAD[r.modalidad], `con ${r.nutricionista?.nombre ?? 'el equipo'}`].filter(Boolean).join(' · ');
+export function resumenReserva(r, { segundaHora = '' } = {}) {
+  const detalle = [segundaHora ? `${r.etiqueta} y ${segundaHora}` : r.etiqueta, NOMBRE_MODALIDAD[r.modalidad], `con ${r.nutricionista?.nombre ?? 'el equipo'}`].filter(Boolean).join(' · ');
   const sufijo = [esMensual(r) && 'al mes', esPareja(r) && 'los dos'].filter(Boolean).join(', ');
   return { titulo: r.titulo, detalle, precio: soles(r.monto_centimos), sufijo };
 }

@@ -220,14 +220,22 @@ function llenarPareja(tomar, { quien = 'p1' } = {}) {
   };
   persona(1, 'Ana', '11111111', '900000001');
   persona(2, 'Beto', '22222222', '900000002');
-  v('#f-quien-paga', quien);
+  for (const q of ['p1', 'p2', 'otro']) tomar(`#f-paga-${q}`).checked = q === quien;
   if (quien === 'otro') {
     v('#f-pg-nombres', 'Carla'); v('#f-pg-paterno', 'Prueba'); v('#f-pg-materno', '');
     v('#f-pg-tipo-doc', 'dni'); v('#f-pg-doc', '33333333');
+    v('#f-pg-nac-dia', '01'); v('#f-pg-nac-mes', '02'); v('#f-pg-nac-anio', '1980');
     v('#f-pg-pais', '51'); v('#f-pg-whatsapp', '900000003'); v('#f-pg-email', 'carla@ejemplo.pe');
   }
   tomar('#f-autorizo-p2').checked = true;
   tomar('#f-acepto').checked = true;
+}
+const seguirBloque = (n) => tocar('[data-seguir]', { seguir: String(n) });
+// Llena todo y pasa por los dos primeros bloques hasta «¿Quién paga?».
+async function llenarBloques(tomar, opciones) {
+  llenarPareja(tomar, opciones);
+  await seguirBloque(1);
+  await seguirBloque(2);
 }
 
 const rutasPareja = (extra = {}) => (url, init) => {
@@ -303,7 +311,7 @@ test('pagar en pareja manda p1, p2, quien_paga y autorizo_p2', async () => {
   await toqueHora(tomar('#p3-selector'), '2026-12-10T22:00:00Z');
   await esperar();
 
-  llenarPareja(tomar, { quien: 'p2' });
+  await llenarBloques(tomar, { quien: 'p2' });
   await tomar('#p4-form').disparar('submit', { preventDefault() {} });
   assert.equal(tomar('#p4-error').textContent, '');
   assert.equal(pagos.length, 1);
@@ -321,42 +329,82 @@ test('pagar en pareja manda p1, p2, quien_paga y autorizo_p2', async () => {
   assert.equal(c.p2.email, 'beto@ejemplo.pe');
   assert.equal(location.href, 'https://mp.local/pagar');
 
-  // Paga otra persona: van sus datos, como hoy, sin fecha de nacimiento.
+  // Paga otra persona: van sus datos, con su fecha de nacimiento.
   tomar('#p4-pagar').disabled = false;
   llenarPareja(tomar, { quien: 'otro' });
   await tomar('#p4-form').disparar('submit', { preventDefault() {} });
   const o = pagos[1];
   assert.equal(o.quien_paga, 'otro');
-  assert.deepEqual(o.pagador, { nombres: 'Carla', apellido_paterno: 'Prueba', apellido_materno: '', tipo_documento: 'dni', documento: '33333333', pais: '51', whatsapp: '+51900000003', email: 'carla@ejemplo.pe' });
+  assert.deepEqual(o.pagador, { nombres: 'Carla', apellido_paterno: 'Prueba', apellido_materno: '', tipo_documento: 'dni', documento: '33333333', fecha_nacimiento: '1980-02-01', pais: '51', whatsapp: '+51900000003', email: 'carla@ejemplo.pe' });
 });
 
-test('pagar en pareja: sin autorización no se manda; un error del servidor marca su campo', async () => {
+test('paso 4 de pareja: un bloque a la vez; no se avanza con datos inválidos', async () => {
+  const { tomar } = await cargarReservar({
+    search: '?plan=parejas', responder: rutasPareja({ '/api/reservas/apartar': () => json(200, apartadaPareja('tok-p')) }),
+  });
+  await toqueCompra(tomar, { producto: 'pareja_mes' });
+  await esperar(); await esperar();
+  await toqueHora(tomar('#p3-selector'), '2026-12-10T22:00:00Z');
+  await esperar();
+  const abiertos = () => [1, 2, 3].filter((n) => !tomar(`#f-b${n}-panel`).inert);
+  assert.deepEqual(abiertos(), [1]);
+  assert.deepEqual([2, 3].map((n) => tomar(`#f-b${n}-cab`).disabled), [true, true], 'los que faltan no se pueden tocar');
+
+  let enfocado = null;
+  tomar('#f-p1-nombres').focus = () => { enfocado = 'f-p1-nombres'; };
+  await seguirBloque(1);
+  assert.equal(tomar('#f-b1-error').textContent, 'Escribe tus nombres.');
+  assert.equal(enfocado, 'f-p1-nombres');
+  assert.deepEqual(abiertos(), [1]);
+
+  llenarPareja(tomar);
+  tomar('#f-autorizo-p2').checked = false;
+  await seguirBloque(1);
+  assert.deepEqual(abiertos(), [2]);
+  assert.equal(tomar('#f-b1-error').textContent, '');
+  assert.equal(tomar('#f-b1-nombre').textContent, 'Ana Prueba');
+  assert.equal(tomar('#f-b1-cab').querySelector('.rs-per-n').textContent, '✓');
+  await tomar('#p4-form').disparar('submit', { preventDefault() {} }); // Enter en un campo: no paga, sigue
+  assert.match(tomar('#f-b2-error').textContent, /autorización de tu pareja/);
+  assert.deepEqual(abiertos(), [2]);
+  tomar('#f-autorizo-p2').checked = true;
+  await seguirBloque(2);
+  assert.deepEqual(abiertos(), [3]);
+
+  // «Editar» el primero: con un dato mal no se vuelve hacia adelante.
+  await tocar('[data-bloque]', { bloque: '1' });
+  assert.deepEqual(abiertos(), [1]);
+  tomar('#f-p1-email').value = 'malo';
+  await tocar('[data-bloque]', { bloque: '3' });
+  assert.deepEqual(abiertos(), [1]);
+  assert.equal(tomar('#f-b1-error').textContent, 'Revisa tu correo.');
+  tomar('#f-p1-email').value = 'ana@ejemplo.pe';
+  await seguirBloque(1);
+  assert.deepEqual(abiertos(), [3], 'con los dos listos vuelve a «¿Quién paga?»');
+});
+
+test('pagar en pareja: un error del servidor abre el bloque que corresponde', async () => {
   const pagos = [];
   const { tomar } = await cargarReservar({
     search: '?plan=parejas',
     responder: rutasPareja({
       '/api/reservas/apartar': () => json(200, apartadaPareja('tok-p')),
-      '/api/reservas/pagar': (url, init) => { pagos.push(JSON.parse(init.body)); return json(400, { error: 'Paciente 2: revisa el correo.', campo: 'p2.documento' }); },
+      '/api/reservas/pagar': (url, init) => { pagos.push(JSON.parse(init.body)); return json(400, { error: 'El documento de tu pareja es el mismo que el tuyo. Escribe el suyo.', campo: 'p2.documento' }); },
     }),
   });
   await toqueCompra(tomar, { producto: 'pareja_mes' });
   await esperar(); await esperar();
   await toqueHora(tomar('#p3-selector'), '2026-12-10T22:00:00Z');
   await esperar();
-
-  llenarPareja(tomar);
-  tomar('#f-autorizo-p2').checked = false;
-  await tomar('#p4-form').disparar('submit', { preventDefault() {} });
-  assert.equal(pagos.length, 0, 'la validación del navegador lo para antes');
-  assert.match(tomar('#p4-error').textContent, /autorización/);
-  assert.equal(tomar('#p4-pagar').disabled, false);
+  await llenarBloques(tomar);
 
   let enfocado = null;
   tomar('#f-p2-doc').focus = () => { enfocado = 'f-p2-doc'; };
-  tomar('#f-autorizo-p2').checked = true;
   await tomar('#p4-form').disparar('submit', { preventDefault() {} });
   assert.equal(pagos.length, 1);
-  assert.equal(tomar('#p4-error').textContent, 'Paciente 2: revisa el correo.');
+  assert.equal(tomar('#f-b2-panel').inert, false, 'se abre «Los datos de tu pareja»');
+  assert.equal(tomar('#f-b3-panel').inert, true);
+  assert.match(tomar('#f-b2-error').textContent, /^El documento de tu pareja/);
   assert.equal(enfocado, 'f-p2-doc', 'el campo del error recibe el foco');
   assert.equal(tomar('#p4-pagar').disabled, false);
 });

@@ -442,6 +442,7 @@ test('paga otra persona: ningún paciente es pagador y nadie recibe novedades', 
   assert.deepEqual([ca.paciente_es_pagador, cb.paciente_es_pagador], [0, 0]);
   assert.deepEqual([ca.pagador_documento, cb.pagador_documento], ['33333333', '33333333']);
   assert.deepEqual([ca.pagador_nombres, cb.pagador_whatsapp], ['Carla', '900000003']);
+  assert.deepEqual([ca.pagador_fecha_nacimiento, cb.pagador_fecha_nacimiento], ['1970-01-01', '1970-01-01']);
   assert.deepEqual([a.novedades_optin, b.novedades_optin], [0, 0]);
   assert.equal(d.prefs[0].pagador.email, 'carla@ejemplo.pe');
 });

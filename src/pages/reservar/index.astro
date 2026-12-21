@@ -42,6 +42,12 @@ const VENTANAS = [
   ['condiciones', 'Condiciones del servicio', RESUMEN_CONDICIONES, '/condiciones/'],
   ['privacidad', 'Política de privacidad', RESUMEN_PRIVACIDAD, '/privacidad/'],
 ];
+// Paso 4 del Plan Parejas: un bloque por persona y «¿Quién paga?».
+const BLOQUES_PAREJA = [
+  { n: 1, titulo: 'Tus datos', pre: 'p1', suyos: true, de: '', ayudaCorreo: 'Aquí te llega la invitación a tu cita', seguir: 'Seguir con los datos de tu pareja' },
+  { n: 2, titulo: 'Los datos de tu pareja', pre: 'p2', suyos: false, de: ' de tu pareja', ayudaCorreo: 'Aquí le llega la invitación a su cita', seguir: 'Seguir con el pago' },
+  { n: 3, titulo: '¿Quién paga?' },
+];
 ---
 <Layout noindex title="Reserva tu primera sesión · AJL Nutrición">
   <main class="rs">
@@ -150,7 +156,7 @@ const VENTANAS = [
       <h1 id="p4-titulo">Tus datos</h1>
       <!-- Plan, duración, día, hora, nutricionista y precio: lo llena reservar.js con lo que respondió el servidor. -->
       <div id="p4-resumen"></div>
-      <p class="rs-guardamos">Guardamos tu horario por <b class="rs-reloj" id="p4-reloj"></b> minutos.</p>
+      <p class="rs-guardamos"><span id="p4-guardamos">Guardamos tu horario por</span> <b class="rs-reloj" id="p4-reloj"></b> minutos.</p>
       <form id="p4-form" novalidate>
         <div id="f-individual">
         <p class="rs-nota rs-nota--arriba">Los datos de quien hace el pago. Así Mercado Pago lo reconoce y lo aprueba más fácil.</p>
@@ -203,58 +209,83 @@ const VENTANAS = [
         </div>
         </div>
 
-        <!-- Plan Parejas (tarea 11): los datos de cada paciente y quién paga. Lo muestra reservar.js. -->
+        <!-- Plan Parejas (mockup aprobado por Alejandro el 21-dic-2026): tres bloques, uno abierto a la vez. Los mueve
+             reservar.js. p1 es quien compra (va primero) y p2, su pareja. -->
         <div id="f-pareja" hidden>
-          <p class="rs-nota rs-nota--arriba">Los datos de cada uno. A cada uno le llega la invitación a su cita.</p>
-          {[1, 2].map((n) => (
-            <fieldset class="rs-paciente rs-pp-paciente" id={`f-p${n}`}>
-              <legend>Paciente {n}</legend>
-              <Campo id={`f-p${n}-nombres`} etiqueta="Nombres" regla="nombre" type="text" maxlength="60" autocomplete={n === 1 ? 'given-name' : 'off'} />
-              <div class="rs-dos">
-                <Campo id={`f-p${n}-paterno`} etiqueta="Apellido paterno" regla="nombre" type="text" maxlength="60" autocomplete={n === 1 ? 'family-name' : 'off'} />
-                <Campo id={`f-p${n}-materno`} etiqueta="Apellido materno" nota="(si tiene)" regla="nombre-opcional" type="text" maxlength="60" />
+          {BLOQUES_PAREJA.map((b) => (
+            <section class:list={['rs-per', { 'rs-per--act': b.n === 1 }]} id={`f-b${b.n}`} aria-labelledby={`f-b${b.n}-t`}>
+              <h2>
+                <button type="button" class="rs-per-cab" id={`f-b${b.n}-cab`} data-bloque={b.n} aria-expanded={b.n === 1 ? 'true' : 'false'} aria-controls={`f-b${b.n}-panel`} disabled={b.n > 1}>
+                  <span class="rs-per-n" aria-hidden="true">{b.n}</span>
+                  <span class="rs-per-t"><span id={`f-b${b.n}-t`}>{b.titulo}</span><small id={`f-b${b.n}-nombre`}></small></span>
+                  <span class="rs-per-ed">Editar</span>
+                </button>
+              </h2>
+              <div class="rs-pac" id={`f-b${b.n}-panel`} inert>
+                <div class="rs-pac-in">
+                  {b.pre && (
+                    <Fragment>
+                      <Campo id={`f-${b.pre}-nombres`} etiqueta="Nombres" regla="nombre" type="text" maxlength="60" autocomplete={b.suyos ? 'given-name' : 'off'} />
+                      <div class="rs-dos">
+                        <Campo id={`f-${b.pre}-paterno`} etiqueta="Apellido paterno" regla="nombre" type="text" maxlength="60" autocomplete={b.suyos ? 'family-name' : 'off'} />
+                        <Campo id={`f-${b.pre}-materno`} etiqueta="Apellido materno" nota={b.suyos ? '(si tienes)' : '(si tiene)'} regla="nombre-opcional" type="text" maxlength="60" />
+                      </div>
+                      <Campo id={`f-${b.pre}-doc`} etiqueta="Documento" regla="documento" type="text" inputmode="numeric" maxlength="8">
+                        <select slot="antes" data-desplegable id={`f-${b.pre}-tipo-doc`} aria-label={`Tipo de documento${b.de}`}>
+                          <option value="dni">DNI</option><option value="ce">Carné de Extranjería</option><option value="pasaporte">Pasaporte</option>
+                        </select>
+                      </Campo>
+                      <FechaNacimiento id={`f-${b.pre}-nac`} idEtiqueta={`l-${b.pre}-nacimiento`} etiqueta="Fecha de nacimiento" autocompletar={b.suyos} />
+                      <Campo id={`f-${b.pre}-whatsapp`} etiqueta="WhatsApp" regla="whatsapp" type="tel" inputmode="tel" placeholder="9__ ___ ___" autocomplete={b.suyos ? 'tel-national' : 'off'}>
+                        <ListaPais slot="antes" id={`f-${b.pre}-pais`} etiqueta={`Código de país${b.de}`} />
+                      </Campo>
+                      <Campo id={`f-${b.pre}-email`} etiqueta="Correo" ayuda={b.ayudaCorreo} regla="correo" type="email" autocomplete={b.suyos ? 'email' : 'off'} />
+                      <label class="rs-check" id={`l-${b.pre}-tutor`} hidden><input type="checkbox" id={`f-${b.pre}-tutor`}> <span>Soy su padre, madre o tutor y doy mi consentimiento para el tratamiento de sus datos.</span></label>
+                      {b.n === 2 && <label class="rs-check"><input type="checkbox" id="f-autorizo-p2"> <span>Tengo su autorización para compartir sus datos con AJL Nutrición.</span></label>}
+                      <p class="rs-error" id={`f-b${b.n}-error`} role="alert"></p>
+                      <button type="button" class="rs-sig" data-seguir={b.n}>{b.seguir}</button>
+                    </Fragment>
+                  )}
+                  {b.n === 3 && (
+                    <Fragment>
+                      <div class="rs-seg rs-seg--tres" id="f-paga-seg" data-sel="p1" role="radiogroup" aria-labelledby="f-b3-t" aria-describedby="f-paga-ayuda">
+                        <label class="rs-seg-op"><input type="radio" name="quien-paga" id="f-paga-p1" value="p1" checked><span>Yo</span></label>
+                        <label class="rs-seg-op"><input type="radio" name="quien-paga" id="f-paga-p2" value="p2"><span>Mi pareja</span></label>
+                        <label class="rs-seg-op"><input type="radio" name="quien-paga" id="f-paga-otro" value="otro"><span>Otra persona</span></label>
+                      </div>
+                      <small class="rs-ayuda" id="f-paga-ayuda">A quien paga le llegan el comprobante y el enlace para cancelar.</small>
+                      <div class="rs-pac" id="f-pagador" role="group" aria-label="Datos de quien paga" inert>
+                        <div class="rs-pac-in">
+                          <Campo id="f-pg-nombres" etiqueta="Nombres" regla="nombre" type="text" maxlength="60" autocomplete="off" />
+                          <div class="rs-dos">
+                            <Campo id="f-pg-paterno" etiqueta="Apellido paterno" regla="nombre" type="text" maxlength="60" autocomplete="off" />
+                            <Campo id="f-pg-materno" etiqueta="Apellido materno" nota="(si tiene)" regla="nombre-opcional" type="text" maxlength="60" />
+                          </div>
+                          <Campo id="f-pg-doc" etiqueta="Documento" regla="documento" type="text" inputmode="numeric" maxlength="8">
+                            <select slot="antes" data-desplegable id="f-pg-tipo-doc" aria-label="Tipo de documento de quien paga">
+                              <option value="dni">DNI</option><option value="ce">Carné de Extranjería</option><option value="pasaporte">Pasaporte</option>
+                            </select>
+                          </Campo>
+                          <!-- Tiene que ser mayor de edad, como todo el que paga (validarDatosPareja). -->
+                          <FechaNacimiento id="f-pg-nac" idEtiqueta="l-pg-nacimiento" etiqueta="Fecha de nacimiento" />
+                          <Campo id="f-pg-whatsapp" etiqueta="WhatsApp" regla="whatsapp" type="tel" inputmode="tel" placeholder="9__ ___ ___" autocomplete="off">
+                            <ListaPais slot="antes" id="f-pg-pais" etiqueta="Código de país de quien paga" />
+                          </Campo>
+                          <Campo id="f-pg-email" etiqueta="Correo" ayuda="Aquí llega el comprobante" regla="correo" type="email" autocomplete="off" />
+                        </div>
+                      </div>
+                      <!-- Aquí va #p4-final cuando la compra es de pareja (reservar.js). -->
+                      <div id="f-b3-final"></div>
+                    </Fragment>
+                  )}
+                </div>
               </div>
-              <Campo id={`f-p${n}-doc`} etiqueta="Documento" regla="documento" type="text" inputmode="numeric" maxlength="8">
-          <select slot="antes" data-desplegable id={`f-p${n}-tipo-doc`} aria-label={`Tipo de documento del paciente ${n}`}>
-                  <option value="dni">DNI</option><option value="ce">Carné de Extranjería</option><option value="pasaporte">Pasaporte</option>
-                </select>
-        </Campo>
-              <FechaNacimiento id={`f-p${n}-nac`} idEtiqueta={`l-p${n}-nacimiento`} etiqueta="Fecha de nacimiento" autocompletar={n === 1} />
-              <Campo id={`f-p${n}-whatsapp`} etiqueta="WhatsApp" regla="whatsapp" type="tel" inputmode="tel" placeholder="9__ ___ ___" autocomplete={n === 1 ? 'tel-national' : 'off'}>
-          <ListaPais slot="antes" id={`f-p${n}-pais`} etiqueta={`Código de país del paciente ${n}`} />
-        </Campo>
-              <Campo id={`f-p${n}-email`} etiqueta="Correo" ayuda="Aquí le llega la invitación a su cita" regla="correo" type="email" autocomplete={n === 1 ? 'email' : 'off'} />
-              <label class="rs-check" id={`l-p${n}-tutor`} hidden><input type="checkbox" id={`f-p${n}-tutor`}> <span>Soy su padre, madre o tutor y doy mi consentimiento para el tratamiento de sus datos.</span></label>
-            </fieldset>
+            </section>
           ))}
-
-          <label for="f-quien-paga-boton">¿Quién paga?</label>
-          <select data-desplegable id="f-quien-paga" aria-label="¿Quién paga?">
-            <option value="p1">Paciente 1</option><option value="p2">Paciente 2</option><option value="otro">Otra persona</option>
-          </select>
-          <p class="rs-nota">A quien paga le llegan el comprobante y el link para cancelar.</p>
-
-          <fieldset class="rs-paciente" id="f-pagador" hidden>
-            <legend>Datos de quien paga</legend>
-            <p class="rs-nota">Así Mercado Pago lo reconoce y lo aprueba más fácil.</p>
-            <Campo id="f-pg-nombres" etiqueta="Nombres" regla="nombre" type="text" maxlength="60" />
-            <div class="rs-dos">
-              <Campo id="f-pg-paterno" etiqueta="Apellido paterno" regla="nombre" type="text" maxlength="60" />
-              <Campo id="f-pg-materno" etiqueta="Apellido materno" nota="(si tiene)" regla="nombre-opcional" type="text" maxlength="60" />
-            </div>
-            <Campo id="f-pg-doc" etiqueta="Documento" ayuda="Para el comprobante" regla="documento" type="text" inputmode="numeric" maxlength="8">
-          <select slot="antes" data-desplegable id="f-pg-tipo-doc" aria-label="Tipo de documento de quien paga">
-                <option value="dni">DNI</option><option value="ce">Carné de Extranjería</option><option value="pasaporte">Pasaporte</option>
-              </select>
-        </Campo>
-            <Campo id="f-pg-whatsapp" etiqueta="WhatsApp" ayuda="Aquí le escribimos si hace falta" regla="whatsapp" type="tel" inputmode="tel" placeholder="9__ ___ ___">
-          <ListaPais slot="antes" id="f-pg-pais" etiqueta="Código de país de quien paga" />
-        </Campo>
-            <Campo id="f-pg-email" etiqueta="Correo" ayuda="Aquí llega el comprobante" regla="correo" type="email" />
-          </fieldset>
-
-          <label class="rs-check"><input type="checkbox" id="f-autorizo-p2"> <span>Tengo la autorización de la otra persona para compartir sus datos con AJL Nutrición</span></label>
         </div>
+
+        <!-- Condiciones, avisos y pago: los mismos para uno y para dos. En pareja van dentro del bloque «¿Quién paga?». -->
+        <div id="p4-final">
         <label class="rs-check" id="l-acepto-sus" hidden><input type="checkbox" id="f-acepto-sus"> <span id="t-acepto-sus"></span></label>
         <label class="rs-check"><input type="checkbox" id="f-acepto" required> <span>Acepto las <button type="button" class="rs-link" data-ventana="condiciones">condiciones del servicio</button> y he leído la <button type="button" class="rs-link" data-ventana="privacidad">política de privacidad</button>.</span></label>
         <label class="rs-check"><input type="checkbox" id="f-novedades"> <span>{NOVEDADES_TEXTO.replace(/ \(v[\d-]+\)$/, '')} (opcional)</span></label>
@@ -262,8 +293,9 @@ const VENTANAS = [
         <p class="rs-aviso" id="p4-yape" hidden>¿Pagarás con Yape? Revisa tu límite en la app: este monto puede superarlo. Con tarjeta no hay límite.</p>
         <p class="rs-error" id="p4-error" role="alert"></p>
         <button type="submit" class="rs-btn" id="p4-pagar">Pagar con Mercado Pago</button>
-        <p class="rs-cuotas">Con tarjeta de crédito, en hasta 12 cuotas</p>
+        <p class="rs-cuotas" id="p4-cuotas">Con tarjeta de crédito, en hasta 12 cuotas</p>
         <p class="rs-priv">Mercado Pago recibe tu tarjeta; nosotros no vemos esos datos. Cómo usamos los tuyos está en la <button type="button" class="rs-link" data-ventana="privacidad">política de privacidad</button>.</p>
+        </div>
       </form>
     </section>
 

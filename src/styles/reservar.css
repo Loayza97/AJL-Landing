@@ -247,9 +247,6 @@ button.sel-d[aria-pressed=true] { background: var(--ink); color: #fff; }
 
 /* Paso 4 «Datos de pago» (spec 2026-11-10): quien paga, el paciente si es otra persona y las advertencias. */
 .rs-nota--arriba { margin: 0 0 4px; }
-.rs-paciente { border: 1.5px solid var(--gold); border-radius: 12px; padding: 4px 14px 14px; margin: 14px 0 0; }
-.rs-paciente[hidden] { display: none; }
-.rs-paciente legend { font-weight: 700; padding: 0 6px; }
 .rs-consejos { background: var(--crema); color: var(--azul); border-radius: 12px; padding: 12px 14px; font-size: .85rem; line-height: 1.5; margin-top: 14px; }
 .rs-consejos ol { margin: 6px 0 0; padding-left: 20px; }
 .rs-consejos li + li { margin-top: 4px; }
@@ -261,5 +258,27 @@ button.sel-d[aria-pressed=true] { background: var(--ink); color: #fff; }
   .sel-horas.sel-horas--bloque { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .rs-lead[hidden], #f-individual[hidden], #f-pareja[hidden] { display: none; }
-.rs-pp-paciente legend { font-size: 1.05rem; }
-.rs-dd:has(> #f-quien-paga) + .rs-nota { margin-top: 6px; }
+
+/* Paso 4 del Plan Parejas: tres bloques, uno abierto a la vez (.rs-pac lo abre y lo cierra). El terminado muestra ✓, el
+   nombre y «Editar»; el que todavía no toca va apagado. */
+.rs-per { border: 1.5px solid var(--linea-campo); border-radius: 16px; background: var(--paper); margin-top: 14px; padding: 0 16px; scroll-margin-top: 16px; transition: border-color .28s, background-color .28s; }
+.rs-per--act { border-color: var(--gold); }
+.rs-per--espera { background: transparent; border-color: var(--hair); }
+.rs-per > h2 { margin: 0; font: inherit; }
+.rs-per-cab { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; padding: 15px 0; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.rs-per--act .rs-per-cab, .rs-per-cab:disabled { cursor: default; }
+.rs-per-n { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--linea); font-size: 13px; font-weight: 700; transition: background-color .28s, color .28s; }
+.rs-per--act .rs-per-n { background: var(--azul); color: #fff; }
+.rs-per--ok .rs-per-n { background: var(--verde-ok); color: #fff; }
+.rs-per-t { flex: 1; min-width: 0; font-size: 17px; font-weight: 700; line-height: 1.3; }
+.rs-per--espera .rs-per-t { color: var(--gris); }
+.rs-per-t small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rs-per-t small:empty { display: none; }
+.rs-per-ed { display: none; color: var(--gold-ink); font-weight: 700; font-size: 14px; }
+.rs-per--ok .rs-per-ed { display: block; }
+.rs-per .rs-pac-in > .rs-campo:first-child label { margin-top: 2px; }
+#f-pagador > .rs-pac-in > .rs-campo:first-child label { margin-top: 14px; }
+.rs-per #p4-pagar { margin-top: 20px; }
+.rs-per #p4-final { padding-bottom: 18px; }
+.rs-sig { display: block; width: 100%; border: 1.5px solid var(--azul); background: var(--azul); color: #fff; border-radius: 999px; padding: 14px; font: inherit; font-size: 15px; font-weight: 700; margin: 20px 0 18px; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .rs-per, .rs-per-n { transition: none; } }
