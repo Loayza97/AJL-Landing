@@ -12,7 +12,7 @@ const CAMPOS = `r.id, r.estado, r.producto, r.duracion_meses, r.monto_centimos, 
   (SELECT COALESCE(c2.nombre, c2.nombres) FROM reservas r2 JOIN clientes c2 ON c2.id = r2.cliente_id
     WHERE r2.pareja_id = r.pareja_id AND r2.id <> r.id LIMIT 1) AS pareja_con,
   c.nombre, c.nombres, c.apellido_paterno, c.apellido_materno, c.tipo_documento, c.dni, c.fecha_nacimiento, c.whatsapp, c.email,
-  c.paciente_es_pagador, c.pagador_nombres, c.pagador_apellido_paterno, c.pagador_apellido_materno, c.pagador_tipo_documento, c.pagador_documento`;
+  c.paciente_es_pagador, c.pagador_nombres, c.pagador_apellido_paterno, c.pagador_apellido_materno, c.pagador_tipo_documento, c.pagador_documento, c.pagador_fecha_nacimiento`;
 
 // Intentos de pago de una reserva: pago único (pagos) y cobros de su suscripción (pago mensual).
 const INTENTOS = `(SELECT reserva_id, estado, detalle, mp_payment_id, creado_en FROM pagos
@@ -99,13 +99,16 @@ export async function handleEquipoExcel(request, env, deps) {
   const { pagadas, noPagadas } = await listar(deps.db, ahora);
   const cab = ['Estado', 'Pagado o venció (Lima)', 'Nombres', 'Apellido paterno', 'Apellido materno', 'Tipo de documento', 'Documento',
     'Fecha de nacimiento', 'WhatsApp', 'Correo', 'Plan', 'Monto (S/)', 'Medio de pago', 'Cita (Lima)', 'Modalidad', 'Nutricionista',
-    'Contactado', 'Contactado por'];
+    'Contactado', 'Contactado por', 'Paga otra persona', 'Fecha de nacimiento de quien paga'];
   const fila = (r, pago) => {
     const v = vistaEquipo(r, deps.nutricionistas);
+    const otro = r.paciente_es_pagador === 0 && r.pagador_nombres; // si paga el paciente, las dos últimas columnas van vacías
     return [pago ? 'Pagó' : 'No pagó', lima(pago ? r.pagado_en : r.retencion_hasta), r.nombres || r.nombre, r.apellido_paterno, r.apellido_materno,
       DOCS[r.tipo_documento] ?? '', comoTexto(r.dni), r.fecha_nacimiento, comoTexto(r.whatsapp), r.email, v.titulo,
       (r.monto_centimos / 100).toFixed(2), pago ? r.metodo : '', lima(r.inicio_utc), r.modalidad === 'video' ? 'Videollamada' : 'Presencial',
-      v.nutricionista, r.contactado_en ? lima(r.contactado_en) : '', r.contactado_por].map(celda).join(',');
+      v.nutricionista, r.contactado_en ? lima(r.contactado_en) : '', r.contactado_por,
+      otro ? [r.pagador_nombres, r.pagador_apellido_paterno, r.pagador_apellido_materno].filter(Boolean).join(' ') : '',
+      otro ? r.pagador_fecha_nacimiento : ''].map(celda).join(',');
   };
   const csv = ['sep=,', cab.map(celda).join(','), ...pagadas.map((r) => fila(r, true)), ...noPagadas.map((r) => fila(r, false))].join('\r\n');
   return new Response(`﻿${csv}\r\n`, {

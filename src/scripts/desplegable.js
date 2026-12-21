@@ -1,5 +1,5 @@
-// Desplegables propios para el tipo de documento y el código de país (21-dic-2026): la lista nace desde el
-// punto del clic (src/scripts/pop.js), con la misma animación que el teclado de la fecha.
+// Desplegables propios (21-dic-2026): el tipo de documento, y el código de país, que además lleva buscador
+// (src/scripts/desplegable-pais.js). La lista nace desde el punto del clic (src/scripts/pop.js), con la misma animación que el teclado de la fecha.
 //
 // Cada <select data-desplegable> se queda en la página, oculto, y sigue siendo el que guarda el valor: los
 // scripts lo leen igual que antes y reciben su `change`. Encima va un botón con el patrón «combobox de
@@ -7,13 +7,14 @@
 // Teclas: ↓ ↑ Inicio Fin Re Pág Av Pág, Enter o Espacio para elegir, Esc para cerrar, Tab elige y sigue,
 // y una letra salta a la opción que empieza con ella (src/data/lista-teclas.js).
 import { moverEnLista, buscarPorLetra } from '../data/lista-teclas.js';
+import { mejorarPais } from './desplegable-pais.js';
 import { abrirPop, cerrarPop, estaAbierto, centroDe } from './pop.js';
 
 let cuenta = 0;
 const crear = (tag, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
 
 export function mejorarDesplegables(raiz = document) {
-  raiz.querySelectorAll('select[data-desplegable]').forEach(mejorar);
+  raiz.querySelectorAll('select[data-desplegable]').forEach((s) => (s.dataset.desplegable === 'pais' ? mejorarPais(s) : mejorar(s)));
 }
 
 function mejorar(select) {

@@ -11,10 +11,10 @@ import VideoPaso1 from '../../components/VideoPaso1.astro';
 import WhatsAppDudas from '../../components/WhatsAppDudas.astro';
 import Bolitas from '../../components/reserva/Bolitas.astro';
 import Campo from '../../components/reserva/Campo.astro';
+import ListaPais from '../../components/reserva/ListaPais.astro';
 import FechaNacimiento from '../../components/reserva/FechaNacimiento.astro';
 import { duracionesDe, formatoSoles } from '../../data/duraciones.js';
 import { condicionesSuscripcion } from '../../../server/suscripciones/calculo.mjs';
-import { PAISES } from '../../data/telefono.js';
 import { NOVEDADES_TEXTO, RESUMEN_CONDICIONES, RESUMEN_PRIVACIDAD } from '../../data/condiciones.js';
 import '../../styles/reservar.css';
 
@@ -165,36 +165,47 @@ const VENTANAS = [
           </select>
         </Campo>
         <Campo id="f-whatsapp" etiqueta="WhatsApp" ayuda="Aquí te escribimos si hace falta" regla="whatsapp" type="tel" autocomplete="tel-national" inputmode="tel" placeholder="9__ ___ ___" required>
-          <select slot="antes" data-desplegable id="f-pais" aria-label="Código de país">
-            {PAISES.map(([bandera, nombre, codigo]) => <option value={codigo}>{bandera} {nombre} +{codigo}</option>)}
-          </select>
+          <ListaPais slot="antes" id="f-pais" />
         </Campo>
         <Campo id="f-email" etiqueta="Correo" ayuda="Aquí llega tu comprobante" regla="correo" type="email" autocomplete="email" required />
 
-        <label class="rs-check rs-para-mi"><input type="checkbox" id="f-para-mi" checked> <span><b>La sesión es para mí</b><small>Desmárcala si pagas por tu hijo, tu mamá u otra persona.</small></span></label>
-
-        <div id="f-yo">
+        <!-- La fecha de quien paga se pide siempre: tiene que ser mayor de edad, pague para quien pague. -->
         <FechaNacimiento id="f-nac" idEtiqueta="l-nacimiento" etiqueta="Tu fecha de nacimiento" autocompletar />
-        </div>
 
-        <fieldset class="rs-paciente" id="f-otro" hidden>
-          <legend>¿Para quién es la sesión?</legend>
-          <Campo id="f-pac-nombres" etiqueta="Nombres del paciente" regla="nombre" type="text" maxlength="60" />
-          <div class="rs-dos">
-            <Campo id="f-pac-paterno" etiqueta="Apellido paterno" regla="nombre" type="text" maxlength="60" />
-            <Campo id="f-pac-materno" etiqueta="Apellido materno" nota="(si tiene)" regla="nombre-opcional" type="text" maxlength="60" />
+        <!-- «¿Para quién es la sesión?» (mockup aprobado por Alejandro el 21-dic-2026): dos botones, ninguno marcado al
+             inicio (src/data/para-quien.js). Con «Para otra persona» se abren los datos del paciente. -->
+        <fieldset class="rs-para" id="f-para-quien">
+          <legend id="l-para-quien">¿Para quién es la sesión?</legend>
+          <div class="rs-seg" id="f-para-seg">
+            <label class="rs-seg-op"><input type="radio" name="para-quien" id="f-para-yo" value="yo" aria-describedby="f-para-error"><span>Para mí</span></label>
+            <label class="rs-seg-op"><input type="radio" name="para-quien" id="f-para-otra" value="otra" aria-describedby="f-para-error"><span>Para otra persona</span></label>
           </div>
-          <FechaNacimiento id="f-pac-nac" idEtiqueta="l-pac-nacimiento" etiqueta="Fecha de nacimiento del paciente" />
-          <Campo id="f-pac-doc" etiqueta="Documento del paciente" regla="documento" type="text" inputmode="numeric" maxlength="8">
-          <select slot="antes" data-desplegable id="f-pac-tipo-doc" aria-label="Tipo de documento del paciente">
-              <option value="dni">DNI</option><option value="ce">Carné de Extranjería</option><option value="pasaporte">Pasaporte</option>
-            </select>
-        </Campo>
-          <Campo id="f-pac-email" etiqueta="Correo del paciente" nota="(opcional · aquí le llega la invitación; si lo dejas vacío, te llega a ti)" regla="correo-opcional" type="email" />
+          <p class="rs-error" id="f-para-error" role="alert"></p>
         </fieldset>
 
-        <!-- Paciente menor de 14 (política de privacidad, sección 10): la muestra reservar.js. -->
-        <label class="rs-check" id="l-tutor" hidden><input type="checkbox" id="f-tutor"> <span>Soy su padre, madre o tutor y doy mi consentimiento para el tratamiento de sus datos.</span></label>
+        <div class="rs-pac" id="f-otro" inert>
+          <div class="rs-pac-in">
+            <p class="rs-nota">Los datos de quien va a la sesión: tu hijo, tu mamá u otra persona.</p>
+            <Campo id="f-pac-nombres" etiqueta="Nombres del paciente" regla="nombre" type="text" maxlength="60" />
+            <Campo id="f-pac-apellidos" etiqueta="Apellidos del paciente" regla="nombre" type="text" maxlength="60" />
+            <Campo id="f-pac-doc" etiqueta="Documento del paciente" regla="documento" type="text" inputmode="numeric" maxlength="8">
+              <select slot="antes" data-desplegable id="f-pac-tipo-doc" aria-label="Tipo de documento del paciente">
+                <option value="dni">DNI</option><option value="ce">Carné de Extranjería</option><option value="pasaporte">Pasaporte</option>
+              </select>
+            </Campo>
+            <FechaNacimiento id="f-pac-nac" idEtiqueta="l-pac-nacimiento" etiqueta="Fecha de nacimiento del paciente" />
+            <!-- El correo del paciente es opcional y no se ve hasta tocar esta línea. -->
+            <button type="button" class="rs-mas" id="f-pac-mas" aria-expanded="false" aria-controls="f-pac-correo">+ Agregar su correo <span>(opcional)</span></button>
+            <div class="rs-pac" id="f-pac-correo" inert>
+              <div class="rs-pac-in">
+                <Campo id="f-pac-email" etiqueta="Correo del paciente" nota="(opcional)" ayuda="Aquí le llega la invitación a su cita. Si lo dejas vacío, te llega a ti." regla="correo-opcional" type="email" autocomplete="off" />
+              </div>
+            </div>
+            <!-- Una de las dos, según la edad del paciente (reservar.js). Menor de 14: política de privacidad, sección 10. -->
+            <label class="rs-check" id="l-autorizo-paciente"><input type="checkbox" id="f-autorizo-paciente"> <span>Tengo la autorización de esta persona para compartir sus datos con AJL Nutrición.</span></label>
+            <label class="rs-check" id="l-tutor" hidden><input type="checkbox" id="f-tutor"> <span>Soy su padre, madre o tutor y doy mi consentimiento para el tratamiento de sus datos.</span></label>
+          </div>
+        </div>
         </div>
 
         <!-- Plan Parejas (tarea 11): los datos de cada paciente y quién paga. Lo muestra reservar.js. -->
@@ -215,9 +226,7 @@ const VENTANAS = [
         </Campo>
               <FechaNacimiento id={`f-p${n}-nac`} idEtiqueta={`l-p${n}-nacimiento`} etiqueta="Fecha de nacimiento" autocompletar={n === 1} />
               <Campo id={`f-p${n}-whatsapp`} etiqueta="WhatsApp" regla="whatsapp" type="tel" inputmode="tel" placeholder="9__ ___ ___" autocomplete={n === 1 ? 'tel-national' : 'off'}>
-          <select slot="antes" data-desplegable id={`f-p${n}-pais`} aria-label={`Código de país del paciente ${n}`}>
-                  {PAISES.map(([bandera, nombre, codigo]) => <option value={codigo}>{bandera} {nombre} +{codigo}</option>)}
-                </select>
+          <ListaPais slot="antes" id={`f-p${n}-pais`} etiqueta={`Código de país del paciente ${n}`} />
         </Campo>
               <Campo id={`f-p${n}-email`} etiqueta="Correo" ayuda="Aquí le llega la invitación a su cita" regla="correo" type="email" autocomplete={n === 1 ? 'email' : 'off'} />
               <label class="rs-check" id={`l-p${n}-tutor`} hidden><input type="checkbox" id={`f-p${n}-tutor`}> <span>Soy su padre, madre o tutor y doy mi consentimiento para el tratamiento de sus datos.</span></label>
@@ -244,9 +253,7 @@ const VENTANAS = [
               </select>
         </Campo>
             <Campo id="f-pg-whatsapp" etiqueta="WhatsApp" ayuda="Aquí le escribimos si hace falta" regla="whatsapp" type="tel" inputmode="tel" placeholder="9__ ___ ___">
-          <select slot="antes" data-desplegable id="f-pg-pais" aria-label="Código de país de quien paga">
-                {PAISES.map(([bandera, nombre, codigo]) => <option value={codigo}>{bandera} {nombre} +{codigo}</option>)}
-              </select>
+          <ListaPais slot="antes" id="f-pg-pais" etiqueta="Código de país de quien paga" />
         </Campo>
             <Campo id="f-pg-email" etiqueta="Correo" ayuda="Aquí llega el comprobante" regla="correo" type="email" />
           </fieldset>

@@ -62,7 +62,7 @@ test('paga el paciente 2: pagador con los datos de p2 y quienPaga p2', () => {
   assert.equal(r.ok, true);
   assert.equal(r.quienPaga, 'p2');
   assert.deepEqual(r.pagador, { nombres: 'Beto', apellido_paterno: 'Prueba', apellido_materno: 'Dos', tipo_documento: 'dni',
-    documento: '22222222', whatsapp: '900000002', email: 'beto@ejemplo.pe' });
+    documento: '22222222', whatsapp: '900000002', email: 'beto@ejemplo.pe', fecha_nacimiento: r.pacientes[1].fecha_nacimiento });
 });
 
 test('paga otra persona: sus datos van en pagador', () => {

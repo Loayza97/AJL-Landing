@@ -76,18 +76,21 @@ test('para mí (por defecto): quien paga es el paciente, con su correo y su docu
   const v = validarDatos({ ...base }, hoy);
   assert.equal(v.paraMi, true);
   assert.deepEqual(v.pagador, { nombres: 'María José', apellido_paterno: "O'Brien", apellido_materno: 'Núñez-Ríos', tipo_documento: 'dni',
-    documento: '12345678', whatsapp: '+51987654321', email: 'ana@x.pe' });
+    documento: '12345678', whatsapp: '+51987654321', email: 'ana@x.pe', fecha_nacimiento: v.cliente.fecha_nacimiento });
   assert.equal(v.cliente.dni, '12345678');
   assert.equal(v.cliente.email, v.pagador.email);
 });
 
 test('la sesión es para otra persona: el paciente con sus datos y, sin correo propio, el de quien paga', () => {
-  const otro = { ...base, para_mi: false, fecha_nacimiento: '', paciente_nombres: 'Lucía', paciente_apellido_paterno: 'Rojas',
-    paciente_apellido_materno: 'Díaz', paciente_fecha_nacimiento: '2011-03-14', paciente_tipo_documento: 'dni', paciente_documento: '81234567' };
+  const otro = { ...base, para_mi: false, autorizo_paciente: true, paciente_nombres: 'Lucía', paciente_apellidos: ' Rojas  Díaz ',
+    paciente_fecha_nacimiento: '2011-03-14', paciente_tipo_documento: 'dni', paciente_documento: '81234567' };
   const v = validarDatos(otro, hoy);
   assert.equal(v.ok, true);
   assert.equal(v.paraMi, false);
   assert.equal(v.cliente.nombre, 'Lucía Rojas Díaz');
+  assert.deepEqual([v.cliente.apellido_paterno, v.cliente.apellido_materno], ['Rojas Díaz', null]); // un solo campo
+  assert.equal(v.pagador.fecha_nacimiento, base.fecha_nacimiento);
+  assert.equal(validarDatos({ ...otro, paciente_apellidos: '' }, hoy).error, 'Escribe los apellidos del paciente.');
   assert.equal(v.cliente.dni, '81234567');
   assert.equal(v.cliente.fecha_nacimiento, '2011-03-14');
   assert.equal(v.cliente.email, v.pagador.email);
@@ -104,9 +107,9 @@ test('la sesión es para otra persona: el paciente con sus datos y, sin correo p
 
 // Desde los 5 años (decisión 3 del rediseño web, pedido de Alejandro 22-nov-2026): 4 años no, 5 justos y 9 sí.
 // En /reservar/ quien paga tiene que ser mayor de edad: un menor va como «otra persona»; en /agenda/ no hay pago.
-const otro = { ...base, para_mi: false, fecha_nacimiento: '', paciente_nombres: 'Lucía', paciente_apellido_paterno: 'Rojas',
+const otro = { ...base, para_mi: false, autorizo_paciente: true, paciente_nombres: 'Lucía', paciente_apellidos: 'Rojas',
   paciente_tipo_documento: 'dni', paciente_documento: '81234567' };
-const ERROR_PARA_MI = 'Quien paga tiene que ser mayor de edad. Si la sesión es para un menor, desmarca «La sesión es para mí» y escribe primero los datos de un adulto.';
+const ERROR_PARA_MI = 'Quien paga tiene que ser mayor de edad. Escribe primero los datos de un adulto; si la sesión es para un menor, elige «Para otra persona».';
 const ERROR_TUTOR = 'Para continuar, marca la casilla de consentimiento del padre, madre o tutor.';
 
 test('edad mínima 5 años: para otra persona en /reservar/ y en /agenda/', () => {
@@ -151,6 +154,25 @@ test('«para mí» en /reservar/: desde los 18 años; un menor de 18 rechaza aun
     assert.equal(validarDatos({ ...base, fecha_nacimiento: nacimiento }, hoy).error, ERROR_PARA_MI, nacimiento);
     assert.equal(validarDatos({ ...base, fecha_nacimiento: nacimiento, consentimiento_tutor: true }, hoy).error, ERROR_PARA_MI, nacimiento);
   }
+});
+
+test('para otra persona: quien paga también da su fecha y tiene que ser mayor de edad', () => {
+  const adulto = { ...otro, paciente_fecha_nacimiento: '1960-01-01' };
+  assert.equal(validarDatos({ ...adulto, fecha_nacimiento: '' }, hoy).error, 'Revisa tu fecha de nacimiento.');
+  assert.equal(validarDatos({ ...adulto, fecha_nacimiento: '2008-10-10' }, hoy).error, ERROR_PARA_MI); // 17
+  assert.equal(validarDatos({ ...adulto, fecha_nacimiento: '2008-10-09' }, hoy).ok, true); // cumple 18 hoy
+});
+
+test('para otra persona de 14 o más: hace falta la autorización; menor de 14, la reemplaza la del tutor', () => {
+  const adulto = { ...otro, paciente_fecha_nacimiento: '1960-01-01' };
+  for (const autorizo_paciente of [undefined, false, 'true']) {
+    assert.equal(validarDatos({ ...adulto, autorizo_paciente }, hoy).error,
+      'Para continuar, marca que tienes la autorización del paciente para compartir sus datos.');
+  }
+  const nino = { ...otro, paciente_fecha_nacimiento: '2020-01-01', autorizo_paciente: false };
+  assert.equal(validarDatos(nino, hoy).error, ERROR_TUTOR);
+  assert.equal(validarDatos({ ...nino, consentimiento_tutor: true }, hoy).ok, true);
+  assert.equal(validarDatos({ ...base, autorizo_paciente: false }, hoy).ok, true, 'para mí no la pide');
 });
 
 test('pideConsentimientoTutor: solo con fecha real y menos de 14 años', () => {

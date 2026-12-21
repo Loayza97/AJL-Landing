@@ -6,12 +6,12 @@
 //
 // Los campos se llaman `${id}-dia`, `${id}-mes` y `${id}-anio`; el valor para el servidor lo arma
 // armarFecha (src/data/fecha-nacimiento.js). `autocompletar` pide al navegador la fecha guardada de
-// quien llena (solo cuando la fecha es suya). `desactivada`: gris y sin foco hasta que el script la active.
-const { id, idEtiqueta, etiqueta, ayuda = 'Por ejemplo: 27/03/1990', autocompletar = false, desactivada = false } = Astro.props;
+// quien llena (solo cuando la fecha es suya).
+const { id, idEtiqueta, etiqueta, ayuda = 'Por ejemplo: 27/03/1990', autocompletar = false } = Astro.props;
 const partes = [['dia', 'DD', 'Día', 2, 'bday-day'], ['mes', 'MM', 'Mes', 2, 'bday-month'], ['anio', 'AAAA', 'Año', 4, 'bday-year']];
 const teclas = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 ---
-<div class:list={['rs-fn', { 'rs-fn--off': desactivada }]} id={id} data-fecha>
+<div class="rs-fn" id={id} data-fecha>
   <label id={idEtiqueta} for={`${id}-dia`}>{etiqueta}</label>
   <div class="rs-fn-fila">
     <div class="rs-fn-caja" role="group" aria-labelledby={idEtiqueta} aria-describedby={`${id}-ayuda ${id}-estado`}>
@@ -19,7 +19,7 @@ const teclas = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
         <Fragment>
           {k > 0 && <span class="rs-fn-bar" aria-hidden="true">/</span>}
           <input type="text" id={`${id}-${s}`} class={`rs-fn-${s}`} placeholder={ph} maxlength={largo} inputmode="numeric"
-            aria-label={nombre} autocomplete={autocompletar ? auto : 'off'} disabled={desactivada} />
+            aria-label={nombre} autocomplete={autocompletar ? auto : 'off'} />
         </Fragment>
       ))}
     </div>
