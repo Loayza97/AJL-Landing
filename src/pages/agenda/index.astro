@@ -2,6 +2,8 @@
 // Página del link de agenda (/agenda/?l=TOKEN): pacientes que ya pagaron eligen
 // su hora. Sin el Layout del sitio: el token va en la URL y aquí se escriben
 // datos personales, así que no se carga analítica.
+// Sin el Layout no llega global.css: los colores y la letra se cargan aquí.
+import '../../styles/tokens.css';
 import '../../styles/reservar.css';
 import { PAISES } from '../../data/telefono.js';
 const DIAS = Array.from({ length: 31 }, (_, i) => i + 1);
@@ -17,10 +19,10 @@ const ANIOS = Array.from({ length: 96 }, (_, i) => ANIO - 5 - i); // de los 5 a 
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
   <title>Agenda tu cita · AJL Nutrición</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&display=swap">
+  <link rel="preload" href="/fuentes/poppins-800.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fuentes/poppins-400.woff2" as="font" type="font/woff2" crossorigin>
   <style is:global>
-    body { margin: 0; } [hidden] { display: none !important; }
+    body { margin: 0; background: var(--fondo); } [hidden] { display: none !important; }
     /* reservar.css solo limita el ancho de p3/p4; estos pasos son de /agenda/. */
     [data-paso="dni"], [data-paso="conocido"], [data-paso="pareja"], [data-paso="datos"], [data-paso="listo"], [data-paso="fin"] { max-width: 560px; margin: 0 auto; }
   </style>

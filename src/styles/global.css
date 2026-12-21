@@ -1,41 +1,15 @@
-/* ─── Variables — Tema AJL (verde + terracota) ───────────────────────────────
-   Paleta e identidad tomadas de la guía GUIA-TEMA-Y-DISTRIBUCION-LANDING.
-   Verde = cercanía y confianza · Terracota = empatía y calidez (CTAs).
-   Los nombres antiguos (--black, --gold, etc.) se conservan como alias para
-   que los componentes existentes adopten el tema sin reescribirse. */
+@import './tokens.css';
+
+/* Colores y letra: src/styles/tokens.css (opción D, 20-dic-2026). Aquí, las medidas. */
 :root {
-  /* Paleta AJL */
-  --verde:        #2F6E52;
-  --verde-osc:    #173C2C;
-  --verde-claro:  #E9F1EB;
-  --dorado:       #D68A5C;   /* terracota — acento / CTA */
-  --dorado-osc:   #BE6E42;   /* terracota oscuro — hover */
-  --dorado-claro: #F6E5D9;
-  --crema:        #FBF7F1;
-  --ink:          #20302A;
-  --gris:         #5E6B63;
-
-  /* Alias retro-compatibles (usados por los componentes actuales) */
-  --black:      var(--verde-osc);
-  --white:      #ffffff;
-  --gray-light: var(--verde-claro);
-  --gray-mid:   var(--gris);
-  --gray-dark:  var(--ink);
-  --gold:       var(--dorado);
-  --gold-dark:  var(--dorado-osc);
-  --gold-pale:  var(--dorado-claro);
-
-  --font:      'Inter', 'Segoe UI', system-ui, sans-serif;
-  --font-head: 'Fraunces', Georgia, 'Times New Roman', serif;
-
   --container-max:     1200px;
   --container-px:      clamp(1.25rem, 5vw, 3rem);
   --section-py:        clamp(4rem, 8vw, 7rem);
 
   --radius:            14px;
   --radius-lg:         18px;
-  --shadow:            0 10px 30px rgba(23, 60, 44, 0.10);
-  --shadow-strong:     0 18px 50px rgba(23, 60, 44, 0.18);
+  --shadow:            0 10px 30px rgba(var(--azul-rgb), 0.10);
+  --shadow-strong:     0 18px 50px rgba(var(--azul-rgb), 0.18);
   --transition:        220ms ease;
 }
 
@@ -47,7 +21,7 @@ body  {
   font-size: 1rem;
   line-height: 1.65;
   color: var(--ink);
-  background: var(--crema);
+  background: var(--fondo);
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
 }
@@ -73,8 +47,9 @@ h1, h2, h3,
 .hero__title,
 .checkout-title {
   font-family: var(--font-head);
-  font-optical-sizing: auto;
+  font-weight: 800;
   letter-spacing: -0.01em;
+  /* Sin color aquí: los títulos heredan el azul del cuerpo y, dentro de una tarjeta azul, el blanco. */
 }
 
 .label {
@@ -82,16 +57,16 @@ h1, h2, h3,
   font-weight: 700;
   letter-spacing: 2.5px;
   text-transform: uppercase;
-  color: var(--dorado);
+  color: var(--dorado-texto);
   margin-bottom: 0.75rem;
 }
 
 .title {
   font-size: clamp(1.75rem, 4.5vw, 2.875rem);
-  font-weight: 700;
+  font-weight: 800;
   line-height: 1.12;
   letter-spacing: -0.5px;
-  color: var(--verde-osc);
+  color: var(--azul);
 }
 
 .subtitle {
@@ -102,26 +77,28 @@ h1, h2, h3,
 }
 
 /* ─── Buttons ─────────────────────────────────────────────────────────────────── */
+/* Dorado con texto oscuro: el blanco sobre este dorado no se lee. */
 .btn-primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
   background: var(--dorado);
-  color: #ffffff;
-  font-weight: 700;
+  color: var(--tinta-boton);
+  font-weight: 800;
   font-size: 1rem;
-  letter-spacing: 0.2px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
   padding: 1rem 2rem;
   border-radius: 999px;
   border: none;
   cursor: pointer;
   min-height: 52px;
-  box-shadow: 0 8px 22px rgba(214, 138, 92, 0.35);
+  box-shadow: 0 8px 22px rgba(var(--dorado-rgb), 0.35);
   transition: background var(--transition), transform var(--transition), box-shadow var(--transition);
   white-space: nowrap;
 }
-.btn-primary:hover  { background: var(--dorado-osc); transform: translateY(-2px); box-shadow: 0 12px 28px rgba(214, 138, 92, 0.5); }
+.btn-primary:hover  { background: var(--dorado-osc); transform: translateY(-2px); box-shadow: 0 12px 28px rgba(var(--dorado-rgb), 0.5); }
 .btn-primary:active { transform: translateY(0); }
 
 .btn-outline {
@@ -130,18 +107,20 @@ h1, h2, h3,
   justify-content: center;
   gap: 0.5rem;
   background: transparent;
-  color: var(--dorado);
-  font-weight: 700;
+  color: var(--dorado-texto);
+  font-weight: 800;
   font-size: 1rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
   padding: 0.9rem 2rem;
   border-radius: 999px;
-  border: 2px solid var(--dorado);
+  border: 2px solid var(--dorado-texto);
   cursor: pointer;
   min-height: 52px;
   transition: all var(--transition);
   white-space: nowrap;
 }
-.btn-outline:hover { background: var(--dorado); color: #ffffff; }
+.btn-outline:hover { background: var(--dorado); border-color: var(--dorado); color: var(--tinta-boton); }
 
 /* ─── Accessibility ──────────────────────────────────────────────────────────── */
 .sr-only {
@@ -154,6 +133,6 @@ h1, h2, h3,
 }
 
 :focus-visible {
-  outline: 2px solid var(--dorado);
+  outline: 2px solid var(--dorado-texto);
   outline-offset: 3px;
 }
