@@ -178,6 +178,8 @@ export const planParejas = {
   name: 'Plan Parejas',
   badge: 'Nuevo',
   tagline: 'Un plan pensado para la vida en pareja: comer juntos, salir y seguir disfrutando.',
+  // La versión corta, bajo el título del paso `pp` de /reservar/ (aprobada por Alejandro el 21-dic-2026).
+  bajada: 'Un plan pensado para la vida en pareja.',
   // 3 meses, en cuotas mensuales. `cadaUno` y `losDos` son la cuota de cada mes.
   paquetes: [
     { id: 'pareja_acompanamiento', internalName: 'Pareja Acompañamiento', sesiones: 5, frecuencia: ['3 el primer mes,', 'luego 1 al mes'], cadaUno: 275, losDos: 550, totalLosDos: 1650, highlight: false },
@@ -189,21 +191,21 @@ export const planParejas = {
   mesSuelto: { id: 'pareja_mes', internalName: 'Pareja 1 mes', sesiones: 3, detalle: 'Un mes de seguimiento', cadaUno: 420, losDos: 840 },
   // Lo que incluye (21-dic-2026): las mismas tres ideas de `incluyenTodos`, «para cada uno», y aquí el
   // detalle de «Ver qué incluye», uno por idea y en el mismo orden. Sin sesión grupal ni «en la app».
+  // Textos literales de Alejandro (21-dic-2026): tomarlas juntas es una recomendación, no una regla.
   incluye: [
     {
       titulo: 'Sus sesiones',
-      detalle: 'Cada uno conversa a solas con su nutricionista, una sesión después de la otra, en Lince o por videollamada.',
+      detalle: 'Les recomendamos tomarlas el mismo día, una después de la otra. La primera es como una sesión conjunta de 2 horas, una hora para cada uno: así conocemos mejor cómo come cada uno, sus rutinas y lo que comparten. Si les conviene más, también podemos separarlas. En Lince o por videollamada.',
     },
     {
       titulo: 'Su plan',
-      detalle: 'Uno para cada uno. Todo el equipo lo arma con lo que conversaron en sus sesiones: su rutina, lo que les gusta comer y opciones para cuando comen fuera.',
+      detalle: 'Cada uno tiene su propio plan, según su objetivo y lo que le gusta comer. Los armamos pensando también en lo que comparten: sus rutinas, las comidas juntos y los días que salen.',
     },
     {
       titulo: 'Su acompañamiento por WhatsApp',
       detalle: 'Cada uno con su chat con nuestro equipo, para dudas como qué pedir en un restaurante o qué hacer si se salieron del plan. De lunes a viernes de 9 a. m. a 6 p. m. y los sábados de 9 a. m. a 1 p. m.',
     },
   ],
-  nota: 'Cada uno tiene su sesión, una después de la otra.',
   // Mensaje del botón: «vengo de la web» es la marca de origen de todos los CTA
   // (ver WA_DEFAULT_MESSAGE en src/config.js) y nombra el producto porque ya lo eligió.
   waMensaje: 'Hola, vengo de la web y quiero el Plan Parejas.',
@@ -234,7 +236,7 @@ export const planesFamiliares = {
     {
       id: planParejas.id,
       etiqueta: 'Parejas',
-      intro: `${planParejas.tagline} ${planParejas.nota}`,
+      intro: planParejas.tagline,
       nota: 'para cada uno',
       incluye: planParejas.incluye,
       badge: planParejas.badgeRecomendado,

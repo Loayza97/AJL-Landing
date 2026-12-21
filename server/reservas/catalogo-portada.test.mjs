@@ -41,8 +41,7 @@ test('familiares: la misma franja de tres ideas, «para cada uno», con su propi
   assert.equal(op.nota, 'para cada uno');
   assert.equal(op.incluye.length, incluyenTodos.length);
   for (const x of op.incluye) assert.ok(x.titulo && x.detalle.length > 40, x.titulo);
-  assert.match(op.intro, /vida en pareja/);
-  assert.match(op.intro, /Cada uno tiene su sesión, una después de la otra\./);
+  assert.equal(op.intro, 'Un plan pensado para la vida en pareja: comer juntos, salir y seguir disfrutando.');
 });
 
 test('portada: un solo catálogo, sin «Una sola sesión» ni el bloque grande de Parejas', () => {
@@ -73,18 +72,18 @@ test('portada: cada «Quiero este» de Parejas lleva a la reserva con su opción
   assert.ok(!boton.includes('data-wa-'), 'el botón ya no cuenta como contacto por WhatsApp');
   for (const t of planesFamiliares.opciones[0].tarjetas) {
     const q = new URLSearchParams(linkParejas(t.id).split('?')[1]);
-    assert.deepEqual(destinoLink(q.get('plan'), null, null, q.get('opcion')), { paso: 'pp', opcion: t.id, meses: t.id === 'pareja_mes' ? 1 : 3 });
+    assert.deepEqual(destinoLink(q.get('plan'), null, null, q.get('opcion')), { paso: 'pp', opcion: t.id });
   }
-  assert.ok(parejas.includes('data-pp-op={o.id}') && parejas.includes('data-pp-op={pp.mesSuelto.id}'));
+  assert.ok(parejas.includes('OPCIONES_PAREJA.map') && parejas.includes('data-pp-op={o.id}'));
   assert.equal((planes.match(/data-wa-section="parejas"/g) || []).length, 1, 'un solo enlace a WhatsApp');
   assert.match(planes, /data-wa-pkg=\{planParejas\.name\}/);
   assert.match(planes, /data-wa-msg=\{planParejas\.waMensaje\}/);
 });
 
 test('/reservar/: el paso de parejas conserva la compra y el interruptor', () => {
-  for (const x of ['data-pp-compra', 'data-pp-info', 'data-producto={o.id}', 'data-forma="completo"', 'data-forma="mensual"', 'data-wa-section={seccion}'])
+  for (const x of ['data-pp-compra', 'data-pp-info', 'data-pp-elegir={o.id}', 'value="completo"', 'value="mensual"', 'id="pp-ir"', 'data-wa-section={seccion}', '¿Dudas? Escríbenos', 'formasDePagoTexto()'])
     assert.ok(parejas.includes(x), x);
-  assert.ok(reservar.includes('<PlanParejas modo="compra" seccion="reservar_parejas" />'));
+  assert.ok(reservar.includes('<PlanParejas seccion="reservar_parejas" />'));
 });
 
 test('/reservar/: el paso 1 ya no ofrece «Una sola sesión», pero los links viejos a basico siguen sirviendo', () => {
@@ -129,4 +128,13 @@ test('textos: «la misma nutricionista» y «una nutricionista» pasan a una for
 test('textos: la FAQ y «Así funciona» ya no ofrecen la sesión única', () => {
   for (const ruta of ['src/components/FAQ.astro', 'src/components/HowItWorks.astro'])
     assert.ok(!/sesión única|una sola sesión/i.test(sinComentarios(leer(ruta))), ruta);
+});
+
+test('Parejas: tomar las dos sesiones juntas es una recomendación, no una regla', () => {
+  assert.equal(planParejas.incluye[0].detalle, 'Les recomendamos tomarlas el mismo día, una después de la otra. La primera es como una sesión conjunta de 2 horas, una hora para cada uno: así conocemos mejor cómo come cada uno, sus rutinas y lo que comparten. Si les conviene más, también podemos separarlas. En Lince o por videollamada.');
+  assert.equal(planParejas.incluye[1].detalle, 'Cada uno tiene su propio plan, según su objetivo y lo que le gusta comer. Los armamos pensando también en lo que comparten: sus rutinas, las comidas juntos y los días que salen.');
+  assert.ok(!Object.hasOwn(planParejas, 'nota'), 'la nota repetía la regla anterior');
+  const condiciones = leer('src/pages/condiciones.astro');
+  assert.ok(!condiciones.includes('Sus sesiones van seguidas'));
+  assert.match(condiciones, /Les recomendamos tomar sus sesiones seguidas, el mismo día[^<]*pidiéndolo por WhatsApp/);
 });

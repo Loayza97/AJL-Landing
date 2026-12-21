@@ -8,7 +8,7 @@ const meses = (n) => (n === 1 ? 'Mes a mes' : `${n} meses`);
 
 export const linkReserva = (plan, n, forma) => `/reservar/?plan=${plan}${n ? `&meses=${n}` : ''}${forma === 'mensual' ? '&forma=mensual' : ''}`;
 
-const OPCIONES_PAREJAS = [...planParejas.paquetes.map((o) => ({ id: o.id, meses: 3 })), { id: planParejas.mesSuelto.id, meses: 1 }];
+const OPCIONES_PAREJAS = [...planParejas.paquetes, planParejas.mesSuelto].map((o) => o.id);
 export const linkParejas = (opcion) => `/reservar/?plan=${planParejas.id}&opcion=${opcion}`;
 
 // Qué paso abre un link: duración válida → calendario; plan mensual sin ella → duraciones;
@@ -16,8 +16,7 @@ export const linkParejas = (opcion) => `/reservar/?plan=${planParejas.id}&opcion
 // El Plan Parejas abre su detalle (paso `pp`), donde se elige opción y forma de pago; con `opcion` (los «Quiero este» de
 // la portada) esa tarjeta sale ya elegida.
 export function destinoLink(plan, n, forma, opcion) {
-  const deParejas = plan === planParejas.id && OPCIONES_PAREJAS.find((o) => o.id === opcion);
-  if (deParejas) return { paso: 'pp', opcion, meses: deParejas.meses };
+  if (plan === planParejas.id && OPCIONES_PAREJAS.includes(opcion)) return { paso: 'pp', opcion };
   if (plan === planParejas.id || plan === 'navidad') return { paso: 'pp' }; // ?plan=navidad abre la oferta de Navidad (dic-2026)
   if (!plan || !Object.hasOwn(plans, plan)) return { paso: 'p1' };
   const durs = duracionesDe(plan);

@@ -13,6 +13,7 @@ import { vigilarCampos } from './campos.js';
 import { armarFecha } from '../data/fecha-nacimiento.js';
 import { mejorarFechas } from './fecha-nacimiento.js';
 import { datosParaQuien } from '../data/para-quien.js';
+import { OPCIONES_PAREJA, FALTA_FORMA, preguntaForma, totalPareja } from '../data/pago-parejas.js';
 import { mejorarDesplegables } from './desplegable.js';
 
 const catalogo = JSON.parse(document.getElementById('catalogo').textContent);
@@ -31,6 +32,7 @@ const BLOQUE_PAREJA_MIN = 120;
 const horaLima = (iso) => new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', hour: 'numeric', minute: '2-digit', hour12: true })
   .format(new Date(iso)).replace(/\s+/g, ' ');
 const params = new URLSearchParams(location.search);
+const menosMovimiento = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const h = (tag, cls, texto) => {
   const e = document.createElement(tag);
@@ -122,8 +124,8 @@ function medirPaso(experimento) {
   contarUnaVez(`ajl_paso:${experimento}`, experimento);
 }
 
-// Plan Parejas (botones de <PlanParejas modo="compra" />): el botón ya trae duración y forma de pago,
-// así que va directo al calendario de bloques. El mensual solo si el servidor lo tiene abierto.
+// Plan Parejas («Elegir horario» del paso `pp`): al calendario de bloques con la opción y la forma de pago elegidas.
+// El mensual solo si el servidor lo tiene abierto.
 async function elegirPareja(id, { duracion, forma }) {
   if (!(await parejasAbiertas)) return; // venta cerrada: los botones de compra ni se muestran
   estado.producto = id;
@@ -133,8 +135,49 @@ async function elegirPareja(id, { duracion, forma }) {
   abrirP3();
 }
 
-function elegirProducto(id, datos = {}) {
-  if (id.startsWith('pareja_')) { elegirPareja(id, datos); return; }
+// Paso `pp`: la tarjeta elegida enciende su borde y su color (la anterior los apaga) y se abre «¿Cómo quieren
+// pagar?», que con una sola forma de pago muestra solo el total. `enPp.forma` es null mientras falte elegirla.
+const enPp = { opcion: null, forma: null };
+async function elegirTarjetaPareja(id) {
+  const opcion = OPCIONES_PAREJA.find((o) => o.id === id);
+  if (!opcion || !$('#pp-pago') || !(await parejasAbiertas)) return; // con la oferta de Navidad el paso no tiene tarjetas
+  const pregunta = preguntaForma(opcion, await suscripcionesAbiertas);
+  enPp.opcion = opcion;
+  document.querySelectorAll('[data-pp-op]').forEach((t) => t.classList.toggle('pp-op--elegida', t.dataset.ppOp === id));
+  document.querySelectorAll('[data-pp-elegir]').forEach((b) => {
+    const esta = b.dataset.ppElegir === id;
+    b.textContent = esta ? 'Elegido' : 'Elegir';
+    b.setAttribute('aria-pressed', String(esta));
+  });
+  $('#pp-forma').hidden = !pregunta;
+  pintarFormaPareja();
+  const caja = $('#pp-pago');
+  abrirBloque(caja, true);
+  // Baja hasta el botón cuando la caja terminó de abrirse; si ya se ve entero, no se mueve.
+  setTimeout(() => caja.scrollIntoView({ behavior: menosMovimiento() ? 'auto' : 'smooth', block: 'nearest' }), menosMovimiento() ? 0 : 430);
+}
+function pintarFormaPareja() {
+  const { opcion } = enPp;
+  if (!opcion) return;
+  const marcada = $('#pp-mensual').checked ? 'mensual' : $('#pp-completo').checked ? 'completo' : null;
+  enPp.forma = $('#pp-forma').hidden ? 'completo' : marcada;
+  marcarSelector($('#pp-forma-seg'), marcada);
+  $('#pp-total').classList.remove('pp-total--falta');
+  $('#pp-total').textContent = totalPareja(opcion, enPp.forma);
+}
+function seguirConPareja() {
+  const { opcion, forma } = enPp;
+  if (!opcion) return;
+  if (!forma) {
+    $('#pp-total').classList.add('pp-total--falta');
+    $('#pp-total').textContent = FALTA_FORMA;
+    $('#pp-mensual').focus();
+    return;
+  }
+  elegirPareja(opcion.id, { duracion: opcion.meses, forma });
+}
+
+function elegirProducto(id) {
   estado.producto = id;
   estado.pareja = false;
   estado.forma = 'completo';
@@ -184,7 +227,7 @@ function opcionesForma(d) {
   estado.forma = 'completo';
   $('#p2-seguir').disabled = true;
   $('#p2-forma').hidden = false;
-  $('#p2-forma').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  $('#p2-forma').scrollIntoView({ behavior: menosMovimiento() ? 'auto' : 'smooth', block: 'start' });
 }
 
 function abrirP3(mensaje = '') {
@@ -361,14 +404,17 @@ function abrirBloque(caja, abierto) {
   else caja.classList.remove('rs-pac--libre');
 }
 
+// El fondo azul de un selector (.rs-seg) va a lo elegido; la primera elección aparece en su sitio, sin deslizarse.
+function marcarSelector(seg, valor) {
+  if (!valor || seg.dataset.sel === valor) return;
+  seg.classList.toggle('rs-seg--primera', !seg.dataset.sel);
+  seg.dataset.sel = valor;
+}
+
 // Con «Para otra persona» se abren los datos del paciente. Sin mover el foco: con las flechas se recorre la pregunta.
 function sincronizarParaQuien() {
   const e = paraQuien();
-  const seg = $('#f-para-seg');
-  if (e && seg.dataset.sel !== e) {
-    seg.classList.toggle('rs-seg--primera', !seg.dataset.sel); // la primera elección aparece en su sitio, sin deslizarse
-    seg.dataset.sel = e;
-  }
+  marcarSelector($('#f-para-seg'), e);
   abrirBloque($('#f-otro'), e === 'otra');
   if (e) $('#f-para-error').textContent = '';
   sincronizarTutor();
@@ -379,16 +425,11 @@ for (const id of ['#f-para-yo', '#f-para-otra']) $(id).addEventListener('change'
 sincronizarParaQuien();
 window.addEventListener('pageshow', sincronizarParaQuien);
 
-// Entrada al Plan Parejas por un link. Con la opción elegida en la portada, esa tarjeta sale marcada: en las de 3 meses
-// falta elegir la forma de pago; la de 1 mes tiene una sola y, con la venta abierta, va directo al calendario.
-async function abrirParejas({ opcion, meses }) {
+// Entrada al Plan Parejas por un link. La opción elegida en la portada entra ya elegida; con la venta cerrada no
+// hay nada que elegir (se compra por WhatsApp).
+function abrirParejas({ opcion }) {
   irA('pp');
-  const tarjeta = opcion && document.querySelector(`[data-pp-op="${opcion}"]`);
-  if (!tarjeta) return;
-  tarjeta.classList.add('pp-op--elegida');
-  if (meses === 1 && await parejasAbiertas) { elegirPareja(opcion, { duracion: 1, forma: 'completo' }); return; }
-  await parejasAbiertas; // los botones de compra cambian el alto de la página
-  tarjeta.scrollIntoView({ behavior: 'auto', block: 'center' });
+  if (opcion) elegirTarjetaPareja(opcion);
 }
 
 // Datos de una persona del formulario de pareja: `pre` es '#f-p1', '#f-p2' o '#f-pg' (quien paga, sin fecha de nacimiento).
@@ -507,9 +548,12 @@ document.addEventListener('click', (e) => {
   if (abrir) { e.preventDefault(); document.getElementById(`ventana-${abrir.dataset.ventana}`).showModal(); return; }
   const cerrar = e.target.closest('[data-cerrar]');
   if (cerrar) { cerrar.closest('dialog').close(); return; }
+  const tarjeta = e.target.closest('[data-pp-op]');
+  if (tarjeta) { elegirTarjetaPareja(tarjeta.dataset.ppOp); return; }
+  if (e.target.closest('#pp-ir')) { seguirConPareja(); return; }
   const b = e.target.closest('[data-producto],[data-duracion],[data-volver],[data-ver]');
   if (!b) return;
-  if (b.dataset.producto) elegirProducto(b.dataset.producto, b.dataset);
+  if (b.dataset.producto) elegirProducto(b.dataset.producto);
   else if (b.dataset.duracion) {
     estado.duracion = Number(b.dataset.duracion);
     document.querySelectorAll('#p2-opciones [data-duracion]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
@@ -530,6 +574,7 @@ document.addEventListener('click', (e) => {
 });
 $('#p4-form').addEventListener('submit', pagar);
 document.addEventListener('change', (e) => {
+  if (e.target.name === 'forma-pareja') pintarFormaPareja();
   if (e.target.name !== 'forma') return;
   estado.forma = e.target.value;
   $('#p2-seguir').disabled = false;
@@ -539,10 +584,6 @@ parejasAbiertas.then((abiertas) => {
   if (!abiertas) return;
   document.querySelectorAll('[data-pp-compra]').forEach((e) => { e.hidden = false; });
   document.querySelectorAll('[data-pp-info]').forEach((e) => { e.hidden = true; });
-});
-// Plan Parejas: el pago mensual solo se ofrece si el servidor lo tiene abierto.
-suscripcionesAbiertas.then((abiertas) => {
-  document.querySelectorAll('[data-forma="mensual"]').forEach((b) => { b.hidden = !abiertas; });
 });
 $('#p2-seguir').addEventListener('click', () => { marcarUrl(estado.producto, estado.duracion, estado.forma); abrirP3(); });
 

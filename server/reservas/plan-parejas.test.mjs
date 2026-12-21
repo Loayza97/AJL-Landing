@@ -96,7 +96,7 @@ test('el «desde» del paso 1 de /reservar/ es la cuota más baja por persona: S
 
 test('textos de parejas al día', () => {
   const t = JSON.stringify(planParejas);
-  assert.ok(t.includes('Cada uno tiene su sesión, una después de la otra.'));
+  assert.ok(t.includes('Les recomendamos tomarlas el mismo día, una después de la otra.'));
   // Desde el 21-dic-2026 lo que incluye va en la franja de tres ideas y su detalle, como en los planes individuales.
   assert.ok(!Object.hasOwn(planParejas, 'entreSesiones'));
   assert.deepEqual(planParejas.incluye.map((x) => x.titulo), ['Sus sesiones', 'Su plan', 'Su acompañamiento por WhatsApp']);

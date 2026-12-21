@@ -11,23 +11,25 @@
 //   id       id de la ventana (único en la página).
 //   nota     opcional, al lado del título: «para cada uno» en Parejas.
 //   etiqueta nombre de la ventana para lectores de pantalla.
+//   soloBoton  sin la caja ni las tres ideas: solo «Ver qué incluye», centrado (paso `pp` de /reservar/).
 interface Props {
   ideas: string[];
   detalle: { titulo: string; detalle: string }[];
   id: string;
   nota?: string;
   etiqueta?: string;
+  soloBoton?: boolean;
 }
-const { ideas, detalle, id, nota, etiqueta = 'Qué incluyen todos los planes' } = Astro.props;
+const { ideas, detalle, id, nota, etiqueta = 'Qué incluyen todos los planes', soloBoton = false } = Astro.props;
 ---
 
-<div class="if-franja">
-  <h3 class="if-t">Todos los planes incluyen{nota && <span class="if-nota"> · {nota}</span>}</h3>
-  <ol class="if-ideas">
+<div class:list={['if-franja', { 'if-franja--solo': soloBoton }]}>
+  {!soloBoton && <h3 class="if-t">Todos los planes incluyen{nota && <span class="if-nota"> · {nota}</span>}</h3>}
+  {!soloBoton && <ol class="if-ideas">
     {ideas.map((x, i) => (
       <li><span class="if-n" aria-hidden="true">{i + 1}</span><span>{x}</span></li>
     ))}
-  </ol>
+  </ol>}
   <button type="button" class="if-verinc" aria-expanded="false" aria-controls={id}>Ver qué incluye</button>
   <div class="if-ventana" id={id} role="dialog" aria-label={etiqueta} tabindex="-1" hidden>
     <button type="button" class="if-ventana-x" aria-label="Cerrar">×</button>
@@ -86,6 +88,8 @@ const { ideas, detalle, id, nota, etiqueta = 'Qué incluyen todos los planes' } 
   position: relative; background: #fff; border: 2px solid var(--if-gold); border-radius: 14px; padding: 14px 16px;
   text-align: left; font-family: var(--font); color: var(--if-ink);
 }
+.if-franja--solo { border: 0; background: none; padding: 0; margin-top: 16px; text-align: center; }
+.if-franja--solo .if-ventana { text-align: left; left: 50%; margin-left: calc(min(340px, 100% - 24px) / -2); top: calc(100% + 8px); }
 .if-franja * { box-sizing: border-box; }
 .if-franja .if-t { margin: 0 0 6px; font-family: inherit; font-size: 14px; font-weight: 700; letter-spacing: 0; line-height: 1.35; color: inherit; }
 .if-nota { font-weight: 500; font-size: 12.5px; color: var(--if-muted); }

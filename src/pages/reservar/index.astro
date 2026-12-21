@@ -112,9 +112,9 @@ const VENTANAS = [
     <section class="rs-paso" data-paso="pp" hidden>
       <button type="button" class="rs-volver" data-volver="p1">‹ Volver a los planes</button>
       <Bolitas paso="pp" />
-      <!-- Modo compra (tarea 11, dic-2026): cada opción tiene sus botones de pago y WhatsApp queda para dudas. Con PAREJAS_ABIERTAS
-           apagado (producción hasta publicar) se ve como antes, con «Quiero el Plan Parejas» por WhatsApp: reservar.js decide. -->
-      {NAVIDAD ? <OfertaNavidad seccion="reservar_navidad" /> : <PlanParejas modo="compra" seccion="reservar_parejas" />}
+      <!-- Con la venta abierta se elige plan y forma de pago, y WhatsApp queda para dudas. Con PAREJAS_ABIERTAS apagado,
+           «Quiero el Plan Parejas» por WhatsApp: reservar.js decide. -->
+      {NAVIDAD ? <OfertaNavidad seccion="reservar_navidad" /> : <PlanParejas seccion="reservar_parejas" />}
     </section>
 
     <section class="rs-paso" data-paso="p2" hidden>

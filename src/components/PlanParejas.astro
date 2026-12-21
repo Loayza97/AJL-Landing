@@ -1,248 +1,93 @@
 ---
-// ─── Plan Parejas: producto de lanzamiento (22-nov-2026) ────────────────────
-// Detalle del Plan Parejas en el paso `pp` de /reservar/. Desde el 21-dic-2026 la portada ya no
-// usa este bloque: allí Parejas va en la fila «Planes familiares» de Plans.astro (un solo catálogo).
+// ─── Plan Parejas: paso `pp` de /reservar/ ──────────────────────────────────
+// Elegir plan y forma de pago (diseño aprobado por Alejandro el 21-dic-2026): las mismas tarjetas y
+// botones que la duración de los planes individuales (.rs-dur, .rs-btn), una debajo de otra, y después
+// «¿Cómo quieren pagar?» con el selector deslizante (.rs-seg). En la portada, Parejas va en la fila
+// «Planes familiares» de Plans.astro, que trae aquí con la opción ya elegida (?plan=parejas&opcion=…).
 //
 // Reglas que no se deben romper:
-//   - Precio por persona en grande; el de los dos, chico debajo.
+//   - Un solo precio por tarjeta, el de cada uno; el total de los dos sale al elegir cómo pagar.
 //   - Sin tachados, sin porcentajes, sin urgencia, nunca «el más elegido».
-//   - La recomendada solo en el de 7 sesiones, con la misma cinta que el catálogo.
-//   - Lo que incluye va en la misma franja que los planes individuales (IncluyenFranja.astro), con
-//     «para cada uno» y el detalle solo detrás de «Ver qué incluye». Sin sesión grupal ni «en la app».
-//   - `modo="info"`: se compra por WhatsApp. El botón usa
-//     data-wa-section / data-wa-pkg / data-wa-msg: Layout.astro arma el link y
-//     registra la conversión (GA4, Meta Lead y /api/conversion).
-//   - `modo="compra"` (paso `pp` de /reservar/, tarea 11 de parejas, dic-2026): cada opción
-//     tiene sus botones de pago con data-producto / data-duracion / data-forma, que
-//     reservar.js lleva al calendario de bloques. «Pago mensual» nace oculto y
-//     reservar.js lo muestra solo si /api/reservas/opciones dice que las suscripciones
-//     están abiertas. El mes suelto se paga solo completo. WhatsApp queda como
-//     enlace secundario, «¿Dudas? Escríbenos».
-//     Interruptor PAREJAS_ABIERTAS: todo lo de compra (data-pp-compra) nace oculto y la
-//     página se ve igual que en modo info, con «Quiero el Plan Parejas →» (data-pp-info).
-//     reservar.js cambia a compra solo si /api/reservas/opciones dice `parejas: true`.
-import { planParejas as pp, paymentMethods, incluyenTodos } from '../data/plans.js';
+//   - Al elegir se encienden suave el borde y el color de la tarjeta; ningún fondo se arrastra entre ellas.
+//   - Interruptor PAREJAS_ABIERTAS: lo de compra (data-pp-compra) nace oculto y se ve «Quiero el Plan
+//     Parejas →» por WhatsApp (data-pp-info). reservar.js cambia a compra solo si
+//     /api/reservas/opciones dice `parejas: true`.
+//   - La forma de pago se pregunta solo en las de 3 meses y con el pago mensual abierto
+//     (preguntaForma, src/data/pago-parejas.js). Ninguna viene marcada.
+//   - Los enlaces a WhatsApp usan data-wa-section / data-wa-pkg / data-wa-msg: Layout.astro arma el
+//     link y registra la conversión (GA4, Meta Lead y /api/conversion).
+import { planParejas as pp, incluyenTodos, formasDePagoTexto } from '../data/plans.js';
+import { OPCIONES_PAREJA } from '../data/pago-parejas.js';
+import { formatoSoles } from '../data/duraciones.js';
 import IncluyenFranja from './IncluyenFranja.astro';
 import { WA_NUMBER } from '../config.js';
-import { formatoSoles } from '../data/duraciones.js';
 
-// `seccion` nombra el origen del toque a WhatsApp en la medición: 'reservar_parejas' en /reservar/. Los botones de Parejas de la portada (Plans.astro) usan 'parejas'.
-const { seccion = 'parejas', modo = 'info' } = Astro.props;
-const compra = modo === 'compra';
+// `seccion` nombra el origen del toque a WhatsApp en la medición. Los de la portada (Plans.astro) usan 'parejas'.
+const { seccion = 'reservar_parejas' } = Astro.props;
 const waHref = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(pp.waMensaje)}`;
 ---
 
-<section id="section-parejas" class="ajl-parejas" aria-labelledby="pp-titulo">
+<div class="pp" id="section-parejas">
+  <h1>{pp.name}</h1>
+  <p class="rs-lead">{pp.bajada}</p>
 
-  <div class="pp-inner">
-    <div class="pp-caja">
-      <header class="pp-top">
-        <span class="pp-nuevo">{pp.badge}</span>
-        <h2 class="pp-hl" id="pp-titulo">{pp.name}</h2>
-        <p class="pp-sub">{pp.tagline}</p>
-      </header>
-
-      <p class="pp-sec">3 meses <em>· en cuotas mensuales</em></p>
-      <div class="pp-dos">
-        {pp.paquetes.map(o => (
-          <div class:list={['pp-op', { 'pp-op--star': o.highlight }]} data-pp-op={o.id}>
-            {o.highlight && <span class="pp-tag">{pp.badgeRecomendado}</span>}
-            <span class="pp-n">{o.sesiones} sesiones</span>
-            <span class="pp-f">{o.frecuencia[0]}<br />{o.frecuencia[1]}</span>
-            <span class="pp-hr" aria-hidden="true"></span>
-            <span class="pp-p"><span class="pp-cu">S/</span>{o.cadaUno}</span>
-            <span class="pp-e">al mes, cada uno</span>
-            <small>S/{o.losDos} al mes los dos</small>
-            {compra && (
-              <div class="pp-elegir" data-pp-compra hidden>
-                <button type="button" class="pp-b" data-producto={o.id} data-duracion="3" data-forma="completo"
-                  aria-label={`${o.sesiones} sesiones, pago completo de ${formatoSoles(o.totalLosDos)} los dos`}>
-                  <b>Pago completo</b><span>{formatoSoles(o.totalLosDos)} los dos</span>
-                </button>
-                <button type="button" class="pp-b pp-b--ghost" data-producto={o.id} data-duracion="3" data-forma="mensual" hidden
-                  aria-label={`${o.sesiones} sesiones, pago mensual de ${formatoSoles(o.losDos)} al mes los dos`}>
-                  <b>Pago mensual</b><span>{formatoSoles(o.losDos)} al mes los dos</span>
-                </button>
-              </div>
-            )}
-          </div>
-        ))}
+  <div class="pp-opciones">
+    {OPCIONES_PAREJA.map((o) => (
+      <div class:list={['rs-dur', 'pp-op', { 'pp-op--star': o.recomendada }]} data-pp-op={o.id}>
+        {o.recomendada && <span class="rs-badge pp-tag">{pp.badgeRecomendado}</span>}
+        <b class="rs-dur-t" id={`pp-t-${o.id}`}>{o.nombre}</b>
+        <span class="rs-dur-d">{o.detalle}</span>
+        <span class="rs-dur-p"><strong>{formatoSoles(o.precio)}</strong><small>{o.unidad}</small></span>
+        <button type="button" class="rs-btn rs-dur-cta" data-pp-elegir={o.id} aria-pressed="false" aria-describedby={`pp-t-${o.id}`} data-pp-compra hidden>Elegir</button>
       </div>
+    ))}
+  </div>
 
-      <p class="pp-sec">1 mes <em>· sin paquete</em></p>
-      <div class="pp-uno" data-pp-op={pp.mesSuelto.id}>
-        <div>
-          <span class="pp-n">{pp.mesSuelto.sesiones} sesiones</span>
-          <span class="pp-f">{pp.mesSuelto.detalle}</span>
+  <!-- Se abre al elegir una tarjeta (reservar.js). -->
+  <div class="rs-pac pp-pago" id="pp-pago" inert>
+    <div class="rs-pac-in">
+      <fieldset class="rs-para" id="pp-forma">
+        <legend class="pp-pregunta">¿Cómo quieren pagar?</legend>
+        <div class="rs-seg" id="pp-forma-seg">
+          <label class="rs-seg-op"><input type="radio" name="forma-pareja" id="pp-mensual" value="mensual" aria-describedby="pp-total"><span>Pago mensual</span></label>
+          <label class="rs-seg-op"><input type="radio" name="forma-pareja" id="pp-completo" value="completo" aria-describedby="pp-total"><span>Pago completo</span></label>
         </div>
-        <div class="pp-r">
-          <span class="pp-p"><span class="pp-cu">S/</span>{pp.mesSuelto.cadaUno}</span>
-          <span class="pp-e">cada uno</span>
-          <small>S/{pp.mesSuelto.losDos} los dos</small>
-        </div>
-        {compra && (
-          <button type="button" class="pp-b pp-b--uno" data-producto={pp.mesSuelto.id} data-duracion="1" data-forma="completo" data-pp-compra hidden
-            aria-label={`1 mes, pago de ${formatoSoles(pp.mesSuelto.losDos)} los dos`}>
-            <b>Elegir 1 mes</b><span>{formatoSoles(pp.mesSuelto.losDos)} los dos, en un pago</span>
-          </button>
-        )}
-      </div>
-
-      <IncluyenFranja ideas={incluyenTodos.map((x) => x.idea)} detalle={pp.incluye} id="pp-incluye-detalle" nota="para cada uno"
-        etiqueta={`Qué incluye el ${pp.name}`} />
-
-      <p class="pp-nota">{pp.nota}</p>
-
-      {compra && (
-        <a
-          href={waHref}
-          class="pp-dudas"
-          data-pp-compra
-          hidden
-          data-wa-section={seccion}
-          data-wa-pkg={pp.name}
-          data-wa-msg={pp.waMensaje}
-          target="_blank"
-          rel="noopener noreferrer"
-        >¿Dudas? Escríbenos</a>
-      )}
-      <a
-        href={waHref}
-        class="pp-btn"
-        data-pp-info
-        data-wa-section={seccion}
-        data-wa-pkg={pp.name}
-        data-wa-msg={pp.waMensaje}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="Quiero el Plan Parejas: escribir por WhatsApp"
-      >
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
-        Quiero el Plan Parejas →
-      </a>
-
-      <div class="pp-pago">
-        <span class="pp-pago-lab">Formas de pago</span>
-        <div class="pp-pills">{paymentMethods.map(m => <span>{m.label}</span>)}</div>
-      </div>
+      </fieldset>
+      <p class="pp-total" id="pp-total" role="status"></p>
+      <button type="button" class="rs-btn" id="pp-ir">Elegir horario</button>
     </div>
   </div>
-</section>
+
+  <IncluyenFranja soloBoton ideas={incluyenTodos.map((x) => x.idea)} detalle={pp.incluye} id="pp-incluye-detalle"
+    etiqueta={`Qué incluye el ${pp.name}`} />
+
+  <a href={waHref} class="rs-btn pp-wa" data-pp-info data-wa-section={seccion} data-wa-pkg={pp.name} data-wa-msg={pp.waMensaje}
+    target="_blank" rel="noopener noreferrer" aria-label="Quiero el Plan Parejas: escribir por WhatsApp">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+    Quiero el Plan Parejas →
+  </a>
+  <p class="pp-pie">{formasDePagoTexto()} <a href={waHref} data-pp-compra hidden data-wa-section={seccion} data-wa-pkg={pp.name} data-wa-msg={pp.waMensaje}
+    target="_blank" rel="noopener noreferrer">¿Dudas? Escríbenos</a></p>
+</div>
 
 <style>
-/* Misma paleta blanco y oro de Plans.astro y del banner */
-.ajl-parejas {
-  --ink: var(--azul); --muted: var(--gris); --hair: var(--linea); --paper: #FFFFFF; --soft: var(--crema);
-  --gold-ink: var(--dorado-texto);
-  --ff: var(--font);
-  font-family: var(--ff);
-  color: var(--ink);
-  background: transparent;
-  -webkit-font-smoothing: antialiased;
-  font-variant-numeric: tabular-nums;
-  scroll-margin-top: 16px;
-}
-.ajl-parejas * { box-sizing: border-box; }
-.ajl-parejas h2, .ajl-parejas h3, .ajl-parejas p { margin: 0; font-family: var(--ff); color: inherit; }
-.pp-inner { max-width: 880px; margin: 0 auto; padding: 8px 20px 56px; }
-.pp-caja {
-  position: relative; max-width: 620px; margin: 0 auto;
-  border: 1.5px solid var(--gold); border-radius: 16px; background: var(--paper);
-  padding: 34px 26px 26px;
-  display: flex; flex-direction: column; gap: 16px;
-}
-
-/* Cabecera */
-.pp-top { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; }
-.pp-nuevo {
-  position: absolute; top: 0; left: 50%; transform: translate(-50%, -50%);
-  font-size: 12px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase;
-  color: #fff; background: var(--gold-ink); border-radius: 99px; padding: 6px 14px; white-space: nowrap;
-}
-.ajl-parejas .pp-hl { font-size: clamp(28px, 5vw, 40px); font-weight: 800; letter-spacing: -.035em; line-height: 1.06; }
-.pp-hl::after { content: ""; display: block; width: 52px; height: 3px; background: var(--gold); border-radius: 2px; margin: 12px auto 0; }
-.ajl-parejas .pp-sub { font-size: 16px; color: var(--muted); line-height: 1.4; max-width: 440px; text-wrap: balance; }
-
-/* Separadores «3 MESES · en cuotas mensuales» */
-.ajl-parejas .pp-sec { display: flex; align-items: center; gap: 10px; margin-top: 4px; font-size: 13px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; white-space: nowrap; }
-.pp-sec::after { content: ""; flex: 1; height: 1px; background: var(--hair); }
-.pp-sec em { font-style: normal; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted); font-size: 13.5px; }
-
-/* Las dos opciones de 3 meses */
-.pp-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.pp-op { position: relative; border: 1px solid var(--hair); border-radius: 12px; padding: 22px 12px 16px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; }
-.pp-op--star { border: 1.5px solid var(--gold); background: var(--soft); }
-/* La que se eligió en la portada (?opcion=, reservar.js) */
-.pp-op--elegida { border-color: var(--gold-ink); box-shadow: 0 0 0 2.5px var(--gold-ink); }
-.pp-tag { position: absolute; top: 0; left: 50%; transform: translate(-50%, -50%); font-size: 12px; font-weight: 700; color: var(--tinta-boton); background: var(--gold); border-radius: 99px; padding: 4px 11px; white-space: nowrap; }
-.pp-n { font-size: 24px; font-weight: 800; letter-spacing: -.03em; line-height: 1.05; }
-.pp-f { display: block; font-size: 13.5px; color: var(--muted); line-height: 1.3; }
-.pp-op .pp-f { min-height: 2.6em; }
-.pp-hr { width: 60%; height: 1px; background: var(--hair); margin: 6px 0; }
-.pp-p { display: block; font-size: 38px; font-weight: 800; letter-spacing: -.035em; line-height: 1; white-space: nowrap; }
-.pp-cu { font-size: .55em; letter-spacing: 0; margin-right: 1px; }
-.pp-e { display: block; font-size: 14px; font-weight: 700; color: var(--gold-ink); }
-.ajl-parejas small { display: block; font-size: 13px; color: var(--muted); line-height: 1.3; margin-top: 2px; }
-
-/* 1 mes, sin paquete */
-.pp-uno { border: 1px solid var(--hair); border-radius: 12px; padding: 14px 18px; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; }
-.pp-uno .pp-n { display: block; font-size: 21px; }
-.pp-uno .pp-f { margin-top: 4px; }
-.pp-r { text-align: right; display: flex; flex-direction: column; gap: 2px; }
-.pp-uno .pp-p { font-size: 32px; }
-
-.ajl-parejas .pp-nota { font-size: 14px; color: var(--muted); line-height: 1.4; text-align: center; }
-
-/* Botón a WhatsApp, con el dorado del plan recomendado */
-.pp-btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
-  width: 100%; min-height: 52px; padding: 12px 18px; border-radius: 10px;
-  font-family: var(--ff); font-size: 16px; font-weight: 700; text-decoration: none;
-  color: #fff; background: var(--gold-ink); border: 1.5px solid var(--gold-ink);
-  transition: transform .15s ease;
-}
-.pp-btn:hover { transform: translateY(-1px); }
-.pp-btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
-
-/* Modo compra (/reservar/): botones de cada opción y el enlace a WhatsApp para dudas */
-.pp-elegir { display: flex; flex-direction: column; gap: 8px; width: 100%; margin-top: 10px; }
-.pp-b {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  width: 100%; min-height: 52px; padding: 8px 10px; border-radius: 10px; cursor: pointer;
-  font-family: var(--ff); color: #fff; background: var(--gold-ink); border: 1.5px solid var(--gold-ink);
-  transition: transform .15s ease;
-}
-.pp-b[hidden], .pp-elegir[hidden], .pp-dudas[hidden], .pp-btn[hidden] { display: none; }
-.pp-b b { font-size: 15px; font-weight: 700; line-height: 1.15; }
-.pp-b span { font-size: 13px; font-weight: 600; line-height: 1.2; opacity: .92; }
-.pp-b--ghost { color: var(--gold-ink); background: var(--paper); }
-.pp-b:hover { transform: translateY(-1px); }
-.pp-b:focus-visible, .pp-dudas:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
-.pp-b--uno { grid-column: 1 / -1; }
-.pp-dudas { align-self: center; font-size: 15px; font-weight: 700; color: var(--gold-ink); text-decoration: underline; text-underline-offset: 3px; padding: 6px 8px; }
-
-/* Formas de pago */
-.pp-pago { display: flex; flex-direction: column; gap: 10px; align-items: center; }
-.pp-pago-lab { font-size: 12px; font-weight: 700; letter-spacing: .28em; text-transform: uppercase; }
-.pp-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-.pp-pills span { border: 1px solid var(--hair); border-radius: 10px; padding: 8px 16px; font-size: 14.5px; font-weight: 700; }
-
-@media (max-width: 640px) {
-  .pp-inner { padding: 4px 16px 40px; }
-  .pp-caja { padding: 30px 14px 20px; gap: 14px; }
-  .pp-dos { gap: 8px; }
-  .pp-op { padding: 20px 8px 14px; }
-  .pp-n { font-size: 21px; }
-  .pp-f { font-size: 13px; }
-  .pp-p { font-size: 34px; }
-  .pp-e { font-size: 13px; }
-  .pp-tag { font-size: 11.5px; padding: 4px 9px; }
-  .pp-uno { padding: 12px 14px; }
-  .pp-uno .pp-n { font-size: 19px; }
-  .pp-uno .pp-p { font-size: 28px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .pp-btn, .pp-b { transition: none; }
-  .pp-btn:hover, .pp-b:hover { transform: none; }
-}
+.pp-opciones { display: grid; gap: 16px; }
+.pp-op { position: relative; border-width: 1.5px; cursor: default; transition: border-color .28s, background-color .28s; }
+.pp-op--star { border-color: var(--gold); margin-top: 12px; }
+.pp-tag { position: absolute; top: 0; left: 18px; transform: translateY(-50%); font-size: .8rem; }
+.pp-op .rs-dur-cta { margin-top: 4px; transition: background-color .25s, color .25s, transform .15s; }
+.pp-op .rs-dur-cta[hidden], .pp-wa[hidden], .pp-pie a[hidden] { display: none; }
+.pp-op.pp-op--elegida { border-color: var(--gold-ink); background: var(--crema); }
+.pp-op.pp-op--elegida .rs-dur-cta { background: var(--gold-ink); color: #fff; }
+/* Con la venta abierta, toda la tarjeta se puede tocar, como en los planes individuales. */
+.pp-op:has(.rs-dur-cta:not([hidden])) { cursor: pointer; }
+.pp-pago { scroll-margin-bottom: 88px; }
+.pp-pago .rs-para[hidden] { display: none; }
+legend.pp-pregunta { font-size: 1.25rem; font-weight: 700; margin-bottom: 10px; }
+.pp-total { margin: 14px 0 0; min-height: 1.5em; font-size: .95rem; line-height: 1.5; }
+.pp-total.pp-total--falta { color: var(--rojo-error); }
+.pp-wa { display: flex; align-items: center; justify-content: center; gap: 10px; text-transform: none; }
+.pp-pie { margin: 14px 0 0; text-align: center; font-size: .88rem; line-height: 1.6; color: var(--muted); }
+.pp-pie a { white-space: nowrap; color: var(--gold-ink); font-weight: 600; text-underline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .pp-op, .pp-op .rs-dur-cta { transition: none; } }
 </style>

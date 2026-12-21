@@ -193,13 +193,22 @@ const apartadaPareja = (token, forma = 'completo') => ({
   inicio: '2026-12-10T22:00:00Z', inicio_segunda: '2026-12-10T23:00:00Z', etiqueta: 'miércoles, 10 de diciembre, 5:00 p. m.',
   modalidad: 'video', nutricionista: { id: 'n1', nombre: 'Nutri' }, forma, cobros: forma === 'mensual' ? 3 : null,
 });
-// Un toque en un botón de compra del paso `pp` (los de <PlanParejas modo="compra" />).
-const toqueCompra = (_tomar, dataset) => {
-  const boton = { dataset, setAttribute() {} };
-  return globalThis.document.disparar('click', {
-    target: { closest: (s) => (s.includes('[data-producto]') ? boton : null) },
-  });
+// Paso `pp` (PlanParejas.astro): toca una tarjeta, elige cómo pagan (si hace falta) y toca «Elegir horario».
+const tocar = (selector, dataset = {}) => globalThis.document.disparar('click', {
+  target: { closest: (s) => (s === selector ? { dataset } : null) },
+});
+const elegirTarjeta = async (id) => { await tocar('[data-pp-op]', { ppOp: id }); await esperar(); await esperar(); };
+const elegirForma = (tomar, forma) => {
+  tomar('#pp-mensual').checked = forma === 'mensual';
+  tomar('#pp-completo').checked = forma === 'completo';
+  return globalThis.document.disparar('change', { target: { name: 'forma-pareja', value: forma } });
 };
+const elegirHorario = () => tocar('#pp-ir');
+async function toqueCompra(tomar, { producto, forma }) {
+  await elegirTarjeta(producto);
+  if (forma) await elegirForma(tomar, forma);
+  await elegirHorario();
+}
 
 function llenarPareja(tomar, { quien = 'p1' } = {}) {
   const v = (s, valor) => { tomar(s).value = valor; };
@@ -233,7 +242,7 @@ test('pareja_constancia mensual abre la hora con ese producto y bloqueMin 120', 
     search: '?plan=parejas',
     responder: rutasPareja({ '/api/reservas/apartar': () => json(200, apartadaPareja('tok-p', 'mensual')) }),
   });
-  await toqueCompra(tomar, { producto: 'pareja_constancia', duracion: '3', forma: 'mensual' });
+  await toqueCompra(tomar, { producto: 'pareja_constancia', forma: 'mensual' });
   await esperar(); await esperar();
   const horas = llamadas.find((l) => l.url.startsWith('/api/reservas/horas'));
   assert.ok(horas, 'se piden las horas');
@@ -270,7 +279,7 @@ test('p4 de pareja muestra los dos pacientes y oculta los campos individuales', 
     search: '?plan=parejas',
     responder: rutasPareja({ '/api/reservas/apartar': () => json(200, apartadaPareja('tok-p')) }),
   });
-  await toqueCompra(tomar, { producto: 'pareja_constancia', duracion: '3', forma: 'completo' });
+  await toqueCompra(tomar, { producto: 'pareja_constancia', forma: 'completo' });
   await esperar(); await esperar();
   await toqueHora(tomar('#p3-selector'), '2026-12-10T22:00:00Z');
   await esperar();
@@ -289,7 +298,7 @@ test('pagar en pareja manda p1, p2, quien_paga y autorizo_p2', async () => {
       '/api/reservas/pagar': (url, init) => { pagos.push(JSON.parse(init.body)); return json(200, { ok: true, url: 'https://mp.local/pagar' }); },
     }),
   });
-  await toqueCompra(tomar, { producto: 'pareja_constancia', duracion: '3', forma: 'completo' });
+  await toqueCompra(tomar, { producto: 'pareja_constancia', forma: 'completo' });
   await esperar(); await esperar();
   await toqueHora(tomar('#p3-selector'), '2026-12-10T22:00:00Z');
   await esperar();
@@ -330,7 +339,7 @@ test('pagar en pareja: sin autorización no se manda; un error del servidor marc
       '/api/reservas/pagar': (url, init) => { pagos.push(JSON.parse(init.body)); return json(400, { error: 'Paciente 2: revisa el correo.', campo: 'p2.documento' }); },
     }),
   });
-  await toqueCompra(tomar, { producto: 'pareja_mes', duracion: '1', forma: 'completo' });
+  await toqueCompra(tomar, { producto: 'pareja_mes' });
   await esperar(); await esperar();
   await toqueHora(tomar('#p3-selector'), '2026-12-10T22:00:00Z');
   await esperar();
@@ -380,7 +389,7 @@ test('un doble toque en un bloque manda un solo apartar', async () => {
       '/api/reservas/apartar': () => new Promise((ok) => { soltar = () => ok(json(200, apartadaPareja('tok-p'))); }),
     }),
   });
-  await toqueCompra(tomar, { producto: 'pareja_acompanamiento', duracion: '3', forma: 'completo' });
+  await toqueCompra(tomar, { producto: 'pareja_acompanamiento', forma: 'completo' });
   await esperar(); await esperar();
   const raiz = tomar('#p3-selector');
   toqueHora(raiz, '2026-12-10T22:00:00Z');
@@ -394,9 +403,9 @@ test('un doble toque en un bloque manda un solo apartar', async () => {
 
 // ─── Interruptor PAREJAS_ABIERTAS en el paso `pp` ────────────────────────────
 
-// Los elementos del paso `pp` como los deja PlanParejas modo="compra": compra oculta, WhatsApp a la vista.
+// Los elementos del paso `pp` como los deja PlanParejas.astro: compra oculta, WhatsApp a la vista.
 function pasoPp() {
-  const compra = [elemento('pp-elegir'), elemento('pp-uno'), elemento('pp-dudas')];
+  const compra = [elemento('elegir-1'), elemento('elegir-2'), elemento('dudas')];
   compra.forEach((e) => { e.hidden = true; });
   const info = [elemento('pp-btn')];
   return { compra, info, grupos: { '[data-pp-compra]': compra, '[data-pp-info]': info } };
@@ -415,7 +424,7 @@ test('venta de parejas cerrada (u opciones caído): ?plan=parejas se queda con �
     });
     assert.ok(pp.compra.every((e) => e.hidden), 'los botones de compra siguen ocultos');
     assert.ok(pp.info.every((e) => !e.hidden), 'el botón de WhatsApp sigue a la vista');
-    await toqueCompra(tomar, { producto: 'pareja_constancia', duracion: '3', forma: 'completo' });
+    await toqueCompra(tomar, { producto: 'pareja_constancia', forma: 'completo' });
     await esperar(); await esperar();
     assert.ok(!llamadas.some((l) => l.url.startsWith('/api/reservas/horas')), 'no abre el calendario de bloques');
   }
@@ -426,6 +435,54 @@ test('venta de parejas abierta: el paso `pp` muestra los botones de compra y ocu
   await cargarReservar({ search: '?plan=parejas', grupos: pp.grupos, responder: rutasPareja() });
   assert.ok(pp.compra.every((e) => !e.hidden), 'los botones de compra se ven');
   assert.ok(pp.info.every((e) => e.hidden), '«Quiero el Plan Parejas» se oculta');
+});
+
+test('paso `pp`: 3 meses pregunta cómo pagan; sin elegir, avisa y no sigue', async () => {
+  const { tomar, llamadas } = await cargarReservar({ search: '?plan=parejas', responder: rutasPareja() });
+  tomar('#pp-pago').inert = true;
+  await elegirTarjeta('pareja_constancia');
+  assert.equal(tomar('#pp-pago').inert, false, 'se abre la forma de pago');
+  assert.equal(tomar('#pp-forma').hidden, false);
+  assert.equal(tomar('#pp-total').textContent, '', 'nada marcado, sin total');
+  await elegirHorario();
+  assert.equal(tomar('#pp-total').textContent, 'Elige cómo quieren pagar.');
+  assert.ok(!llamadas.some((l) => l.url.startsWith('/api/reservas/horas')));
+  await elegirForma(tomar, 'mensual');
+  assert.equal(tomar('#pp-total').textContent, 'S/650 al mes los dos · 3 cobros automáticos con tarjeta');
+  assert.equal(tomar('#pp-forma-seg').dataset.sel, 'mensual');
+  await elegirTarjeta('pareja_acompanamiento');
+  assert.equal(tomar('#pp-total').textContent, 'S/550 al mes los dos · 3 cobros automáticos con tarjeta', 'al cambiar de tarjeta, el total la sigue');
+});
+
+test('paso `pp`: 1 mes, o 3 meses con el pago mensual cerrado, es un solo pago y no se pregunta', async () => {
+  const uno = await cargarReservar({ search: '?plan=parejas', responder: rutasPareja() });
+  await elegirTarjeta('pareja_mes');
+  assert.equal(uno.tomar('#pp-forma').hidden, true);
+  assert.equal(uno.tomar('#pp-total').textContent, 'S/840 los dos, en un solo pago');
+
+  const { tomar, llamadas } = await cargarReservar({
+    search: '?plan=parejas',
+    responder: (url, init) => (url.startsWith('/api/reservas/opciones') ? json(200, { ok: true, suscripciones: false, parejas: true })
+      : rutasPareja({ '/api/reservas/apartar': () => json(200, apartadaPareja('tok-p')) })(url, init)),
+  });
+  await elegirTarjeta('pareja_constancia');
+  assert.equal(tomar('#pp-forma').hidden, true);
+  assert.equal(tomar('#pp-total').textContent, 'S/1.950 los dos, en un solo pago');
+  await elegirHorario();
+  await esperar(); await esperar();
+  await toqueHora(tomar('#p3-selector'), '2026-12-10T22:00:00Z');
+  await esperar();
+  assert.equal(JSON.parse(llamadas.find((l) => l.url.startsWith('/api/reservas/apartar')).init.body).forma, 'completo');
+});
+
+test('la opción que llega desde la portada entra ya elegida, también la de 1 mes', async () => {
+  for (const [id, total] of [['pareja_constancia', ''], ['pareja_mes', 'S/840 los dos, en un solo pago']]) {
+    const { tomar, llamadas } = await cargarReservar({ search: `?plan=parejas&opcion=${id}`, responder: rutasPareja() });
+    await esperar(); await esperar();
+    assert.equal(tomar('#pp-pago').inert, false, id);
+    assert.equal(tomar('#pp-total').textContent, total);
+    assert.ok(!llamadas.some((l) => l.url.startsWith('/api/reservas/horas')), 'se queda en el paso de Parejas');
+  }
 });
 
 // ─── «¿Para quién es la sesión?» (21-dic-2026) ───────────────────────────────
