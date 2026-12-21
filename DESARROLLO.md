@@ -17,6 +17,8 @@ Web de AJL Nutrición: **https://www.ajlnutricion.com**, con reserva y pago en l
 | Correos | Resend | `server/correo.mjs` |
 | Tareas programadas (resumen, respaldo, revisión de agenda y de cobros) | Worker con cron; se despliega aparte: `npx wrangler deploy --config workers/resumen-cron/wrangler.toml` | `workers/resumen-cron/` |
 
+Colores y letra de la web pública (opción D, 20-dic-2026): un solo archivo, `src/styles/tokens.css`. La letra (Poppins) se sirve desde `public/fuentes/`. Un componente no escribe colores sueltos: usa esas variables.
+
 Datos del negocio que la web muestra (precios, nutricionistas, condiciones, contacto): `src/data/`. Los horarios de atención no están ahí: ver «Cómo se cambia la agenda».
 
 ## Requisitos

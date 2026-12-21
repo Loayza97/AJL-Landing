@@ -2,6 +2,12 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## Pendiente de publicar
+
+### Web remasterizada (encargo del 20-dic-2026; cada parte es un pull request, sin unir hasta el OK de Alejandro)
+
+- **Parte 1 · Colores y tipografía, opción D.** Toda la web pública pasa de verde y terracota a base clara (fondo `#fdfbf6`, crema `#f8f3e6`), azul marino `#202a4d` en títulos y tarjetas puntuales, y dorado `#d4a843` para botones (con texto oscuro) y `#8a6a1f` para texto dorado. La letra es Poppins, servida desde la propia web (`public/fuentes/`): ya no se pide nada a Google Fonts. Colores y letra viven en un solo archivo, `src/styles/tokens.css`. No cambia ningún precio, texto ni la lógica de cobro. No se tocó el panel del equipo ni las páginas fijas de `public/` (privacidad, reclamaciones).
+
 ## 2026-12-20 · publicado (conteo de los pasos de la reserva)
 
 - `/reservar/`: cuenta anónima de los pasos de antes del 4: llegó al paso 1 (elegir acompañamiento), llegó al calendario y tocó una hora. Una vez por pestaña; no cambia nada a la vista y no viaja nada de lo elegido ni de lo escrito. Experimentos `reservar_p1`, `reservar_p3` y `reservar_hora` en `ab_eventos`; sin migración. Hasta ahora solo se contaba desde el paso 4 y no se sabía cuántos empezaban ni cuántos se iban en el calendario.
