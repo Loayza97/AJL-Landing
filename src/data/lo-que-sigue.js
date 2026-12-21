@@ -3,7 +3,7 @@
 
 const PASO_CORREO = Object.freeze({ titulo: 'Revisa tu correo', texto: 'Te llega la invitación para tu calendario.' });
 const PASO_RECORDATORIO = Object.freeze({ titulo: 'Te recordamos tu sesión', texto: 'Te escribimos 24 horas antes.' });
-const TEXTO_WHATSAPP = 'Cuéntanos qué quieres lograr, así tu nutricionista llega preparada a tu sesión.';
+const TEXTO_WHATSAPP = 'Mándanos un mensajito para notificar al equipo sobre tu reserva.';
 
 /** /agenda/ (cita agendada con un link del equipo). @type {ReadonlyArray<{ titulo: string, texto: string }>} */
 export const LO_QUE_SIGUE = Object.freeze([

@@ -70,10 +70,10 @@ test('la espera tiene un máximo: 2 minutos, y después se deja de preguntar', (
   assert.equal(SONDEO.cadaMs * SONDEO.intentos, 120000);
 });
 
-test('«Lo que sigue» de /agenda/: los tres pasos y el botón, letra por letra (no cambian)', () => {
+test('«Lo que sigue» de /agenda/: los tres pasos y el botón, letra por letra', () => {
   assert.deepEqual(LO_QUE_SIGUE, [
     { titulo: 'Revisa tu correo', texto: 'Te llega la invitación para tu calendario.' },
-    { titulo: 'Escríbenos por WhatsApp', texto: 'Cuéntanos qué quieres lograr, así tu nutricionista llega preparada a tu sesión.' },
+    { titulo: 'Escríbenos por WhatsApp', texto: 'Mándanos un mensajito para notificar al equipo sobre tu reserva.' },
     { titulo: 'Te recordamos tu sesión', texto: 'Te escribimos 24 horas antes.' },
   ]);
   assert.equal(BOTON_WHATSAPP, 'Escribir ahora por WhatsApp');
@@ -82,7 +82,7 @@ test('«Lo que sigue» de /agenda/: los tres pasos y el botón, letra por letra 
 test('«Lo que sigue» después del pago: el paso 2 cuadra con el botón «Termina tu registro aquí» (21-dic-2026)', () => {
   assert.deepEqual(LO_QUE_SIGUE_RESERVA, [
     { titulo: 'Revisa tu correo', texto: 'Te llega la invitación para tu calendario.' },
-    { titulo: 'Termina tu registro por WhatsApp', texto: 'Cuéntanos qué quieres lograr, así tu nutricionista llega preparada a tu sesión.' },
+    { titulo: 'Termina tu registro por WhatsApp', texto: 'Mándanos un mensajito para notificar al equipo sobre tu reserva.' },
     { titulo: 'Te recordamos tu sesión', texto: 'Te escribimos 24 horas antes.' },
   ]);
   assert.equal(BOTON_REGISTRO, 'Termina tu registro aquí');

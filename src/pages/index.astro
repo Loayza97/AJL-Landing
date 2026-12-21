@@ -11,7 +11,8 @@ import Plans from '../components/Plans.astro';
 // Navidad 2026: con NAVIDAD = true la oferta reemplaza a la fila «Planes familiares» (Plan Parejas). Para volver, NAVIDAD = false en src/data/temporada.js.
 import { NAVIDAD } from '../data/temporada.js';
 import OfertaNavidad from '../components/navidad/Oferta.astro';
-import Evaluation from '../components/Evaluation.astro';
+// La sección «Evaluación Nutricional Personal» (Evaluation.astro) salió de la portada el 2026-12-21 (Alejandro). La evaluación
+// se sigue vendiendo al final del paso 1 de /reservar/ y en /reservar/?plan=evaluacion.
 import FAQ from '../components/FAQ.astro';
 import Ubicacion from '../components/Ubicacion.astro';
 import CtaFinal from '../components/CtaFinal.astro';
@@ -23,7 +24,7 @@ import FloatingWhatsApp from '../components/FloatingWhatsApp.astro';
 
 <Layout>
   <!-- Distribución:
-       Encabezado → Hero → Video «cómo trabajamos» → Planes (un solo catálogo: individuales y, debajo, «Planes familiares» con Plan Parejas) → Testimonios → Evaluación → FAQ → Ubicación → CTA final → Footer -->
+       Encabezado → Hero → Video «cómo trabajamos» → Planes (un solo catálogo: individuales y, debajo, «Planes familiares» con Plan Parejas) → Testimonios → FAQ → Ubicación → CTA final → Footer -->
   <Encabezado />
   <Hero />
   <VideoComoTrabajamos />
@@ -31,7 +32,6 @@ import FloatingWhatsApp from '../components/FloatingWhatsApp.astro';
     {NAVIDAD && <OfertaNavidad seccion="navidad" />}
   </Plans>
   <Testimonials />
-  <Evaluation />
   <FAQ />
   <Ubicacion />
   <CtaFinal />

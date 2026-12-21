@@ -108,6 +108,14 @@ test('textos: sin sesión grupal, comunidad ni «en la app» en lo que ve el pac
   assert.ok(incluye.length > 0 && !prohibido.test(incluye), incluye);
 });
 
+test('evaluación: ya no tiene sección en la portada y se sigue vendiendo en /reservar/', () => {
+  assert.ok(!/<Evaluation\b/.test(leer('src/pages/index.astro')), 'la portada no dibuja la sección');
+  for (const f of ['Encabezado', 'Hero', 'FAQ', 'Plans', 'Testimonials', 'CtaFinal', 'Footer', 'Ubicacion', 'VideoComoTrabajamos']) {
+    assert.ok(!leer(`src/components/${f}.astro`).includes('section-evaluation'), `${f} no apunta a la sección que salió`);
+  }
+  assert.ok(leer('src/pages/reservar/index.astro').includes('data-producto="evaluacion"'));
+});
+
 test('evaluación: avisa antes de pagar que no incluye plan de alimentación', () => {
   assert.ok(plans.evaluacion.checkoutSummary.includes('No incluye plan de alimentación'));
   assert.ok(reservar.includes('30 minutos con el equipo · no incluye plan de alimentación'));
