@@ -35,8 +35,8 @@ function alEntrar(lista) {
     pendientes.delete(q.target);
     q.target.style.opacity = '';
     if (q.isIntersecting) {
-      q.target.animate([{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }],
-        { duration: 420, delay: Math.min(n++, 3) * 70, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+      q.target.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }],
+        { duration: 360, delay: Math.min(n++, 3) * 45, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
     }
   }
 }
@@ -51,7 +51,7 @@ function soltarLoPasado() {
 }
 
 if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  obs = new IntersectionObserver(alEntrar, { rootMargin: '0px 0px -8% 0px' });
+  obs = new IntersectionObserver(alEntrar, { rootMargin: '0px 0px 4% 0px' });
   let cola = 0;
   const pronto = () => { cancelAnimationFrame(cola); cola = requestAnimationFrame(() => requestAnimationFrame(revisar)); };
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', pronto); else pronto();
