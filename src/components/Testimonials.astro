@@ -3,6 +3,7 @@
 // Muro de clips verticales reales en un carrusel con scroll-snap.
 // Click-to-play + carga diferida: al inicio solo se bajan las miniaturas.
 import { testimonios } from '../data/testimonios.js';
+import { PACIENTES_ATENDIDOS } from '../data/confianza.js';
 
 // variant = 'landing': carrusel en escritorio; en móvil, tres miniaturas y un
 //   botón a /testimonios. Los clips verticales a pantalla completa empujaban
@@ -26,7 +27,7 @@ const nuevo = isPage ? testimonios.at(-1)?.slug : null;
         </h2>
         <p class="subtitle">
           Historias reales de personas que cambiaron su relación con la comida,
-          parte de los <strong>+800 pacientes</strong> que ya pasaron por el método.
+          parte de los <strong>{PACIENTES_ATENDIDOS} pacientes</strong> que ya pasaron por el método.
         </p>
       </div>
       {!isPage && (
