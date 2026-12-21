@@ -51,7 +51,8 @@ function filaDuracion(o) {
   const tx = h('span', 'rs-op-tx');
   tx.append(h('b', null, o.meses === 1 ? 'Mes a mes' : `${o.meses} meses`),
     h('small', null, o.meses === 1 ? 'Pagas cada mes, sin compromiso'
-      : `${formatoSoles(o.total)} en total${o.ahorro ? ` · ahorras ${formatoSoles(o.ahorro)}` : ''}`));
+      // Solo el ahorro, como el mockup: el total ya sale en «Todo ahora» (Alejandro, 21-dic-2026: «para la 3 me gusta la decisión A»).
+      : o.ahorro ? `Ahorras ${formatoSoles(o.ahorro)}` : `${formatoSoles(o.total)} en total`));
   const p = h('strong', 'rs-op-p', formatoSoles(o.porMes));
   p.append(' ', h('small', null, 'al mes'));
   fila.append(r, tx, p);
@@ -217,8 +218,9 @@ function elegirDuracion(meses) {
 function opcionesForma(d) {
   const linea = (titulo, detalle) => [h('b', null, titulo), h('small', null, detalle)];
   $('#p2-completo').replaceChildren(...linea('Todo ahora', `${soles(d.total * 100)} · con Yape o tarjeta`));
+  // Alejandro, 21-dic-2026: «más simple, es como que 375 al mes, durante 3 meses, eh, se paga solo con tarjeta».
   $('#p2-mensual').replaceChildren(...linea('Un cobro cada mes',
-    `${soles(d.sus.cuota_centimos)} al mes · automático con tarjeta, hasta que acabe tu plan`));
+    `${soles(d.sus.cuota_centimos)} al mes, durante ${d.meses} meses · solo con tarjeta`));
   const marcada = document.querySelector('[name=forma]:checked');
   estado.forma = marcada ? marcada.value : 'completo';
   $('#p2-forma').hidden = false;

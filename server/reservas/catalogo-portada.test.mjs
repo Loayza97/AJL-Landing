@@ -169,6 +169,8 @@ test('/reservar/ pasos 1 y 2 como el mockup del 20-dic-2026: filas con bolita, u
   assert.ok(pagina.includes('id="p1-seguir">Continuar</button>'));
   assert.ok(js.includes("function filaDuracion(o)") && !js.includes('tarjetaDuracion'));
   assert.ok(js.includes("=== '3'"), 'el paso 2 viene con 3 meses marcado');
+  assert.ok(js.includes('o.ahorro ? `Ahorras ${formatoSoles(o.ahorro)}`'), 'debajo de cada duración, solo el ahorro');
+  assert.ok(js.includes('al mes, durante ${d.meses} meses · solo con tarjeta'), 'el cobro mensual dicho simple');
   assert.ok(!/12 cuotas/.test(pagina + js), 'sin «hasta 12 cuotas» en /reservar/ (Alejandro, 21-dic-2026)');
   assert.ok(js.includes("linea('Todo ahora'") && js.includes("linea('Un cobro cada mes'"));
   assert.ok(!js.includes('Si cancelas antes de terminar, pagas la diferencia'), 'las condiciones no se repiten en la forma de pago');
