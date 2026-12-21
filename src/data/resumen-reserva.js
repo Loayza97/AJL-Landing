@@ -1,0 +1,42 @@
+// El resumen que va arriba del formulario de datos y el texto del botón de pago (20-dic-2026).
+// Todo sale de lo que responde el servidor al apartar la hora: aquí no hay precios, fechas ni nombres.
+import { formatoSoles } from './duraciones.js';
+
+const NOMBRE_MODALIDAD = { presencial: 'Presencial', video: 'Virtual' };
+const soles = (centimos) => formatoSoles(Math.round(centimos / 100));
+
+/**
+ * Lo que el servidor devuelve al apartar (`/api/reservas/apartar`) o al retomar (`/api/reservas/estado`).
+ * @typedef {object} ReservaApartada
+ * @property {string} titulo            plan y duración, p. ej. «2 sesiones al mes · 3 meses»
+ * @property {number} monto_centimos    lo que se cobra ahora (la cuota, si es mensual)
+ * @property {string} [etiqueta]        día y hora de la cita, ya escritos
+ * @property {'presencial' | 'video'} [modalidad]
+ * @property {{ nombre?: string } | null} [nutricionista]
+ * @property {'mensual' | 'completo'} [forma]       al apartar
+ * @property {'mensual' | 'completo'} [forma_pago]  al retomar
+ * @property {boolean | object[]} [pareja]          true al apartar, o las dos citas al retomar
+ */
+
+/** @param {ReservaApartada} r */
+export const esMensual = (r) => (r.forma ?? r.forma_pago) === 'mensual';
+/** @param {ReservaApartada} r */
+export const esPareja = (r) => r.pareja === true || Array.isArray(r.pareja);
+
+/**
+ * @param {ReservaApartada} r
+ * @returns {{ titulo: string, detalle: string, precio: string, sufijo: string }}
+ */
+export function resumenReserva(r) {
+  const detalle = [r.etiqueta, NOMBRE_MODALIDAD[r.modalidad], `con ${r.nutricionista?.nombre ?? 'el equipo'}`].filter(Boolean).join(' · ');
+  const sufijo = [esMensual(r) && 'al mes', esPareja(r) && 'los dos'].filter(Boolean).join(', ');
+  return { titulo: r.titulo, detalle, precio: soles(r.monto_centimos), sufijo };
+}
+
+/**
+ * Texto del botón de pago: «Pagar», el monto que cotizó el servidor y «con Mercado Pago».
+ * @param {ReservaApartada} r
+ */
+export function textoBotonPago(r) {
+  return `Pagar ${soles(r.monto_centimos)}${esMensual(r) ? ' al mes' : ''} con Mercado Pago`;
+}

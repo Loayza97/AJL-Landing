@@ -7,6 +7,10 @@ const DOCUMENTO = { dni: /^\d{8}$/, ce: /^[A-Z0-9]{9,12}$/, pasaporte: /^[A-Z0-9
 const limpio = (s) => String(s ?? '').trim().replace(/\s+/g, ' ').replace(/[’ʼ‘]/g, "'");
 const mal = (error) => ({ ok: false, error });
 
+// Las mismas reglas, campo por campo, para el ✓ verde de los formularios (src/data/campo-valido.js).
+export const esNombre = (valor) => NOMBRE.test(limpio(valor));
+export const esCorreo = (valor) => EMAIL.test(String(valor ?? '').trim().toLowerCase());
+
 export const hoyEnLima = (fecha) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(fecha);
 
 function fechaReal(s) {

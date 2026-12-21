@@ -1,0 +1,37 @@
+// La barra de bolitas de /reservar/ (web remasterizada, 20-dic-2026): Plan · Horario · Datos · Pago.
+// Aquí se decide qué bolita toca en cada pantalla; el componente Bolitas.astro solo la dibuja.
+
+/** Pantallas de /reservar/ que llevan barra (el `data-paso` de cada sección). */
+/** @typedef {'p1' | 'pp' | 'p2' | 'p3' | 'p4'} PasoReserva */
+/** @typedef {'hecho' | 'actual' | 'pendiente'} EstadoBolita */
+
+export const BOLITAS = Object.freeze(['Plan', 'Horario', 'Datos', 'Pago']);
+
+// Elegir el plan (p1), ver el Plan Parejas (pp) y elegir la duración (p2) son una sola bolita: «Plan».
+// «Pago» (4) no tiene pantalla propia: ocurre en Mercado Pago, así que aquí nunca es la actual.
+const BOLITA_POR_PASO = new Map([['p1', 1], ['pp', 1], ['p2', 1], ['p3', 2], ['p4', 3]]);
+
+/**
+ * Número de bolita (1 a 3) de una pantalla, o `null` si la pantalla no existe.
+ * @param {PasoReserva | string | null | undefined} paso
+ * @returns {1 | 2 | 3 | null}
+ */
+export function bolitaDe(paso) {
+  return BOLITA_POR_PASO.get(paso) ?? null;
+}
+
+/**
+ * Las cuatro bolitas con su estado para una pantalla. Con una pantalla desconocida todas quedan
+ * pendientes: es preferible una barra vacía a una que diga que vas más adelante de lo cierto.
+ * @param {PasoReserva | string | null | undefined} paso
+ * @returns {{ n: number, nombre: string, estado: EstadoBolita }[]}
+ */
+export function estadoBolitas(paso) {
+  const actual = bolitaDe(paso);
+  return BOLITAS.map((nombre, i) => {
+    const n = i + 1;
+    /** @type {EstadoBolita} */
+    const estado = actual === null || n > actual ? 'pendiente' : n === actual ? 'actual' : 'hecho';
+    return { n, nombre, estado };
+  });
+}
