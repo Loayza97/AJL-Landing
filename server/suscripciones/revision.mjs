@@ -7,6 +7,7 @@ import { conReintento, dormir, PAUSA_MS } from './reintento.mjs';
 import { correoRevisionFallida } from './correos.mjs';
 import { avisarRespaldo } from '../reservas/aviso-equipo.mjs';
 import { leerSync, guardarSync } from '../reservas/repo.mjs';
+import { revisarSinCobro } from './sin-cobro.mjs';
 
 export const CLAVE_FALLOS = 'citas_revision_fallos';
 export const FALLOS_PARA_AVISAR = 4;
@@ -154,6 +155,16 @@ export async function revisarCobros(original, env) {
         errores += 1;
         fallo(t.clave, e);
       }
+    }
+    // Citas confirmadas al autorizar cuyo primer cobro no llega (spec 2026-12-16): después de los cobros, que
+    // pueden traerlo en esta misma vuelta. Si Mercado Pago ya marca un cobro, se espera a que se registre.
+    try {
+      const cobradas = new Set(lista.filter((p) => cobrosEnMp(p) > 0).map((p) => String(p.id)));
+      await revisarSinCobro(deps, env, { cobradas, quedaCupo });
+      delete fallos.sin_cobro;
+    } catch (e) {
+      errores += 1;
+      fallo('sin_cobro', e);
     }
     // Después de los cobros, que tienen prioridad sobre el cupo de la vuelta.
     try {
