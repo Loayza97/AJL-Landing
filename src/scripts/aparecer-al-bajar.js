@@ -7,7 +7,8 @@
 const SEL = ':is(main, section) :is(h2, h3, h4, p, li, img, figure, video, table, details, article, blockquote, '
   + '.pbtn, .btn-primary, .btn-outline, .ap-card, .vt-card, .rs-op, .rs-ops > .rs-k, .rs-consultas, .rs-seguir, .rs-campo, .rs-check)';
 // Nunca: la primera pantalla, la cabecera, el pie, los avisos y ventanas, ni lo que está dentro de un botón o una fila.
-const FUERA = '.hero, header, footer, dialog, .cookie-banner, [aria-hidden="true"], .rs-pop';
+// Las ideas de la franja tampoco: ahí lo que se anima es el check (IncluyenFranja.astro).
+const FUERA = '.hero, header, footer, dialog, .cookie-banner, [aria-hidden="true"], .rs-pop, .if-ideas';
 
 const vistos = new WeakSet();
 const pendientes = new Set();
