@@ -14,13 +14,6 @@ const PARTES = ['dia', 'mes', 'anio'];
 export const partesDe = (id) => PARTES.map((s) => document.getElementById(`${id}-${s}`)?.value ?? '');
 export const fechaDe = (id) => armarFecha(...partesDe(id));
 
-/** Activa o desactiva (gris, sin foco) la caja: «¿Para quién es la sesión?» la deja apagada hasta elegir. */
-export function ponerFechaActiva(caja, activa) {
-  caja.classList.toggle('rs-fn--off', !activa);
-  caja.querySelectorAll('input').forEach((i) => { i.disabled = !activa; });
-  if (!activa) { const tec = caja.querySelector('.rs-fn-tec'); if (tec) cerrarPop(tec); }
-}
-
 export function mejorarFechas(raiz = document) {
   raiz.querySelectorAll('[data-fecha]').forEach(montar);
 }

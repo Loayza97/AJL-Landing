@@ -81,7 +81,7 @@ async function cargarReservar({ search, responder, grupos }) {
 function llenarDatos(tomar) {
   const v = (s, valor) => { tomar(s).value = valor; };
   v('#f-nombres', 'Ana'); v('#f-paterno', 'Pérez'); v('#f-materno', 'Soto');
-  v('#f-pais', '51'); v('#f-whatsapp', '987654321'); v('#f-email', 'ana@example.com');
+  v('#f-pais', 'PE'); v('#f-whatsapp', '987654321'); v('#f-email', 'ana@example.com');
   v('#f-nac-dia', '15'); v('#f-nac-mes', '06'); v('#f-nac-anio', '1990');
   v('#f-tipo-doc', 'dni'); v('#f-doc', '12345678');
   tomar('#f-para-yo').checked = true;
@@ -429,8 +429,8 @@ test('venta de parejas abierta: el paso `pp` muestra los botones de compra y ocu
 });
 
 // ─── «¿Para quién es la sesión?» (21-dic-2026) ───────────────────────────────
-// Dos botones en lugar de la casilla «La sesión es para mí», ninguno marcado al inicio. Lo que se manda
-// al servidor es lo mismo que con la casilla: para_mi y la fecha en el campo que corresponde.
+// Dos botones, ninguno marcado al inicio. La fecha de quien paga va siempre; con «Para otra persona» se
+// suman los datos del paciente, con sus apellidos en un campo, su propia fecha y la autorización.
 const rutasIndividual = (pagos) => (url, init) => {
   if (url.startsWith('/api/reservas/opciones')) return json(200, { suscripciones: false });
   if (url.startsWith('/api/reservas/estado')) return json(200, reservaApartada('tok-q'));
@@ -450,7 +450,7 @@ test('para quién: sin elegir no se paga y el error sale junto a la pregunta', a
   assert.equal(tomar('#p4-pagar').disabled, false, '«Pagar» sigue activo');
 });
 
-test('para quién: «Para mí» manda para_mi true y la fecha de la caja en fecha_nacimiento', async () => {
+test('para quién: «Para mí» manda para_mi true y la fecha de quien paga, sin campos del paciente', async () => {
   const pagos = [];
   const { tomar } = await cargarReservar({ search: '?r=tok-q', responder: rutasIndividual(pagos) });
   llenarDatos(tomar);
@@ -461,32 +461,68 @@ test('para quién: «Para mí» manda para_mi true y la fecha de la caja en fech
   assert.equal(pagos.length, 1);
   assert.equal(pagos[0].para_mi, true);
   assert.equal(pagos[0].fecha_nacimiento, '1990-06-05');
-  assert.equal(pagos[0].paciente_fecha_nacimiento, '');
+  assert.equal(pagos[0].whatsapp, '+51987654321', 'la opción es el país; al servidor va el código');
+  assert.deepEqual(Object.keys(pagos[0]).filter((k) => k.startsWith('paciente_')), []);
   assert.equal(tomar('#f-para-error').textContent, '');
 });
 
-test('para quién: «Para otra persona» manda para_mi false, los datos del paciente y su fecha', async () => {
+test('para quién: «Para otra persona» manda para_mi false, los datos del paciente y las dos fechas', async () => {
   const pagos = [];
   const { tomar } = await cargarReservar({ search: '?r=tok-q', responder: rutasIndividual(pagos) });
   llenarDatos(tomar);
   tomar('#f-para-yo').checked = false;
   tomar('#f-para-otra').checked = true;
   const v = (s, valor) => { tomar(s).value = valor; };
-  v('#f-pac-nombres', 'Lucía'); v('#f-pac-paterno', 'Prueba'); v('#f-pac-materno', '');
-  v('#f-pac-tipo-doc', 'dni'); v('#f-pac-doc', '87654321'); v('#f-pac-email', '');
-  v('#f-nac-dia', '01'); v('#f-nac-mes', '06'); v('#f-nac-anio', '2000');
+  v('#f-pac-nombres', 'Lucía'); v('#f-pac-apellidos', 'Prueba Dos');
+  v('#f-pac-tipo-doc', 'dni'); v('#f-pac-doc', '87654321');
+  v('#f-pac-nac-dia', '01'); v('#f-pac-nac-mes', '06'); v('#f-pac-nac-anio', '2000');
+  // Sin la autorización no se paga.
+  await tomar('#p4-form').disparar('submit', { preventDefault() {} });
+  assert.equal(pagos.length, 0);
+  assert.match(tomar('#p4-error').textContent, /autorización del paciente/);
+  tomar('#f-autorizo-paciente').checked = true;
+  // Un correo a medias en el campo cerrado no cuenta ni bloquea.
+  tomar('#f-pac-correo').inert = true; v('#f-pac-email', 'a-medias');
   await tomar('#p4-form').disparar('submit', { preventDefault() {} });
   assert.equal(tomar('#p4-error').textContent, '');
   assert.equal(pagos.length, 1);
   const c = pagos[0];
   assert.equal(c.para_mi, false);
-  assert.equal(c.fecha_nacimiento, '');
+  assert.equal(c.fecha_nacimiento, '1990-06-15');
+  assert.equal(c.paciente_apellidos, 'Prueba Dos');
+  assert.equal(c.paciente_email, '');
   assert.equal(c.paciente_fecha_nacimiento, '2000-06-01');
   assert.equal(c.paciente_nombres, 'Lucía');
   assert.equal(c.paciente_documento, '87654321');
   assert.equal(c.nombres, 'Ana', 'quien paga sigue siendo quien llena arriba');
-  assert.deepEqual(Object.keys(c).sort(), ['acepto', 'acepto_suscripcion', 'apellido_materno', 'apellido_paterno', 'consentimiento_tutor', 'dispositivo',
-    'documento', 'email', 'fecha_nacimiento', 'nombres', 'novedades', 'paciente_apellido_materno', 'paciente_apellido_paterno',
-    'paciente_documento', 'paciente_email', 'paciente_fecha_nacimiento', 'paciente_nombres', 'paciente_tipo_documento', 'para_mi', 'tipo_documento', 'token', 'whatsapp'],
-    'los mismos campos que con la casilla');
+  assert.deepEqual(Object.keys(c).sort(), ['acepto', 'acepto_suscripcion', 'apellido_materno', 'apellido_paterno', 'autorizo_paciente', 'consentimiento_tutor', 'dispositivo',
+    'documento', 'email', 'fecha_nacimiento', 'nombres', 'novedades', 'paciente_apellidos',
+    'paciente_documento', 'paciente_email', 'paciente_fecha_nacimiento', 'paciente_nombres', 'paciente_tipo_documento', 'para_mi', 'tipo_documento', 'token', 'whatsapp']);
+});
+
+test('correo del paciente: se abre al tocar «+ Agregar su correo», y sale abierto si el navegador lo restauró', async () => {
+  const pagos = [];
+  const { tomar } = await cargarReservar({ search: '?r=tok-q', responder: rutasIndividual(pagos) });
+  llenarDatos(tomar);
+  tomar('#f-para-yo').checked = false;
+  tomar('#f-para-otra').checked = true;
+  tomar('#f-autorizo-paciente').checked = true;
+  const v = (s, valor) => { tomar(s).value = valor; };
+  v('#f-pac-nombres', 'Lucía'); v('#f-pac-apellidos', 'Prueba'); v('#f-pac-tipo-doc', 'dni'); v('#f-pac-doc', '87654321');
+  v('#f-pac-nac-dia', '01'); v('#f-pac-nac-mes', '06'); v('#f-pac-nac-anio', '2000');
+  await tomar('#f-pac-mas').disparar('click', {});
+  assert.equal(tomar('#f-pac-mas').hidden, true);
+  assert.equal(tomar('#f-pac-correo').inert, false);
+  v('#f-pac-email', 'malo');
+  await tomar('#p4-form').disparar('submit', { preventDefault() {} });
+  assert.equal(tomar('#p4-error').textContent, 'Revisa el correo del paciente.');
+  v('#f-pac-email', 'lucia@ejemplo.pe');
+  await tomar('#p4-form').disparar('submit', { preventDefault() {} });
+  assert.equal(pagos[0].paciente_email, 'lucia@ejemplo.pe');
+
+  const otra = await cargarReservar({ search: '?r=tok-q', responder: rutasIndividual([]) });
+  otra.tomar('#f-pac-email').value = 'lucia@ejemplo.pe';
+  await globalThis.window.disparar('pageshow', {});
+  assert.equal(otra.tomar('#f-pac-correo').inert, false);
+  assert.equal(otra.tomar('#f-pac-mas').hidden, true);
 });

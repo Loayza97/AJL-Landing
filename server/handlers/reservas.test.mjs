@@ -100,7 +100,7 @@ test('pagar: valida datos, exige documento y aceptar condiciones; guarda el deta
   assert.equal((await pagar({ fecha_nacimiento: '' })).status, 400);
   assert.equal((await pagar({ acepto: false })).status, 400);
   // Menor de edad: no puede ser quien paga; menor de 14, como otra persona, pide la casilla del padre, madre o tutor.
-  const nino = { para_mi: false, paciente_nombres: 'Lucía', paciente_apellido_paterno: 'Pérez', paciente_fecha_nacimiento: '2020-01-01',
+  const nino = { para_mi: false, paciente_nombres: 'Lucía', paciente_apellidos: 'Pérez', paciente_fecha_nacimiento: '2020-01-01',
     paciente_tipo_documento: 'dni', paciente_documento: '81234567' };
   const r1 = await pagar({ fecha_nacimiento: '2020-01-01' });
   assert.equal(r1.status, 400);
@@ -639,8 +639,8 @@ test('pagar para otra persona: a Mercado Pago van los datos de quien paga; la fi
   let pedido;
   const d = deps({ mp: { crearPreferencia: async (p) => { pedido = p; return { id: 'pref', init_point: 'https://mp/pagar' }; } } });
   const { token } = await (await apartar(d)).json();
-  const otro = { ...datos, token, para_mi: false, fecha_nacimiento: '', dispositivo: 'armor.abc12345',
-    paciente_nombres: 'Lucía', paciente_apellido_paterno: 'Rojas', paciente_apellido_materno: '', paciente_fecha_nacimiento: '2011-03-14',
+  const otro = { ...datos, token, para_mi: false, autorizo_paciente: true, dispositivo: 'armor.abc12345',
+    paciente_nombres: 'Lucía', paciente_apellidos: 'Rojas Díaz', paciente_fecha_nacimiento: '2011-03-14',
     paciente_tipo_documento: 'dni', paciente_documento: '81234567', paciente_email: 'lucia@x.pe' };
   const r = await handlePagar(post('/api/reservas/pagar', otro), env, d);
   assert.equal(r.status, 200);
@@ -649,7 +649,11 @@ test('pagar para otra persona: a Mercado Pago van los datos de quien paga; la fi
   assert.equal(pedido.dispositivo, 'armor.abc12345');
   const ficha = await d.db.prepare('SELECT c.* FROM reservas r JOIN clientes c ON c.id = r.cliente_id WHERE r.token = ?1').bind(token).first();
   assert.deepEqual([ficha.nombre, ficha.dni, ficha.email, ficha.paciente_es_pagador, ficha.pagador_documento, ficha.pagador_email],
-    ['Lucía Rojas', '81234567', 'lucia@x.pe', 0, '12345678', 'ana@x.pe']);
+    ['Lucía Rojas Díaz', '81234567', 'lucia@x.pe', 0, '12345678', 'ana@x.pe']);
+  assert.deepEqual([ficha.apellido_paterno, ficha.apellido_materno, ficha.fecha_nacimiento, ficha.pagador_fecha_nacimiento],
+    ['Rojas Díaz', null, '2011-03-14', '1990-05-04']);
+  // La fecha de quien paga no sale hacia Mercado Pago.
+  assert.ok(!JSON.stringify(pedido).includes('1990-05-04'));
 });
 
 // Caso Nico (12-nov-2026): el aviso del cobro llegó 1 s antes de que Mercado Pago lo aprobara y no hubo

@@ -267,7 +267,8 @@ async function cargarNoPago() {
     b.addEventListener('click', () => marcar(f, !f.contactado_en, b));
     seg.append(b);
     const pagador = f.paciente_es_pagador === 0 && f.pagador_nombres
-      ? `Paga: ${[f.pagador_nombres, f.pagador_apellido_paterno].filter(Boolean).join(' ')} · ${DOCS[f.pagador_tipo_documento] ?? ''} ${f.pagador_documento ?? ''}`.trim() : null;
+      ? `Paga: ${[f.pagador_nombres, f.pagador_apellido_paterno].filter(Boolean).join(' ')} · ${DOCS[f.pagador_tipo_documento] ?? ''} ${f.pagador_documento ?? ''}`.trim()
+        + (f.pagador_fecha_nacimiento ? ` · nació el ${f.pagador_fecha_nacimiento.split('-').reverse().join('/')}` : '') : null;
     tr.append(td(lima(f.retencion_hasta)),
       td([f.nombres || f.nombre, f.apellido_paterno, f.apellido_materno].filter(Boolean).join(' '),
         [f.fecha_nacimiento ? `Nació el ${f.fecha_nacimiento.split('-').reverse().join('/')}` : null, pagador].filter(Boolean).join(' · ') || null),

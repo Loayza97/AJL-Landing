@@ -32,8 +32,6 @@
 .rs-fn[data-estado="invalida"] .rs-fn-estado { color: var(--rojo-error); }
 .rs-fn[data-estado="valida"] .rs-fn-caja { border-color: var(--verde-ok); }
 .rs-fn[data-estado="invalida"] .rs-fn-caja { border-color: var(--rojo-error); }
-.rs-fn--off .rs-fn-caja { opacity: .4; pointer-events: none; background: var(--crema); }
-.rs-fn--off label, .rs-fn--off .rs-ayuda { opacity: .5; }
 .rs-fn-tec { width: 240px; padding: 8px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .rs-fn-tec button {
   border: 0; background: var(--crema); border-radius: 10px; padding: 11px 0; font: inherit; font-size: 18px;
@@ -77,28 +75,40 @@
 .rs .rs-pais-aviso { margin: 0; padding: 14px; font-size: 14px; }
 .rs .rs-solo-lector { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* «¿Para quién es la sesión?»: dos botones (radios nativos, así las flechas y el lector de pantalla los
-   tratan como un grupo), ninguno marcado al inicio; y los datos del paciente que se abren en ~180 ms. */
+/* «¿Para quién es la sesión?»: dos mitades de un selector (radios nativos, así las flechas y el lector de pantalla
+   los tratan como un grupo), ninguna marcada al inicio. El fondo azul se desliza de una a otra en 340 ms; la
+   primera elección aparece en su sitio. Los datos del paciente se abren en 420 ms y aparecen poco a poco. */
 .rs-para { border: 0; margin: 18px 0 0; padding: 0; min-width: 0; }
 .rs-para legend { padding: 0; font-size: .85rem; font-weight: 600; margin: 0 0 6px; }
-.rs-seg { display: flex; gap: 8px; }
-.rs .rs-seg-op { flex: 1; margin: 0; position: relative; font-weight: 400; }
-.rs-seg-op input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
-.rs-seg-op span {
-  display: block; text-align: center; border: 1.5px solid var(--linea-campo); background: var(--paper, #fff); border-radius: 12px;
-  padding: 13px 8px; font-size: 15px; font-weight: 600; color: var(--ink); cursor: pointer;
-  transition: background .14s, border-color .14s, color .14s, transform .1s;
+.rs-seg { position: relative; display: flex; border: 1.5px solid var(--linea-campo); background: var(--paper, #fff); border-radius: 14px; padding: 4px; }
+.rs-seg::before {
+  content: ""; position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 10px; background: var(--azul);
+  opacity: 0; transform: translateX(0); transition: transform .34s cubic-bezier(.4, 0, .2, 1), opacity .24s ease-out;
 }
-.rs-seg-op:active span { transform: scale(.98); }
-.rs-seg-op input:checked + span { background: var(--azul); border-color: var(--azul); color: #fff; }
+.rs-seg[data-sel]::before { opacity: 1; }
+.rs-seg[data-sel="otra"]::before { transform: translateX(100%); }
+.rs-seg.rs-seg--primera::before { transition: opacity .24s ease-out; }
+.rs .rs-seg-op { flex: 1; margin: 0; position: relative; font-weight: 400; }
+.rs-seg-op:first-child::after { content: ""; position: absolute; right: 0; top: 25%; height: 50%; width: 1.5px; background: var(--linea-campo); transition: opacity .24s; }
+.rs-seg[data-sel] .rs-seg-op:first-child::after { opacity: 0; }
+.rs-seg-op input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.rs-seg-op span { display: block; text-align: center; border-radius: 10px; padding: 12px 8px; font-size: 15px; font-weight: 600; color: var(--ink); cursor: pointer; transition: color .28s ease-out; }
+.rs-seg-op input:checked + span { color: #fff; }
 .rs-seg-op input:focus-visible + span { outline: 3px solid var(--dorado-texto); outline-offset: 2px; }
 .rs-para .rs-error { margin: 6px 0 0; }
-.rs-pac { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .18s ease-out; }
+.rs-pac { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .42s cubic-bezier(.4, 0, .2, 1); }
 .rs-pac.rs-pac--abierto { grid-template-rows: 1fr; }
-.rs-pac-in { overflow: hidden; min-height: 0; }
-/* Ya abierto, deja salir la lista del documento del paciente (que nace hacia abajo). */
-.rs-pac--abierto .rs-pac-in { overflow: visible; animation: rs-pac-tapa .18s; }
-@keyframes rs-pac-tapa { 0%, 99% { overflow: hidden; } }
+.rs-pac-in { overflow: hidden; min-height: 0; visibility: hidden; opacity: 0; transition: opacity .2s ease-out, visibility 0s .42s; }
+/* `inherit` y no `visible`: un bloque abierto dentro de otro cerrado (el correo del paciente) tampoco se ve. */
+.rs-pac--abierto > .rs-pac-in { visibility: inherit; opacity: 1; transition: opacity .32s ease-out .12s, visibility 0s; }
+/* Ya abierto (reservar.js, a los 440 ms) deja salir las listas y el teclado de la fecha. */
+.rs-pac--libre > .rs-pac-in { overflow: visible; }
 .rs-pac-in > .rs-nota { margin: 14px 0 0; }
-.rs-pac + .rs-fn > label { margin-top: 16px; }
-@media (prefers-reduced-motion: reduce) { .rs-pac, .rs-seg-op span { transition: none; } }
+.rs-mas { display: block; border: 0; background: none; padding: 12px 0 6px; margin-top: 6px; font: inherit; font-size: 14px; font-weight: 600; color: var(--dorado-texto); cursor: pointer; }
+.rs-mas span { font-weight: 400; color: var(--gris); }
+.rs-mas[hidden] { display: none; }
+.rs-mas:focus-visible { outline: 3px solid var(--dorado-texto); outline-offset: 2px; border-radius: 6px; }
+@media (prefers-reduced-motion: reduce) {
+  .rs-seg::before, .rs-seg.rs-seg--primera::before, .rs-seg-op span, .rs-seg-op:first-child::after,
+  .rs-pac, .rs-pac-in, .rs-pac--abierto > .rs-pac-in { transition: none; }
+}

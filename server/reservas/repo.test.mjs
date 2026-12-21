@@ -86,7 +86,7 @@ test('guardar datos con quien paga distinto del paciente: la ficha guarda a los 
   const r = await repo.reservaPorToken(db, 'tpp');
   await repo.guardarDatosYPagar(db, {
     reserva: r, cliente: { nombre: 'Lucía Rojas', nombres: 'Lucía', apellido_paterno: 'Rojas', whatsapp: '+51987654321', email: 'carmen@x.pe', dni: '81234567', tipo_documento: 'dni' },
-    pagador: { nombres: 'Carmen', apellido_paterno: 'Rojas', apellido_materno: 'Díaz', tipo_documento: 'dni', documento: '40123456', email: 'carmen@x.pe', whatsapp: '+51987654321' },
+    pagador: { nombres: 'Carmen', apellido_paterno: 'Rojas', apellido_materno: 'Díaz', tipo_documento: 'dni', documento: '40123456', email: 'carmen@x.pe', whatsapp: '+51987654321', fecha_nacimiento: '1985-02-03' },
     paraMi: false, condicionesVersion: 'v', novedades: false, ahora: mas(5),
   });
   const x = await repo.reservaPorToken(db, 'tpp');
@@ -95,6 +95,8 @@ test('guardar datos con quien paga distinto del paciente: la ficha guarda a los 
   assert.equal(x.pagador_nombres, 'Carmen');
   assert.equal(x.pagador_documento, '40123456');
   assert.equal(x.pagador_email, 'carmen@x.pe');
+  const ficha = await db.prepare('SELECT pagador_fecha_nacimiento AS f FROM clientes WHERE dni = ?1').bind('81234567').first();
+  assert.equal(ficha.f, '1985-02-03');
 });
 
 test('guardar datos sin pagador (llamada vieja): quien paga es el paciente', async () => {
@@ -245,6 +247,7 @@ test('purgar también borra las columnas nuevas; una reserva vieja sin ellas sig
   await repo.guardarDatosYPagar(db, { reserva: await repo.reservaPorToken(db, 'tp2'), cliente, condicionesVersion: 'v', novedades: false, ahora: mas(1) });
   await repo.purgarNoPagadas(db, new Date(t0.getTime() + 31 * 86400000));
   const c = await db.prepare('SELECT * FROM clientes').first();
+  assert.equal(c.pagador_fecha_nacimiento, null);
   assert.deepEqual([c.nombres, c.apellido_paterno, c.apellido_materno, c.fecha_nacimiento, c.tipo_documento, c.dni], [null, null, null, null, null, null]);
   await db.prepare("INSERT INTO clientes (id, nombre, creado_en) VALUES ('viejo', 'Ana Pérez', 'x')").run();
   await ret(db, { id: 'v', token: 'tv', inicio_utc: '2026-10-06T19:00:00Z' });

@@ -181,11 +181,11 @@ export async function guardarDatosYPagar(db, { reserva, cliente, pagador = null,
   const clienteId = reserva.cliente_id || crypto.randomUUID();
   const c = cliente;
   const g = pagador ?? { nombres: c.nombres, apellido_paterno: c.apellido_paterno, apellido_materno: c.apellido_materno,
-    tipo_documento: c.tipo_documento, documento: c.dni, email: c.email, whatsapp: c.whatsapp };
+    tipo_documento: c.tipo_documento, documento: c.dni, email: c.email, whatsapp: c.whatsapp, fecha_nacimiento: c.fecha_nacimiento };
   const campos = [c.nombre ?? null, c.whatsapp ?? null, c.email ?? null, c.dni ?? null, c.nombres ?? null, c.apellido_paterno ?? null, c.apellido_materno ?? null,
     c.fecha_nacimiento ?? null, c.tipo_documento ?? null];
   const deQuienPaga = [paraMi ? 1 : 0, g.nombres ?? null, g.apellido_paterno ?? null, g.apellido_materno ?? null, g.tipo_documento ?? null,
-    g.documento ?? null, g.email ?? null, g.whatsapp ?? null];
+    g.documento ?? null, g.email ?? null, g.whatsapp ?? null, g.fecha_nacimiento ?? null];
   // La ficha solo se escribe si la reserva todavía se puede pagar (la misma
   // condición que el UPDATE de abajo): con el token de una cita confirmada o
   // vencida no se reescriben los datos del paciente.
@@ -194,12 +194,12 @@ export async function guardarDatosYPagar(db, { reserva, cliente, pagador = null,
     ? db.prepare(`UPDATE clientes SET nombre = ?2, whatsapp = ?3, email = ?4, dni = ?5, nombres = ?6,
         apellido_paterno = ?7, apellido_materno = ?8, fecha_nacimiento = ?9, tipo_documento = ?10, paciente_es_pagador = ?13,
         pagador_nombres = ?14, pagador_apellido_paterno = ?15, pagador_apellido_materno = ?16, pagador_tipo_documento = ?17,
-        pagador_documento = ?18, pagador_email = ?19, pagador_whatsapp = ?20 WHERE id = ?1 AND ${pagable}`)
+        pagador_documento = ?18, pagador_email = ?19, pagador_whatsapp = ?20, pagador_fecha_nacimiento = ?21 WHERE id = ?1 AND ${pagable}`)
       .bind(clienteId, ...campos, ahoraIso, reserva.id, ...deQuienPaga)
     : db.prepare(`INSERT INTO clientes (id, nombre, whatsapp, email, dni, nombres, apellido_paterno, apellido_materno,
         fecha_nacimiento, tipo_documento, creado_en, paciente_es_pagador, pagador_nombres, pagador_apellido_paterno,
-        pagador_apellido_materno, pagador_tipo_documento, pagador_documento, pagador_email, pagador_whatsapp)
-        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20 WHERE ${pagable}`)
+        pagador_apellido_materno, pagador_tipo_documento, pagador_documento, pagador_email, pagador_whatsapp, pagador_fecha_nacimiento)
+        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21 WHERE ${pagable}`)
       .bind(clienteId, ...campos, ahoraIso, reserva.id, ...deQuienPaga);
   const actualizar = db.prepare(
     `UPDATE reservas SET cliente_id = ?1, estado = 'pagando', retencion_hasta = ?2,
@@ -234,16 +234,16 @@ export async function guardarDatosPareja(db, { a, b, pacientes, pagador, quienPa
     const valores = [a.id, b.id, ahoraIso, clienteId, c.nombre ?? null, c.whatsapp ?? null, c.email ?? null, c.dni ?? null, c.nombres ?? null,
       c.apellido_paterno ?? null, c.apellido_materno ?? null, c.fecha_nacimiento ?? null, c.tipo_documento ?? null, esPagador ? 1 : 0,
       g.nombres ?? null, g.apellido_paterno ?? null, g.apellido_materno ?? null, g.tipo_documento ?? null, g.documento ?? null,
-      g.email ?? null, g.whatsapp ?? null];
+      g.email ?? null, g.whatsapp ?? null, g.fecha_nacimiento ?? null];
     return (reserva.cliente_id
       ? db.prepare(`UPDATE clientes SET nombre = ?5, whatsapp = ?6, email = ?7, dni = ?8, nombres = ?9, apellido_paterno = ?10,
           apellido_materno = ?11, fecha_nacimiento = ?12, tipo_documento = ?13, paciente_es_pagador = ?14, pagador_nombres = ?15,
           pagador_apellido_paterno = ?16, pagador_apellido_materno = ?17, pagador_tipo_documento = ?18, pagador_documento = ?19,
-          pagador_email = ?20, pagador_whatsapp = ?21 WHERE id = ?4 AND ${pagables}`)
+          pagador_email = ?20, pagador_whatsapp = ?21, pagador_fecha_nacimiento = ?22 WHERE id = ?4 AND ${pagables}`)
       : db.prepare(`INSERT INTO clientes (id, nombre, whatsapp, email, dni, nombres, apellido_paterno, apellido_materno,
           fecha_nacimiento, tipo_documento, creado_en, paciente_es_pagador, pagador_nombres, pagador_apellido_paterno,
-          pagador_apellido_materno, pagador_tipo_documento, pagador_documento, pagador_email, pagador_whatsapp)
-          SELECT ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?3, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21 WHERE ${pagables}`)
+          pagador_apellido_materno, pagador_tipo_documento, pagador_documento, pagador_email, pagador_whatsapp, pagador_fecha_nacimiento)
+          SELECT ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?3, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22 WHERE ${pagables}`)
     ).bind(...valores);
   };
   const novedadesA = novedades && quienPaga === 'p1' ? 1 : 0;
@@ -447,7 +447,7 @@ export const purgarNoPagadas = (db, ahora, dias = 30) => {
     `UPDATE clientes SET nombre = NULL, whatsapp = NULL, email = NULL, dni = NULL, nombres = NULL,
        apellido_paterno = NULL, apellido_materno = NULL, fecha_nacimiento = NULL, tipo_documento = NULL,
        pagador_nombres = NULL, pagador_apellido_paterno = NULL, pagador_apellido_materno = NULL, pagador_tipo_documento = NULL,
-       pagador_documento = NULL, pagador_email = NULL, pagador_whatsapp = NULL
+       pagador_documento = NULL, pagador_email = NULL, pagador_whatsapp = NULL, pagador_fecha_nacimiento = NULL
      WHERE nombre IS NOT NULL
        AND id IN (SELECT cliente_id FROM reservas WHERE cliente_id IS NOT NULL AND (
              (estado IN ('expirada', 'cancelada') AND actualizado_en < ?1)
