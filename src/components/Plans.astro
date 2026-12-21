@@ -1,13 +1,13 @@
 ---
 // ─── Planes de la portada: un solo catálogo (web remasterizada, 20 y 21-dic-2026) ─────────────
 // Arriba los planes individuales: selector de duración, franja «Todos los planes incluyen» y una
-// tarjeta por plan. Debajo, la fila «Planes familiares · Nuevo», que se despliega con las mismas
+// fila con bolita por plan, más un solo botón «Continuar» (21-dic-2026, como el paso 1 de /reservar/). Debajo, la fila «Planes familiares · Nuevo», que se despliega con las mismas
 // tarjetas y la misma franja (opción B, aprobada por Alejandro el 21-dic-2026; mockup
 // investigacion-embudos/mockup-catalogo/catalogo-b.html). Los precios no cambian respecto del
 // modelo C; cambia la presentación.
 //
 // Reglas de contenido que no se deben romper:
-//   - Cada plan individual es una tarjeta con un solo precio al mes; el selector «1 mes · 3 meses ·
+//   - Cada plan individual es una fila con un solo precio al mes; el selector «1 mes · 3 meses ·
 //     6 meses» cambia el de las tres a la vez. El precio sale de preciosAlMes() (src/data/duraciones.js),
 //     la misma cuenta que usa /reservar/ y el servidor.
 //   - Lo que incluyen todos va en la franja (IncluyenFranja.astro), no dentro de cada tarjeta; el
@@ -65,30 +65,27 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
     <IncluyenFranja ideas={ideas} detalle={incluyenTodos} id="ap-incluye-detalle" />
 
     <p class="ap-aviso" aria-live="polite" id="ap-aviso"></p>
-    <div class="ap-planes">
+    {/* Filas con bolita, como el paso 1 de /reservar/ (Alejandro, 21-dic-2026: la portada «sigue estando con la
+        versión antigua»). Un solo botón: lleva a la reserva con el plan marcado. */}
+    <div class="ap-ops" role="radiogroup" aria-label="Planes individuales">
       {monthlyPlans.map((p) => {
         const precios = preciosAlMes(p.id);
         return (
-          <article class:list={['ap-plan', { 'ap-plan--rec': p.highlight }]}>
-            {p.badge && <span class="ap-cinta">{p.badge}</span>}
-            <h3 class="ap-nombre">{p.name}</h3>
-            <p class="ap-desde">
-              <b class="ap-pr"><span class="ap-cu">S/</span><span class="ap-num" data-precios={MESES.map((m) => precios[m]).join(',')}>{precios[MESES_INICIAL]}</span></b> al mes
-            </p>
+          <label class="ap-op">
+            <input type="radio" name="ap-plan" value={p.id} checked={p.highlight}
+              data-href={`/reservar/?plan=${p.id}`} data-pkg={p.name} />
+            <span class="ap-op-tx"><b>{p.name}</b>{p.badge && <span class="ap-cinta">{p.badge}</span>}</span>
+            <strong class="ap-op-p"><span class="ap-cu">S/</span><span class="ap-num" data-precios={MESES.map((m) => precios[m]).join(',')}>{precios[MESES_INICIAL]}</span> <small>al mes</small></strong>
             {/* Sin JavaScript el selector no funciona: aquí quedan las tres duraciones a la vista. */}
-            <noscript><p class="ap-sinjs">{MESES.map((m) => `${etiquetaMeses(m)}: S/${precios[m]} al mes`).join(' · ')}</p></noscript>
-            <a
-              href={`/reservar/?plan=${p.id}`}
-              class:list={['pbtn', { 'pbtn--star': p.highlight }]}
-              data-section="paquetes"
-              data-pkg={p.name}
-              aria-label={`Quiero ${p.name}`}
-            >Quiero este</a>
-          </article>
+            <noscript><small class="ap-sinjs">{MESES.map((m) => `${etiquetaMeses(m)}: S/${precios[m]} al mes`).join(' · ')}</small></noscript>
+          </label>
         );
       })}
     </div>
-
+    {monthlyPlans.filter((p) => p.highlight).map((p) => (
+      <a href={`/reservar/?plan=${p.id}`} class="pbtn pbtn--star ap-seguir" data-ap-seguir="ap-plan"
+        data-section="paquetes" data-pkg={p.name} aria-label={`Quiero ${p.name}`}>Continuar</a>
+    ))}
     {/* Con NAVIDAD, la oferta (index.astro) va aquí en lugar de los planes familiares. */}
     <slot />
 
@@ -115,24 +112,21 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
                 <p class="ap-fam-intro">{o.intro}</p>
                 <IncluyenFranja ideas={ideas} detalle={o.incluye} id={`ap-incluye-${o.id}`} nota={o.nota}
                   etiqueta={`Qué incluye el plan ${o.etiqueta}`} />
-                <div class="ap-planes">
+                <div class="ap-ops" role="radiogroup" aria-label={`Opciones del ${planParejas.name}`}>
                   {o.tarjetas.map((t) => (
-                    <article class:list={['ap-plan', { 'ap-plan--rec': t.highlight }]}>
-                      {t.highlight && <span class="ap-cinta">{o.badge}</span>}
-                      <h3 class="ap-nombre">{t.nombre}</h3>
-                      <p class="ap-det">{t.detalle}</p>
-                      <p class="ap-desde"><b class="ap-pr"><span class="ap-cu">S/</span>{t.precio}</b> {t.unidad}</p>
-                      <p class="ap-dos">S/{t.losDos} {t.unidadLosDos}</p>
-                      <a
-                        href={linkParejas(t.id)}
-                        class:list={['pbtn', { 'pbtn--star': t.highlight }]}
-                        data-section="paquetes"
-                        data-pkg={`${planParejas.name}: ${t.nombre}`}
-                        aria-label={`Quiero ${t.nombre} del ${planParejas.name}`}
-                      >Quiero este</a>
-                    </article>
+                    <label class="ap-op">
+                      <input type="radio" name={`ap-fam-${o.id}`} value={t.id} checked={t.highlight}
+                        data-href={linkParejas(t.id)} data-pkg={`${planParejas.name}: ${t.nombre}`} />
+                      <span class="ap-op-tx"><b>{t.nombre}</b>{t.highlight && <span class="ap-cinta">{o.badge}</span>}<small>{t.detalle}</small></span>
+                      <strong class="ap-op-p"><span class="ap-cu">S/</span>{t.precio} <small>{t.unidad}</small></strong>
+                    </label>
                   ))}
                 </div>
+                {o.tarjetas.filter((t) => t.highlight).map((t) => (
+                  <a href={linkParejas(t.id)} class="pbtn pbtn--star ap-seguir" data-ap-seguir={`ap-fam-${o.id}`}
+                    data-section="paquetes" data-pkg={`${planParejas.name}: ${t.nombre}`}
+                    aria-label={`Quiero ${t.nombre} del ${planParejas.name}`}>Continuar</a>
+                ))}
                 {/* Solo este enlace abre WhatsApp y cuenta como contacto (Layout.astro arma el link y lo mide). */}
                 <a class="ap-dudas" href={waParejas} data-wa-section="parejas" data-wa-pkg={planParejas.name} data-wa-msg={planParejas.waMensaje}
                   target="_blank" rel="noopener noreferrer">¿Dudas? Escríbenos</a>
@@ -193,6 +187,16 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
       });
     });
   }
+
+  // ── Filas con bolita: el botón «Continuar» lleva al plan marcado (y la medición lee el plan marcado) ──
+  document.querySelectorAll<HTMLAnchorElement>('[data-ap-seguir]').forEach((btn) => {
+    const nombre = btn.dataset.apSeguir!;
+    document.querySelectorAll<HTMLInputElement>(`input[name="${nombre}"]`).forEach((r) => r.addEventListener('change', () => {
+      btn.href = r.dataset.href!;
+      btn.dataset.pkg = r.dataset.pkg!;
+      btn.setAttribute('aria-label', `Quiero ${r.dataset.pkg}`);
+    }));
+  });
 
   // ── «Planes familiares»: la fila se despliega hacia abajo, desde donde se toca (~200 ms) ──
   const fila = document.querySelector<HTMLButtonElement>('.ap-fam');
@@ -272,6 +276,25 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
 @media (min-width: 720px) {
   .ap-planes { grid-template-columns: repeat(3, 1fr); gap: 20px; }
 }
+
+/* Filas con bolita: el mismo dibujo que .rs-op de /reservar/ (reservar.css). */
+.ap-ops { display: grid; gap: 9px; padding-top: 4px; }
+.ap-op { display: flex; align-items: center; gap: 12px; background: var(--paper); border: 1.5px solid var(--hair); border-radius: 14px; padding: 13px 14px; cursor: pointer; color: var(--muted); transition: border-color .28s cubic-bezier(.4,0,.2,1), box-shadow .28s cubic-bezier(.4,0,.2,1); }
+.ap-op input { appearance: none; -webkit-appearance: none; flex: none; width: 20px; height: 20px; margin: 0; border-radius: 50%; border: 2px solid #b9b2a0; background: #fff; transition: border-width .2s, border-color .2s; cursor: pointer; }
+.ap-op input:checked { border: 6px solid var(--azul); }
+.ap-op input:focus-visible { outline: 3px solid var(--gold-ink); outline-offset: 2px; }
+.ap-op:has(input:checked) { border-color: var(--azul); box-shadow: inset 0 0 0 1px var(--azul); }
+.ap-op-tx { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; line-height: 1.35; }
+.ap-op-tx b { color: var(--azul); font-size: .98rem; font-weight: 700; }
+.ap-op-tx small { flex-basis: 100%; font-size: .84rem; color: var(--muted); }
+.ajl-planes .ap-op .ap-cinta { position: static; font-size: .7rem; padding: 2px 9px; }
+.ap-op-p { flex: none; color: var(--azul); font-size: 1.02rem; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ap-op-p small { font-size: .72rem; font-weight: 500; color: var(--muted); }
+.ap-op .ap-cu { font-size: inherit; }
+.ap-op .ap-sinjs { flex-basis: 100%; }
+.ap-seguir { margin-top: 4px; }
+@media (min-width: 720px) { .ap-ops, .ap-seguir { max-width: 560px; width: 100%; margin-left: auto; margin-right: auto; } }
+@media (prefers-reduced-motion: reduce) { .ap-op, .ap-op input { transition: none; } }
 
 /* Botones: mismas clases que usa la medición (pbtn / pbtn--star) */
 .pbtn { display: inline-flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; padding: 10px 14px; border-radius: 10px; font-family: var(--ff); font-size: 14.5px; font-weight: 700; text-decoration: none; color: #fff; background: var(--ink); border: 1.5px solid var(--ink); }

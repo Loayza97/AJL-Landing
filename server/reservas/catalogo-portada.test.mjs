@@ -65,10 +65,11 @@ test('portada: las dos franjas usan el mismo componente con «Ver qué incluye»
   assert.ok(parejas.includes('<IncluyenFranja'), 'el paso de parejas de /reservar/ usa la misma franja');
 });
 
-test('portada: cada «Quiero este» de Parejas lleva a la reserva con su opción; WhatsApp queda para dudas', () => {
+test('portada: el «Continuar» de Parejas lleva a la reserva con su opción; WhatsApp queda para dudas', () => {
   const tarjeta = planes.slice(planes.indexOf('{o.tarjetas.map'), planes.lastIndexOf('¿Dudas? Escríbenos'));
-  const boton = tarjeta.slice(0, tarjeta.indexOf('>Quiero este</a>'));
+  const boton = tarjeta.slice(tarjeta.indexOf('<a href={linkParejas(t.id)}'), tarjeta.indexOf('>Continuar</a>'));
   assert.ok(boton.includes('href={linkParejas(t.id)}'));
+  assert.ok(tarjeta.includes('data-href={linkParejas(t.id)}'), 'cada fila lleva a su opción');
   assert.ok(!boton.includes('data-wa-'), 'el botón ya no cuenta como contacto por WhatsApp');
   for (const t of planesFamiliares.opciones[0].tarjetas) {
     const q = new URLSearchParams(linkParejas(t.id).split('?')[1]);

@@ -44,7 +44,9 @@ test('planes: las tarjetas ya no llevan la línea de sesiones y controles', () =
 
 test('planes: los botones conservan lo que usa la medición', () => {
   assert.match(planes, /href=\{`\/reservar\/\?plan=\$\{p\.id\}`\}/);
-  assert.match(planes, /'pbtn'/);
+  assert.match(planes, /data-href=\{`\/reservar\/\?plan=\$\{p\.id\}`\}/);
+  assert.match(planes, /btn\.dataset\.pkg = r\.dataset\.pkg/);
+  assert.match(planes, /class="pbtn pbtn--star ap-seguir"/);
   assert.match(planes, /data-section="paquetes"/);
   assert.match(planes, /data-pkg=\{p\.name\}/);
   assert.match(planes, /aria-label=\{`Quiero \$\{p\.name\}`\}/);
