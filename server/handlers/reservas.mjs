@@ -2,6 +2,7 @@
 // GET  /api/reservas/horas      horas libres de una semana
 // POST /api/reservas/apartar    aparta una hora 15 min
 // POST /api/reservas/pagar      guarda los datos y crea el pago en Mercado Pago
+// POST /api/reservas/transferencia  guarda los datos y guarda la hora 2 h para pagar por transferencia
 // GET  /api/reservas/estado     estado de la reserva (y respaldo del webhook)
 // POST /api/reservas/webhook-mp aviso firmado de Mercado Pago
 // GET  /api/reservas/ics        archivo para «Agregar a mi calendario»
@@ -28,6 +29,7 @@ import { icsDeReserva, enlaceGoogleCalendar } from '../reservas/ics.mjs';
 import { CONDICIONES_VERSION } from '../../src/data/condiciones.js';
 import { contacto } from '../../src/data/contacto.js';
 import { validarDatos, validarDatosPareja, hoyEnLima } from '../../src/data/validar-datos.js';
+import { codigoReserva } from '../../src/data/transferencia.js';
 import * as sus from '../suscripciones/repo.mjs';
 import { procesarCobro, procesarPreapproval, sincronizarDeReserva, sincronizarPreapproval, avisarPenalidadPendiente, MSJ_DEUDA } from '../suscripciones/procesar.mjs';
 import { procesarPagoPenalidad } from '../suscripciones/penalidad.mjs';
@@ -153,6 +155,8 @@ export function vista(r, deps, ultimo = null, pareja = null) {
     ultimo_pago_id: ultimo?.mp_payment_id && /^\d+$/.test(ultimo.mp_payment_id) ? ultimo.mp_payment_id : null,
     whatsapp_equipo: contacto.whatsappNumber,
     forma_pago: r.forma_pago ?? 'completo',
+    // Pago por transferencia: el código que el paciente manda con su comprobante y el equipo busca en el panel.
+    ...(r.forma_pago === 'transferencia' ? { codigo: codigoReserva(r.pareja_id ?? r.id) } : {}),
     cobros: precio?.cobros ?? null,
     ...extra,
   };
@@ -341,6 +345,48 @@ export async function handlePagar(request, env, deps) {
     console.error('pagar', e);
     return bad(503, 'No pudimos abrir Mercado Pago. Intenta de nuevo.');
   }
+}
+
+// Pago por transferencia (Alejandro, 21-dic-2026): las mismas validaciones y la misma ficha que el pago con
+// Mercado Pago, pero sin Mercado Pago: la reserva queda «pagando» con forma_pago 'transferencia' y la hora
+// guardada 2 horas (RETENCION_TRANSFERENCIA_MIN) mientras llega el comprobante por WhatsApp. El equipo la
+// confirma en el panel (confirmarTransferencia) o la libera; si nadie hace nada, vence como cualquier retención.
+// Solo el pago completo: el cobro mensual es solo con tarjeta.
+const MSJ_TRANSF_MENSUAL = 'El pago mensual es solo con tarjeta. Para transferir, elige pagar todo ahora.';
+export async function handleTransferencia(request, env, deps) {
+  if (request.method !== 'POST') return bad(405, 'Método no permitido');
+  const d = await readJson(request);
+  const r = await repo.reservaPorToken(deps.db, String(d.token || ''));
+  if (!r) return bad(404, 'No encontramos tu reserva. Vuelve a elegir tu hora.');
+  if (esPareja(r.producto) && !parejasAbiertas(env)) return bad(400, MSJ_PAREJAS_CERRADO);
+  if (r.forma_pago === 'mensual') return bad(400, MSJ_TRANSF_MENSUAL, { motivo: 'mensual' });
+  if (r.pareja_id) return transferenciaPareja(env, deps, d, r);
+  const v = validarDatos(d, hoyEnLima(deps.ahora()));
+  if (!v.ok) return bad(400, v.error);
+  const { cliente, pagador, paraMi } = v;
+  const bloqueo = await bloqueoPorDeuda(deps, env, [cliente.dni, pagador.documento]);
+  if (bloqueo) return bloqueo;
+  const res = await repo.guardarDatosYPagar(deps.db, {
+    reserva: r, cliente, pagador, paraMi, transferencia: true,
+    condicionesVersion: CONDICIONES_VERSION, novedades: d.novedades === true, ahora: deps.ahora(),
+  });
+  if (!res.ok) return bad(410, MSJ_VENCIDA, { motivo: 'vencida' });
+  return json(200, await vistaDe(deps, await repo.reservaPorId(deps.db, r.id)));
+}
+
+// Plan Parejas por transferencia: los datos de los dos, como pagarPareja, y el monto de los dos.
+async function transferenciaPareja(env, deps, d, r) {
+  const v = validarDatosPareja(d, hoyEnLima(deps.ahora()));
+  if (!v.ok) return bad(400, v.error, v.campo ? { campo: v.campo } : {});
+  const { pacientes, pagador, quienPaga } = v;
+  const [a, b] = await repo.reservasDePareja(deps.db, r.pareja_id);
+  if (!a || !b || a.pareja_orden !== 1 || b.pareja_orden !== 2) return bad(404, 'No encontramos tu reserva. Vuelve a elegir tu hora.');
+  const bloqueo = await bloqueoPorDeuda(deps, env, [pacientes[0].dni, pacientes[1].dni, pagador.documento]);
+  if (bloqueo) return bloqueo;
+  const guardado = await repo.guardarDatosPareja(deps.db, { a, b, pacientes, pagador, quienPaga, transferencia: true,
+    condicionesVersion: CONDICIONES_VERSION, novedades: d.novedades === true, ahora: deps.ahora() });
+  if (!guardado) return bad(410, MSJ_VENCIDA, { motivo: 'vencida' });
+  return json(200, await vistaDe(deps, await repo.reservaPorId(deps.db, a.id)));
 }
 
 const MSJ_ACEPTA_COBROS = 'Para continuar, acepta los cobros mensuales automáticos.';

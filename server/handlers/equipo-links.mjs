@@ -195,7 +195,9 @@ const soles = (c) => `S/${String(Math.round(c / 100)).replace(/\B(?=(\d{3})+(?!\
 // El neto lleva céntimos (la comisión no es redonda): «S/305,12».
 const solesExactos = (c) => `S/${(c / 100).toFixed(2).replace('.', ',')}`;
 // metodo es el payment_method_id de Mercado Pago (visa, master, yape, account_money…).
-const metodoPago = (m) => (!m ? 'Mercado Pago' : m === 'account_money' ? 'Saldo de Mercado Pago' : `Mercado Pago, ${m === 'yape' ? 'Yape' : m.toUpperCase()}`);
+// 'transferencia' (21-dic-2026): no pasó por Mercado Pago; la confirmó el equipo en el panel.
+const metodoPago = (m) => (!m ? 'Mercado Pago' : m === 'transferencia' ? 'Transferencia (confirmada en el panel)'
+  : m === 'account_money' ? 'Saldo de Mercado Pago' : `Mercado Pago, ${m === 'yape' ? 'Yape' : m.toUpperCase()}`);
 const quienCreo = (r) => r.creado_por_nombre || String(r.creado_por || '').split('@')[0] || null;
 
 // El neto de la pareja es del pago entero: la reserva 1 se queda el céntimo impar y la 2 el resto (suman el neto).

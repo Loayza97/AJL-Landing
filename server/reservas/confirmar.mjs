@@ -136,6 +136,29 @@ export async function confirmarAutorizada(deps, env, reserva) {
   return confirmarHora(deps, env, reserva, pareja);
 }
 
+// Transferencia confirmada por el equipo en el panel (21-dic-2026): lo mismo que cuando Mercado Pago aprueba un
+// pago completo (confirmarConPago): se registra el pago y la hora pasa a «confirmada», con evento y correos, o
+// a «pagada sin hora» si venció y se ocupó. El pago no tiene id de Mercado Pago: se guarda con uno propio,
+// `transf-<id de la reserva>` (uno por reserva, así confirmar dos veces no lo duplica), método
+// 'transferencia', el monto esperado y el neto igual al monto (no hay comisión). `por`: correo de quien confirmó.
+// Devuelve { estado } como confirmarConPago; 'no_transferencia' o el estado actual si no se puede confirmar.
+export const idPagoTransferencia = (reservaId) => `transf-${reservaId}`;
+export async function confirmarTransferencia(deps, env, reserva, { por }) {
+  let r = reserva;
+  // En pareja el pago es de la reserva 1.
+  if (r.pareja_id && r.id !== r.pareja_id) r = await repo.reservaPorId(deps.db, r.pareja_id);
+  if (!r || r.forma_pago !== 'transferencia') return { estado: 'no_transferencia' };
+  if (r.estado === 'confirmada' || r.estado === 'pagada_sin_hora') return { estado: r.estado };
+  if (!['pagando', 'expirada'].includes(r.estado)) return { estado: r.estado };
+  const pareja = r.pareja_id ? await repo.reservasDePareja(deps.db, r.pareja_id) : null;
+  if (pareja && (pareja.length !== 2 || pareja[0].id !== r.id)) throw new Error(`pareja ${r.pareja_id}: falta una reserva`);
+  const monto = pareja ? pareja[0].monto_centimos + pareja[1].monto_centimos : r.monto_centimos;
+  await repo.registrarPago(deps.db, { reserva_id: r.id, mp_payment_id: idPagoTransferencia(r.id), estado: 'approved',
+    monto_centimos: monto, metodo: 'transferencia', neto_centimos: monto, detalle: `Transferencia confirmada en el panel por ${por}`,
+    ahora: deps.ahora() });
+  return confirmarHora(deps, env, r, pareja);
+}
+
 // La hora pagada (o autorizada) pasa a «confirmada», con evento y correos, o a «pagada sin hora» si se ocupó.
 // pareja: las dos reservas del Plan Parejas (r es la 1), o null.
 async function confirmarHora(deps, env, r, pareja) {

@@ -28,7 +28,9 @@ function cotizarPareja(producto, duracion, forma) {
 }
 
 // forma 'mensual' (spec 2026-10-27): la cuota del paquete, cobrada cada mes por Mercado Pago.
+// 'transferencia' (21-dic-2026) es el pago completo pagado por transferencia: mismo precio.
 export function cotizar(producto, duracion, forma = 'completo') {
+  if (forma === 'transferencia') forma = 'completo';
   if (esPareja(producto)) return cotizarPareja(producto, duracion, forma);
   if (forma === 'mensual') {
     if (!Object.hasOwn(plans, producto)) return null; // 'prueba' es interno: solo se crea desde el panel
