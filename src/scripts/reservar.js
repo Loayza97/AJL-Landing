@@ -373,16 +373,6 @@ function sincronizarParaQuien() {
   sincronizarTutor();
 }
 
-// El correo del paciente, opcional, detrás de «+ Agregar su correo». Si el navegador restauró uno, sale abierto.
-function abrirCorreoPaciente() {
-  $('#f-pac-mas').hidden = true;
-  abrirBloque($('#f-pac-correo'), true);
-}
-const restaurarCorreoPaciente = () => { if ($('#f-pac-email').value.trim()) abrirCorreoPaciente(); };
-$('#f-pac-mas').addEventListener('click', () => { abrirCorreoPaciente(); $('#f-pac-email').focus({ preventScroll: true }); });
-restaurarCorreoPaciente();
-window.addEventListener('pageshow', restaurarCorreoPaciente);
-
 for (const id of ['#f-para-yo', '#f-para-otra']) $(id).addEventListener('change', sincronizarParaQuien);
 // El navegador puede restaurar la elección al recargar o volver: los campos la siguen.
 sincronizarParaQuien();

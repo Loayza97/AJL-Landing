@@ -99,15 +99,10 @@
 .rs-pac { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .42s cubic-bezier(.4, 0, .2, 1); }
 .rs-pac.rs-pac--abierto { grid-template-rows: 1fr; }
 .rs-pac-in { overflow: hidden; min-height: 0; visibility: hidden; opacity: 0; transition: opacity .2s ease-out, visibility 0s .42s; }
-/* `inherit` y no `visible`: un bloque abierto dentro de otro cerrado (el correo del paciente) tampoco se ve. */
-.rs-pac--abierto > .rs-pac-in { visibility: inherit; opacity: 1; transition: opacity .32s ease-out .12s, visibility 0s; }
+.rs-pac--abierto > .rs-pac-in { visibility: visible; opacity: 1; transition: opacity .32s ease-out .12s, visibility 0s; }
 /* Ya abierto (reservar.js, a los 440 ms) deja salir las listas y el teclado de la fecha. */
 .rs-pac--libre > .rs-pac-in { overflow: visible; }
 .rs-pac-in > .rs-nota { margin: 14px 0 0; }
-.rs-mas { display: block; border: 0; background: none; padding: 12px 0 6px; margin-top: 6px; font: inherit; font-size: 14px; font-weight: 600; color: var(--dorado-texto); cursor: pointer; }
-.rs-mas span { font-weight: 400; color: var(--gris); }
-.rs-mas[hidden] { display: none; }
-.rs-mas:focus-visible { outline: 3px solid var(--dorado-texto); outline-offset: 2px; border-radius: 6px; }
 @media (prefers-reduced-motion: reduce) {
   .rs-seg::before, .rs-seg.rs-seg--primera::before, .rs-seg-op span, .rs-seg-op:first-child::after,
   .rs-pac, .rs-pac-in, .rs-pac--abierto > .rs-pac-in { transition: none; }
