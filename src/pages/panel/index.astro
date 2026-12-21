@@ -119,6 +119,13 @@ import '../../styles/panel.css';
             </article>
           ))}
         </div>
+        <!-- Pago por transferencia (21-dic-2026): quien transfiere manda el comprobante al WhatsApp de pacientes. -->
+        <div id="tabla-transf" hidden>
+          <div class="lk-scroll" id="t-scroll"><table><thead><tr>
+            <th>Estado</th><th>Código</th><th>Paciente</th><th>Plan y monto</th><th>Cita</th><th>Guardamos hasta</th><th>Acción</th>
+          </tr></thead><tbody id="t-filas"></tbody></table></div>
+          <div class="lk-pie"><span>Eligieron pagar por transferencia. Cuando llegue el comprobante al WhatsApp de pacientes, busca el código y toca «Confirmar pago recibido»: se confirma igual que un pago de Mercado Pago (cita, calendario y correos). Las vencidas se ven 2 días por si el comprobante llega tarde.</span></div>
+        </div>
       </section>
 
       <section>
@@ -177,6 +184,7 @@ import '../../styles/panel.css';
           <div class="lk-grupo" role="group" aria-label="Qué citas ver" id="a-tramos">
             <button type="button" data-tramo="proximas" aria-pressed="true">Próximas</button>
             <button type="button" data-tramo="pasadas" aria-pressed="false">Pasadas</button>
+            <button type="button" data-tramo="transferencias" aria-pressed="false">Esperando transferencia</button>
             <button type="button" data-tramo="no_pagaron" aria-pressed="false">No pagaron (30 días)</button>
           </div>
           <span class="lk-barra" id="a-filtros">

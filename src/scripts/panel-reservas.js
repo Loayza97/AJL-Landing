@@ -81,9 +81,11 @@ function entro(d) {
 
 function pintarTramo() {
   const nopago = est.tramo === 'no_pagaron';
+  const transf = est.tramo === 'transferencias';
   document.querySelectorAll('#a-tramos button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tramo === est.tramo)));
-  $('#a-filtros').hidden = nopago; $('#tabla-reservas').hidden = nopago;
+  $('#a-filtros').hidden = nopago || transf; $('#tabla-reservas').hidden = nopago || transf;
   $('#excel').hidden = !nopago; $('#tabla-nopago').hidden = !nopago;
+  $('#tabla-transf').hidden = !transf;
 }
 
 // Una vez por carga de página: trae la visita anterior y guarda esta. Las citas
@@ -104,6 +106,7 @@ const esNueva = (f) => est.visita && !f.cancelada && Date.parse(f.agendado_en) >
 export async function cargarReservas() {
   pintarTramo();
   if (est.tramo === 'no_pagaron') return cargarNoPago();
+  if (est.tramo === 'transferencias') return cargarTransferencias();
   const p = filtros();
   if (!p) return;
   p.set('tramo', est.tramo); p.set('pagina', String(est.pagina));
@@ -229,6 +232,7 @@ async function copiar() {
 function intento(f) {
   const celda = document.createElement('td');
   const m = motivoEquipo(f.intento_estado, f.intento_detalle);
+  if (!m && f.forma_pago === 'transferencia') { celda.textContent = 'Eligió transferencia y no llegó el comprobante'; return celda; }
   if (!m) { celda.textContent = 'No llegó a pagar'; return celda; }
   celda.append(chip(m.titulo, f.intento_estado === 'rejected' ? 'lk-alerta' : 'lk-hecho'));
   // Pago mensual: Mercado Pago reintenta solo con la misma tarjeta; cobrar por otro medio arriesga un cobro doble.
@@ -278,6 +282,57 @@ async function cargarNoPago() {
   }) : [filaVacia(8, 'Nadie dejó datos sin pagar en los últimos 30 días.')]));
   limitarFilas($('#n-scroll'));
   return true;
+}
+
+// Esperando transferencia (21-dic-2026): confirmar cuando llega el comprobante o liberar la hora.
+async function cargarTransferencias() {
+  const r = await pedir('/api/equipo/transferencias');
+  if (r?.status === 401) { mostrarLogin(); return false; }
+  const d = r?.ok ? await jsonDe(r) : null;
+  if (!d) { aviso(MSJ_CARGA); return true; }
+  entro(d);
+  aviso();
+  $('#t-filas').replaceChildren(...(d.filas.length ? d.filas.map((f) => {
+    const tr = document.createElement('tr');
+    const wa = Object.assign(document.createElement('a'), { className: 'lk-wa', textContent: f.whatsapp || '', target: '_blank', rel: 'noopener',
+      href: `https://wa.me/${String(f.whatsapp || '').replace(/\D/g, '')}` });
+    const acciones = document.createElement('td');
+    const confirmar = Object.assign(document.createElement('button'), { type: 'button', className: 'lk-btn', textContent: 'Confirmar pago recibido' });
+    confirmar.dataset.transfConfirmar = f.id;
+    confirmar.setAttribute('aria-label', `Confirmar pago recibido de ${f.nombre} (${f.codigo})`);
+    const liberar = Object.assign(document.createElement('button'), { type: 'button', className: 'lk-btn lk-btn--cancelar', textContent: 'Liberar horario' });
+    liberar.dataset.transfLiberar = f.id;
+    liberar.setAttribute('aria-label', `Liberar horario de ${f.nombre} (${f.codigo})`);
+    const caja = document.createElement('div'); caja.className = 'lk-acciones-cita'; caja.append(confirmar, liberar);
+    acciones.append(caja);
+    const quien = td(f.nombre, f.pareja_con ? `Pareja con ${f.pareja_con}` : null, f.pagador ? `Paga: ${f.pagador.nombre}` : null);
+    quien.append(wa);
+    tr.append(td(chip(f.esperando ? 'Esperando transferencia' : 'Plazo vencido', f.esperando ? 'lk-hecho' : 'lk-alerta')),
+      sinCorte(td(f.codigo)), quien, td(f.titulo, soles(f.monto_centimos)), td(f.etiqueta, `${MOD[f.modalidad]} · ${f.nutricionista}`),
+      sinCorte(td(lima(f.retencion_hasta))), acciones);
+    return tr;
+  }) : [filaVacia(7, 'Nadie está pagando por transferencia ahora.')]));
+  limitarFilas($('#t-scroll'));
+  return true;
+}
+
+async function accionTransferencia(b, accion) {
+  const confirmar = accion === 'confirmar';
+  if (!confirm(confirmar
+    ? '¿Llegó el comprobante y el monto es el correcto? La cita se confirma y le llegan los correos al paciente.'
+    : '¿Liberar este horario? La reserva se cancela y la hora queda libre en la web.')) return;
+  b.disabled = true;
+  const id = confirmar ? b.dataset.transfConfirmar : b.dataset.transfLiberar;
+  const r = await pedir(`/api/equipo/transferencia-${accion}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+  if (r?.status === 401) { mostrarLogin(); return; }
+  const d = await jsonDe(r);
+  if (r?.ok && d?.ok) {
+    await cargarTransferencias();
+    if (d.estado === 'pagada_sin_hora') aviso('Pago registrado, pero su hora ya se ocupó: le llegó un correo para elegir otra.');
+    return;
+  }
+  b.disabled = false;
+  aviso(d?.error || 'No se pudo guardar. Intenta de nuevo.');
 }
 
 async function revisar(b) {
@@ -343,6 +398,8 @@ document.addEventListener('click', (e) => {
   if (b.dataset.revision) { revisar(b); return; }
   if (b.dataset.editar) { abrirEditar(est.filas.find((f) => f.id === b.dataset.editar)); return; }
   if (b.dataset.cancelar) { cancelarCita(b); return; }
+  if (b.dataset.transfConfirmar) { accionTransferencia(b, 'confirmar'); return; }
+  if (b.dataset.transfLiberar) { accionTransferencia(b, 'liberar'); return; }
   if (b.dataset.parejaLink) { abrirLinkPareja(est.filas.find((f) => f.id === b.dataset.parejaLink)); return; }
   if (b.dataset.tramo) { est.tramo = b.dataset.tramo; est.pagina = 1; cargarReservas(); }
   else if (b.id === 'a-prev' || b.id === 'a-next') { est.pagina += b.id === 'a-next' ? 1 : -1; cargarReservas(); }
