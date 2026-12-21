@@ -266,7 +266,7 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
 .ap-plan .ap-pr { font-size: 34px; color: var(--ink); }
 .ap-plan .pbtn { margin-top: auto; }
 /* Solo la recomendada lleva el botón lleno; las otras, de borde, para que no compitan con ella. */
-.ap-plan .pbtn:not(.pbtn--star) { background: transparent; color: var(--gold-ink); border-color: var(--gold-ink); }
+.ap-plan .pbtn:not(.pbtn--star) { background: var(--boton); color: var(--boton-tinta); border-color: var(--boton); }
 .ap-plan .pbtn { border-radius: 99px; }
 .ap-cu { font-size: .62em; margin-right: 1px; }
 @media (min-width: 720px) {
@@ -287,7 +287,7 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
 
 /* «Planes familiares · Nuevo»: fila aparte debajo de los individuales, que se despliega */
 .ap-familia { display: flex; flex-direction: column; scroll-margin-top: 16px; }
-.ap-fam { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: 14px 18px; background: var(--paper); border: 1.5px solid var(--gold); border-radius: 16px; text-align: left; font-family: var(--ff); color: var(--ink); cursor: pointer; transition: background .15s ease; }
+.ap-fam { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: 14px 18px; background: var(--paper); border: 1.5px solid var(--boton); border-radius: 16px; text-align: left; font-family: var(--ff); color: var(--ink); cursor: pointer; transition: background .15s ease; }
 .ap-fam:hover { background: var(--dorado-claro); }
 .ap-fam:focus-visible { outline: 3px solid var(--gold-ink); outline-offset: 3px; }
 .ap-fam-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }

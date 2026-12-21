@@ -105,20 +105,22 @@ h1, h2, h3,
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  background: transparent;
-  color: var(--dorado-texto);
+  /* Todos los botones en el mismo amarillo (Alejandro, 21-dic-2026: «Los botones también deberían ser amarillos
+     homogéneamente»); antes este era solo un borde dorado. */
+  background: var(--boton);
+  color: var(--boton-tinta);
   font-weight: 800;
   font-size: 1rem;
   letter-spacing: 0.02em;
   text-transform: uppercase;
   padding: 0.9rem 2rem;
   border-radius: 999px;
-  border: 2px solid var(--dorado-texto);
+  border: 2px solid var(--boton);
   cursor: pointer;
   min-height: 52px;
   white-space: nowrap;
 }
-.btn-outline:hover { background: var(--dorado); border-color: var(--dorado); color: var(--tinta-boton); }
+.btn-outline:hover { background: var(--boton-osc); border-color: var(--boton-osc); color: var(--boton-tinta); }
 
 /* ─── Accessibility ──────────────────────────────────────────────────────────── */
 .sr-only {

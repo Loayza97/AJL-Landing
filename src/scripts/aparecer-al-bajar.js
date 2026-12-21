@@ -2,11 +2,12 @@
 // solo en la portada). Lo que todavía está debajo de la pantalla entra con un fundido y sube 18 px al llegar; lo que ya
 // se ve o quedó arriba no se toca. En /reservar/ los pasos se muestran y ocultan con `hidden`: al cambiar de paso, se
 // vuelve a mirar lo nuevo. Con «menos movimiento» no hace nada.
-const SEL = [
-  'section:not(.hero) :is(h2, h3, article, figure, details, video, .pbtn, .btn-primary, .btn-outline, .ap-card, .vt-card)',
-  'section:not(.hero) h2 + p',
-  '.rs-op', '.rs-ops > .rs-k', '.rs-consultas', '.rs-forma > h2', '.rs-seguir', '.rs-paso > .rs-nota',
-].join(', ');
+// Todo lo que se lee o se toca, en todas las páginas (Alejandro, 21-dic-2026: «tenemos que poner animación scroll
+// down a todo»). Si un bloque y algo de adentro califican, entra el bloque entero (ver «el de más afuera»).
+const SEL = ':is(main, section) :is(h2, h3, h4, p, li, img, figure, video, table, details, article, blockquote, '
+  + '.pbtn, .btn-primary, .btn-outline, .ap-card, .vt-card, .rs-op, .rs-ops > .rs-k, .rs-consultas, .rs-seguir, .rs-campo, .rs-check)';
+// Nunca: la primera pantalla, la cabecera, el pie, los avisos y ventanas, ni lo que está dentro de un botón o una fila.
+const FUERA = '.hero, header, footer, dialog, .cookie-banner, [aria-hidden="true"], .rs-pop';
 
 const vistos = new WeakSet();
 const pendientes = new Set();
@@ -14,7 +15,7 @@ let obs = null;
 
 function revisar() {
   const alto = innerHeight;
-  const nuevos = [...document.querySelectorAll(SEL)].filter((e) => !vistos.has(e) && !e.closest('dialog')
+  const nuevos = [...document.querySelectorAll(SEL)].filter((e) => !vistos.has(e) && !e.closest(FUERA)
     && e.offsetHeight && e.getBoundingClientRect().top > alto);
   // Solo el de más afuera: si una tarjeta entra, su título entra con ella.
   for (const e of nuevos.filter((x) => !nuevos.some((y) => y !== x && y.contains(x)))) {
