@@ -500,7 +500,7 @@ test('para quién: «Para otra persona» manda para_mi false, los datos del paci
     'paciente_documento', 'paciente_email', 'paciente_fecha_nacimiento', 'paciente_nombres', 'paciente_tipo_documento', 'para_mi', 'tipo_documento', 'token', 'whatsapp']);
 });
 
-test('correo del paciente: se abre al tocar «+ Agregar su correo», y sale abierto si el navegador lo restauró', async () => {
+test('correo del paciente: siempre a la vista, opcional, y si se escribe se valida y viaja con el pago', async () => {
   const pagos = [];
   const { tomar } = await cargarReservar({ search: '?r=tok-q', responder: rutasIndividual(pagos) });
   llenarDatos(tomar);
@@ -510,19 +510,10 @@ test('correo del paciente: se abre al tocar «+ Agregar su correo», y sale abie
   const v = (s, valor) => { tomar(s).value = valor; };
   v('#f-pac-nombres', 'Lucía'); v('#f-pac-apellidos', 'Prueba'); v('#f-pac-tipo-doc', 'dni'); v('#f-pac-doc', '87654321');
   v('#f-pac-nac-dia', '01'); v('#f-pac-nac-mes', '06'); v('#f-pac-nac-anio', '2000');
-  await tomar('#f-pac-mas').disparar('click', {});
-  assert.equal(tomar('#f-pac-mas').hidden, true);
-  assert.equal(tomar('#f-pac-correo').inert, false);
   v('#f-pac-email', 'malo');
   await tomar('#p4-form').disparar('submit', { preventDefault() {} });
   assert.equal(tomar('#p4-error').textContent, 'Revisa el correo del paciente.');
   v('#f-pac-email', 'lucia@ejemplo.pe');
   await tomar('#p4-form').disparar('submit', { preventDefault() {} });
   assert.equal(pagos[0].paciente_email, 'lucia@ejemplo.pe');
-
-  const otra = await cargarReservar({ search: '?r=tok-q', responder: rutasIndividual([]) });
-  otra.tomar('#f-pac-email').value = 'lucia@ejemplo.pe';
-  await globalThis.window.disparar('pageshow', {});
-  assert.equal(otra.tomar('#f-pac-correo').inert, false);
-  assert.equal(otra.tomar('#f-pac-mas').hidden, true);
 });

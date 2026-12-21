@@ -194,13 +194,8 @@ const VENTANAS = [
               </select>
             </Campo>
             <FechaNacimiento id="f-pac-nac" idEtiqueta="l-pac-nacimiento" etiqueta="Fecha de nacimiento del paciente" />
-            <!-- El correo del paciente es opcional y no se ve hasta tocar esta línea. -->
-            <button type="button" class="rs-mas" id="f-pac-mas" aria-expanded="false" aria-controls="f-pac-correo">+ Agregar su correo <span>(opcional)</span></button>
-            <div class="rs-pac" id="f-pac-correo" inert>
-              <div class="rs-pac-in">
-                <Campo id="f-pac-email" etiqueta="Correo del paciente" nota="(opcional)" ayuda="Aquí le llega la invitación a su cita. Si lo dejas vacío, te llega a ti." regla="correo-opcional" type="email" autocomplete="off" />
-              </div>
-            </div>
+            <!-- Opcional y siempre a la vista (Alejandro, 21-dic-2026). -->
+            <Campo id="f-pac-email" etiqueta="Correo del paciente" nota="(opcional)" ayuda="Aquí le llega la invitación a su cita. Si lo dejas vacío, te llega a ti." regla="correo-opcional" type="email" autocomplete="off" />
             <!-- Una de las dos, según la edad del paciente (reservar.js). Menor de 14: política de privacidad, sección 10. -->
             <label class="rs-check" id="l-autorizo-paciente"><input type="checkbox" id="f-autorizo-paciente"> <span>Tengo la autorización de esta persona para compartir sus datos con AJL Nutrición.</span></label>
             <label class="rs-check" id="l-tutor" hidden><input type="checkbox" id="f-tutor"> <span>Soy su padre, madre o tutor y doy mi consentimiento para el tratamiento de sus datos.</span></label>
