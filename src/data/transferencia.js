@@ -32,10 +32,13 @@ export const horaLimite = (iso) => new Intl.DateTimeFormat('es-PE', { timeZone: 
   .format(new Date(iso)).replace(/\s+/g, ' ');
 
 // El mensaje ya escrito para WhatsApp: monto, código, plan, día y hora, y nombre.
+// Cierra la frase con punto, sin duplicarlo cuando ya termina en «a. m.» o «p. m.».
+const conPunto = (t) => (t.endsWith('.') ? t : `${t}.`);
+
 export function mensajeComprobante({ monto, codigo, plan, cuando, nombre }) {
   const partes = [`Hola, hice la transferencia de ${monto} por mi reserva ${codigo}.`];
-  if (plan) partes.push(`Plan: ${plan}.`);
-  if (cuando) partes.push(`Sesión: ${cuando}.`);
+  if (plan) partes.push(conPunto(`Plan: ${plan}`));
+  if (cuando) partes.push(conPunto(`Sesión: ${cuando}`));
   if (nombre) partes.push(`A nombre de ${nombre}.`);
   partes.push('Adjunto mi comprobante.');
   return partes.join(' ');

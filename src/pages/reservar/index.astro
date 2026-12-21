@@ -319,7 +319,7 @@ const BLOQUES_PAREJA = [
         <div><dt>Cuenta interbancaria (CCI)</dt><dd><span>{transferencia.cci}</span><button type="button" class="rs-copiar" data-copiar={soloDigitos(transferencia.cci)} aria-label="Copiar el CCI">Copiar</button></dd></div>
         <div><dt>Titular</dt><dd><span>{transferencia.titular}</span><button type="button" class="rs-copiar" data-copiar={transferencia.titular} aria-label="Copiar el nombre del titular">Copiar</button></dd></div>
       </dl>
-      <p class="rs-guardamos">Te guardamos tu horario hasta las <b id="pt-hasta"></b>.</p>
+      <p class="rs-guardamos">Te guardamos tu horario hasta las <b id="pt-hasta"></b></p>
       <a class="rs-btn rs-btn--wa" id="pt-wa" href={`https://wa.me/${transferencia.whatsapp}`} target="_blank" rel="noopener">Enviar mi comprobante por WhatsApp</a>
       <p class="rs-nota">Al WhatsApp {transferencia.whatsappTexto}. Código de tu reserva: <b id="pt-codigo"></b>.</p>
       <p class="rs-nota">Si no recibimos tu comprobante en {HORAS_TRANSFERENCIA} horas, el horario se libera.</p>
