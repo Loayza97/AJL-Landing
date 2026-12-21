@@ -41,7 +41,7 @@ test('bolitas: las anteriores quedan hechas, la del paso es la actual y el resto
 
 test('bolitas: cada paso de /reservar/ lleva su barra', () => {
   const pagina = leer('src/pages/reservar/index.astro');
-  for (const paso of ['p1', 'p2', 'p3', 'p4']) assert.ok(pagina.includes(`<Bolitas paso="${paso}" />`), paso);
+  for (const paso of ['p1', 'pp', 'p2', 'p3', 'p4']) assert.ok(pagina.includes(`<Bolitas paso="${paso}" />`), paso);
   assert.ok(!/Paso \d de 4/.test(pagina), 'ya no se dice «Paso n de 4»');
 });
 
@@ -76,6 +76,8 @@ test('campo: el WhatsApp se revisa con el código de país', () => {
   assert.equal(campoValido('whatsapp', '98765432', '51'), false);
   assert.equal(campoValido('whatsapp', '+34 612 345 678', ''), true);
   assert.equal(campoValido('whatsapp', '', '51'), false);
+  // Demasiado largo: el servidor lo rechaza, así que tampoco lleva ✓.
+  assert.equal(campoValido('whatsapp', '98765432112345', '51'), false);
 });
 
 test('campo: correo', () => {
@@ -95,10 +97,30 @@ test('campo: lo que lleva ✓ es lo mismo que acepta el servidor', async () => {
     whatsapp: '+51987654321', email: 'persona@correo.pe', fecha_nacimiento: '1990-05-10', para_mi: true, acepto: true };
   assert.equal(validarDatos(base, '2026-12-20').ok, true);
   // Cada campo con ✓ arriba pasa; el mismo campo sin ✓ hace fallar al servidor.
-  for (const [campo, regla, malo, extra] of [['nombres', 'nombre', 'A'], ['documento', 'documento', '1234', 'dni'], ['email', 'correo', 'a@b']]) {
-    assert.equal(campoValido(regla, base[campo], extra), true, campo);
-    assert.equal(campoValido(regla, malo, extra), false, campo);
-    assert.equal(validarDatos({ ...base, [campo]: malo }, '2026-12-20').ok, false, campo);
+  const { telefonoCompleto } = await import('../../src/data/telefono.js');
+  const casos = {
+    nombres: ['nombre', ['A', '1234', '', 'x'.repeat(61)], ['Ana', 'María José', "O'Brien"]],
+    apellido_paterno: ['nombre', ['Q', '99'], ['Quispe', 'De la Cruz']],
+    documento: ['documento', ['1234', '123456789', 'ABCDEFGH'], ['12345678', '00000001']],
+    email: ['correo', ['a@b', 'sin-arroba.pe', 'a b@c.pe'], ['persona@correo.pe', 'a.b+c@d.com.pe']],
+  };
+  for (const [campo, [regla, malos, buenos]] of Object.entries(casos)) {
+    for (const v of malos) {
+      assert.equal(campoValido(regla, v, 'dni'), false, `${campo}: «${v}» no lleva ✓`);
+      assert.equal(validarDatos({ ...base, [campo]: v }, '2026-12-20').ok, false, `${campo}: el servidor rechaza «${v}»`);
+    }
+    for (const v of buenos) {
+      assert.equal(campoValido(regla, v, 'dni'), true, `${campo}: «${v}» lleva ✓`);
+      assert.equal(validarDatos({ ...base, [campo]: v }, '2026-12-20').ok, true, `${campo}: el servidor acepta «${v}»`);
+    }
+  }
+  // WhatsApp: se escribe sin código y viaja con él.
+  for (const [escrito, pais] of [['987654321', '51'], ['987 654 321', '51'], ['98765432', '51'], ['98765432112345', '51'], ['612345678', '34'], ['+34 612 345 678', ''], ['12', '1'], ['', '51']]) {
+    const servidor = validarDatos({ ...base, whatsapp: telefonoCompleto(pais, escrito) }, '2026-12-20').ok;
+    // Un ✓ nunca promete de más. Al revés no hace falta: a un celular peruano de 8 dígitos el servidor lo
+    // deja pasar por su largo, pero no está completo y por eso no lleva ✓.
+    if (campoValido('whatsapp', escrito, pais)) assert.equal(servidor, true, `WhatsApp «${escrito}» con código «${pais}» lleva ✓ y el servidor lo rechaza`);
+    if (!servidor) assert.equal(campoValido('whatsapp', escrito, pais), false, `WhatsApp «${escrito}» con código «${pais}»`);
   }
 });
 

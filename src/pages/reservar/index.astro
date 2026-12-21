@@ -118,6 +118,7 @@ const VENTANAS = [
 
     <section class="rs-paso" data-paso="pp" hidden>
       <button type="button" class="rs-volver" data-volver="p1">‹ Volver a los planes</button>
+      <Bolitas paso="pp" />
       <!-- Modo compra (tarea 11, dic-2026): cada opción tiene sus botones de pago y WhatsApp queda para dudas. Con PAREJAS_ABIERTAS
            apagado (producción hasta publicar) se ve como antes, con «Quiero el Plan Parejas» por WhatsApp: reservar.js decide. -->
       {NAVIDAD ? <OfertaNavidad seccion="reservar_navidad" /> : <PlanParejas modo="compra" seccion="reservar_parejas" />}
@@ -319,7 +320,7 @@ const VENTANAS = [
         <p class="rs-error" id="p4-error" role="alert"></p>
         <button type="submit" class="rs-btn" id="p4-pagar">Pagar con Mercado Pago</button>
         <p class="rs-cuotas">Con tarjeta de crédito, en hasta 12 cuotas</p>
-        <p class="rs-priv">Mercado Pago recibe tu tarjeta; nosotros no vemos esos datos. Tus datos los usamos solo para tu cita, tu comprobante y tus recordatorios: <button type="button" class="rs-link" data-ventana="privacidad">política de privacidad</button>.</p>
+        <p class="rs-priv">Mercado Pago recibe tu tarjeta; nosotros no vemos esos datos. Cómo usamos los tuyos está en la <button type="button" class="rs-link" data-ventana="privacidad">política de privacidad</button>.</p>
       </form>
     </section>
 
@@ -350,7 +351,6 @@ const VENTANAS = [
     <style is:global>
       .nv-banda { position: relative; overflow: hidden; background: #173C2C; color: #fff; border-radius: 20px; padding: 26px 28px; margin-bottom: 22px; }
       .nv-banda__in { position: relative; z-index: 2; }
-      .nv-banda .rs-progreso, .nv-banda .rs-progreso span { color: #CFE0D6 !important; }
       .nv-banda h1 { color: #fff !important; margin-top: 18px !important; }
       .nv-banda .rs-lead { color: #E4EEE8 !important; }
       .nv-gorrito { position: relative; display: inline-block; }

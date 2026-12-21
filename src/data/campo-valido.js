@@ -3,7 +3,7 @@
 // nunca promete algo que el servidor después rechaza por su formato. Solo marca aciertos; los errores
 // se siguen diciendo al tocar el botón, como antes.
 import { esNombre, esCorreo, revisarDocumento } from './validar-datos.js';
-import { whatsappCompleto } from './telefono.js';
+import { whatsappCompleto, telefonoCompleto } from './telefono.js';
 
 /** @typedef {'nombre' | 'nombre-opcional' | 'documento' | 'whatsapp' | 'correo' | 'correo-opcional'} ReglaCampo */
 
@@ -23,7 +23,8 @@ export function campoValido(regla, valor, junto) {
     case 'documento':
       return revisarDocumento(junto ?? 'dni', texto).ok;
     case 'whatsapp':
-      return whatsappCompleto(junto ?? '51', texto);
+      // Completo y, además, del largo que acepta el servidor ya con el código de país (9 a 15 dígitos).
+      return whatsappCompleto(junto ?? '51', texto) && /^\+?\d{9,15}$/.test(telefonoCompleto(junto ?? '51', texto));
     case 'correo':
     case 'correo-opcional':
       return esCorreo(texto);
