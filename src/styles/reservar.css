@@ -261,4 +261,4 @@ button.sel-d[aria-pressed=true] { background: var(--ink); color: #fff; }
 }
 .rs-lead[hidden], #f-individual[hidden], #f-pareja[hidden] { display: none; }
 .rs-pp-paciente legend { font-size: 1.05rem; }
-#f-quien-paga + .rs-nota { margin-top: 6px; }
+.rs-dd:has(> #f-quien-paga) + .rs-nota { margin-top: 6px; }

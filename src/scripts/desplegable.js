@@ -99,7 +99,7 @@ function mejorar(select) {
   lista.addEventListener('pointerdown', (e) => e.preventDefault());
   lista.addEventListener('click', (e) => {
     const li = e.target.closest('[role="option"]');
-    if (li) { elegir(Number(li.dataset.i)); boton.focus(); }
+    if (li) { boton.focus(); elegir(Number(li.dataset.i)); }
   });
   lista.addEventListener('pointermove', (e) => {
     const li = e.target.closest('[role="option"]');

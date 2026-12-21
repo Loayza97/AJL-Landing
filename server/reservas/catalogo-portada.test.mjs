@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { destinoLink, linkParejas } from '../../src/data/links-reserva.js';
 import { plans, planParejas, planesFamiliares, incluyenTodos } from '../../src/data/plans.js';
 
 const leer = (ruta) => readFileSync(new URL(`../../${ruta}`, import.meta.url), 'utf8');
@@ -65,8 +66,17 @@ test('portada: las dos franjas usan el mismo componente con «Ver qué incluye»
   assert.ok(parejas.includes('<IncluyenFranja'), 'el paso de parejas de /reservar/ usa la misma franja');
 });
 
-test('portada: los botones de Parejas siguen yendo a WhatsApp con su medición', () => {
-  assert.match(planes, /data-wa-section="parejas"/);
+test('portada: cada «Quiero este» de Parejas lleva a la reserva con su opción; WhatsApp queda para dudas', () => {
+  const tarjeta = planes.slice(planes.indexOf('{o.tarjetas.map'), planes.lastIndexOf('¿Dudas? Escríbenos'));
+  const boton = tarjeta.slice(0, tarjeta.indexOf('>Quiero este</a>'));
+  assert.ok(boton.includes('href={linkParejas(t.id)}'));
+  assert.ok(!boton.includes('data-wa-'), 'el botón ya no cuenta como contacto por WhatsApp');
+  for (const t of planesFamiliares.opciones[0].tarjetas) {
+    const q = new URLSearchParams(linkParejas(t.id).split('?')[1]);
+    assert.deepEqual(destinoLink(q.get('plan'), null, null, q.get('opcion')), { paso: 'pp', opcion: t.id, meses: t.id === 'pareja_mes' ? 1 : 3 });
+  }
+  assert.ok(parejas.includes('data-pp-op={o.id}') && parejas.includes('data-pp-op={pp.mesSuelto.id}'));
+  assert.equal((planes.match(/data-wa-section="parejas"/g) || []).length, 1, 'un solo enlace a WhatsApp');
   assert.match(planes, /data-wa-pkg=\{planParejas\.name\}/);
   assert.match(planes, /data-wa-msg=\{planParejas\.waMensaje\}/);
 });
@@ -96,6 +106,16 @@ test('textos: sin sesión grupal, comunidad ni «en la app» en lo que ve el pac
   // El recuadro «Incluye» de la pantalla 2 de /reservar/ (el resto de la página habla de la app del banco o de Yape).
   const incluye = reservar.slice(reservar.indexOf('const incluyeDe'), reservar.indexOf('];', reservar.indexOf('const incluyeDe')));
   assert.ok(incluye.length > 0 && !prohibido.test(incluye), incluye);
+});
+
+test('evaluación: avisa antes de pagar que no incluye plan de alimentación', () => {
+  assert.ok(plans.evaluacion.checkoutSummary.includes('No incluye plan de alimentación'));
+  assert.ok(reservar.includes('30 minutos con el equipo · no incluye plan de alimentación'));
+});
+
+test('textos: «la misma nutricionista» y «una nutricionista» pasan a una forma que sirve para hombre o mujer', () => {
+  for (const ruta of ['src/pages/condiciones.astro', 'src/pages/reservar/index.astro', 'src/pages/reservar/reubicar.astro', 'src/pages/panel/index.astro', 'src/data/plans.js'])
+    assert.ok(!/(la misma|(?<!un o )una) nutricionista/i.test(sinComentarios(leer(ruta))), ruta);
 });
 
 test('textos: la FAQ y «Así funciona» ya no ofrecen la sesión única', () => {

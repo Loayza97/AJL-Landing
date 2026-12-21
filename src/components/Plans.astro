@@ -19,12 +19,14 @@
 //   - Sin tachados, sin porcentajes, sin ahorro (el ahorro se muestra solo en /reservar). Sin recargo por tarjeta.
 //   - «Una sola sesión» ya no se ofrece (Alejandro, 21-dic-2026); `plans.basico` sigue en los datos.
 //   - Planes familiares: `planesFamiliares.opciones` es una lista (hoy solo Parejas). Con más de una
-//     opción aparece el selector de opciones arriba del panel. Parejas se compra por WhatsApp desde la
-//     portada, como antes; la compra en línea vive en el paso `pp` de /reservar/ (PlanParejas.astro).
+//     opción aparece el selector de opciones arriba del panel. Desde el 21-dic-2026 cada tarjeta de Parejas
+//     lleva a la compra en línea (paso `pp` de /reservar/, PlanParejas.astro) con su opción ya elegida; con la
+//     venta cerrada ese paso ofrece WhatsApp. Aquí WhatsApp queda como enlace secundario, «¿Dudas? Escríbenos».
 //   - Clases pbtn / data-section / data-pkg / aria-label / data-wa-*: las usa la medición.
 //   - Con NAVIDAD la oferta va en lugar de la fila familiar, como antes iba en lugar del Plan Parejas.
 import { monthlyPlans, incluyenTodos, formasDePagoTexto, planParejas, planesFamiliares } from '../data/plans.js';
 import { preciosAlMes } from '../data/duraciones.js';
+import { linkParejas } from '../data/links-reserva.js';
 import { NAVIDAD, OFERTA_NAVIDAD } from '../data/temporada.js';
 import IncluyenFranja from './IncluyenFranja.astro';
 import { WA_NUMBER } from '../config.js';
@@ -36,7 +38,7 @@ const etiquetaMeses = (m) => (m === 1 ? '1 mes' : `${m} meses`);
 const ideas = incluyenTodos.map((x) => x.idea);
 const fam = planesFamiliares;
 const variasFamiliares = fam.opciones.length > 1;
-// Sin JavaScript el botón igual abre WhatsApp; con JavaScript, Layout.astro lo vuelve a armar y mide el toque.
+// Sin JavaScript el enlace igual abre WhatsApp; con JavaScript, Layout.astro lo vuelve a armar y mide el toque.
 const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planParejas.waMensaje)}`;
 ---
 
@@ -121,20 +123,19 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
                       <p class="ap-det">{t.detalle}</p>
                       <p class="ap-desde"><b class="ap-pr"><span class="ap-cu">S/</span>{t.precio}</b> {t.unidad}</p>
                       <p class="ap-dos">S/{t.losDos} {t.unidadLosDos}</p>
-                      {/* Parejas se compra por WhatsApp desde la portada (Layout.astro arma el link y registra la conversión). */}
                       <a
-                        href={waParejas}
+                        href={linkParejas(t.id)}
                         class:list={['pbtn', { 'pbtn--star': t.highlight }]}
-                        data-wa-section="parejas"
-                        data-wa-pkg={planParejas.name}
-                        data-wa-msg={planParejas.waMensaje}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`Quiero ${t.nombre} del ${planParejas.name}: escribir por WhatsApp`}
+                        data-section="paquetes"
+                        data-pkg={`${planParejas.name}: ${t.nombre}`}
+                        aria-label={`Quiero ${t.nombre} del ${planParejas.name}`}
                       >Quiero este</a>
                     </article>
                   ))}
                 </div>
+                {/* Solo este enlace abre WhatsApp y cuenta como contacto (Layout.astro arma el link y lo mide). */}
+                <a class="ap-dudas" href={waParejas} data-wa-section="parejas" data-wa-pkg={planParejas.name} data-wa-msg={planParejas.waMensaje}
+                  target="_blank" rel="noopener noreferrer">¿Dudas? Escríbenos</a>
               </div>
             ))}
           </div>
@@ -312,6 +313,9 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
 .ajl-planes .ap-det { font-size: 13px; color: var(--muted); line-height: 1.35; margin-top: 2px; }
 .ajl-planes .ap-plan .ap-det + .ap-desde { margin: 8px 0 0; }
 .ajl-planes .ap-dos { font-size: 13px; font-weight: 600; color: var(--gold-ink); margin: 2px 0 12px; }
+
+.ap-dudas { align-self: center; font-size: 14.5px; font-weight: 700; color: var(--gold-ink); text-decoration: underline; text-underline-offset: 3px; padding: 6px 8px; }
+.ap-dudas:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 
 /* Celular */
 @media (max-width: 640px) {

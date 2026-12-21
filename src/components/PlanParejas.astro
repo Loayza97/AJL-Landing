@@ -45,7 +45,7 @@ const waHref = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(pp.waMensaj
       <p class="pp-sec">3 meses <em>· en cuotas mensuales</em></p>
       <div class="pp-dos">
         {pp.paquetes.map(o => (
-          <div class:list={['pp-op', { 'pp-op--star': o.highlight }]}>
+          <div class:list={['pp-op', { 'pp-op--star': o.highlight }]} data-pp-op={o.id}>
             {o.highlight && <span class="pp-tag">{pp.badgeRecomendado}</span>}
             <span class="pp-n">{o.sesiones} sesiones</span>
             <span class="pp-f">{o.frecuencia[0]}<br />{o.frecuencia[1]}</span>
@@ -70,7 +70,7 @@ const waHref = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(pp.waMensaj
       </div>
 
       <p class="pp-sec">1 mes <em>· sin paquete</em></p>
-      <div class="pp-uno">
+      <div class="pp-uno" data-pp-op={pp.mesSuelto.id}>
         <div>
           <span class="pp-n">{pp.mesSuelto.sesiones} sesiones</span>
           <span class="pp-f">{pp.mesSuelto.detalle}</span>
@@ -172,6 +172,8 @@ const waHref = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(pp.waMensaj
 .pp-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .pp-op { position: relative; border: 1px solid var(--hair); border-radius: 12px; padding: 22px 12px 16px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; }
 .pp-op--star { border: 1.5px solid var(--gold); background: var(--soft); }
+/* La que se eligió en la portada (?opcion=, reservar.js) */
+.pp-op--elegida { border-color: var(--gold-ink); box-shadow: 0 0 0 2.5px var(--gold-ink); }
 .pp-tag { position: absolute; top: 0; left: 50%; transform: translate(-50%, -50%); font-size: 12px; font-weight: 700; color: var(--tinta-boton); background: var(--gold); border-radius: 99px; padding: 4px 11px; white-space: nowrap; }
 .pp-n { font-size: 24px; font-weight: 800; letter-spacing: -.03em; line-height: 1.05; }
 .pp-f { display: block; font-size: 13.5px; color: var(--muted); line-height: 1.3; }

@@ -29,7 +29,7 @@ import '../../styles/reservar.css';
     const pareja = Array.isArray(d.pareja) && d.pareja.length > 0;
     if (pareja) {
       document.getElementById('titulo').textContent = 'Elige el bloque de los dos';
-      document.getElementById('bajada').textContent = 'Tu pago ya está confirmado. Solo falta la hora: cada horario es un bloque de 2 horas, primero la sesión de uno y, enseguida, la del otro, con la misma nutricionista.';
+      document.getElementById('bajada').textContent = 'Tu pago ya está confirmado. Solo falta la hora: cada horario es un bloque de 2 horas, primero la sesión de uno y, enseguida, la del otro, con la misma persona del equipo.';
     }
     const selector = montarSelector(document.getElementById('selector'), {
       producto: d.producto, duracion: d.duracion_meses, bloqueMin: pareja ? BLOQUE_PAREJA_MIN : null,

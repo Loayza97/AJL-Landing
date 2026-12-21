@@ -73,6 +73,7 @@ function irA(paso) {
 function marcarUrl(plan, meses, forma) {
   try {
     const u = new URL(location.href);
+    u.searchParams.delete('opcion'); // la tarjeta de Parejas elegida en la portada, solo al entrar
     if (plan) u.searchParams.set('plan', plan); else u.searchParams.delete('plan');
     if (meses) u.searchParams.set('meses', String(meses)); else u.searchParams.delete('meses');
     if (forma === 'mensual') u.searchParams.set('forma', 'mensual'); else u.searchParams.delete('forma');
@@ -388,6 +389,18 @@ for (const id of ['#f-para-yo', '#f-para-otra']) $(id).addEventListener('change'
 sincronizarParaQuien();
 window.addEventListener('pageshow', sincronizarParaQuien);
 
+// Entrada al Plan Parejas por un link. Con la opción elegida en la portada, esa tarjeta sale marcada: en las de 3 meses
+// falta elegir la forma de pago; la de 1 mes tiene una sola y, con la venta abierta, va directo al calendario.
+async function abrirParejas({ opcion, meses }) {
+  irA('pp');
+  const tarjeta = opcion && document.querySelector(`[data-pp-op="${opcion}"]`);
+  if (!tarjeta) return;
+  tarjeta.classList.add('pp-op--elegida');
+  if (meses === 1 && await parejasAbiertas) { elegirPareja(opcion, { duracion: 1, forma: 'completo' }); return; }
+  await parejasAbiertas; // los botones de compra cambian el alto de la página
+  tarjeta.scrollIntoView({ behavior: 'auto', block: 'center' });
+}
+
 // Datos de una persona del formulario de pareja: `pre` es '#f-p1', '#f-p2' o '#f-pg' (quien paga, sin fecha de nacimiento).
 function datosPersona(pre, { nacimiento = true } = {}) {
   const pais = $(`${pre}-pais`).value;
@@ -411,7 +424,8 @@ function marcarCampo(campo) {
     : quien === 'pagador' ? '#f-pg-nombres'
     : ['p1', 'p2'].includes(quien) ? `#f-${quien}-${CAMPO_PAREJA[dato] ?? 'nombres'}` : null;
   if (!destino) return;
-  const el = $(destino);
+  // Los desplegables propios dejan el <select> oculto: el foco va a su botón.
+  const el = $(destino === '#f-quien-paga' ? '#f-quien-paga-boton' : destino);
   if (!el) return;
   el.scrollIntoView?.({ behavior: 'auto', block: 'center' });
   el.focus?.();
@@ -565,9 +579,9 @@ function leerGuardado(clave) {
   const token = params.get('r') || leerGuardado('ajl_reserva_r');
   if (token && await retomar(token)) return;
   // ?plan=constancia abre las duraciones; con &meses=3, directo al calendario.
-  const d = destinoLink(params.get('plan'), params.get('meses'), params.get('forma'));
+  const d = destinoLink(params.get('plan'), params.get('meses'), params.get('forma'), params.get('opcion'));
   if (d.forma === 'mensual' && !(await suscripcionesAbiertas)) d.forma = 'completo'; // apagado: se ignora &forma=mensual
-  if (d.paso === 'pp') { irA('pp'); return; }
+  if (d.paso === 'pp') { abrirParejas(d); return; }
   if (!d.plan || !catalogo[d.plan]) { irA('p1'); return; }
   elegirProducto(d.plan);
   if (d.meses) { estado.duracion = d.meses; estado.forma = d.forma ?? 'completo'; marcarUrl(d.plan, d.meses, estado.forma); abrirP3(); }

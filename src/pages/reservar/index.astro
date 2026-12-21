@@ -105,7 +105,7 @@ const VENTANAS = [
       )}
       <p class="rs-k">Sin seguimiento continuo</p>
       <div class="rs-sueltas">
-        <button type="button" class="rs-suelta" data-producto="evaluacion"><span><b>Una evaluación</b><small>30 minutos con el equipo</small></span><span class="rs-ir"><b>{formatoSoles(plans.evaluacion.price)}</b>Elegir ›</span></button>
+        <button type="button" class="rs-suelta" data-producto="evaluacion"><span><b>Una evaluación</b><small>30 minutos con el equipo · no incluye plan de alimentación</small></span><span class="rs-ir"><b>{formatoSoles(plans.evaluacion.price)}</b>Elegir ›</span></button>
       </div>
     </section>
 
@@ -139,7 +139,7 @@ const VENTANAS = [
       <button type="button" class="rs-volver" id="p3-volver" data-volver="p1">‹ Volver</button>
       <Bolitas paso="p3" />
       <h1 id="p3-titulo">Elige tu primera sesión</h1>
-      <p class="rs-lead" id="p3-pareja" hidden>Cada horario es un bloque de 2 horas: primero la sesión de uno y, enseguida, la del otro, con la misma nutricionista.</p>
+      <p class="rs-lead" id="p3-pareja" hidden>Cada horario es un bloque de 2 horas: primero la sesión de uno y, enseguida, la del otro, con la misma persona del equipo.</p>
       <div id="p3-selector"></div>
       <p class="rs-error" id="p3-error" role="alert"></p>
     </section>
@@ -233,8 +233,8 @@ const VENTANAS = [
             </fieldset>
           ))}
 
-          <label for="f-quien-paga">¿Quién paga?</label>
-          <select id="f-quien-paga">
+          <label for="f-quien-paga-boton">¿Quién paga?</label>
+          <select data-desplegable id="f-quien-paga" aria-label="¿Quién paga?">
             <option value="p1">Paciente 1</option><option value="p2">Paciente 2</option><option value="otro">Otra persona</option>
           </select>
           <p class="rs-nota">A quien paga le llegan el comprobante y el link para cancelar.</p>

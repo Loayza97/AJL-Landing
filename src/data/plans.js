@@ -13,6 +13,7 @@ export const plans = {
     checkoutSummary: [
       'Evaluación personalizada de 30 minutos con el equipo de nutricionistas',
       'Diagnóstico completo de hábitos y composición corporal',
+      'No incluye plan de alimentación',
     ],
   },
   // ─── Modelo C (18-sep-2026) ─────────────────────────────────────────────────
@@ -147,7 +148,7 @@ export const incluyenTodos = [
   {
     idea: 'Sesiones uno a uno con tu nutricionista',
     titulo: 'Tus sesiones',
-    detalle: 'Una nutricionista conversa contigo a solas para entender tu vida: tu rutina, cómo comes hoy, lo que te gusta y tu objetivo.',
+    detalle: 'Alguien de nuestro equipo de nutricionistas conversa contigo a solas para entender tu vida: tu rutina, cómo comes hoy, lo que te gusta y tu objetivo.',
   },
   {
     idea: 'Tu plan con tus comidas favoritas, y alternativas para cuando comes fuera',
@@ -164,8 +165,8 @@ export const incluyenTodos = [
 // ─── Plan Parejas (producto de lanzamiento, 22-nov-2026) ─────────────────────
 // A propósito NO está dentro de `plans`: el checkout (server/reservas/catalogo.mjs,
 // suscripciones/calculo.mjs, duraciones.js) vende cualquier clave de `plans`, y
-// registrar a dos personas en /reservar/ todavía no existe. Para el lanzamiento se
-// compra por WhatsApp.
+// registrar a dos personas necesita su propio paso (`pp` de /reservar/). Se compra ahí; con
+// la venta cerrada (PAREJAS_ABIERTAS), por WhatsApp.
 // Textos: iguales al banner aprobado (02-comercial/banners/banner-precios-v2/
 // banner-parejas.html). Precios y sesiones: decisión del 22-nov-2026
 // («Proceso de gestion de leads/4-decisiones/2026-11-22-plan-parejas-pricing.md»).
