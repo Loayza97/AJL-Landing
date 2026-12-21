@@ -1,6 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import { plans, monthlyPlans, planParejas, planParejasDesde, incluyenTodos } from '../../data/plans.js';
+import IncluyenFranja from '../../components/IncluyenFranja.astro';
 import PlanParejas from '../../components/PlanParejas.astro';
 // Navidad 2026 (src/data/temporada.js): banda con nieve y cupón arriba, y la oferta en lugar del Plan Parejas.
 import { NAVIDAD, OFERTA_NAVIDAD } from '../../data/temporada.js';
@@ -110,8 +111,17 @@ const BLOQUES_PAREJA = [
         </Fragment>
       )}
       <p class="rs-k">Sin seguimiento continuo</p>
-      <div class="rs-sueltas">
-        <button type="button" class="rs-suelta" data-producto="evaluacion"><span><b>Una evaluación</b><small>30 minutos con el equipo · no incluye plan de alimentación</small></span><span class="rs-ir"><b>{formatoSoles(plans.evaluacion.price)}</b>Elegir ›</span></button>
+      <!-- La misma tarjeta y el mismo «Ver qué incluye» del paso de Parejas (Alejandro, 21-dic-2026). -->
+      <div class="rs-planes">
+        <div>
+          <div class="rs-dur rs-eval" data-producto="evaluacion">
+            <b class="rs-dur-t" id="p1-eval-t">Evaluación · 30 minutos</b>
+            <span class="rs-dur-d">No incluye plan de alimentación</span>
+            <span class="rs-dur-p"><strong>{formatoSoles(plans.evaluacion.price)}</strong></span>
+            <button type="button" class="rs-btn rs-dur-cta" aria-describedby="p1-eval-t">Elegir</button>
+          </div>
+          <IncluyenFranja soloBoton boton="Ver en qué consiste" ideas={[]} detalle={plans.evaluacion.detalle} id="p1-eval-detalle" etiqueta="En qué consiste la evaluación" />
+        </div>
       </div>
     </section>
 

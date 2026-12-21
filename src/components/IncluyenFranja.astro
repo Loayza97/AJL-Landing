@@ -11,6 +11,7 @@
 //   id       id de la ventana (único en la página).
 //   nota     opcional, al lado del título: «para cada uno» en Parejas.
 //   etiqueta nombre de la ventana para lectores de pantalla.
+//   boton    texto del botón que abre la ventana (la evaluación usa «Ver en qué consiste»).
 //   soloBoton  sin la caja ni las tres ideas: solo «Ver qué incluye», centrado (paso `pp` de /reservar/).
 interface Props {
   ideas: string[];
@@ -18,9 +19,10 @@ interface Props {
   id: string;
   nota?: string;
   etiqueta?: string;
+  boton?: string;
   soloBoton?: boolean;
 }
-const { ideas, detalle, id, nota, etiqueta = 'Qué incluyen todos los planes', soloBoton = false } = Astro.props;
+const { ideas, detalle, id, nota, etiqueta = 'Qué incluyen todos los planes', boton = 'Ver qué incluye', soloBoton = false } = Astro.props;
 ---
 
 <div class:list={['if-franja', { 'if-franja--solo': soloBoton }]}>
@@ -30,7 +32,7 @@ const { ideas, detalle, id, nota, etiqueta = 'Qué incluyen todos los planes', s
       <li><span class="if-n" aria-hidden="true">{i + 1}</span><span>{x}</span></li>
     ))}
   </ol>}
-  <button type="button" class="if-verinc" aria-expanded="false" aria-controls={id}>Ver qué incluye</button>
+  <button type="button" class="if-verinc" aria-expanded="false" aria-controls={id}>{boton}</button>
   <div class="if-ventana" id={id} role="dialog" aria-label={etiqueta} tabindex="-1" hidden>
     <button type="button" class="if-ventana-x" aria-label="Cerrar">×</button>
     {detalle.map((x) => (
@@ -64,7 +66,8 @@ const { ideas, detalle, id, nota, etiqueta = 'Qué incluyen todos los planes', s
       // Dos cuadros: primero se dibuja chica y después crece.
       requestAnimationFrame(() => requestAnimationFrame(() => ventana.classList.add('is-on')));
       ventana.focus({ preventScroll: true });
-      ventana.scrollIntoView({ block: 'nearest', behavior: quieto.matches ? 'auto' : 'smooth' });
+      // Baja lo justo para que se vea entera, cuando terminó de crecer: antes la página todavía no cuenta su alto.
+      setTimeout(() => ventana.scrollIntoView({ block: 'nearest', behavior: quieto.matches ? 'auto' : 'smooth' }), quieto.matches ? 40 : 240);
     });
     ventana.querySelector('.if-ventana-x')!.addEventListener('click', () => cerrarVentana(fr, true));
     // Al salir con Tab, la ventana no se queda abierta tapando la primera tarjeta.
@@ -99,7 +102,7 @@ const { ideas, detalle, id, nota, etiqueta = 'Qué incluyen todos los planes', s
 .if-n { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--crema); color: var(--if-gold-ink); font-weight: 800; font-size: 12px; line-height: 22px; text-align: center; }
 .if-verinc { border: 0; background: none; padding: 0; min-height: 28px; margin-top: 4px; font: 700 13.5px var(--font); color: var(--if-gold-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .if-verinc:focus-visible { outline: 3px solid var(--if-gold-ink); outline-offset: 3px; }
-.if-ventana { position: absolute; z-index: 20; top: calc(100% - 6px); left: 12px; width: min(340px, calc(100% - 24px)); background: #fff; border: 2px solid var(--if-gold); border-radius: 14px; padding: 14px 34px 12px 16px; box-shadow: 0 16px 40px rgba(var(--azul-rgb), .25); font-size: 13.5px; line-height: 1.5; color: var(--if-muted); transform-origin: 60px -8px; transform: scale(.25); opacity: 0; transition: transform .22s cubic-bezier(.2, .8, .2, 1.1), opacity .18s; }
+.if-ventana { scroll-margin: 16px; position: absolute; z-index: 20; top: calc(100% - 6px); left: 12px; width: min(340px, calc(100% - 24px)); background: #fff; border: 2px solid var(--if-gold); border-radius: 14px; padding: 14px 34px 12px 16px; box-shadow: 0 16px 40px rgba(var(--azul-rgb), .25); font-size: 13.5px; line-height: 1.5; color: var(--if-muted); transform-origin: 60px -8px; transform: scale(.25); opacity: 0; transition: transform .22s cubic-bezier(.2, .8, .2, 1.1), opacity .18s; }
 .if-ventana.is-on { transform: none; opacity: 1; }
 .if-ventana:focus { outline: none; }
 .if-ventana p { margin: 0; font-family: inherit; }

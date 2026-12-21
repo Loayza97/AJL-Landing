@@ -15,6 +15,13 @@ export const plans = {
       'Diagnóstico completo de hábitos y composición corporal',
       'No incluye plan de alimentación',
     ],
+    // «Ver en qué consiste», en el paso 1 de /reservar/. Textos literales de Alejandro (21-dic-2026). Desde ese día, a quien
+    // se suscribe al terminar la evaluación se le devuelven los S/80 (condiciones, punto 2): la devolución la hace el
+    // equipo a mano. Reemplaza la regla del 29-nov-2026 (la evaluación no se descuenta de ningún plan).
+    detalle: [
+      { titulo: 'En qué consiste', detalle: 'Revisamos tus hábitos, tu composición corporal y lo que ya probaste antes. Te decimos qué cambiar, por dónde empezar y qué acompañamiento te conviene.' },
+      { titulo: 'Si te suscribes al terminar', detalle: 'Si te suscribes al terminar la evaluación por 3 o 6 meses, te devolvemos los S/80. Cuando acaban los 30 minutos de evaluación, ahí mismo eliges tu acompañamiento y confirmas tu reserva. Después seguimos con la entrevista a profundidad que necesitamos para armar tu plan de alimentación.' },
+    ],
   },
   // ─── Modelo C (18-sep-2026) ─────────────────────────────────────────────────
   // Los planes NO llevan nombre de cara al paciente: se identifican por cada

@@ -52,9 +52,9 @@
 .rs-lista li::before { content: "✓"; color: var(--gold-ink); font-weight: 700; margin-right: 8px; }
 .rs-regalo { background: var(--gold-pale); color: var(--gold-ink); font-weight: 700; font-size: .85rem; border-radius: 8px; padding: 8px 10px; margin: 0; }
 .rs-plan .rs-btn { margin-top: auto; }
-.rs-sueltas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-/* Con una sola opción suelta (la evaluación, desde el 21-dic-2026) ocupa todo el ancho. */
-.rs-sueltas > :only-child { grid-column: 1 / -1; }
+/* La evaluación (21-dic-2026): la tarjeta de elegir de Parejas, en una columna de la grilla de planes. */
+.rs-eval { border-width: 1.5px; }
+.rs-eval .rs-dur-cta { margin-top: 4px; }
 .rs-suelta { display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; background: var(--paper); border: 1px solid var(--hair); border-radius: 12px; padding: 14px 16px; font: inherit; color: var(--ink); cursor: pointer; }
 .rs-suelta b { display: block; }
 .rs-suelta small { color: var(--muted); }
@@ -236,7 +236,7 @@ button.sel-d[aria-pressed=true] { background: var(--ink); color: #fff; }
 
 /* Celular: tarjetas apiladas */
 @media (max-width: 760px) {
-  .rs-planes, .rs-duraciones, .rs-sueltas { grid-template-columns: minmax(0, 1fr); }
+  .rs-planes, .rs-duraciones { grid-template-columns: minmax(0, 1fr); }
   .rs-parejas { max-width: none; }
   .rs-incluye-lista { grid-template-columns: minmax(0, 1fr); }
   .rs-dos { grid-template-columns: minmax(0, 1fr); gap: 0; }

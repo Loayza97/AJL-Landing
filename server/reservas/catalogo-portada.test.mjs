@@ -117,7 +117,7 @@ test('evaluación: ya no tiene sección en la portada y se sigue vendiendo en /r
 
 test('evaluación: avisa antes de pagar que no incluye plan de alimentación', () => {
   assert.ok(plans.evaluacion.checkoutSummary.includes('No incluye plan de alimentación'));
-  assert.ok(reservar.includes('30 minutos con el equipo · no incluye plan de alimentación'));
+  assert.match(reservar, /Evaluación · 30 minutos[\s\S]{0,60}No incluye plan de alimentación/);
 });
 
 test('textos: «la misma nutricionista» y «una nutricionista» pasan a una forma que sirve para hombre o mujer', () => {
@@ -137,4 +137,18 @@ test('Parejas: tomar las dos sesiones juntas es una recomendación, no una regla
   const condiciones = leer('src/pages/condiciones.astro');
   assert.ok(!condiciones.includes('Sus sesiones van seguidas'));
   assert.match(condiciones, /Les recomendamos tomar sus sesiones seguidas, el mismo día[^<]*pidiéndolo por WhatsApp/);
+});
+
+test('la evaluación: misma tarjeta que Parejas y la devolución de los S/80 dicha igual en todas partes (21-dic-2026)', () => {
+  const [consiste, devolucion] = plans.evaluacion.detalle;
+  assert.equal(consiste.titulo, 'En qué consiste');
+  assert.equal(devolucion.titulo, 'Si te suscribes al terminar');
+  assert.match(devolucion.detalle, /^Si te suscribes al terminar la evaluación por 3 o 6 meses, te devolvemos los S\/80\. Cuando acaban los 30 minutos/);
+  assert.match(leer('src/pages/reservar/index.astro'), /class="rs-dur rs-eval" data-producto="evaluacion"/);
+  for (const f of ['src/pages/condiciones.astro', 'src/data/condiciones.js', 'src/components/FAQ.astro']) {
+    const t = leer(f);
+    assert.match(t, /en la misma cita y antes de la entrevista a profundidad/, f);
+    assert.match(t, /3 o 6 meses.{0,130}te devolvemos los S\/80.{0,20} después de confirmar el pago del paquete/, f);
+    assert.match(t, /Más tarde ese (mismo )?día ya no aplica/, f);
+  }
 });
