@@ -38,8 +38,8 @@ test('planes: los precios y los textos no se escriben dentro del componente', ()
 
 test('planes: las tarjetas ya no llevan la línea de sesiones y controles', () => {
   assert.ok(!planes.includes('consultasMes') && !planes.includes('p.checkoutSummary'));
-  // La sesión suelta conserva su «i»: no tiene acompañamiento y hay que decir qué trae.
-  assert.ok(planes.includes('singlePlan.checkoutSummary'));
+  // «Una sola sesión» salió del catálogo (Alejandro, 21-dic-2026), y con ella su globo «i».
+  assert.ok(!planes.includes('singlePlan'));
 });
 
 test('planes: los botones conservan lo que usa la medición', () => {

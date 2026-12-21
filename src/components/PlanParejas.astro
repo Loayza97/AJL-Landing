@@ -1,18 +1,15 @@
 ---
 // ─── Plan Parejas: producto de lanzamiento (22-nov-2026) ────────────────────
-// Réplica web del banner aprobado «banner-parejas» (banner-precios-v2), con la
-// misma paleta blanco y oro de Plans.astro. Va en la portada justo después de
-// los planes con acompañamiento, dentro de la sección de Plans.astro y antes de
-// «Una sola sesión» (29-nov-2026); arriba de esos planes hay un aviso «Nuevo»
-// que trae hasta acá (#section-parejas).
+// Detalle del Plan Parejas en el paso `pp` de /reservar/. Desde el 21-dic-2026 la portada ya no
+// usa este bloque: allí Parejas va en la fila «Planes familiares» de Plans.astro (un solo catálogo).
 //
 // Reglas que no se deben romper:
-//   - Textos iguales al banner. Lo único que no está en el banner es el botón
-//     («Quiero el Plan Parejas →») y la etiqueta «Nuevo» (decisión del 22-nov).
 //   - Precio por persona en grande; el de los dos, chico debajo.
 //   - Sin tachados, sin porcentajes, sin urgencia, nunca «el más elegido».
-//   - «★ Recomendado» solo en el de 7 sesiones, como en el banner.
-//   - `modo="info"` (portada): se compra por WhatsApp. El botón usa
+//   - La recomendada solo en el de 7 sesiones, con la misma cinta que el catálogo.
+//   - Lo que incluye va en la misma franja que los planes individuales (IncluyenFranja.astro), con
+//     «para cada uno» y el detalle solo detrás de «Ver qué incluye». Sin sesión grupal ni «en la app».
+//   - `modo="info"`: se compra por WhatsApp. El botón usa
 //     data-wa-section / data-wa-pkg / data-wa-msg: Layout.astro arma el link y
 //     registra la conversión (GA4, Meta Lead y /api/conversion).
 //   - `modo="compra"` (paso `pp` de /reservar/, tarea 11 de parejas, dic-2026): cada opción
@@ -24,23 +21,18 @@
 //     Interruptor PAREJAS_ABIERTAS: todo lo de compra (data-pp-compra) nace oculto y la
 //     página se ve igual que en modo info, con «Quiero el Plan Parejas →» (data-pp-info).
 //     reservar.js cambia a compra solo si /api/reservas/opciones dice `parejas: true`.
-import { planParejas as pp, paymentMethods } from '../data/plans.js';
+import { planParejas as pp, paymentMethods, incluyenTodos } from '../data/plans.js';
+import IncluyenFranja from './IncluyenFranja.astro';
 import { WA_NUMBER } from '../config.js';
 import { formatoSoles } from '../data/duraciones.js';
 
-// `seccion` nombra el origen del toque a WhatsApp en la medición: 'parejas' en la portada, 'reservar_parejas' en /reservar/.
+// `seccion` nombra el origen del toque a WhatsApp en la medición: 'reservar_parejas' en /reservar/. Los botones de Parejas de la portada (Plans.astro) usan 'parejas'.
 const { seccion = 'parejas', modo = 'info' } = Astro.props;
 const compra = modo === 'compra';
 const waHref = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(pp.waMensaje)}`;
 ---
 
 <section id="section-parejas" class="ajl-parejas" aria-labelledby="pp-titulo">
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
-    <symbol id="pp-i-chat" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17.5H4A1.5 1.5 0 0 1 2.5 16V7A1.5 1.5 0 0 1 4 5.5Z"/><path d="M8 11.5h.01M12 11.5h.01M16 11.5h.01" stroke-width="2.4"/></g></symbol>
-    <symbol id="pp-i-group" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3"/><circle cx="5.5" cy="10" r="2.2"/><circle cx="18.5" cy="10" r="2.2"/><path d="M6.5 19.5v-1.5a5.5 5.5 0 0 1 11 0v1.5M1.8 19.5V18a3.7 3.7 0 0 1 4.6-3.6M22.2 19.5V18a3.7 3.7 0 0 0-4.6-3.6"/></g></symbol>
-    <symbol id="pp-i-cal" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M7.5 14h.01M12 14h.01M16.5 14h.01M7.5 17.5h.01M12 17.5h.01" stroke-width="2.2"/></g></symbol>
-    <symbol id="pp-i-phone" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.2"/><path d="M10.5 18.5h3"/></g></symbol>
-  </defs></svg>
 
   <div class="pp-inner">
     <div class="pp-caja">
@@ -96,14 +88,8 @@ const waHref = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(pp.waMensaj
         )}
       </div>
 
-      <div class="pp-btw">
-        <h3>Entre sesión y sesión, <span>no se quedan solos</span></h3>
-        <ul>
-          {pp.entreSesiones.map(i => (
-            <li><svg aria-hidden="true"><use href={`#pp-i-${i.icon}`}/></svg>{i.text}</li>
-          ))}
-        </ul>
-      </div>
+      <IncluyenFranja ideas={incluyenTodos.map((x) => x.idea)} detalle={pp.incluye} id="pp-incluye-detalle" nota="para cada uno"
+        etiqueta={`Qué incluye el ${pp.name}`} />
 
       <p class="pp-nota">{pp.nota}</p>
 
@@ -203,14 +189,6 @@ const waHref = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(pp.waMensaj
 .pp-r { text-align: right; display: flex; flex-direction: column; gap: 2px; }
 .pp-uno .pp-p { font-size: 32px; }
 
-/* Entre sesión y sesión */
-.pp-btw { background: var(--soft); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
-.ajl-parejas .pp-btw h3 { font-size: 18px; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; }
-.pp-btw h3 span { color: var(--gold-ink); }
-.pp-btw ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
-.pp-btw li { display: flex; align-items: center; gap: 10px; font-size: 15px; line-height: 1.3; }
-.pp-btw svg { width: 28px; height: 28px; flex: none; color: var(--gold-ink); }
-
 .ajl-parejas .pp-nota { font-size: 14px; color: var(--muted); line-height: 1.4; text-align: center; }
 
 /* Botón a WhatsApp, con el dorado del plan recomendado */
@@ -260,16 +238,7 @@ const waHref = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(pp.waMensaj
   .pp-uno { padding: 12px 14px; }
   .pp-uno .pp-n { font-size: 19px; }
   .pp-uno .pp-p { font-size: 28px; }
-  .pp-btw { padding: 14px; }
-  .ajl-parejas .pp-btw h3 { font-size: 16.5px; }
-  .pp-btw ul { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .pp-btw li { font-size: 14.5px; }
-  .pp-btw svg { width: 26px; height: 26px; }
 }
-/* En la portada va dentro de Plans.astro: sin márgenes propios, y sin repetir las formas de pago, que salen justo debajo */
-:global(.ap-inner) .pp-inner { padding: 14px 0 0; }
-:global(.ap-inner) .pp-pago { display: none; }
-
 @media (prefers-reduced-motion: reduce) {
   .pp-btn, .pp-b { transition: none; }
   .pp-btn:hover, .pp-b:hover { transform: none; }

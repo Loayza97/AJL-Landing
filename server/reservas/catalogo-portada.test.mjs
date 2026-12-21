@@ -1,0 +1,104 @@
+// Catálogo único de la portada (aprobado por Alejandro el 21-dic-2026, opción B):
+// arriba los planes individuales; debajo, la fila «Planes familiares · Nuevo», que se
+// despliega con el Plan Parejas en las mismas tarjetas y la misma franja. Sin «Una sola sesión».
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { plans, planParejas, planesFamiliares, incluyenTodos } from '../../src/data/plans.js';
+
+const leer = (ruta) => readFileSync(new URL(`../../${ruta}`, import.meta.url), 'utf8');
+// Lo que se ve: sin comentarios (// …, /* … */, <!-- … -->), que pueden nombrar lo que se quitó.
+const sinComentarios = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '').replace(/^\s*\/\/.*$/gm, '');
+const planes = leer('src/components/Plans.astro');
+const franja = leer('src/components/IncluyenFranja.astro');
+const parejas = leer('src/components/PlanParejas.astro');
+const portada = leer('src/pages/index.astro');
+const reservar = leer('src/pages/reservar/index.astro');
+
+test('familiares: una lista de opciones, con Parejas como la única hoy', () => {
+  assert.equal(planesFamiliares.titulo, 'Planes familiares');
+  assert.equal(planesFamiliares.badge, 'Nuevo');
+  assert.equal(planesFamiliares.resumen, 'Plan Parejas: para venir de a dos. Pronto, más opciones.');
+  assert.ok(Array.isArray(planesFamiliares.opciones));
+  assert.deepEqual(planesFamiliares.opciones.map((o) => o.id), [planParejas.id]);
+});
+
+test('familiares: Parejas en tres tarjetas, con los precios de planParejas y una sola recomendada', () => {
+  const [op] = planesFamiliares.opciones;
+  assert.deepEqual(op.tarjetas.map((t) => t.id), ['pareja_mes', 'pareja_constancia', 'pareja_acompanamiento']);
+  assert.deepEqual(op.tarjetas.map((t) => t.nombre), ['3 sesiones · 1 mes', '7 sesiones · 3 meses', '5 sesiones · 3 meses']);
+  assert.deepEqual(op.tarjetas.map((t) => t.precio), [420, 325, 275]);
+  assert.deepEqual(op.tarjetas.map((t) => t.losDos), [840, 650, 550]);
+  assert.deepEqual(op.tarjetas.map((t) => t.unidad), ['cada uno', 'al mes, cada uno', 'al mes, cada uno']);
+  assert.deepEqual(op.tarjetas.map((t) => t.unidadLosDos), ['los dos', 'al mes los dos', 'al mes los dos']);
+  assert.deepEqual(op.tarjetas.filter((t) => t.highlight).map((t) => t.id), ['pareja_constancia']);
+  assert.equal(op.badge, 'El que recomendamos');
+});
+
+test('familiares: la misma franja de tres ideas, «para cada uno», con su propio detalle', () => {
+  const [op] = planesFamiliares.opciones;
+  assert.equal(op.nota, 'para cada uno');
+  assert.equal(op.incluye.length, incluyenTodos.length);
+  for (const x of op.incluye) assert.ok(x.titulo && x.detalle.length > 40, x.titulo);
+  assert.match(op.intro, /vida en pareja/);
+  assert.match(op.intro, /Cada uno tiene su sesión, una después de la otra\./);
+});
+
+test('portada: un solo catálogo, sin «Una sola sesión» ni el bloque grande de Parejas', () => {
+  assert.ok(!/singlePlan|ap-sola|Una sola sesión|ap-i\b/.test(sinComentarios(planes)), 'sigue la sesión suelta en Plans.astro');
+  assert.ok(!portada.includes('<PlanParejas'), 'la portada aún pinta el bloque grande de Parejas');
+  assert.ok(!planes.includes('href="#section-parejas"'), 'la pastilla «NUEVO Plan Parejas · Ver ↓» sigue arriba');
+  assert.ok(planes.includes('planesFamiliares.opciones'), 'las opciones familiares salen de los datos');
+});
+
+test('portada: la fila familiar es un botón que despliega su panel, corto y sin movimiento si se pide', () => {
+  assert.match(planes, /class="ap-fam"[^>]*aria-expanded="false"[^>]*aria-controls="ap-familiares"/s);
+  assert.ok(planes.includes('id="ap-familiares"'));
+  assert.match(planes, /grid-template-rows \.2s/);
+  assert.match(planes, /prefers-reduced-motion: reduce[\s\S]*\.ap-famdet/);
+});
+
+test('portada: las dos franjas usan el mismo componente con «Ver qué incluye»', () => {
+  assert.equal((planes.match(/<IncluyenFranja/g) || []).length, 2);
+  assert.ok(franja.includes('Todos los planes incluyen'));
+  assert.ok(franja.includes('Ver qué incluye'));
+  assert.ok(parejas.includes('<IncluyenFranja'), 'el paso de parejas de /reservar/ usa la misma franja');
+});
+
+test('portada: los botones de Parejas siguen yendo a WhatsApp con su medición', () => {
+  assert.match(planes, /data-wa-section="parejas"/);
+  assert.match(planes, /data-wa-pkg=\{planParejas\.name\}/);
+  assert.match(planes, /data-wa-msg=\{planParejas\.waMensaje\}/);
+});
+
+test('/reservar/: el paso de parejas conserva la compra y el interruptor', () => {
+  for (const x of ['data-pp-compra', 'data-pp-info', 'data-producto={o.id}', 'data-forma="completo"', 'data-forma="mensual"', 'data-wa-section={seccion}'])
+    assert.ok(parejas.includes(x), x);
+  assert.ok(reservar.includes('<PlanParejas modo="compra" seccion="reservar_parejas" />'));
+});
+
+test('/reservar/: el paso 1 ya no ofrece «Una sola sesión», pero los links viejos a basico siguen sirviendo', () => {
+  assert.ok(!reservar.includes('data-producto="basico"'));
+  assert.ok(!sinComentarios(reservar).includes('Una sola sesión'));
+  assert.ok(reservar.includes('catalogo.basico'), 'el catálogo del navegador aún conoce basico (?plan=basico)');
+  assert.ok(Object.hasOwn(plans, 'basico'), 'el servidor sigue cotizando basico');
+});
+
+test('textos: sin sesión grupal, comunidad ni «en la app» en lo que ve el paciente', () => {
+  const prohibido = /grupal|en la app|comunidad|clases? en vivo/i;
+  const datos = JSON.stringify({ plans, planParejas, planesFamiliares });
+  assert.ok(!prohibido.test(datos), datos.match(prohibido)?.[0]);
+  for (const ruta of ['src/components/Plans.astro', 'src/components/PlanParejas.astro', 'src/components/IncluyenFranja.astro',
+    'src/components/HowItWorks.astro', 'src/components/FAQ.astro']) {
+    const m = sinComentarios(leer(ruta)).match(prohibido);
+    assert.ok(!m, `${ruta}: «${m?.[0]}»`);
+  }
+  // El recuadro «Incluye» de la pantalla 2 de /reservar/ (el resto de la página habla de la app del banco o de Yape).
+  const incluye = reservar.slice(reservar.indexOf('const incluyeDe'), reservar.indexOf('];', reservar.indexOf('const incluyeDe')));
+  assert.ok(incluye.length > 0 && !prohibido.test(incluye), incluye);
+});
+
+test('textos: la FAQ y «Así funciona» ya no ofrecen la sesión única', () => {
+  for (const ruta of ['src/components/FAQ.astro', 'src/components/HowItWorks.astro'])
+    assert.ok(!/sesión única|una sola sesión/i.test(sinComentarios(leer(ruta))), ruta);
+});

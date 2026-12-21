@@ -35,11 +35,13 @@ export const plans = {
     badge: null,
     highlight: false,
     programs: null,
-    // Lo que incluye: globo «i» de «Una sola sesión» en la portada y resumen del checkout.
-    // Fuente: PACK-KOC, handoff §14 (07-sep).
+    // Ya no se ofrece en la web (Alejandro, 21-dic-2026: «quiero no darles muchas opciones a las
+    // personas»). Se queda en los datos porque el servidor, el panel y las reservas viejas lo usan,
+    // y un link viejo a /reservar/?plan=basico sigue sirviendo.
+    // Textos alineados al 20-dic-2026: sin «en la app».
     checkoutSummary: [
       '1 sesión de 60 min, en Lince o por videollamada',
-      'Tu plan nutricional en la app',
+      'Tu plan con tus comidas favoritas',
       'Sin seguimiento después de la sesión',
     ],
   },
@@ -65,9 +67,8 @@ export const plans = {
     // Fuente: PACK-KOC, handoff §14 (07-sep).
     checkoutSummary: [
       '1 sesión de 60 min al mes, en Lince o por videollamada',
-      'Tu plan nutricional en la app',
+      'Tu plan con tus comidas favoritas',
       'Equipo de nutricionistas por WhatsApp (L–V 9–18 h, S 9–13 h)',
-      '2 clases grupales en vivo por semana y comunidad',
     ],
   },
   constancia: {
@@ -94,9 +95,8 @@ export const plans = {
     checkoutSummary: [
       '1 sesión de 60 min al mes, en Lince o por videollamada',
       '1 control virtual de 30 min a mitad de mes',
-      'Tu plan nutricional en la app',
+      'Tu plan con tus comidas favoritas',
       'Equipo de nutricionistas por WhatsApp (L–V 9–18 h, S 9–13 h)',
-      '2 clases grupales en vivo por semana y comunidad',
     ],
   },
   transformacion: {
@@ -123,9 +123,8 @@ export const plans = {
     checkoutSummary: [
       '2 sesiones de 60 min al mes, en Lince o por videollamada',
       '2 controles virtuales de 30 min al mes',
-      '2 planes nutricionales en la app',
+      '2 planes nutricionales con tus comidas favoritas',
       'Equipo de nutricionistas por WhatsApp (L–V 9–18 h, S 9–13 h)',
-      '2 clases grupales en vivo por semana y comunidad',
       'Atención prioritaria',
     ],
   },
@@ -138,8 +137,6 @@ export const monthlyPlans = [
   plans.transformacion,
 ];
 
-// La sesión suelta, fuera del bloque de acompañamiento.
-export const singlePlan = plans.basico;
 
 // «Todos los planes incluyen» (web remasterizada, 20-dic-2026): tres ideas en la franja de la portada
 // y, en «Ver qué incluye», el detalle de cada una. Fuera por ahora: el recurso gratis y la sesión
@@ -185,19 +182,64 @@ export const planParejas = {
     { id: 'pareja_acompanamiento', internalName: 'Pareja Acompañamiento', sesiones: 5, frecuencia: ['3 el primer mes,', 'luego 1 al mes'], cadaUno: 275, losDos: 550, totalLosDos: 1650, highlight: false },
     { id: 'pareja_constancia', internalName: 'Pareja Constancia', sesiones: 7, frecuencia: ['3 el primer mes,', 'luego cada 15 días'], cadaUno: 325, losDos: 650, totalLosDos: 1950, highlight: true },
   ],
-  badgeRecomendado: '★ Recomendado',
+  // Igual que en los planes individuales: un solo catálogo (21-dic-2026). Antes, «★ Recomendado» del banner.
+  badgeRecomendado: 'El que recomendamos',
   // 1 mes, sin paquete.
   mesSuelto: { id: 'pareja_mes', internalName: 'Pareja 1 mes', sesiones: 3, detalle: 'Un mes de seguimiento', cadaUno: 420, losDos: 840 },
-  entreSesiones: [
-    { icon: 'chat',  text: 'Cada uno con su chat con nuestro equipo' },
-    { icon: 'group', text: '2 sesiones grupales en vivo por semana' },
-    { icon: 'phone', text: 'Un plan en la app para cada uno' },
-    { icon: 'cal',   text: 'Sesiones 1 a 1 en Lince o virtuales, y controles virtuales' },
+  // Lo que incluye (21-dic-2026): las mismas tres ideas de `incluyenTodos`, «para cada uno», y aquí el
+  // detalle de «Ver qué incluye», uno por idea y en el mismo orden. Sin sesión grupal ni «en la app».
+  incluye: [
+    {
+      titulo: 'Sus sesiones',
+      detalle: 'Cada uno conversa a solas con su nutricionista, una sesión después de la otra, en Lince o por videollamada.',
+    },
+    {
+      titulo: 'Su plan',
+      detalle: 'Uno para cada uno. Todo el equipo lo arma con lo que conversaron en sus sesiones: su rutina, lo que les gusta comer y opciones para cuando comen fuera.',
+    },
+    {
+      titulo: 'Su acompañamiento por WhatsApp',
+      detalle: 'Cada uno con su chat con nuestro equipo, para dudas como qué pedir en un restaurante o qué hacer si se salieron del plan. De lunes a viernes de 9 a. m. a 6 p. m. y los sábados de 9 a. m. a 1 p. m.',
+    },
   ],
   nota: 'Cada uno tiene su sesión, una después de la otra.',
   // Mensaje del botón: «vengo de la web» es la marca de origen de todos los CTA
   // (ver WA_DEFAULT_MESSAGE en src/config.js) y nombra el producto porque ya lo eligió.
   waMensaje: 'Hola, vengo de la web y quiero el Plan Parejas.',
+};
+
+// ─── Planes familiares (catálogo único, opción B, Alejandro 21-dic-2026) ──────
+// En la portada, debajo de los planes individuales, una fila «Planes familiares · Nuevo» que se
+// despliega. `opciones` es una lista: hoy solo Parejas; «más adelante vamos a sacar más opciones
+// ahí». Cada opción trae su presentación, la franja (`incluye`, mismo orden que `incluyenTodos`) y
+// sus tarjetas. Las cifras salen de su plan; aquí no se escribe ningún precio.
+const tarjetasParejas = () => {
+  const m = planParejas.mesSuelto;
+  // Como en los individuales, la recomendada va al medio: 1 mes, la recomendada y la otra de 3 meses.
+  const paquetes = [...planParejas.paquetes.filter((o) => o.highlight), ...planParejas.paquetes.filter((o) => !o.highlight)];
+  return [
+    { id: m.id, nombre: `${m.sesiones} sesiones · 1 mes`, detalle: m.detalle, precio: m.cadaUno, unidad: 'cada uno',
+      losDos: m.losDos, unidadLosDos: 'los dos', highlight: false },
+    ...paquetes.map((o) => ({ id: o.id, nombre: `${o.sesiones} sesiones · 3 meses`, detalle: o.frecuencia.join(' '),
+      precio: o.cadaUno, unidad: 'al mes, cada uno', losDos: o.losDos, unidadLosDos: 'al mes los dos', highlight: o.highlight })),
+  ];
+};
+
+export const planesFamiliares = {
+  titulo: 'Planes familiares',
+  badge: 'Nuevo',
+  resumen: 'Plan Parejas: para venir de a dos. Pronto, más opciones.',
+  opciones: [
+    {
+      id: planParejas.id,
+      etiqueta: 'Parejas',
+      intro: `${planParejas.tagline} ${planParejas.nota}`,
+      nota: 'para cada uno',
+      incluye: planParejas.incluye,
+      badge: planParejas.badgeRecomendado,
+      tarjetas: tarjetasParejas(),
+    },
+  ],
 };
 
 // La cuota mensual más baja por persona: el «desde» del paso 1 de /reservar/ (Alejandro, 29-nov-2026).

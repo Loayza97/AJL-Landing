@@ -1,6 +1,6 @@
 ---
 import Layout from '../../layouts/Layout.astro';
-import { plans, monthlyPlans, planParejas, planParejasDesde } from '../../data/plans.js';
+import { plans, monthlyPlans, planParejas, planParejasDesde, incluyenTodos } from '../../data/plans.js';
 import PlanParejas from '../../components/PlanParejas.astro';
 // Navidad 2026 (src/data/temporada.js): banda con nieve y cupón arriba, y la oferta en lugar del Plan Parejas.
 import { NAVIDAD, OFERTA_NAVIDAD } from '../../data/temporada.js';
@@ -18,12 +18,11 @@ import { PAISES } from '../../data/telefono.js';
 import { NOVEDADES_TEXTO, RESUMEN_CONDICIONES, RESUMEN_PRIVACIDAD } from '../../data/condiciones.js';
 import '../../styles/reservar.css';
 
-// Todo lo que trae cada plan, para el recuadro «Incluye» de la pantalla 2.
+// Todo lo que trae cada plan, para el recuadro «Incluye» de la pantalla 2: sus sesiones y las ideas 2 y 3
+// de la franja de la portada (20 y 21-dic-2026: sin sesión grupal, sin comunidad, sin «en la app»).
 const incluyeDe = (p) => [
   ...p.consultasMes,
-  p.sessionsPerMonth >= 4 ? '2 planes nutricionales en la app, ajustados a tu día a día' : 'Tu plan nutricional en la app, ajustado a tu día a día',
-  'Seguimiento continuo por WhatsApp con el equipo de nutricionistas (L–V 9–18 h, S 9–13 h)',
-  '2 clases en vivo por semana (miércoles con el equipo, domingos con Alejandro) y comunidad',
+  ...incluyenTodos.slice(1).map((x) => x.idea),
   ...(p.checkoutSummary.includes('Atención prioritaria') ? ['Atención prioritaria'] : []),
 ];
 
@@ -35,6 +34,7 @@ for (const p of monthlyPlans) {
   catalogo[p.id] = { nombre: p.name, mensual: true, incluye: incluyeDe(p),
     duraciones: duracionesDe(p.id).map((d) => ({ ...d, sus: condicionesSuscripcion(p.id, d.meses) })) };
 }
+// «Una sola sesión» ya no se ofrece en el paso 1 (Alejandro, 21-dic-2026), pero un link viejo a ?plan=basico sigue sirviendo.
 catalogo.basico = { nombre: plans.basico.name, mensual: false, precio: plans.basico.price };
 catalogo.evaluacion = { nombre: plans.evaluacion.name, mensual: false, precio: plans.evaluacion.price };
 
@@ -84,7 +84,7 @@ const VENTANAS = [
       <!-- Plan Parejas: sin checkout para dos personas todavía; se compra por WhatsApp. Desde el 29-nov-2026 (Alejandro) el paso 1
            muestra su precio «desde» y abre el detalle (paso `pp`) en vez de mandar directo a WhatsApp. Sin data-producto a propósito:
            la opción y la forma de pago se eligen en el paso `pp` (dic-2026).
-           Va antes de la sesión única y la evaluación (Alejandro, 29-nov-2026). -->
+           Va antes de la evaluación (Alejandro, 29-nov-2026). -->
       {NAVIDAD ? (
         <Fragment>
           <p class="rs-k nv-k">Navidad · hasta el {OFERTA_NAVIDAD.finTexto}</p>
@@ -105,7 +105,6 @@ const VENTANAS = [
       )}
       <p class="rs-k">Sin seguimiento continuo</p>
       <div class="rs-sueltas">
-        <button type="button" class="rs-suelta" data-producto="basico"><span><b>Una sola sesión</b><small>Tu plan, sin seguimiento</small></span><span class="rs-ir"><b>{formatoSoles(plans.basico.price)}</b>Elegir ›</span></button>
         <button type="button" class="rs-suelta" data-producto="evaluacion"><span><b>Una evaluación</b><small>30 minutos con el equipo</small></span><span class="rs-ir"><b>{formatoSoles(plans.evaluacion.price)}</b>Elegir ›</span></button>
       </div>
     </section>

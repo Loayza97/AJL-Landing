@@ -1,33 +1,43 @@
 ---
-// ─── Planes de la portada (web remasterizada, 20-dic-2026) ──────────────────
-// Selector de duración, franja «Todos los planes incluyen» y una tarjeta por plan. Los precios no
-// cambian respecto del modelo C; cambia la presentación. Antes (25-sep-2026) era una tabla que
-// replicaba el banner de precios v2 de WhatsApp.
+// ─── Planes de la portada: un solo catálogo (web remasterizada, 20 y 21-dic-2026) ─────────────
+// Arriba los planes individuales: selector de duración, franja «Todos los planes incluyen» y una
+// tarjeta por plan. Debajo, la fila «Planes familiares · Nuevo», que se despliega con las mismas
+// tarjetas y la misma franja (opción B, aprobada por Alejandro el 21-dic-2026; mockup
+// investigacion-embudos/mockup-catalogo/catalogo-b.html). Los precios no cambian respecto del
+// modelo C; cambia la presentación.
 //
-// Reglas de contenido que no se deben romper (README del banner):
-//   - Desde el 20-dic-2026 (web remasterizada) cada plan es una tarjeta con un solo precio al mes; el
-//     selector «1 mes · 3 meses · 6 meses» de arriba cambia el de las tres a la vez. El precio sale de
-//     preciosAlMes() (src/data/duraciones.js), la misma cuenta que usa /reservar/ y el servidor.
-//   - Lo que incluyen todos va en la franja de arriba, no dentro de cada tarjeta.
-//   - Sin nombres de plan: se dicen por sesiones al mes. «Acompañamiento
-//     continuo» no es un plan, es lo que incluyen los tres.
+// Reglas de contenido que no se deben romper:
+//   - Cada plan individual es una tarjeta con un solo precio al mes; el selector «1 mes · 3 meses ·
+//     6 meses» cambia el de las tres a la vez. El precio sale de preciosAlMes() (src/data/duraciones.js),
+//     la misma cuenta que usa /reservar/ y el servidor.
+//   - Lo que incluyen todos va en la franja (IncluyenFranja.astro), no dentro de cada tarjeta; el
+//     detalle, solo detrás de «Ver qué incluye». Sin sesión grupal ni «en la app» (20-dic-2026).
+//   - Sin nombres de plan: se dicen por sesiones al mes.
 //   - La evaluación del primer mes (2 y 4 sesiones) ya no se anuncia en la web
 //     (Alejandro, 22-nov-2026); sigue existiendo y cuenta en la agenda (`firstMonthEval`).
-//   - «El que recomendamos» aparece una sola vez (2 sesiones).
+//   - «El que recomendamos» aparece una vez por catálogo (2 sesiones; en Parejas, 7 sesiones).
 //   - Sin tachados, sin porcentajes, sin ahorro (el ahorro se muestra solo en /reservar). Sin recargo por tarjeta.
-//   - Cada duración muestra lo que se paga al mes (banner «Cuánto pagas al mes», Joaquín 2026-10-30).
-//   - La sesión única es «Compra única», nunca «/mes».
-//   - Clases pbtn / data-section / data-pkg / aria-label: las usa la medición.
-import { monthlyPlans, singlePlan, incluyenTodos, formasDePagoTexto, planParejas } from '../data/plans.js';
+//   - «Una sola sesión» ya no se ofrece (Alejandro, 21-dic-2026); `plans.basico` sigue en los datos.
+//   - Planes familiares: `planesFamiliares.opciones` es una lista (hoy solo Parejas). Con más de una
+//     opción aparece el selector de opciones arriba del panel. Parejas se compra por WhatsApp desde la
+//     portada, como antes; la compra en línea vive en el paso `pp` de /reservar/ (PlanParejas.astro).
+//   - Clases pbtn / data-section / data-pkg / aria-label / data-wa-*: las usa la medición.
+//   - Con NAVIDAD la oferta va en lugar de la fila familiar, como antes iba en lugar del Plan Parejas.
+import { monthlyPlans, incluyenTodos, formasDePagoTexto, planParejas, planesFamiliares } from '../data/plans.js';
 import { preciosAlMes } from '../data/duraciones.js';
 import { NAVIDAD, OFERTA_NAVIDAD } from '../data/temporada.js';
+import IncluyenFranja from './IncluyenFranja.astro';
+import { WA_NUMBER } from '../config.js';
 
-// Detalle del ícono «i» de «Una sola sesión» (mismo `checkoutSummary` que el checkout).
-const detalle = (items) => items.map(t => t.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'));
 // Duraciones del selector, y la que sale marcada al entrar (la más barata al mes).
 const MESES = [1, 3, 6];
 const MESES_INICIAL = 6;
 const etiquetaMeses = (m) => (m === 1 ? '1 mes' : `${m} meses`);
+const ideas = incluyenTodos.map((x) => x.idea);
+const fam = planesFamiliares;
+const variasFamiliares = fam.opciones.length > 1;
+// Sin JavaScript el botón igual abre WhatsApp; con JavaScript, Layout.astro lo vuelve a armar y mide el toque.
+const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planParejas.waMensaje)}`;
 ---
 
 <section id="section-packages" class="ajl-planes" aria-label="Planes de nutrición">
@@ -35,17 +45,10 @@ const etiquetaMeses = (m) => (m === 1 ? '1 mes' : `${m} meses`);
     <p class="ap-eyebrow">Planes</p>
     <h2 class="ap-hl">Estamos contigo durante todo el proceso</h2>
 
-    <!-- Producto de lanzamiento (22-nov-2026): lleva al bloque de PlanParejas.astro, justo debajo de estos planes -->
-    {NAVIDAD ? (
+    {NAVIDAD && (
       <a class="ap-nuevo" href="#section-navidad" data-section="paquetes" data-pkg={OFERTA_NAVIDAD.nombre}>
         <span class="ap-nuevo-tag">Navidad</span>
         <span class="ap-nuevo-txt"><b>Trae a alguien: 40&nbsp;% menos</b> · hasta el {OFERTA_NAVIDAD.finTexto}</span>
-        <span class="ap-nuevo-ir" aria-hidden="true">Ver ↓</span>
-      </a>
-    ) : (
-      <a class="ap-nuevo" href="#section-parejas" data-section="paquetes" data-pkg={planParejas.name}>
-        <span class="ap-nuevo-tag">{planParejas.badge}</span>
-        <span class="ap-nuevo-txt"><b>{planParejas.name}</b> · para venir de a dos</span>
         <span class="ap-nuevo-ir" aria-hidden="true">Ver ↓</span>
       </a>
     )}
@@ -57,21 +60,7 @@ const etiquetaMeses = (m) => (m === 1 ? '1 mes' : `${m} meses`);
       ))}
     </div>
 
-    <div class="ap-franja">
-      <h3 class="ap-franja-t">Todos los planes incluyen</h3>
-      <ol class="ap-ideas">
-        {incluyenTodos.map((x, i) => (
-          <li><span class="ap-n" aria-hidden="true">{i + 1}</span><span>{x.idea}</span></li>
-        ))}
-      </ol>
-      <button type="button" class="ap-verinc" aria-expanded="false" aria-controls="ap-incluye-detalle">Ver qué incluye</button>
-      <div class="ap-ventana" id="ap-incluye-detalle" role="dialog" aria-label="Qué incluyen todos los planes" tabindex="-1" hidden>
-        <button type="button" class="ap-ventana-x" aria-label="Cerrar">×</button>
-        {incluyenTodos.map((x) => (
-          <p><b>{x.titulo}</b>{x.detalle}</p>
-        ))}
-      </div>
-    </div>
+    <IncluyenFranja ideas={ideas} detalle={incluyenTodos} id="ap-incluye-detalle" />
 
     <p class="ap-aviso" aria-live="polite" id="ap-aviso"></p>
     <div class="ap-planes">
@@ -98,65 +87,68 @@ const etiquetaMeses = (m) => (m === 1 ? '1 mes' : `${m} meses`);
       })}
     </div>
 
-    <!-- Aquí va el Plan Parejas (index.astro): «Una sola sesión» queda debajo (Alejandro, 29-nov-2026) -->
+    {/* Con NAVIDAD, la oferta (index.astro) va aquí en lugar de los planes familiares. */}
     <slot />
 
-    <div class="ap-sola">
-      <div>
-        <span class="ap-nom">
-          <h4>{singlePlan.name}</h4>
-          <span class="ap-info">
-            <button type="button" class="ap-i" aria-label="Qué incluye una sola sesión" aria-expanded="false">i</button>
-            <span class="ap-pop" role="tooltip">
-              <span class="ap-pop-t">Qué incluye</span>
-              <ul>{detalle(singlePlan.checkoutSummary).map(t => <li set:html={t} />)}</ul>
-            </span>
+    {!NAVIDAD && (
+      <div class="ap-familia" id="section-familiares">
+        <button type="button" class="ap-fam" aria-expanded="false" aria-controls="ap-familiares" data-section="paquetes" data-pkg={fam.titulo}>
+          <span class="ap-fam-tx">
+            <span class="ap-fam-t">{fam.titulo} <span class="ap-fam-tag">{fam.badge}</span></span>
+            <span class="ap-fam-sub">{fam.resumen}</span>
           </span>
-        </span>
-        <p>{singlePlan.tagline}.</p>
+          <span class="ap-fam-ver" aria-hidden="true">Ver <span class="ap-fam-flecha">▾</span></span>
+        </button>
+        <div class="ap-famdet" id="ap-familiares" role="region" aria-label={fam.titulo}>
+          <div class="ap-famdet-in">
+            {variasFamiliares && (
+              <div class="ap-fam-ops" role="group" aria-label="Opciones familiares">
+                {fam.opciones.map((o, i) => (
+                  <button type="button" data-fam={o.id} aria-pressed={i === 0 ? 'true' : 'false'}>{o.etiqueta}</button>
+                ))}
+              </div>
+            )}
+            {fam.opciones.map((o, i) => (
+              <div class="ap-fam-op" data-fam-op={o.id} hidden={i > 0}>
+                <p class="ap-fam-intro">{o.intro}</p>
+                <IncluyenFranja ideas={ideas} detalle={o.incluye} id={`ap-incluye-${o.id}`} nota={o.nota}
+                  etiqueta={`Qué incluye el plan ${o.etiqueta}`} />
+                <div class="ap-planes">
+                  {o.tarjetas.map((t) => (
+                    <article class:list={['ap-plan', { 'ap-plan--rec': t.highlight }]}>
+                      {t.highlight && <span class="ap-cinta">{o.badge}</span>}
+                      <h3 class="ap-nombre">{t.nombre}</h3>
+                      <p class="ap-det">{t.detalle}</p>
+                      <p class="ap-desde"><b class="ap-pr"><span class="ap-cu">S/</span>{t.precio}</b> {t.unidad}</p>
+                      <p class="ap-dos">S/{t.losDos} {t.unidadLosDos}</p>
+                      {/* Parejas se compra por WhatsApp desde la portada (Layout.astro arma el link y registra la conversión). */}
+                      <a
+                        href={waParejas}
+                        class:list={['pbtn', { 'pbtn--star': t.highlight }]}
+                        data-wa-section="parejas"
+                        data-wa-pkg={planParejas.name}
+                        data-wa-msg={planParejas.waMensaje}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Quiero ${t.nombre} del ${planParejas.name}: escribir por WhatsApp`}
+                      >Quiero este</a>
+                    </article>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+        {/* Sin JavaScript la fila no se despliega: el panel queda abierto. */}
+        <noscript><style is:inline>.ap-famdet{grid-template-rows:1fr!important;visibility:visible!important}</style></noscript>
       </div>
-      <div class="ap-precio">
-        <span class="ap-pr"><span class="ap-cu">S/</span>{singlePlan.price}</span>
-        <span class="ap-eq">Compra única</span>
-      </div>
-      <div class="ap-cta">
-        <a
-          href={`/reservar/?plan=${singlePlan.id}`}
-          class="pbtn pbtn--ghost"
-          data-section="paquetes"
-          data-pkg={singlePlan.name}
-          aria-label="Quiero una sola sesión"
-        >Quiero esta →</a>
-      </div>
-    </div>
+    )}
 
     <p class="ap-pago">{formasDePagoTexto()}</p>
   </div>
 </section>
 
 <script>
-  // Ícono «i»: en escritorio abre al pasar el mouse (CSS); el clic o toque lo
-  // deja abierto hasta tocar afuera o apretar Esc.
-  const cerrar = (salvo?: Element) =>
-    document.querySelectorAll('.ap-info.is-open').forEach(el => {
-      if (el === salvo) return;
-      el.classList.remove('is-open');
-      el.querySelector('.ap-i')?.setAttribute('aria-expanded', 'false');
-    });
-  document.querySelectorAll<HTMLButtonElement>('.ap-i').forEach(btn => {
-    btn.addEventListener('click', e => {
-      e.stopPropagation();
-      const box = btn.parentElement!;
-      cerrar(box);
-      const abierto = box.classList.toggle('is-open');
-      btn.setAttribute('aria-expanded', String(abierto));
-    });
-  });
-  document.addEventListener('click', e => {
-    if (!(e.target as Element).closest('.ap-pop')) cerrar();
-  });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrar(); });
-
   // ── Selector de duración: el resaltado se desliza y los precios cuentan hasta el nuevo valor ──
   import { valorEnConteo, DURACION_CONTEO_MS } from '../data/conteo.js';
   const quieto = matchMedia('(prefers-reduced-motion: reduce)');
@@ -201,34 +193,25 @@ const etiquetaMeses = (m) => (m === 1 ? '1 mes' : `${m} meses`);
     });
   }
 
-  // ── «Ver qué incluye»: ventana junto al botón; se cierra con la ×, con Esc o tocando afuera ──
-  const verinc = document.querySelector<HTMLButtonElement>('.ap-verinc');
-  const ventana = document.getElementById('ap-incluye-detalle');
-  if (verinc && ventana) {
-    const cerrarVentana = (devolverFoco = false) => {
-      if (ventana.hidden) return;
-      ventana.classList.remove('is-on');
-      ventana.hidden = true;
-      verinc.setAttribute('aria-expanded', 'false');
-      if (devolverFoco) verinc.focus();
-    };
-    verinc.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (!ventana.hidden) { cerrarVentana(); return; }
-      cerrar(); // el globo «i» de «Una sola sesión», si estaba abierto
-      ventana.hidden = false;
-      verinc.setAttribute('aria-expanded', 'true');
-      // Dos cuadros: primero se dibuja chica y después crece.
-      requestAnimationFrame(() => requestAnimationFrame(() => ventana.classList.add('is-on')));
-      ventana.focus({ preventScroll: true });
-      ventana.scrollIntoView({ block: 'nearest', behavior: quieto.matches ? 'auto' : 'smooth' });
+  // ── «Planes familiares»: la fila se despliega hacia abajo, desde donde se toca (~200 ms) ──
+  const fila = document.querySelector<HTMLButtonElement>('.ap-fam');
+  const panel = document.getElementById('ap-familiares');
+  if (fila && panel) {
+    let listo = 0;
+    fila.addEventListener('click', () => {
+      const abrir = fila.getAttribute('aria-expanded') !== 'true';
+      fila.setAttribute('aria-expanded', String(abrir));
+      panel.classList.toggle('is-open', abrir);
+      clearTimeout(listo);
+      if (abrir) listo = setTimeout(() => panel.classList.add('is-listo'), quieto.matches ? 0 : 200);
+      else panel.classList.remove('is-listo');
     });
-    ventana.querySelector('.ap-ventana-x')!.addEventListener('click', () => cerrarVentana(true));
-    document.addEventListener('click', (e) => { if (!(e.target as Element).closest('.ap-ventana')) cerrarVentana(); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarVentana(true); });
-    // Al salir con Tab, la ventana no se queda abierta tapando la primera tarjeta.
-    ventana.addEventListener('focusout', (e) => { if (!ventana.contains(e.relatedTarget as Node) && e.relatedTarget !== verinc) cerrarVentana(); });
-    document.querySelectorAll('.ap-i').forEach((i) => i.addEventListener('click', () => cerrarVentana()));
+    // Con más de una opción familiar: un botón por opción, y se ve solo la elegida.
+    const ops = [...panel.querySelectorAll<HTMLButtonElement>('[data-fam]')];
+    ops.forEach((b) => b.addEventListener('click', () => {
+      ops.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      panel.querySelectorAll<HTMLElement>('[data-fam-op]').forEach((el) => { el.hidden = el.dataset.famOp !== b.dataset.fam; });
+    }));
   }
 </script>
 
@@ -253,7 +236,7 @@ const etiquetaMeses = (m) => (m === 1 ? '1 mes' : `${m} meses`);
 .ajl-planes .ap-eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--gold-ink); text-align: center; }
 .ajl-planes .ap-hl { font-size: clamp(28px, 5vw, 40px); font-weight: 800; letter-spacing: -.035em; line-height: 1.06; text-align: center; text-wrap: balance; }
 .ap-hl::after { content: ""; display: block; width: 52px; height: 3px; background: var(--gold); border-radius: 2px; margin: 14px auto 0; }
-/* Aviso «Nuevo · Plan Parejas» (lleva a #section-parejas) */
+/* Aviso de Navidad (lleva a #section-navidad) */
 .ap-nuevo { align-self: center; display: inline-flex; align-items: center; gap: 10px; max-width: 100%; padding: 8px 14px 8px 8px; border: 1.5px solid var(--gold); border-radius: 99px; color: var(--ink); text-decoration: none; font-size: 14.5px; line-height: 1.25; transition: background .15s ease; }
 .ap-nuevo:hover { background: var(--dorado-claro); }
 .ap-nuevo:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
@@ -271,23 +254,6 @@ const etiquetaMeses = (m) => (m === 1 ? '1 mes' : `${m} meses`);
 .ap-seg--lista .ap-seg-ind { display: block; }
 .ap-seg--lista button[aria-pressed="true"] { background: none; }
 
-/* Franja «Todos los planes incluyen» */
-.ap-franja { position: relative; background: var(--paper); border: 2px solid var(--gold); border-radius: 14px; padding: 14px 16px; text-align: left; }
-.ajl-planes .ap-franja-t { font-size: 14px; font-weight: 700; letter-spacing: 0; margin-bottom: 6px; }
-.ap-ideas { list-style: none; margin: 0; padding: 0; display: grid; }
-.ap-ideas li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; font-size: 13.5px; font-weight: 600; line-height: 1.35; }
-.ap-ideas li + li { border-top: 1px solid #eee3c8; }
-.ap-n { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--crema); color: var(--gold-ink); font-weight: 800; font-size: 12px; line-height: 22px; text-align: center; }
-.ap-verinc { border: 0; background: none; padding: 0; min-height: 28px; margin-top: 4px; font: 700 13.5px var(--ff); color: var(--gold-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.ap-verinc:focus-visible { outline: 3px solid var(--gold-ink); outline-offset: 3px; }
-.ap-ventana { position: absolute; z-index: 20; top: calc(100% - 6px); left: 12px; width: min(340px, calc(100% - 24px)); background: var(--paper); border: 2px solid var(--gold); border-radius: 14px; padding: 14px 34px 12px 16px; box-shadow: 0 16px 40px rgba(var(--azul-rgb), .25); font-size: 13.5px; line-height: 1.5; color: var(--muted); transform-origin: 60px -8px; transform: scale(.25); opacity: 0; transition: transform .22s cubic-bezier(.2, .8, .2, 1.1), opacity .18s; }
-.ap-ventana.is-on { transform: none; opacity: 1; }
-.ap-ventana:focus { outline: none; }
-.ajl-planes .ap-ventana p + p { margin-top: 9px; }
-.ap-ventana b { display: block; color: var(--ink); font-size: 14.5px; margin-bottom: 3px; }
-.ap-ventana-x { position: absolute; top: 2px; right: 4px; width: 36px; height: 36px; border: 0; background: none; font-size: 20px; line-height: 1; color: var(--muted); cursor: pointer; border-radius: 50%; }
-.ap-ventana-x:focus-visible { outline: 3px solid var(--gold-ink); outline-offset: -4px; }
-
 /* Tarjetas de planes; la recomendada es blanca con borde dorado y su cinta encima */
 .ap-planes { display: grid; gap: 22px; padding-top: 8px; }
 .ap-plan { position: relative; display: flex; flex-direction: column; background: var(--paper); border: 1.5px solid var(--hair); border-radius: 16px; padding: 18px; }
@@ -295,34 +261,20 @@ const etiquetaMeses = (m) => (m === 1 ? '1 mes' : `${m} meses`);
 .ap-cinta { position: absolute; top: -12px; left: 18px; background: var(--gold); color: var(--tinta-boton); font-weight: 700; font-size: 11.5px; line-height: 1.5; border-radius: 99px; padding: 3px 10px; white-space: nowrap; }
 .ajl-planes .ap-nombre { font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
 .ajl-planes .ap-desde { font-size: 14px; color: var(--muted); margin: 2px 0 12px; }
-.ap-precio { text-align: center; }
 .ap-pr { font-weight: 800; font-size: 27px; letter-spacing: -.02em; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ap-plan .ap-pr { font-size: 34px; color: var(--ink); }
 .ap-plan .pbtn { margin-top: auto; }
 /* Solo la recomendada lleva el botón lleno; las otras, de borde, para que no compitan con ella. */
 .ap-plan .pbtn:not(.pbtn--star) { background: transparent; color: var(--gold-ink); border-color: var(--gold-ink); }
 .ap-plan .pbtn { border-radius: 99px; }
-.ap-sola .ap-pr { display: block; }
-.ap-sola .ap-cta { align-self: center; }
 .ap-cu { font-size: .62em; margin-right: 1px; }
-.ap-eq { display: block; font-size: 13px; color: var(--muted); margin-top: 4px; }
 @media (min-width: 720px) {
   .ap-planes { grid-template-columns: repeat(3, 1fr); gap: 20px; }
-  .ap-ideas { grid-template-columns: repeat(3, 1fr); }
-  .ap-ideas li + li { border-top: 0; border-left: 1px solid #eee3c8; padding-left: 16px; }
-  .ap-ideas li { padding-right: 12px; }
 }
 
-/* Una sola sesión */
-.ap-sola { display: grid; grid-template-columns: 1.7fr 1.95fr 150px; align-items: center; column-gap: 12px; padding: 18px 14px; background: var(--paper); border: 1px solid var(--hair); border-radius: 10px; }
-.ajl-planes .ap-sola h4 { font-size: 17px; font-weight: 700; color: var(--gris); }
-.ajl-planes .ap-sola p { font-size: 14px; color: var(--muted); margin-top: 2px; }
-.ap-sola .ap-pr { color: var(--gris); }
-
-/* Botones: mismas clases que usa la medición (pbtn / pbtn--star / pbtn--ghost) */
+/* Botones: mismas clases que usa la medición (pbtn / pbtn--star) */
 .pbtn { display: inline-flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; padding: 10px 14px; border-radius: 10px; font-family: var(--ff); font-size: 14.5px; font-weight: 700; text-decoration: none; color: #fff; background: var(--ink); border: 1.5px solid var(--ink); }
 .pbtn--star { background: var(--gold); border-color: var(--gold); color: var(--tinta-boton); }
-.pbtn--ghost { background: transparent; color: var(--ink); }
 .pbtn:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 
 /* Aviso para lectores de pantalla: no se ve */
@@ -332,40 +284,42 @@ const etiquetaMeses = (m) => (m === 1 ? '1 mes' : `${m} meses`);
 /* Formas de pago, en una frase */
 .ajl-planes .ap-pago { font-size: 13.5px; color: var(--muted); text-align: center; }
 
-/* Ícono «i» con el detalle de «Una sola sesión» */
-.ap-nom { display: inline-flex; align-items: center; gap: 8px; }
-.ap-info { position: relative; display: inline-flex; }
-.ap-i { width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 1.5px solid var(--gold-ink); background: transparent; color: var(--gold-ink); font: italic 700 11px/1 Georgia, serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
-.ap-i::before { content: ""; position: absolute; inset: -13px; }
-.ap-i:hover, .ap-info.is-open .ap-i { background: var(--gold-ink); color: #fff; }
-.ap-i:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
-.ap-pop { position: absolute; z-index: 20; top: calc(100% + 10px); left: 50%; transform: translateX(-50%); width: min(300px, calc(100vw - 32px)); background: var(--ink); color: #fff; border-radius: 10px; padding: 14px 16px; box-shadow: 0 10px 30px rgba(0,0,0,.18); text-align: left; opacity: 0; visibility: hidden; transition: opacity .15s ease, visibility .15s; }
-.ap-pop::before { content: ""; position: absolute; top: -6px; left: 50%; margin-left: -6px; border: 6px solid transparent; border-top: 0; border-bottom-color: var(--ink); }
-.ap-pop-t { display: block; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); margin-bottom: 8px; }
-.ap-pop ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 7px; }
-.ap-pop li { position: relative; padding-left: 16px; font-size: 13.5px; font-weight: 500; line-height: 1.4; letter-spacing: 0; }
-.ap-pop li::before { content: "✓"; position: absolute; left: 0; color: var(--gold); font-weight: 700; }
-.ap-pop b { font-weight: 700; font-size: inherit; letter-spacing: 0; }
-.ap-info.is-open .ap-pop { opacity: 1; visibility: visible; }
-@media (hover: hover) {
-  .ap-info:hover .ap-pop, .ap-i:focus-visible + .ap-pop { opacity: 1; visibility: visible; }
-}
+/* «Planes familiares · Nuevo»: fila aparte debajo de los individuales, que se despliega */
+.ap-familia { display: flex; flex-direction: column; scroll-margin-top: 16px; }
+.ap-fam { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: 14px 18px; background: var(--paper); border: 1.5px solid var(--gold); border-radius: 16px; text-align: left; font-family: var(--ff); color: var(--ink); cursor: pointer; transition: background .15s ease; }
+.ap-fam:hover { background: var(--dorado-claro); }
+.ap-fam:focus-visible { outline: 3px solid var(--gold-ink); outline-offset: 3px; }
+.ap-fam-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ap-fam-t { font-size: 15.5px; font-weight: 700; }
+.ap-fam-tag { display: inline-block; margin-left: 4px; padding: 2px 8px; border-radius: 99px; background: var(--gold-ink); color: #fff; font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; vertical-align: 2px; }
+.ap-fam-sub { font-size: 13px; color: var(--muted); line-height: 1.35; }
+.ap-fam-ver { flex: none; font-size: 14px; font-weight: 700; color: var(--gold-ink); white-space: nowrap; }
+.ap-fam-flecha { display: inline-block; transition: transform .2s ease-out; }
+.ap-fam[aria-expanded="true"] .ap-fam-flecha { transform: rotate(180deg); }
+/* El panel crece desde la fila (0fr → 1fr). Cerrado, `visibility` lo saca del orden de Tab y de los lectores. */
+.ap-famdet { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .2s ease-out, visibility 0s linear .2s; }
+.ap-famdet.is-open { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows .2s ease-out, visibility 0s; }
+.ap-famdet-in { overflow: hidden; min-height: 0; }
+/* Ya abierto, la ventana de «Ver qué incluye» puede salir del panel sin cortarse. */
+.ap-famdet.is-listo .ap-famdet-in { overflow: visible; }
+.ap-fam-op { display: flex; flex-direction: column; gap: 22px; padding-top: 18px; }
+.ap-fam-op[hidden] { display: none; }
+.ajl-planes .ap-fam-intro { font-size: 14px; color: var(--muted); line-height: 1.45; text-align: center; max-width: 560px; margin: 0 auto; text-wrap: balance; }
+.ap-fam-ops { display: flex; justify-content: center; gap: 6px; padding-top: 18px; }
+.ap-fam-ops button { border: 1px solid var(--hair); background: var(--paper); border-radius: 99px; padding: 8px 16px; min-height: 40px; font: 600 13.5px var(--ff); color: var(--muted); cursor: pointer; }
+.ap-fam-ops button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+/* Tarjetas de Parejas: además del nombre, la frecuencia y lo que pagan los dos */
+.ajl-planes .ap-det { font-size: 13px; color: var(--muted); line-height: 1.35; margin-top: 2px; }
+.ajl-planes .ap-plan .ap-det + .ap-desde { margin: 8px 0 0; }
+.ajl-planes .ap-dos { font-size: 13px; font-weight: 600; color: var(--gold-ink); margin: 2px 0 12px; }
 
 /* Celular */
 @media (max-width: 640px) {
   .ap-inner { padding: 40px 16px; }
-  .ap-sola { grid-template-columns: 1fr 1fr; row-gap: 12px; align-items: start; }
-  .ap-sola > div:first-child { grid-column: 1 / -1; }
-  .ap-sola .ap-cta { grid-column: 1 / -1; }
-  /* En celular el globo ocupa el ancho de la tarjeta para no salirse de la pantalla */
-  .ap-sola > div:first-child { position: relative; }
-  .ap-info { position: static; }
-  .ap-pop { left: 0; right: 0; width: auto; transform: none; top: calc(100% + 8px); }
-  .ap-pop::before { display: none; }
-  .ap-sola .ap-pr { font-size: 22px; }
+  .ap-fam { padding: 13px 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ap-pop, .ap-seg-ind, .ap-seg button, .ap-ventana { transition: none; }
-  .ap-ventana { transform: none; }
+  .ap-seg-ind, .ap-seg button, .ap-fam-flecha, .ap-fam { transition: none; }
+  .ap-famdet, .ap-famdet.is-open { transition: none; }
 }
 </style>

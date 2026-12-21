@@ -53,6 +53,8 @@
 .rs-regalo { background: var(--gold-pale); color: var(--gold-ink); font-weight: 700; font-size: .85rem; border-radius: 8px; padding: 8px 10px; margin: 0; }
 .rs-plan .rs-btn { margin-top: auto; }
 .rs-sueltas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+/* Con una sola opción suelta (la evaluación, desde el 21-dic-2026) ocupa todo el ancho. */
+.rs-sueltas > :only-child { grid-column: 1 / -1; }
 .rs-suelta { display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; background: var(--paper); border: 1px solid var(--hair); border-radius: 12px; padding: 14px 16px; font: inherit; color: var(--ink); cursor: pointer; }
 .rs-suelta b { display: block; }
 .rs-suelta small { color: var(--muted); }
