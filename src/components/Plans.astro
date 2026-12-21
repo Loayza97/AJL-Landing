@@ -5,6 +5,10 @@
 // cambian respecto del modelo C; cambian el diseño y la presentación.
 //
 // Reglas de contenido que no se deben romper (README del banner):
+//   - Desde el 20-dic-2026 (web remasterizada) cada plan es una tarjeta con un solo precio al mes; el
+//     selector «1 mes · 3 meses · 6 meses» de arriba cambia el de las tres a la vez. El precio sale de
+//     preciosAlMes() (src/data/duraciones.js), la misma cuenta que usa /reservar/ y el servidor.
+//   - Lo que incluyen todos va en la franja de arriba, no dentro de cada tarjeta.
 //   - Sin nombres de plan: se dicen por sesiones al mes. «Acompañamiento
 //     continuo» no es un plan, es lo que incluyen los tres.
 //   - La evaluación del primer mes (2 y 4 sesiones) ya no se anuncia en la web
@@ -14,24 +18,19 @@
 //   - Cada duración muestra lo que se paga al mes (banner «Cuánto pagas al mes», Joaquín 2026-10-30).
 //   - La sesión única es «Compra única», nunca «/mes».
 //   - Clases pbtn / data-section / data-pkg / aria-label: las usa la medición.
-//   - Tipografía Montserrat 400–800 (reemplazo web de Gilroy), sin serifas.
-import { monthlyPlans, singlePlan, includedInAll, paymentMethods, planParejas } from '../data/plans.js';
+import { monthlyPlans, singlePlan, incluyenTodos, formasDePagoTexto, planParejas } from '../data/plans.js';
+import { preciosAlMes } from '../data/duraciones.js';
 import { NAVIDAD, OFERTA_NAVIDAD } from '../data/temporada.js';
 
-// Detalle del ícono «i» (mismo `checkoutSummary` que el checkout).
+// Detalle del ícono «i» de «Una sola sesión» (mismo `checkoutSummary` que el checkout).
 const detalle = (items) => items.map(t => t.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'));
-// Precio mensual de cada duración («S/270 al mes» → «270»), como el banner «Cuánto pagas al mes».
-const alMes = (prog) => prog.perMes.replace(/^S\/|\s*al mes$/g, '');
+// Duraciones del selector, y la que sale marcada al entrar (la más barata al mes).
+const MESES = [1, 3, 6];
+const MESES_INICIAL = 6;
+const etiquetaMeses = (m) => (m === 1 ? '1 mes' : `${m} meses`);
 ---
 
 <section id="section-packages" class="ajl-planes" aria-label="Planes de nutrición">
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
-    <symbol id="ap-i-chat" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17.5H4A1.5 1.5 0 0 1 2.5 16V7A1.5 1.5 0 0 1 4 5.5Z"/><path d="M8 11.5h.01M12 11.5h.01M16 11.5h.01" stroke-width="2.4"/></g></symbol>
-    <symbol id="ap-i-group" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3"/><circle cx="5.5" cy="10" r="2.2"/><circle cx="18.5" cy="10" r="2.2"/><path d="M6.5 19.5v-1.5a5.5 5.5 0 0 1 11 0v1.5M1.8 19.5V18a3.7 3.7 0 0 1 4.6-3.6M22.2 19.5V18a3.7 3.7 0 0 0-4.6-3.6"/></g></symbol>
-    <symbol id="ap-i-cal" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M7.5 14h.01M12 14h.01M16.5 14h.01M7.5 17.5h.01M12 17.5h.01" stroke-width="2.2"/></g></symbol>
-    <symbol id="ap-i-phone" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.2"/><path d="M10.5 18.5h3"/></g></symbol>
-  </defs></svg>
-
   <div class="ap-inner">
     <p class="ap-eyebrow">Planes</p>
     <h2 class="ap-hl">Estamos contigo durante todo el proceso</h2>
@@ -51,64 +50,49 @@ const alMes = (prog) => prog.perMes.replace(/^S\/|\s*al mes$/g, '');
       </a>
     )}
 
-    <h3 class="ap-gt">Te acompañamos todo el mes</h3>
-    <ul class="ap-incluye">
-      {includedInAll.map(i => (
-        <li><svg aria-hidden="true"><use href={`#ap-i-${i.icon}`}/></svg>{i.text}</li>
+    <div class="ap-seg" role="group" aria-label="Duración del plan">
+      <span class="ap-seg-ind" aria-hidden="true"></span>
+      {MESES.map((m) => (
+        <button type="button" data-meses={m} aria-pressed={m === MESES_INICIAL ? 'true' : 'false'}>{etiquetaMeses(m)}</button>
       ))}
-    </ul>
+    </div>
 
-    <div class="ap-tabla" role="table" aria-label="Precios por frecuencia de sesiones">
-      <div class="ap-cab" role="row">
-        <span role="columnheader">Tu plan</span>
-        <span role="columnheader">1 mes</span>
-        <span role="columnheader">3 meses</span>
-        <span role="columnheader">6 meses</span>
-        <span role="columnheader" aria-label="Elegir"></span>
+    <div class="ap-franja">
+      <h3 class="ap-franja-t">Todos los planes incluyen</h3>
+      <ol class="ap-ideas">
+        {incluyenTodos.map((x, i) => (
+          <li><span class="ap-n" aria-hidden="true">{i + 1}</span><span>{x.idea}</span></li>
+        ))}
+      </ol>
+      <button type="button" class="ap-verinc" aria-expanded="false" aria-controls="ap-incluye-detalle">Ver qué incluye</button>
+      <div class="ap-ventana" id="ap-incluye-detalle" role="dialog" aria-label="Qué incluyen todos los planes" tabindex="-1" hidden>
+        <button type="button" class="ap-ventana-x" aria-label="Cerrar">×</button>
+        {incluyenTodos.map((x) => (
+          <p><b>{x.titulo}</b>{x.detalle}</p>
+        ))}
       </div>
+    </div>
 
-      {monthlyPlans.map(p => (
-        <div class:list={['ap-fila', { 'ap-fila--star': p.highlight }]} role="row">
-          {p.badge && <span class="ap-tag">✦ {p.badge}</span>}
-          <div class="ap-plan" role="rowheader">
-            <span class="ap-nom">
-              <b>{p.name}</b>
-              <span class="ap-info">
-                <button type="button" class="ap-i" aria-label={`Qué incluye ${p.name}`} aria-expanded="false">i</button>
-                <span class="ap-pop" role="tooltip">
-                  <span class="ap-pop-t">Qué incluye</span>
-                  <ul>{detalle(p.checkoutSummary).map(t => <li set:html={t} />)}</ul>
-                </span>
-              </span>
-            </span>
-            <span class="ap-mas">+ acompañamiento continuo</span>
-          </div>
-          <div class="ap-precio" role="cell">
-            <span class="ap-lbl">1 mes</span>
-            <span class="ap-pr"><span class="ap-cu">S/</span>{p.price}</span>
-            <span class="ap-eq">al mes</span>
-          </div>
-          <div class="ap-precio" role="cell">
-            <span class="ap-lbl">3 meses</span>
-            <span class="ap-pr"><span class="ap-cu">S/</span>{alMes(p.programs[0])}</span>
-            <span class="ap-eq">al mes</span>
-          </div>
-          <div class="ap-precio" role="cell">
-            <span class="ap-lbl">6 meses</span>
-            <span class="ap-pr"><span class="ap-cu">S/</span>{alMes(p.programs[1])}</span>
-            <span class="ap-eq">al mes</span>
-          </div>
-          <div class="ap-cta" role="cell">
+    <div class="ap-planes">
+      {monthlyPlans.map((p) => {
+        const precios = preciosAlMes(p.id);
+        return (
+          <article class:list={['ap-plan', { 'ap-plan--rec': p.highlight }]}>
+            {p.badge && <span class="ap-cinta">{p.badge}</span>}
+            <h3 class="ap-nombre">{p.name}</h3>
+            <p class="ap-desde">
+              <b class="ap-pr"><span class="ap-cu">S/</span><span class="ap-num" data-precios={MESES.map((m) => precios[m]).join(',')}>{precios[MESES_INICIAL]}</span></b> al mes
+            </p>
             <a
               href={`/reservar/?plan=${p.id}`}
               class:list={['pbtn', { 'pbtn--star': p.highlight }]}
               data-section="paquetes"
               data-pkg={p.name}
               aria-label={`Quiero ${p.name}`}
-            >Quiero este →</a>
-          </div>
-        </div>
-      ))}
+            >Quiero este</a>
+          </article>
+        );
+      })}
     </div>
 
     <!-- Aquí va el Plan Parejas (index.astro): «Una sola sesión» queda debajo (Alejandro, 29-nov-2026) -->
@@ -143,14 +127,7 @@ const alMes = (prog) => prog.perMes.replace(/^S\/|\s*al mes$/g, '');
       </div>
     </div>
 
-    <div class="ap-pago">
-      <span class="ap-pago-lab">Formas de pago</span>
-      <div class="ap-pills">
-        {paymentMethods.map(m => (
-          <span>{m.label}{m.note && <em>{m.note}</em>}</span>
-        ))}
-      </div>
-    </div>
+    <p class="ap-pago">{formasDePagoTexto()}</p>
   </div>
 </section>
 
@@ -176,6 +153,73 @@ const alMes = (prog) => prog.perMes.replace(/^S\/|\s*al mes$/g, '');
     if (!(e.target as Element).closest('.ap-pop')) cerrar();
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrar(); });
+
+  // ── Selector de duración: el resaltado se desliza y los precios cuentan hasta el nuevo valor ──
+  import { valorEnConteo, DURACION_CONTEO_MS } from '../data/conteo.js';
+  const quieto = matchMedia('(prefers-reduced-motion: reduce)');
+  const seg = document.querySelector<HTMLElement>('.ap-seg');
+  if (seg) {
+    const ind = seg.querySelector<HTMLElement>('.ap-seg-ind')!;
+    const botones = [...seg.querySelectorAll<HTMLButtonElement>('button')];
+    const mover = () => {
+      const b = botones.find((x) => x.getAttribute('aria-pressed') === 'true');
+      if (!b) return;
+      ind.style.transform = `translateX(${b.offsetLeft}px)`;
+      ind.style.width = `${b.offsetWidth}px`;
+    };
+    mover();
+    seg.classList.add('ap-seg--lista'); // desde aquí el resaltado es el que se mueve
+    addEventListener('resize', mover);
+    document.fonts?.ready.then(mover); // la letra propia cambia el ancho de los botones
+    // Una animación por precio: si se toca otra duración a media cuenta, la anterior se corta.
+    const enCurso = new WeakMap<HTMLElement, number>();
+    seg.addEventListener('click', (e) => {
+      const b = (e.target as Element).closest<HTMLButtonElement>('button');
+      if (!b || b.getAttribute('aria-pressed') === 'true') return;
+      botones.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      mover();
+      const k = botones.indexOf(b);
+      document.querySelectorAll<HTMLElement>('.ap-num[data-precios]').forEach((el) => {
+        const fin = Number(el.dataset.precios!.split(',')[k]);
+        if (!Number.isFinite(fin)) return;
+        cancelAnimationFrame(enCurso.get(el) ?? 0);
+        const inicio = Number(el.textContent);
+        if (quieto.matches || !Number.isFinite(inicio)) { el.textContent = String(fin); return; }
+        const t0 = performance.now();
+        const paso = (t: number) => {
+          const avance = (t - t0) / DURACION_CONTEO_MS;
+          el.textContent = String(valorEnConteo(inicio, fin, avance));
+          if (avance < 1) enCurso.set(el, requestAnimationFrame(paso));
+        };
+        enCurso.set(el, requestAnimationFrame(paso));
+      });
+    });
+  }
+
+  // ── «Ver qué incluye»: ventana junto al botón; se cierra con la ×, con Esc o tocando afuera ──
+  const verinc = document.querySelector<HTMLButtonElement>('.ap-verinc');
+  const ventana = document.getElementById('ap-incluye-detalle');
+  if (verinc && ventana) {
+    const cerrarVentana = (devolverFoco = false) => {
+      if (ventana.hidden) return;
+      ventana.classList.remove('is-on');
+      ventana.hidden = true;
+      verinc.setAttribute('aria-expanded', 'false');
+      if (devolverFoco) verinc.focus();
+    };
+    verinc.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!ventana.hidden) { cerrarVentana(); return; }
+      ventana.hidden = false;
+      verinc.setAttribute('aria-expanded', 'true');
+      // Dos cuadros: primero se dibuja chica y después crece.
+      requestAnimationFrame(() => requestAnimationFrame(() => ventana.classList.add('is-on')));
+      ventana.focus({ preventScroll: true });
+    });
+    ventana.querySelector('.ap-ventana-x')!.addEventListener('click', () => cerrarVentana(true));
+    document.addEventListener('click', (e) => { if (!(e.target as Element).closest('.ap-ventana')) cerrarVentana(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarVentana(true); });
+  }
 </script>
 
 <style>
@@ -199,8 +243,6 @@ const alMes = (prog) => prog.perMes.replace(/^S\/|\s*al mes$/g, '');
 .ajl-planes .ap-eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--gold-ink); text-align: center; }
 .ajl-planes .ap-hl { font-size: clamp(28px, 5vw, 40px); font-weight: 800; letter-spacing: -.035em; line-height: 1.06; text-align: center; text-wrap: balance; }
 .ap-hl::after { content: ""; display: block; width: 52px; height: 3px; background: var(--gold); border-radius: 2px; margin: 14px auto 0; }
-.ajl-planes .ap-gt { font-size: clamp(19px, 2.6vw, 22px); font-weight: 800; letter-spacing: -.03em; margin-top: 6px; }
-
 /* Aviso «Nuevo · Plan Parejas» (lleva a #section-parejas) */
 .ap-nuevo { align-self: center; display: inline-flex; align-items: center; gap: 10px; max-width: 100%; padding: 8px 14px 8px 8px; border: 1.5px solid var(--gold); border-radius: 99px; color: var(--ink); text-decoration: none; font-size: 14.5px; line-height: 1.25; transition: background .15s ease; }
 .ap-nuevo:hover { background: var(--dorado-claro); }
@@ -209,36 +251,57 @@ const alMes = (prog) => prog.perMes.replace(/^S\/|\s*al mes$/g, '');
 .ap-nuevo-txt b { font-weight: 800; }
 .ap-nuevo-ir { flex: none; font-weight: 700; color: var(--gold-ink); white-space: nowrap; }
 
-/* Lo que incluye: lista grande con íconos dorados */
-/* Una sola columna: con 2 × 2 el ítem de dos líneas desalineaba la grilla */
-.ap-incluye { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-.ap-incluye li { display: flex; align-items: center; gap: 14px; font-size: 16px; line-height: 1.35; }
-.ap-incluye svg { width: 34px; height: 34px; flex: none; color: var(--gold-ink); }
+/* Selector de duración: píldora blanca con un resaltado azul que se desliza */
+.ap-seg { position: relative; align-self: center; width: 100%; max-width: 420px; display: flex; gap: 6px; background: var(--paper); border: 1px solid var(--hair); border-radius: 99px; padding: 4px; }
+.ap-seg button { position: relative; z-index: 1; flex: 1; border: 0; background: none; border-radius: 99px; padding: 9px 4px; min-height: 40px; font: 600 13.5px var(--ff); color: var(--muted); cursor: pointer; transition: color .2s ease; }
+.ap-seg button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.ap-seg button:focus-visible { outline: 3px solid var(--gold-ink); outline-offset: 2px; }
+.ap-seg-ind { display: none; position: absolute; top: 4px; bottom: 4px; left: 0; border-radius: 99px; background: var(--ink); transition: transform .28s cubic-bezier(.2, .8, .2, 1), width .28s cubic-bezier(.2, .8, .2, 1); }
+/* Con el script listo, el fondo azul lo pone el resaltado que se mueve y no cada botón. */
+.ap-seg--lista .ap-seg-ind { display: block; }
+.ap-seg--lista button[aria-pressed="true"] { background: none; }
 
-/* Tabla de planes */
-.ap-tabla { display: flex; flex-direction: column; gap: 14px; margin-top: 4px; }
-/* Columnas de precio iguales y números alineados arriba: el de 1, 3 y 6 meses
-   arrancan a la misma altura; «S/… al mes» cuelga debajo. */
-.ap-cab, .ap-fila { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr 150px; align-items: start; column-gap: 12px; }
-.ap-cab { align-items: center; }
-.ap-cab { font-size: 14px; font-weight: 700; padding: 0 15px; }
-.ap-cab span:not(:first-child) { text-align: center; }
-/* Cada plan es una tarjeta; la recomendada lleva el borde dorado */
-.ap-fila { position: relative; background: var(--paper); padding: 18px 14px; border: 1px solid var(--hair); border-radius: 10px; }
-.ap-fila--star { border: 1.5px solid var(--gold); margin-top: 10px; padding-top: 24px; }
-.ap-tag { position: absolute; top: 0; left: 14px; transform: translateY(-50%); font-size: 12px; font-weight: 700; color: #fff; background: var(--gold-ink); border-radius: 99px; padding: 4px 11px; white-space: nowrap; }
-.ap-plan { display: flex; flex-direction: column; gap: 4px; }
-.ap-mas { font-size: 13px; font-weight: 600; letter-spacing: -.01em; line-height: 1.3; color: var(--gold-ink); }
-.ap-plan b { font-size: 17px; font-weight: 700; letter-spacing: -.02em; }
+/* Franja «Todos los planes incluyen» */
+.ap-franja { position: relative; background: var(--paper); border: 2px solid var(--gold); border-radius: 14px; padding: 14px 16px; text-align: left; }
+.ajl-planes .ap-franja-t { font-size: 14px; font-weight: 700; letter-spacing: 0; margin-bottom: 6px; }
+.ap-ideas { list-style: none; margin: 0; padding: 0; display: grid; }
+.ap-ideas li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; font-size: 13.5px; font-weight: 600; line-height: 1.35; }
+.ap-ideas li + li { border-top: 1px solid #eee3c8; }
+.ap-n { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--crema); color: var(--gold-ink); font-weight: 800; font-size: 12px; line-height: 22px; text-align: center; }
+.ap-verinc { border: 0; background: none; padding: 0; min-height: 28px; margin-top: 4px; font: 700 13.5px var(--ff); color: var(--gold-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ap-verinc:focus-visible { outline: 3px solid var(--gold-ink); outline-offset: 3px; }
+.ap-ventana { position: absolute; z-index: 20; top: calc(100% - 6px); left: 12px; width: min(340px, calc(100% - 24px)); background: var(--paper); border: 2px solid var(--gold); border-radius: 14px; padding: 14px 34px 12px 16px; box-shadow: 0 16px 40px rgba(var(--azul-rgb), .25); font-size: 13.5px; line-height: 1.5; color: var(--muted); transform-origin: 60px -8px; transform: scale(.25); opacity: 0; transition: transform .22s cubic-bezier(.2, .8, .2, 1.1), opacity .18s; }
+.ap-ventana.is-on { transform: none; opacity: 1; }
+.ap-ventana:focus { outline: none; }
+.ajl-planes .ap-ventana p + p { margin-top: 9px; }
+.ap-ventana b { display: block; color: var(--ink); font-size: 14.5px; margin-bottom: 3px; }
+.ap-ventana-x { position: absolute; top: 2px; right: 4px; width: 36px; height: 36px; border: 0; background: none; font-size: 20px; line-height: 1; color: var(--muted); cursor: pointer; border-radius: 50%; }
+.ap-ventana-x:focus-visible { outline: 3px solid var(--gold-ink); outline-offset: -4px; }
+
+/* Tarjetas de planes; la recomendada es blanca con borde dorado y su cinta encima */
+.ap-planes { display: grid; gap: 22px; padding-top: 8px; }
+.ap-plan { position: relative; display: flex; flex-direction: column; background: var(--paper); border: 1.5px solid var(--hair); border-radius: 16px; padding: 18px; }
+.ap-plan--rec { border: 2px solid var(--gold); box-shadow: 0 12px 28px rgba(138, 106, 31, .18); }
+.ap-cinta { position: absolute; top: -12px; left: 18px; background: var(--gold); color: var(--tinta-boton); font-weight: 700; font-size: 11.5px; line-height: 1.5; border-radius: 99px; padding: 3px 10px; white-space: nowrap; }
+.ajl-planes .ap-nombre { font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+.ajl-planes .ap-desde { font-size: 14px; color: var(--muted); margin: 2px 0 12px; }
 .ap-precio { text-align: center; }
-.ap-fila .ap-precio { padding-top: 0; }
-/* El botón se centra en la línea de los números, no en la fila. */
-.ap-fila .ap-cta { align-self: start; margin-top: -9px; }
+.ap-pr { font-weight: 800; font-size: 27px; letter-spacing: -.02em; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ap-plan .ap-pr { font-size: 34px; color: var(--ink); }
+.ap-plan .pbtn { margin-top: auto; }
+/* Solo la recomendada lleva el botón lleno; las otras, de borde, para que no compitan con ella. */
+.ap-plan .pbtn:not(.pbtn--star) { background: transparent; color: var(--gold-ink); border-color: var(--gold-ink); }
+.ap-plan .pbtn { border-radius: 99px; }
+.ap-sola .ap-pr { display: block; }
 .ap-sola .ap-cta { align-self: center; }
-.ap-lbl { display: none; font-size: 12px; color: var(--muted); font-weight: 600; }
-.ap-pr { display: block; font-weight: 800; font-size: 27px; letter-spacing: -.02em; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ap-cu { font-size: .62em; margin-right: 1px; }
 .ap-eq { display: block; font-size: 13px; color: var(--muted); margin-top: 4px; }
+@media (min-width: 720px) {
+  .ap-planes { grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .ap-ideas { grid-template-columns: repeat(3, 1fr); }
+  .ap-ideas li + li { border-top: 0; border-left: 1px solid #eee3c8; padding-left: 16px; }
+  .ap-ideas li { padding-right: 12px; }
+}
 
 /* Una sola sesión */
 .ap-sola { display: grid; grid-template-columns: 1.7fr 1.95fr 150px; align-items: center; column-gap: 12px; padding: 18px 14px; background: var(--paper); border: 1px solid var(--hair); border-radius: 10px; }
@@ -253,14 +316,10 @@ const alMes = (prog) => prog.perMes.replace(/^S\/|\s*al mes$/g, '');
 .pbtn:hover { transform: translateY(-1px); }
 .pbtn:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 
-/* Formas de pago */
-.ap-pago { display: flex; flex-direction: column; gap: 10px; align-items: center; margin-top: 6px; }
-.ap-pago-lab { font-size: 12px; font-weight: 700; letter-spacing: .28em; text-transform: uppercase; }
-.ap-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-.ap-pills span { border: 1px solid var(--hair); background: var(--paper); border-radius: 10px; padding: 9px 18px; font-size: 15px; font-weight: 700; text-align: center; }
-.ap-pills em { display: block; font-style: normal; font-size: 12px; font-weight: 500; color: var(--muted); }
+/* Formas de pago, en una frase */
+.ajl-planes .ap-pago { font-size: 13.5px; color: var(--muted); text-align: center; }
 
-/* Ícono «i» con el detalle de cada plan */
+/* Ícono «i» con el detalle de «Una sola sesión» */
 .ap-nom { display: inline-flex; align-items: center; gap: 8px; }
 .ap-info { position: relative; display: inline-flex; }
 .ap-i { width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 1.5px solid var(--gold-ink); background: transparent; color: var(--gold-ink); font: italic 700 11px/1 Georgia, serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
@@ -279,30 +338,22 @@ const alMes = (prog) => prog.perMes.replace(/^S\/|\s*al mes$/g, '');
   .ap-info:hover .ap-pop, .ap-i:focus-visible + .ap-pop { opacity: 1; visibility: visible; }
 }
 
-/* Celular: cada plan se vuelve un bloque */
+/* Celular */
 @media (max-width: 640px) {
   .ap-inner { padding: 40px 16px; }
-  .ap-incluye { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .ap-incluye li { font-size: 15px; }
-  .ap-incluye svg { width: 30px; height: 30px; }
-  .ap-cab { display: none; }
-  .ap-fila { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 12px; align-items: start; }
   .ap-sola { grid-template-columns: 1fr 1fr; row-gap: 12px; align-items: start; }
-  .ap-plan, .ap-sola > div:first-child { grid-column: 1 / -1; }
-  .ap-cta { grid-column: 1 / -1; }
-  .ap-lbl { display: block; margin-bottom: 4px; }
-  .ap-fila .ap-precio { padding-top: 0; }
-  .ap-fila .ap-cta { margin-top: 0; }
+  .ap-sola > div:first-child { grid-column: 1 / -1; }
+  .ap-sola .ap-cta { grid-column: 1 / -1; }
   /* En celular el globo ocupa el ancho de la tarjeta para no salirse de la pantalla */
-  .ap-plan, .ap-sola > div:first-child { position: relative; }
+  .ap-sola > div:first-child { position: relative; }
   .ap-info { position: static; }
   .ap-pop { left: 0; right: 0; width: auto; transform: none; top: calc(100% + 8px); }
   .ap-pop::before { display: none; }
-  .ap-pr { font-size: 22px; }
-  /* Cada paquete en su propia tarjeta; la recomendada conserva el borde dorado */
+  .ap-sola .ap-pr { font-size: 22px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pbtn, .ap-pop { transition: none; }
+  .pbtn, .ap-pop, .ap-seg-ind, .ap-seg button, .ap-ventana { transition: none; }
+  .ap-ventana { transform: none; }
   .pbtn:hover { transform: none; }
 }
 </style>
