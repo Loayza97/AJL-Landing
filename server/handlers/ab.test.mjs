@@ -156,3 +156,45 @@ test('ab: el clic al cupón de Navidad de la portada cuenta aparte del botón (1
   const { results } = await deps.db.prepare('SELECT experimento, variante, evento FROM ab_eventos ORDER BY id').all();
   assert.deepEqual(results, [{ experimento: 'hero_navidad', variante: 'a', evento: 'click' }]);
 });
+
+test('ab: /reservar/ cuenta quién llega al paso 1, al calendario y quién elige una hora (20-dic-2026)', async () => {
+  const deps = { db: d1DePrueba(), ahora: () => t0 };
+  for (const experimento of ['reservar_p1', 'reservar_p3', 'reservar_hora']) {
+    assert.equal((await handleAb(post({ experimento, evento: 'vista', variante: '-' }), {}, deps)).status, 204, `${experimento} -`);
+    assert.equal((await handleAb(post({ experimento, evento: 'vista', variante: 'b' }), {}, deps)).status, 204, `${experimento} b`);
+  }
+  for (const [experimento, evento] of [['reservar_p1', 'click'], ['reservar_p3', 'play'], ['reservar_hora', 'click'], ['reservar_p2', 'vista']]) {
+    assert.equal((await handleAb(post({ experimento, evento, variante: '-' }), {}, deps)).status, 400, `${experimento} ${evento}`);
+  }
+  const { results } = await deps.db.prepare('SELECT experimento, evento, COUNT(*) AS n FROM ab_eventos GROUP BY 1, 2 ORDER BY 1, 2').all();
+  assert.deepEqual(results, [
+    { experimento: 'reservar_hora', evento: 'vista', n: 2 },
+    { experimento: 'reservar_p1', evento: 'vista', n: 2 },
+    { experimento: 'reservar_p3', evento: 'vista', n: 2 },
+  ]);
+});
+
+test('embudo de /reservar/ por día: la consulta de scripts/embudo-reserva.sql cuenta cada paso en su día de Lima', async () => {
+  const db = d1DePrueba();
+  const el = (iso) => ({ db, ahora: () => new Date(iso) });
+  const manda = async (iso, experimento, evento = 'vista', n = 1) => {
+    for (let i = 0; i < n; i++) assert.equal((await handleAb(post({ experimento, evento, variante: '-' }), {}, el(iso))).status, 204);
+  };
+  // 20-dic en Lima (UTC−5): 10 llegan, 6 ven el calendario, 3 eligen hora, 2 llegan al paso 4, 1 envía.
+  await manda('2026-12-20T15:00:00Z', 'reservar_p1', 'vista', 10);
+  await manda('2026-12-20T15:00:00Z', 'reservar_p3', 'vista', 6);
+  await manda('2026-12-20T15:00:00Z', 'reservar_hora', 'vista', 3);
+  await manda('2026-12-20T15:00:00Z', 'reservar_p4', 'vista', 2);
+  await manda('2026-12-20T15:00:00Z', 'reservar_p4', 'click', 2); // el clic a «Pagar» no es una llegada al paso 4
+  await manda('2026-12-20T15:00:00Z', 'reservar_p4_enviado', 'vista', 1);
+  await manda('2026-12-20T15:00:00Z', 'video_reservar', 'vista', 4); // otra medición: no entra
+  // 21-dic a las 03:00 UTC todavía es 20-dic a las 22:00 en Lima; a las 06:00 UTC ya es 21-dic.
+  await manda('2026-12-21T03:00:00Z', 'reservar_p1');
+  await manda('2026-12-21T06:00:00Z', 'reservar_p1', 'vista', 2);
+  const sql = readFileSync(new URL('../../scripts/embudo-reserva.sql', import.meta.url), 'utf8');
+  const { results } = await db.prepare(sql).all();
+  assert.deepEqual(results, [
+    { dia: '2026-12-21', paso1: 2, paso3: 0, hora: 0, paso4: 0, enviado: 0 },
+    { dia: '2026-12-20', paso1: 11, paso3: 6, hora: 3, paso4: 2, enviado: 1 },
+  ]);
+});

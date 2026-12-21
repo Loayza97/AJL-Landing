@@ -14,6 +14,9 @@
 // POST /api/ab  { experimento: 'reservar_p4' | 'reservar_p4_escribe' | 'reservar_p4_contacto' | 'reservar_p4_enviado', evento, variante }
 //   Hasta dónde llega cada hora apartada en el paso 4 (el formulario de datos y pago). Una vez por hora
 //   apartada. No viaja nada de lo escrito: solo que ocurrió.
+// POST /api/ab  { experimento: 'reservar_p1' | 'reservar_p3' | 'reservar_hora', evento: 'vista', variante }
+//   Los pasos de antes del 4 en /reservar/: llegó a elegir acompañamiento, llegó al calendario, tocó una hora.
+//   Una vez por pestaña. El embudo por día: scripts/embudo-reserva.sql.
 import { json, empty, readJson } from '../http.mjs';
 
 const EXPERIMENTOS = {
@@ -31,13 +34,19 @@ const EXPERIMENTOS = {
   reservar_p4_escribe: new Set(['vista']),    // escribió algo en un campo de texto
   reservar_p4_contacto: new Set(['vista']),   // dejó escritos el nombre y un WhatsApp completo
   reservar_p4_enviado: new Set(['vista']),    // el servidor aceptó los datos: sale a Mercado Pago
+  // Pasos anteriores de /reservar/ (20-dic-2026): hasta entonces solo se contaba desde el paso 4 y no se sabía
+  // cuántos empezaban ni cuántos se iban en el calendario. Una vez por pestaña.
+  reservar_p1: new Set(['vista']),            // llegó al paso 1 (elegir acompañamiento)
+  reservar_p3: new Set(['vista']),            // llegó al paso 3 (calendario)
+  reservar_hora: new Set(['vista']),          // tocó una hora, antes de que el servidor la aparte
 };
 const VARIANTES = new Set(['a', 'b']);
 // Quien entra directo a /reservar/ (un link, un favorito) nunca vio el botón de la portada: no tiene
 // versión. Se cuenta igual, con «-», para que el video del paso 1 mida a todos y no solo a quien pasó por la portada.
 const SIN_VERSION = '-';
 const ADMITEN_SIN_VERSION = new Set(['video_reservar', 'video_reservar_silencio',
-  'reservar_p4', 'reservar_p4_escribe', 'reservar_p4_contacto', 'reservar_p4_enviado']);
+  'reservar_p4', 'reservar_p4_escribe', 'reservar_p4_contacto', 'reservar_p4_enviado',
+  'reservar_p1', 'reservar_p3', 'reservar_hora']);
 
 export async function handleAb(request, env, deps) {
   if (request.method !== 'POST') return json(405, { ok: false, error: 'Método no permitido' });

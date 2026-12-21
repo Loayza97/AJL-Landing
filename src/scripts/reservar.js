@@ -58,6 +58,7 @@ function irA(paso) {
   // El paso actual queda en <body data-rs-paso>: lo lee el botón de WhatsApp (WhatsAppDudas.astro).
   if (document.body) document.body.dataset.rsPaso = paso;
   window.scrollTo(0, 0);
+  if (PASOS_CONTADOS[paso]) medirPaso(PASOS_CONTADOS[paso]);
 }
 
 // La barra de direcciones lleva el producto y la duración elegidos, así el link se
@@ -84,13 +85,11 @@ function medir(evento, extra = {}) {
 // WhatsApp · tocó «Pagar» · datos aceptados. Sirve para decidir con datos si conviene pedir nombre
 // y WhatsApp en una pantalla previa. Una vez por hora apartada (también si recarga la página).
 // No viaja nada de lo escrito, solo que ocurrió; la cuenta vive en ab_eventos (server/handlers/ab.mjs).
-const p4Contados = new Set();
-function medirPaso4(experimento, evento = 'vista') {
-  const token = estado.reserva?.token;
-  if (!token) return;
-  const clave = `ajl_p4:${String(token).slice(0, 8)}:${experimento}:${evento}`;
-  if (p4Contados.has(clave)) return;
-  p4Contados.add(clave);
+const yaContados = new Set();
+// Manda un conteo a /api/ab una sola vez por `clave` (en esta página y, con sessionStorage, en esta pestaña).
+function contarUnaVez(clave, experimento, evento = 'vista') {
+  if (yaContados.has(clave)) return;
+  yaContados.add(clave);
   try {
     if (sessionStorage.getItem(clave)) return;
     sessionStorage.setItem(clave, '1');
@@ -102,6 +101,17 @@ function medirPaso4(experimento, evento = 'vista') {
     if (navigator.sendBeacon) navigator.sendBeacon('/api/ab', cuerpo);
     else fetch('/api/ab', { method: 'POST', body: cuerpo, keepalive: true }).catch(() => {});
   } catch {}
+}
+function medirPaso4(experimento, evento = 'vista') {
+  const token = estado.reserva?.token;
+  if (!token) return;
+  contarUnaVez(`ajl_p4:${String(token).slice(0, 8)}:${experimento}:${evento}`, experimento, evento);
+}
+// Pasos de antes del 4 (20-dic-2026): llegó al paso 1 · llegó al calendario · tocó una hora. Una vez por
+// pestaña, sin nada de lo elegido. Con el paso 4 arman el embudo de scripts/embudo-reserva.sql.
+const PASOS_CONTADOS = { p1: 'reservar_p1', p3: 'reservar_p3' };
+function medirPaso(experimento) {
+  contarUnaVez(`ajl_paso:${experimento}`, experimento);
 }
 
 // Plan Parejas (botones de <PlanParejas modo="compra" />): el botón ya trae duración y forma de pago,
@@ -200,6 +210,7 @@ function varianteHero() {
 }
 
 async function apartar(eleccion) {
+  medirPaso('reservar_hora');
   $('#p3-error').textContent = 'Apartando tu hora…';
   try {
     const r = await fetch('/api/reservas/apartar', {
