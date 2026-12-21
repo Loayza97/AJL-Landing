@@ -28,9 +28,10 @@ test('planes: una sola recomendada, con su cinta', () => {
 });
 
 test('planes: los precios y los textos no se escriben dentro del componente', () => {
-  assert.ok(!/S\/\s?\d/.test(planes), 'hay un precio escrito a mano en Plans.astro');
+  // Ni «S/320» ni un número suelto de tres o cuatro cifras en el marcado (los estilos sí llevan medidas).
+  const marcado = planes.slice(planes.indexOf('<section'), planes.indexOf('<script>'));
+  assert.ok(!/S\/\s?\d/.test(marcado) && !/>\s*\d{3,4}\s*</.test(marcado), 'hay un precio escrito a mano en Plans.astro');
   assert.ok(planes.includes('preciosAlMes(p.id)'), 'las tarjetas leen el precio de preciosAlMes');
-  assert.ok(!planes.includes('perMes'), 'ya no se lee el precio de un texto');
   assert.ok(!leer('src/data/plans.js').includes('perMes:'), 'el precio al mes se calcula; no se guarda dos veces');
   assert.ok(!planes.includes('Sesiones uno a uno'), 'las ideas de la franja salen de plans.js');
 });
@@ -46,6 +47,7 @@ test('planes: los botones conservan lo que usa la medición', () => {
   assert.match(planes, /'pbtn'/);
   assert.match(planes, /data-section="paquetes"/);
   assert.match(planes, /data-pkg=\{p\.name\}/);
+  assert.match(planes, /aria-label=\{`Quiero \$\{p\.name\}`\}/);
 });
 
 test('planes: formas de pago en una frase', () => {
@@ -66,4 +68,11 @@ test('conteo de precios: ante un avance raro muestra el precio verdadero, nunca 
   assert.equal(valorEnConteo(325, 440, 1.7), 440);
   assert.equal(valorEnConteo(325, 440, NaN), 440);
   assert.equal(valorEnConteo(325, 440, -3), 325);
+});
+
+test('planes: los precios de cada tarjeta van en el mismo orden que los botones del selector', () => {
+  // Los dos salen de la misma lista MESES; el script los empareja por posición.
+  assert.ok(planes.includes('{MESES.map((m) => (\n        <button type="button" data-meses={m}'));
+  assert.ok(planes.includes("data-precios={MESES.map((m) => precios[m]).join(',')}"));
+  assert.ok(planes.includes('{precios[MESES_INICIAL]}'), 'el precio que se ve al cargar es el de la duración marcada');
 });

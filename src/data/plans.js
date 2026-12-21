@@ -35,7 +35,7 @@ export const plans = {
     badge: null,
     highlight: false,
     programs: null,
-    // Lo que incluye: globo «i» de la tabla y resumen del checkout.
+    // Lo que incluye: globo «i» de «Una sola sesión» en la portada y resumen del checkout.
     // Fuente: PACK-KOC, handoff §14 (07-sep).
     checkoutSummary: [
       '1 sesión de 60 min, en Lince o por videollamada',

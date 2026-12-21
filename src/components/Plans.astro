@@ -1,8 +1,8 @@
 ---
-// ─── Planes: v2 blanco y oro (25-sep-2026) ──────────────────────────────────
-// Réplica web del banner de precios v2 que el equipo manda por WhatsApp
-// (paquete de Alejandro, «banner-precios-v2-para-joaquin»). Los precios no
-// cambian respecto del modelo C; cambian el diseño y la presentación.
+// ─── Planes de la portada (web remasterizada, 20-dic-2026) ──────────────────
+// Selector de duración, franja «Todos los planes incluyen» y una tarjeta por plan. Los precios no
+// cambian respecto del modelo C; cambia la presentación. Antes (25-sep-2026) era una tabla que
+// replicaba el banner de precios v2 de WhatsApp.
 //
 // Reglas de contenido que no se deben romper (README del banner):
 //   - Desde el 20-dic-2026 (web remasterizada) cada plan es una tarjeta con un solo precio al mes; el
@@ -73,6 +73,7 @@ const etiquetaMeses = (m) => (m === 1 ? '1 mes' : `${m} meses`);
       </div>
     </div>
 
+    <p class="ap-aviso" aria-live="polite" id="ap-aviso"></p>
     <div class="ap-planes">
       {monthlyPlans.map((p) => {
         const precios = preciosAlMes(p.id);
@@ -83,6 +84,8 @@ const etiquetaMeses = (m) => (m === 1 ? '1 mes' : `${m} meses`);
             <p class="ap-desde">
               <b class="ap-pr"><span class="ap-cu">S/</span><span class="ap-num" data-precios={MESES.map((m) => precios[m]).join(',')}>{precios[MESES_INICIAL]}</span></b> al mes
             </p>
+            {/* Sin JavaScript el selector no funciona: aquí quedan las tres duraciones a la vista. */}
+            <noscript><p class="ap-sinjs">{MESES.map((m) => `${etiquetaMeses(m)}: S/${precios[m]} al mes`).join(' · ')}</p></noscript>
             <a
               href={`/reservar/?plan=${p.id}`}
               class:list={['pbtn', { 'pbtn--star': p.highlight }]}
@@ -179,6 +182,8 @@ const etiquetaMeses = (m) => (m === 1 ? '1 mes' : `${m} meses`);
       botones.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
       mover();
       const k = botones.indexOf(b);
+      const aviso = document.getElementById('ap-aviso');
+      if (aviso) aviso.textContent = `Precios al mes para ${b.textContent}.`;
       document.querySelectorAll<HTMLElement>('.ap-num[data-precios]').forEach((el) => {
         const fin = Number(el.dataset.precios!.split(',')[k]);
         if (!Number.isFinite(fin)) return;
@@ -210,15 +215,20 @@ const etiquetaMeses = (m) => (m === 1 ? '1 mes' : `${m} meses`);
     verinc.addEventListener('click', (e) => {
       e.stopPropagation();
       if (!ventana.hidden) { cerrarVentana(); return; }
+      cerrar(); // el globo «i» de «Una sola sesión», si estaba abierto
       ventana.hidden = false;
       verinc.setAttribute('aria-expanded', 'true');
       // Dos cuadros: primero se dibuja chica y después crece.
       requestAnimationFrame(() => requestAnimationFrame(() => ventana.classList.add('is-on')));
       ventana.focus({ preventScroll: true });
+      ventana.scrollIntoView({ block: 'nearest', behavior: quieto.matches ? 'auto' : 'smooth' });
     });
     ventana.querySelector('.ap-ventana-x')!.addEventListener('click', () => cerrarVentana(true));
     document.addEventListener('click', (e) => { if (!(e.target as Element).closest('.ap-ventana')) cerrarVentana(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarVentana(true); });
+    // Al salir con Tab, la ventana no se queda abierta tapando la primera tarjeta.
+    ventana.addEventListener('focusout', (e) => { if (!ventana.contains(e.relatedTarget as Node) && e.relatedTarget !== verinc) cerrarVentana(); });
+    document.querySelectorAll('.ap-i').forEach((i) => i.addEventListener('click', () => cerrarVentana()));
   }
 </script>
 
@@ -315,6 +325,10 @@ const etiquetaMeses = (m) => (m === 1 ? '1 mes' : `${m} meses`);
 .pbtn--ghost { background: transparent; color: var(--ink); }
 .pbtn:hover { transform: translateY(-1px); }
 .pbtn:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+
+/* Aviso para lectores de pantalla: no se ve */
+.ap-aviso { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ajl-planes .ap-sinjs { font-size: 12.5px; color: var(--muted); margin-bottom: 10px; }
 
 /* Formas de pago, en una frase */
 .ajl-planes .ap-pago { font-size: 13.5px; color: var(--muted); text-align: center; }
