@@ -7,12 +7,9 @@ import '../../styles/tokens.css';
 import '../../styles/reservar.css';
 import { PAISES } from '../../data/telefono.js';
 import Campo from '../../components/reserva/Campo.astro';
+import FechaNacimiento from '../../components/reserva/FechaNacimiento.astro';
 import LoQueSigue from '../../components/reserva/LoQueSigue.astro';
 import { BOTON_WHATSAPP } from '../../data/lo-que-sigue.js';
-const DIAS = Array.from({ length: 31 }, (_, i) => i + 1);
-const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
-const ANIO = new Date().getFullYear();
-const ANIOS = Array.from({ length: 96 }, (_, i) => ANIO - 5 - i); // de los 5 a los 100 años, como validar-datos.js
 ---
 <!doctype html>
 <html lang="es">
@@ -95,12 +92,7 @@ const ANIOS = Array.from({ length: 96 }, (_, i) => ANIO - 5 - i); // de los 5 a 
             {PAISES.map(([bandera, nombre, codigo]) => <option value={codigo}>{bandera} {nombre} +{codigo}</option>)}
           </select>
         </Campo>
-        <label for="a-nac-dia" id="a-l-nac">Fecha de nacimiento</label>
-        <div class="rs-fecha" role="group" aria-labelledby="a-l-nac">
-          <select id="a-nac-dia" aria-label="Día" required><option value="">Día</option>{DIAS.map((d) => <option value={String(d).padStart(2, '0')}>{d}</option>)}</select>
-          <select id="a-nac-mes" aria-label="Mes" required><option value="">Mes</option>{MESES.map((m, i) => <option value={String(i + 1).padStart(2, '0')}>{m}</option>)}</select>
-          <select id="a-nac-anio" aria-label="Año" required><option value="">Año</option>{ANIOS.map((a) => <option value={String(a)}>{a}</option>)}</select>
-        </div>
+        <FechaNacimiento id="a-nac" idEtiqueta="a-l-nac" etiqueta="Fecha de nacimiento" autocompletar />
         <!-- Paciente menor de 14 (política de privacidad, sección 10): la muestra agenda.js. -->
         <label class="rs-check" id="a-l-tutor" hidden><input type="checkbox" id="a-tutor"> <span>Soy su padre, madre o tutor y doy mi consentimiento para el tratamiento de sus datos.</span></label>
         <label class="rs-check"><input type="checkbox" id="a-acepto" required> <span>Acepto las <a href="/condiciones/" target="_blank" rel="noopener">condiciones del servicio</a> y he leído la <a href="/privacidad/" target="_blank" rel="noopener">política de privacidad</a>.</span></label>

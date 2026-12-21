@@ -1,0 +1,35 @@
+---
+// Fecha de nacimiento en una sola caja «DD / MM / AAAA» con teclado de números propio (21-dic-2026).
+// Reemplaza las tres listas de día, mes y año. La mueve src/scripts/fecha-nacimiento.js (mejorarFechas).
+//
+//   <FechaNacimiento id="f-nac" idEtiqueta="l-nacimiento" etiqueta="Tu fecha de nacimiento" />
+//
+// Los campos se llaman `${id}-dia`, `${id}-mes` y `${id}-anio`; el valor para el servidor lo arma
+// armarFecha (src/data/fecha-nacimiento.js). `autocompletar` pide al navegador la fecha guardada de
+// quien llena (solo cuando la fecha es suya). `desactivada`: gris y sin foco hasta que el script la active.
+const { id, idEtiqueta, etiqueta, ayuda = 'Por ejemplo: 27/03/1990', autocompletar = false, desactivada = false } = Astro.props;
+const partes = [['dia', 'DD', 'Día', 2, 'bday-day'], ['mes', 'MM', 'Mes', 2, 'bday-month'], ['anio', 'AAAA', 'Año', 4, 'bday-year']];
+const teclas = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
+---
+<div class:list={['rs-fn', { 'rs-fn--off': desactivada }]} id={id} data-fecha>
+  <label id={idEtiqueta} for={`${id}-dia`}>{etiqueta}</label>
+  <div class="rs-fn-fila">
+    <div class="rs-fn-caja" role="group" aria-labelledby={idEtiqueta} aria-describedby={`${id}-ayuda ${id}-estado`}>
+      {partes.map(([s, ph, nombre, largo, auto], k) => (
+        <Fragment>
+          {k > 0 && <span class="rs-fn-bar" aria-hidden="true">/</span>}
+          <input type="text" id={`${id}-${s}`} class={`rs-fn-${s}`} placeholder={ph} maxlength={largo} inputmode="numeric"
+            aria-label={nombre} autocomplete={autocompletar ? auto : 'off'} disabled={desactivada} />
+        </Fragment>
+      ))}
+    </div>
+    <span class="rs-fn-estado" id={`${id}-estado`} aria-live="polite"></span>
+    <div class="rs-pop rs-fn-tec" role="group" aria-label="Teclado de números">
+      {teclas.map((t) => <button type="button" tabindex="-1" data-tecla={t}>{t}</button>)}
+      <button type="button" tabindex="-1" data-tecla="borrar" aria-label="Borrar">⌫</button>
+      <button type="button" tabindex="-1" data-tecla="0">0</button>
+      <button type="button" tabindex="-1" data-tecla="listo" class="rs-fn-listo">Listo</button>
+    </div>
+  </div>
+  <small class="rs-ayuda" id={`${id}-ayuda`}>{ayuda}</small>
+</div>

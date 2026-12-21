@@ -11,6 +11,7 @@ import VideoPaso1 from '../../components/VideoPaso1.astro';
 import WhatsAppDudas from '../../components/WhatsAppDudas.astro';
 import Bolitas from '../../components/reserva/Bolitas.astro';
 import Campo from '../../components/reserva/Campo.astro';
+import FechaNacimiento from '../../components/reserva/FechaNacimiento.astro';
 import { duracionesDe, formatoSoles } from '../../data/duraciones.js';
 import { condicionesSuscripcion } from '../../../server/suscripciones/calculo.mjs';
 import { PAISES } from '../../data/telefono.js';
@@ -36,13 +37,6 @@ for (const p of monthlyPlans) {
 }
 catalogo.basico = { nombre: plans.basico.name, mensual: false, precio: plans.basico.price };
 catalogo.evaluacion = { nombre: plans.evaluacion.name, mensual: false, precio: plans.evaluacion.price };
-
-// Fecha de nacimiento en tres listas: más fácil que un calendario que abre en
-// el año actual. Años de los 5 a los 100 años (lo que acepta validar-datos.js).
-const DIAS = Array.from({ length: 31 }, (_, i) => i + 1);
-const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
-const ANIO = new Date().getFullYear();
-const ANIOS = Array.from({ length: 96 }, (_, i) => ANIO - 5 - i);
 
 const VENTANAS = [
   ['condiciones', 'Condiciones del servicio', RESUMEN_CONDICIONES, '/condiciones/'],
@@ -181,21 +175,7 @@ const VENTANAS = [
         <label class="rs-check rs-para-mi"><input type="checkbox" id="f-para-mi" checked> <span><b>La sesión es para mí</b><small>Desmárcala si pagas por tu hijo, tu mamá u otra persona.</small></span></label>
 
         <div id="f-yo">
-        <label for="f-nac-dia" id="l-nacimiento">Tu fecha de nacimiento</label>
-        <div class="rs-fecha" role="group" aria-labelledby="l-nacimiento">
-          <select id="f-nac-dia" aria-label="Día" autocomplete="bday-day" required>
-            <option value="">Día</option>
-            {DIAS.map((d) => <option value={String(d).padStart(2, '0')}>{d}</option>)}
-          </select>
-          <select id="f-nac-mes" aria-label="Mes" autocomplete="bday-month" required>
-            <option value="">Mes</option>
-            {MESES.map((m, i) => <option value={String(i + 1).padStart(2, '0')}>{m}</option>)}
-          </select>
-          <select id="f-nac-anio" aria-label="Año" autocomplete="bday-year" required>
-            <option value="">Año</option>
-            {ANIOS.map((a) => <option value={String(a)}>{a}</option>)}
-          </select>
-        </div>
+        <FechaNacimiento id="f-nac" idEtiqueta="l-nacimiento" etiqueta="Tu fecha de nacimiento" autocompletar />
         </div>
 
         <fieldset class="rs-paciente" id="f-otro" hidden>
@@ -205,21 +185,7 @@ const VENTANAS = [
             <Campo id="f-pac-paterno" etiqueta="Apellido paterno" regla="nombre" type="text" maxlength="60" />
             <Campo id="f-pac-materno" etiqueta="Apellido materno" nota="(si tiene)" regla="nombre-opcional" type="text" maxlength="60" />
           </div>
-        <label for="f-pac-nac-dia" id="l-pac-nacimiento">Fecha de nacimiento del paciente</label>
-        <div class="rs-fecha" role="group" aria-labelledby="l-pac-nacimiento">
-          <select id="f-pac-nac-dia" aria-label="Día" required>
-            <option value="">Día</option>
-            {DIAS.map((d) => <option value={String(d).padStart(2, '0')}>{d}</option>)}
-          </select>
-          <select id="f-pac-nac-mes" aria-label="Mes" required>
-            <option value="">Mes</option>
-            {MESES.map((m, i) => <option value={String(i + 1).padStart(2, '0')}>{m}</option>)}
-          </select>
-          <select id="f-pac-nac-anio" aria-label="Año" required>
-            <option value="">Año</option>
-            {ANIOS.map((a) => <option value={String(a)}>{a}</option>)}
-          </select>
-        </div>
+          <FechaNacimiento id="f-pac-nac" idEtiqueta="l-pac-nacimiento" etiqueta="Fecha de nacimiento del paciente" />
           <Campo id="f-pac-doc" etiqueta="Documento del paciente" regla="documento" type="text" inputmode="numeric" maxlength="8">
           <select slot="antes" id="f-pac-tipo-doc" aria-label="Tipo de documento del paciente">
               <option value="dni">DNI</option><option value="ce">Carné de Extranjería</option><option value="pasaporte">Pasaporte</option>
@@ -248,21 +214,7 @@ const VENTANAS = [
                   <option value="dni">DNI</option><option value="ce">Carné de Extranjería</option><option value="pasaporte">Pasaporte</option>
                 </select>
         </Campo>
-              <label for={`f-p${n}-nac-dia`} id={`l-p${n}-nacimiento`}>Fecha de nacimiento</label>
-              <div class="rs-fecha" role="group" aria-labelledby={`l-p${n}-nacimiento`}>
-                <select id={`f-p${n}-nac-dia`} aria-label="Día">
-                  <option value="">Día</option>
-                  {DIAS.map((d) => <option value={String(d).padStart(2, '0')}>{d}</option>)}
-                </select>
-                <select id={`f-p${n}-nac-mes`} aria-label="Mes">
-                  <option value="">Mes</option>
-                  {MESES.map((m, i) => <option value={String(i + 1).padStart(2, '0')}>{m}</option>)}
-                </select>
-                <select id={`f-p${n}-nac-anio`} aria-label="Año">
-                  <option value="">Año</option>
-                  {ANIOS.map((a) => <option value={String(a)}>{a}</option>)}
-                </select>
-              </div>
+              <FechaNacimiento id={`f-p${n}-nac`} idEtiqueta={`l-p${n}-nacimiento`} etiqueta="Fecha de nacimiento" autocompletar={n === 1} />
               <Campo id={`f-p${n}-whatsapp`} etiqueta="WhatsApp" regla="whatsapp" type="tel" inputmode="tel" placeholder="9__ ___ ___" autocomplete={n === 1 ? 'tel-national' : 'off'}>
           <select slot="antes" id={`f-p${n}-pais`} aria-label={`Código de país del paciente ${n}`}>
                   {PAISES.map(([bandera, nombre, codigo]) => <option value={codigo}>{bandera} {nombre} +{codigo}</option>)}

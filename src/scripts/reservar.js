@@ -10,6 +10,8 @@ import { destinoLink } from '../data/links-reserva.js';
 import { resumenReserva, textoBotonPago, esMensual, esPareja } from '../data/resumen-reserva.js';
 import { nodoResumen } from './resumen.js';
 import { vigilarCampos } from './campos.js';
+import { armarFecha } from '../data/fecha-nacimiento.js';
+import { mejorarFechas } from './fecha-nacimiento.js';
 
 const catalogo = JSON.parse(document.getElementById('catalogo').textContent);
 const $ = (s) => document.querySelector(s);
@@ -307,12 +309,13 @@ vigilarCampos($('#p4-form'));
 $('#p4-form').addEventListener('input', alEscribirP4);
 $('#p4-form').addEventListener('change', alEscribirP4);
 
-// AAAA-MM-DD a partir de las tres listas; vacío si falta alguna (el validador
-// lo rechaza, y también un 31 de febrero).
+// AAAA-MM-DD a partir de la caja «DD / MM / AAAA» (FechaNacimiento.astro); vacío si falta una parte (el
+// validador lo rechaza, y también un 31 de febrero). El mismo formato que mandaban las tres listas.
 function fechaNacimiento(pre = '#f-nac') {
-  const [d, m, a] = ['dia', 'mes', 'anio'].map((s) => $(`${pre}-${s}`).value);
-  return d && m && a ? `${a}-${m}-${d}` : '';
+  return armarFecha(...['dia', 'mes', 'anio'].map((s) => $(`${pre}-${s}`).value));
 }
+// La caja de la fecha y su teclado de números (nace desde el clic).
+mejorarFechas($('#p4-form'));
 
 for (const [tipo, doc] of [['#f-tipo-doc', '#f-doc'], ['#f-pac-tipo-doc', '#f-pac-doc'], ...['p1', 'p2', 'pg'].map((x) => [`#f-${x}-tipo-doc`, `#f-${x}-doc`])]) {
   $(tipo).addEventListener('change', () => {
@@ -326,14 +329,14 @@ for (const [tipo, doc] of [['#f-tipo-doc', '#f-doc'], ['#f-pac-tipo-doc', '#f-pa
 function sincronizarTutor() {
   $('#l-tutor').hidden = $('#f-para-mi').checked || !pideConsentimientoTutor(fechaNacimiento('#f-pac-nac'), hoyEnLima(new Date()));
 }
-for (const s of ['dia', 'mes', 'anio']) $(`#f-pac-nac-${s}`).addEventListener('change', sincronizarTutor);
+for (const s of ['dia', 'mes', 'anio']) $(`#f-pac-nac-${s}`).addEventListener('input', sincronizarTutor);
 
 // Plan Parejas: casilla del tutor de cada paciente menor de 14, y los datos de quien paga solo con «Otra persona».
 function sincronizarPareja() {
   for (const n of [1, 2]) $(`#l-p${n}-tutor`).hidden = !pideConsentimientoTutor(fechaNacimiento(`#f-p${n}-nac`), hoyEnLima(new Date()));
   $('#f-pagador').hidden = $('#f-quien-paga').value !== 'otro';
 }
-for (const n of [1, 2]) for (const s of ['dia', 'mes', 'anio']) $(`#f-p${n}-nac-${s}`).addEventListener('change', sincronizarPareja);
+for (const n of [1, 2]) for (const s of ['dia', 'mes', 'anio']) $(`#f-p${n}-nac-${s}`).addEventListener('input', sincronizarPareja);
 $('#f-quien-paga').addEventListener('change', () => { sincronizarPareja(); if ($('#f-quien-paga').value === 'otro') $('#f-pg-nombres').focus(); });
 sincronizarPareja();
 window.addEventListener('pageshow', sincronizarPareja);

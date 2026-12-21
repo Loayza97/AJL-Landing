@@ -8,6 +8,8 @@ import { contacto } from '../data/contacto.js';
 import { telefonoCompleto, placeholderTelefono } from '../data/telefono.js';
 import { nodoResumen } from './resumen.js';
 import { vigilarCampos } from './campos.js';
+import { armarFecha } from '../data/fecha-nacimiento.js';
+import { mejorarFechas } from './fecha-nacimiento.js';
 
 const $ = (s) => document.querySelector(s);
 const token = new URLSearchParams(location.search).get('l') || '';
@@ -172,12 +174,14 @@ function listoPareja(d) {
 
 $('#a-pais').addEventListener('change', () => { $('#a-whatsapp').placeholder = placeholderTelefono($('#a-pais').value); });
 
+// AAAA-MM-DD desde la caja «DD / MM / AAAA» (FechaNacimiento.astro), como mandaban las tres listas.
+const nacimientoAgenda = () => armarFecha($('#a-nac-dia').value, $('#a-nac-mes').value, $('#a-nac-anio').value);
+mejorarFechas($('#a-form-datos'));
 // Paciente menor de 14: casilla del padre, madre o tutor (política de privacidad, sección 10).
-const nacimientoAgenda = () => `${$('#a-nac-anio').value}-${$('#a-nac-mes').value}-${$('#a-nac-dia').value}`;
 function sincronizarTutor() {
   $('#a-l-tutor').hidden = !pideConsentimientoTutor(nacimientoAgenda(), hoyEnLima(new Date()));
 }
-for (const s of ['dia', 'mes', 'anio']) $(`#a-nac-${s}`).addEventListener('change', sincronizarTutor);
+for (const s of ['dia', 'mes', 'anio']) $(`#a-nac-${s}`).addEventListener('input', sincronizarTutor);
 sincronizarTutor();
 window.addEventListener('pageshow', sincronizarTutor);
 

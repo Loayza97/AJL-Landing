@@ -1,0 +1,63 @@
+/* Campos propios del paso 4 de /reservar/ (también /agenda/ y /suscribirse/), 21-dic-2026: la fecha de
+   nacimiento en una caja «DD / MM / AAAA» con teclado de números, los desplegables de documento y país, y
+   «¿Para quién es la sesión?». Referencia: mockup aprobado por Alejandro el 21-dic-2026 (para-quien.html). */
+
+/* Ventanitas que nacen desde el punto del clic (src/scripts/pop.js): 140 ms, escala .85 → 1 y opacidad. */
+.rs-pop {
+  position: absolute; top: calc(100% + 8px); left: 0; z-index: 30;
+  background: var(--paper, #fff); border: 1.5px solid var(--dorado); border-radius: 14px;
+  box-shadow: 0 12px 28px rgba(var(--azul-rgb), .18);
+  opacity: 0; transform: scale(.85); visibility: hidden; pointer-events: none;
+  transition: opacity .14s ease-out, transform .14s cubic-bezier(.2, .8, .3, 1), visibility 0s linear .14s;
+}
+.rs-pop.rs-pop--abierto { opacity: 1; transform: scale(1); visibility: visible; pointer-events: auto; transition-delay: 0s; }
+@media (prefers-reduced-motion: reduce) { .rs-pop { transition: none; } }
+
+/* Fecha de nacimiento (FechaNacimiento.astro) */
+.rs-fn-fila { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
+.rs-fn-caja {
+  display: inline-flex; align-items: center; border: 1.5px solid var(--linea-campo); border-radius: 12px;
+  background: var(--paper, #fff); padding: 0 14px; transition: border-color .12s, box-shadow .12s, opacity .18s;
+}
+.rs-fn-caja:focus-within { border-color: var(--dorado); box-shadow: 0 0 0 3px rgba(var(--dorado-rgb), .25); }
+.rs .rs-fn-caja input[type=text] {
+  width: 2.2em; border: 0; border-radius: 0; background: none; padding: 12px 0; margin: 0; font: inherit; font-size: 16px;
+  text-align: center; color: var(--ink); font-variant-numeric: tabular-nums; caret-color: var(--dorado);
+}
+.rs .rs-fn-caja input[type=text].rs-fn-anio { width: 3.4em; }
+.rs .rs-fn-caja input:focus { outline: none; }
+.rs .rs-fn-caja input::placeholder { color: var(--gris-suave); }
+.rs-fn-bar { color: var(--linea-campo); padding: 0 4px; }
+.rs-fn-estado { font-size: .85rem; font-weight: 600; color: var(--verde-ok); }
+.rs-fn[data-estado="invalida"] .rs-fn-estado { color: var(--rojo-error); }
+.rs-fn[data-estado="valida"] .rs-fn-caja { border-color: var(--verde-ok); }
+.rs-fn[data-estado="invalida"] .rs-fn-caja { border-color: var(--rojo-error); }
+.rs-fn--off .rs-fn-caja { opacity: .4; pointer-events: none; background: var(--crema); }
+.rs-fn--off label, .rs-fn--off .rs-ayuda { opacity: .5; }
+.rs-fn-tec { width: 240px; padding: 8px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.rs-fn-tec button {
+  border: 0; background: var(--crema); border-radius: 10px; padding: 11px 0; font: inherit; font-size: 18px;
+  color: var(--ink); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.rs-fn-tec button:active { background: rgba(var(--dorado-rgb), .35); transform: scale(.96); }
+.rs-fn-tec .rs-fn-listo { background: var(--dorado); color: var(--tinta-boton); font-weight: 700; font-size: 14px; }
+
+/* Desplegables propios (src/scripts/desplegable.js): tipo de documento y código de país */
+.rs-dd { position: relative; flex: 0 0 42%; min-width: 0; }
+.rs-in > .rs-dd { max-width: 50%; }
+.rs-dd-boton {
+  width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 6px;
+  border: 1.5px solid var(--linea-campo); border-radius: 12px; padding: 12px; background: var(--paper, #fff);
+  font: inherit; color: var(--ink); cursor: pointer; text-align: left; transition: border-color .12s, box-shadow .12s;
+}
+.rs-dd-boton:focus-visible, .rs-dd-boton[aria-expanded="true"] { outline: none; border-color: var(--dorado); box-shadow: 0 0 0 3px rgba(var(--dorado-rgb), .25); }
+.rs-dd-texto { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rs-dd-flecha { flex: none; font-size: 11px; transition: transform .14s; }
+.rs-dd-boton[aria-expanded="true"] .rs-dd-flecha { transform: rotate(180deg); }
+.rs-dd-lista { list-style: none; margin: 0; padding: 4px 0; width: max-content; min-width: 100%; max-width: min(300px, 80vw); max-height: 296px; overflow-y: auto; }
+.rs-dd-lista li { padding: 11px 14px; font-size: 15px; cursor: pointer; white-space: nowrap; }
+.rs-dd-lista li + li { border-top: 1px solid var(--linea); }
+.rs-dd-lista li.rs-dd-activa { background: var(--crema); }
+.rs-dd-lista li[aria-selected="true"] { font-weight: 700; }
+.rs-dd-lista li[aria-selected="true"]::after { content: " ✓"; color: var(--dorado-texto); }
+@media (prefers-reduced-motion: reduce) { .rs-dd-flecha { transition: none; } }

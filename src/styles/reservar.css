@@ -1,4 +1,5 @@
 @import './botones.css';
+@import './campos-propios.css';
 /* Flujo de reserva. Los colores y la letra salen de tokens.css (opción D); aquí solo se les da
    el nombre corto que usa esta hoja. */
 .rs {
@@ -157,7 +158,6 @@ button.sel-d[aria-pressed=true] { background: var(--ink); color: #fff; }
 .rs label small { font-weight: 400; color: var(--muted); }
 .rs input[type=text], .rs input[type=email], .rs input[type=tel], .rs input[type=date], .rs select { width: 100%; border: 1.5px solid var(--linea-campo); border-radius: 12px; padding: 12px; font: inherit; background: var(--paper); color: var(--ink); }
 .rs-dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.rs-fecha { display: grid; grid-template-columns: 1fr 1.6fr 1.2fr; gap: 8px; }
 /* Campo.astro: etiqueta, caja con ✓ verde cuando lo escrito es válido, y ayuda corta debajo */
 .rs-campo { min-width: 0; }
 .rs-in { display: flex; gap: 8px; }
