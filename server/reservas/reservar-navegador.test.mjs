@@ -586,8 +586,8 @@ test('para quién: «Para otra persona» manda para_mi false, los datos del paci
   assert.equal(pagos.length, 0);
   assert.match(tomar('#p4-error').textContent, /autorización del paciente/);
   tomar('#f-autorizo-paciente').checked = true;
-  // Un correo a medias en el campo cerrado no cuenta ni bloquea.
-  tomar('#f-pac-correo').inert = true; v('#f-pac-email', 'a-medias');
+  // El correo del paciente es opcional y está siempre a la vista (21-dic-2026): vacío no bloquea.
+  v('#f-pac-email', '');
   await tomar('#p4-form').disparar('submit', { preventDefault() {} });
   assert.equal(tomar('#p4-error').textContent, '');
   assert.equal(pagos.length, 1);

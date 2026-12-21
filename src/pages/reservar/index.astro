@@ -73,24 +73,19 @@ const BLOQUES_PAREJA = [
       )}
       <!-- Sin fondo ni tarjetas alrededor (Alejandro, 29-nov-2026): las únicas cajas son las opciones que se eligen. -->
       <VideoPaso1 />
-      <p class="rs-k">Planes con seguimiento continuo</p>
-      <div class="rs-planes">
+      <!-- Paso 1 como el mockup del 20-dic-2026 (Alejandro, 21-dic-2026: «Bolita a la izquierda y filas pequeñas»): una fila
+           con bolita por opción, ya marcado el recomendado, y un solo «Continuar» al final. Lo mueve reservar.js (#p1-seguir). -->
+      <div class="rs-ops" role="radiogroup" aria-labelledby="p1-k-mes">
+        <p class="rs-k" id="p1-k-mes">Planes con seguimiento continuo</p>
         {monthlyPlans.map((p) => (
-          <article class:list={['rs-plan', { 'rs-plan--star': p.highlight }]}>
-            <header><b>{p.name}</b>{p.highlight && <span class="rs-badge">Recomendado</span>}</header>
-            <p class="rs-desde"><small>desde</small><b>{desdeMes(p.id)}</b> <span>al mes</span></p>
-            <ul class="rs-lista">
-              <li>{p.sessionsPerMonth === 1 ? '1 sesión' : `${p.sessionsPerMonth} sesiones`} al mes con tu nutricionista</li>
-              <li>Tu plan ajustado a tu día a día</li>
-              <li>Tu seguimiento entre sesiones</li>
-            </ul>
-            <button type="button" class:list={['rs-btn', { 'rs-btn--ghost': !p.highlight }]} data-producto={p.id}>Elegir</button>
-          </article>
+          <label class="rs-op">
+            <input type="radio" name="p1-plan" value={p.id} checked={p.highlight} />
+            <span class="rs-op-tx"><b>{p.name}</b><small>desde {desdeMes(p.id)} al mes</small></span>
+            {p.highlight && <span class="rs-badge">Recomendado</span>}
+          </label>
         ))}
       </div>
-      <!-- Plan Parejas: sin checkout para dos personas todavía; se compra por WhatsApp. Desde el 29-nov-2026 (Alejandro) el paso 1
-           muestra su precio «desde» y abre el detalle (paso `pp`) en vez de mandar directo a WhatsApp. Sin data-producto a propósito:
-           la opción y la forma de pago se eligen en el paso `pp` (dic-2026).
+      <!-- Plan Parejas: abre su detalle (paso `pp`), donde se eligen la opción y la forma de pago (dic-2026).
            Va antes de la evaluación (Alejandro, 29-nov-2026). -->
       {NAVIDAD ? (
         <Fragment>
@@ -102,27 +97,25 @@ const BLOQUES_PAREJA = [
           </button>
         </Fragment>
       ) : (
-        <Fragment>
-          <p class="rs-k">Para venir de a dos</p>
-          <button type="button" class="rs-suelta rs-parejas" data-ver="pp" data-plan={planParejas.id}>
-            <span><b>{planParejas.name} <span class="rs-badge">{planParejas.badge}</span></b><small>3 meses, en cuotas mensuales</small></span>
-            <span class="rs-ir"><span class="rs-pp-desde"><small>desde</small><b>{formatoSoles(planParejasDesde())}</b><small>al mes, cada uno</small></span>Ver ›</span>
-          </button>
-        </Fragment>
-      )}
-      <p class="rs-k">Sin seguimiento continuo</p>
-      <!-- La misma tarjeta y el mismo «Ver qué incluye» del paso de Parejas (Alejandro, 21-dic-2026). -->
-      <div class="rs-planes">
-        <div>
-          <div class="rs-dur rs-eval" data-producto="evaluacion">
-            <b class="rs-dur-t" id="p1-eval-t">Evaluación · 30 minutos</b>
-            <span class="rs-dur-d">No incluye plan de alimentación</span>
-            <span class="rs-dur-p"><strong>{formatoSoles(plans.evaluacion.price)}</strong></span>
-            <button type="button" class="rs-btn rs-dur-cta" aria-describedby="p1-eval-t">Elegir</button>
-          </div>
-          <IncluyenFranja soloBoton boton="Ver en qué consiste" ideas={[]} detalle={plans.evaluacion.detalle} id="p1-eval-detalle" etiqueta="En qué consiste la evaluación" />
+        <div class="rs-ops" role="radiogroup" aria-labelledby="p1-k-dos">
+          <p class="rs-k" id="p1-k-dos">Para venir de a dos</p>
+          <label class="rs-op">
+            <input type="radio" name="p1-plan" value={planParejas.id} data-ver="pp" />
+            <span class="rs-op-tx"><b>{planParejas.name}</b><small>desde {formatoSoles(planParejasDesde())} al mes, cada uno</small></span>
+            <span class="rs-badge">{planParejas.badge}</span>
+          </label>
         </div>
+      )}
+      <div class="rs-ops" role="radiogroup" aria-labelledby="p1-k-sin">
+        <p class="rs-k" id="p1-k-sin">Sin seguimiento continuo</p>
+        <label class="rs-op">
+          <input type="radio" name="p1-plan" value="evaluacion" />
+          <span class="rs-op-tx"><b id="p1-eval-t">Evaluación · 30 minutos</b><small>No incluye plan de alimentación</small></span>
+          <strong class="rs-op-p">{formatoSoles(plans.evaluacion.price)}</strong>
+        </label>
+        <IncluyenFranja soloBoton boton="Ver en qué consiste" ideas={[]} detalle={plans.evaluacion.detalle} id="p1-eval-detalle" etiqueta="En qué consiste la evaluación" />
       </div>
+      <button type="button" class="rs-btn rs-seguir" id="p1-seguir">Continuar</button>
     </section>
 
     <section class="rs-paso" data-paso="pp" hidden>
@@ -136,19 +129,22 @@ const BLOQUES_PAREJA = [
     <section class="rs-paso" data-paso="p2" hidden>
       <button type="button" class="rs-volver" data-volver="p1">‹ Cambiar acompañamiento</button>
       <Bolitas paso="p2" />
-      <h1>¿Por cuánto tiempo?</h1>
+      <h1 id="p2-titulo">¿Por cuánto tiempo?</h1>
       <p class="rs-lead" id="p2-plan"></p>
-      <div class="rs-duraciones" id="p2-opciones"></div>
+      <!-- Filas con bolita como el mockup del 20-dic-2026 (Alejandro, 21-dic-2026); las arma reservar.js. -->
+      <div class="rs-ops" id="p2-opciones" role="radiogroup" aria-labelledby="p2-titulo"></div>
       <div class="rs-consultas" id="p2-consultas"></div>
+      <!-- Solo en 3 y 6 meses con el cobro mensual abierto. Una línea por opción, sin las condiciones: están en las
+           condiciones del servicio y se aceptan en el paso 4 (Alejandro, 21-dic-2026). Sin «hasta 12 cuotas». -->
       <div class="rs-forma" id="p2-forma" hidden>
         <h2 id="p2-forma-t">¿Cómo quieres pagar?</h2>
-        <div class="rs-formas" role="radiogroup" aria-labelledby="p2-forma-t">
-          <label class="rs-forma-op"><input type="radio" name="forma" value="mensual"><span id="p2-mensual"></span></label>
-          <label class="rs-forma-op"><input type="radio" name="forma" value="completo"><span id="p2-completo"></span></label>
+        <div class="rs-ops" role="radiogroup" aria-labelledby="p2-forma-t">
+          <label class="rs-op"><input type="radio" name="forma" value="completo" checked><span class="rs-op-tx" id="p2-completo"></span></label>
+          <label class="rs-op"><input type="radio" name="forma" value="mensual"><span class="rs-op-tx" id="p2-mensual"></span></label>
         </div>
-        <button type="button" class="rs-btn" id="p2-seguir" disabled>Elegir mi primera sesión ›</button>
       </div>
-      <p class="rs-nota">Tu plazo empieza cuando recibes tu plan, no cuando pagas. No necesitas agendar todo ahora: eliges la primera cita y las demás las coordinas con tu nutricionista. Pagas con tarjeta o con Yape, sin recargo. Con pago completo y tarjeta de crédito puedes pagar en hasta 12 cuotas; si hay intereses, los cobra tu banco.</p>
+      <button type="button" class="rs-btn rs-seguir" id="p2-seguir">Elegir mi primera sesión ›</button>
+      <p class="rs-nota">Tu plazo empieza cuando recibes tu plan, no cuando pagas. No necesitas agendar todo ahora: eliges la primera cita y las demás las coordinas con tu nutricionista.</p>
     </section>
 
     <section class="rs-paso" data-paso="p3" hidden>
@@ -303,7 +299,6 @@ const BLOQUES_PAREJA = [
         <p class="rs-aviso" id="p4-yape" hidden>¿Pagarás con Yape? Revisa tu límite en la app: este monto puede superarlo. Con tarjeta no hay límite.</p>
         <p class="rs-error" id="p4-error" role="alert"></p>
         <button type="submit" class="rs-btn" id="p4-pagar">Pagar con Mercado Pago</button>
-        <p class="rs-cuotas" id="p4-cuotas">Con tarjeta de crédito, en hasta 12 cuotas</p>
         <p class="rs-priv">Mercado Pago recibe tu tarjeta; nosotros no vemos esos datos. Cómo usamos los tuyos está en la <button type="button" class="rs-link" data-ventana="privacidad">política de privacidad</button>.</p>
         </div>
       </form>

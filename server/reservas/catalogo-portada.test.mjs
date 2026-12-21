@@ -112,7 +112,7 @@ test('evaluación: ya no tiene sección en la portada y se sigue vendiendo en /r
   for (const f of ['Encabezado', 'Hero', 'FAQ', 'Plans', 'Testimonials', 'CtaFinal', 'Footer', 'Ubicacion', 'VideoComoTrabajamos']) {
     assert.ok(!leer(`src/components/${f}.astro`).includes('section-evaluation'), `${f} no apunta a la sección que salió`);
   }
-  assert.ok(leer('src/pages/reservar/index.astro').includes('data-producto="evaluacion"'));
+  assert.ok(leer('src/pages/reservar/index.astro').includes('name="p1-plan" value="evaluacion"'));
 });
 
 test('evaluación: avisa antes de pagar que no incluye plan de alimentación', () => {
@@ -144,7 +144,8 @@ test('la evaluación: misma tarjeta que Parejas y la devolución de los S/80 dic
   assert.equal(consiste.titulo, 'En qué consiste');
   assert.equal(devolucion.titulo, 'Si te suscribes al terminar');
   assert.match(devolucion.detalle, /^Si te suscribes al terminar la evaluación por 3 o 6 meses, te devolvemos los S\/80\. Cuando acaban los 30 minutos/);
-  assert.match(leer('src/pages/reservar/index.astro'), /class="rs-dur rs-eval" data-producto="evaluacion"/);
+  // Desde el 21-dic-2026 es una fila con bolita del paso 1, como las demás opciones (mockup del 20-dic).
+  assert.match(leer('src/pages/reservar/index.astro'), /<label class="rs-op">\s*<input type="radio" name="p1-plan" value="evaluacion"/);
   for (const f of ['src/pages/condiciones.astro', 'src/data/condiciones.js', 'src/components/FAQ.astro']) {
     const t = leer(f);
     assert.match(t, /en la misma cita y antes de la entrevista a profundidad/, f);
@@ -154,8 +155,22 @@ test('la evaluación: misma tarjeta que Parejas y la devolución de los S/80 dic
 });
 
 test('privacidad: las edades de quienes compran se miran en conjunto, en la política y en su resumen (21-dic-2026)', () => {
-  const politica = leer('public/privacidad/index.html');
+  const politica = leer('src/pages/privacidad.astro');
   assert.ok(politica.includes('De quien paga pedimos siempre la fecha de nacimiento: para comprobar que es mayor de edad y para conocer, en conjunto, las edades de quienes compran y así orientar nuestros servicios y nuestra publicidad.'));
   assert.match(politica, /<td>Conocer, en conjunto y sin identificar a nadie, las edades/);
   assert.match(leer('src/data/condiciones.js'), /miramos, en conjunto, las edades de quienes compran/);
+});
+
+test('/reservar/ pasos 1 y 2 como el mockup del 20-dic-2026: filas con bolita, un solo botón y sin cuotas (21-dic-2026)', () => {
+  const js = leer('src/scripts/reservar.js');
+  const pagina = sinComentarios(reservar);
+  assert.ok(!pagina.includes('class:list={[\'rs-plan\''), 'ya no hay tarjetas grandes con botón por plan');
+  assert.match(pagina, /<input type="radio" name="p1-plan" value=\{p\.id\} checked=\{p\.highlight\} \/>/, 'el recomendado viene marcado');
+  assert.ok(pagina.includes('id="p1-seguir">Continuar</button>'));
+  assert.ok(js.includes("function filaDuracion(o)") && !js.includes('tarjetaDuracion'));
+  assert.ok(js.includes("=== '3'"), 'el paso 2 viene con 3 meses marcado');
+  assert.ok(!/12 cuotas/.test(pagina + js), 'sin «hasta 12 cuotas» en /reservar/ (Alejandro, 21-dic-2026)');
+  assert.ok(js.includes("linea('Todo ahora'") && js.includes("linea('Un cobro cada mes'"));
+  assert.ok(!js.includes('Si cancelas antes de terminar, pagas la diferencia'), 'las condiciones no se repiten en la forma de pago');
+  assert.ok(!js.includes("$('#f-pac-correo')"), 'no se lee una caja que ya no existe');
 });
