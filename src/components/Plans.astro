@@ -320,10 +320,9 @@ const etiquetaMeses = (m) => (m === 1 ? '1 mes' : `${m} meses`);
 .ap-sola .ap-pr { color: var(--gris); }
 
 /* Botones: mismas clases que usa la medición (pbtn / pbtn--star / pbtn--ghost) */
-.pbtn { display: inline-flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; padding: 10px 14px; border-radius: 10px; font-family: var(--ff); font-size: 14.5px; font-weight: 700; text-decoration: none; color: #fff; background: var(--ink); border: 1.5px solid var(--ink); transition: transform .15s ease; }
+.pbtn { display: inline-flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; padding: 10px 14px; border-radius: 10px; font-family: var(--ff); font-size: 14.5px; font-weight: 700; text-decoration: none; color: #fff; background: var(--ink); border: 1.5px solid var(--ink); }
 .pbtn--star { background: var(--gold); border-color: var(--gold); color: var(--tinta-boton); }
 .pbtn--ghost { background: transparent; color: var(--ink); }
-.pbtn:hover { transform: translateY(-1px); }
 .pbtn:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 
 /* Aviso para lectores de pantalla: no se ve */
@@ -366,8 +365,7 @@ const etiquetaMeses = (m) => (m === 1 ? '1 mes' : `${m} meses`);
   .ap-sola .ap-pr { font-size: 22px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pbtn, .ap-pop, .ap-seg-ind, .ap-seg button, .ap-ventana { transition: none; }
+  .ap-pop, .ap-seg-ind, .ap-seg button, .ap-ventana { transition: none; }
   .ap-ventana { transform: none; }
-  .pbtn:hover { transform: none; }
 }
 </style>

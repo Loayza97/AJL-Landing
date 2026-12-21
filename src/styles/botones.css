@@ -1,0 +1,17 @@
+/* Movimiento de los botones (web remasterizada, 20-dic-2026): suben 1 px con el cursor encima y se
+   encogen 1,5 % al presionar. Un solo lugar para todos: los de la portada (.btn-primary, .btn-outline),
+   los de la reserva (.rs-btn), los de los planes (.pbtn) y «Agendar» del menú (.enc__agendar). */
+:is(.btn-primary, .btn-outline, .rs-btn, .pbtn, .enc__agendar) {
+  transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.22s ease, border-color 0.22s ease, color 0.22s ease;
+}
+/* Solo donde hay cursor: en un celular el «subir» se quedaría pegado después de tocar. */
+@media (hover: hover) {
+  :is(.btn-primary, .btn-outline, .rs-btn, .pbtn, .enc__agendar):hover { transform: translateY(-1px); }
+}
+:is(.btn-primary, .btn-outline, .rs-btn, .pbtn, .enc__agendar):active { transform: scale(0.985); }
+/* Un botón desactivado (mientras se envía el pago) no se mueve. */
+:is(.btn-primary, .btn-outline, .rs-btn, .pbtn, .enc__agendar):disabled { transform: none; }
+/* Quien pidió menos movimiento en su equipo los ve quietos. */
+@media (prefers-reduced-motion: reduce) {
+  :is(.btn-primary, .btn-outline, .rs-btn, .pbtn, .enc__agendar) { transition: none !important; transform: none !important; }
+}

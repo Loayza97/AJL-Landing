@@ -1,3 +1,4 @@
+@import './botones.css';
 /* Flujo de reserva. Los colores y la letra salen de tokens.css (opción D); aquí solo se les da
    el nombre corto que usa esta hoja. */
 .rs {
@@ -185,8 +186,9 @@ button.sel-d[aria-pressed=true] { background: var(--ink); color: #fff; }
 .rs-sigue li::before { content: counter(sigue); grid-row: span 2; width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: var(--gold); font-weight: 800; display: grid; place-items: center; }
 .rs-sigue li b { color: var(--ink); }
 .rs-sigue li b, .rs-sigue li span { grid-column: 2; }
-.rs-res { display: flex; flex-direction: column; gap: 2px; background: var(--crema); border-radius: 12px; padding: 12px 14px; margin: 16px 0 0; font-size: .85rem; }
-.rs-res b { font-size: 1.05rem; }
+/* Cajas de «código de operación» y «pago mensual activo»: centradas, y el valor en un solo renglón */
+.rs-res { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; background: var(--crema); border-radius: 12px; padding: 12px 14px; margin: 16px 0 0; font-size: .85rem; }
+.rs-res b { font-size: 1.05rem; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .rs-cargando { min-height: 40vh; }
 
 /* Privacidad, abajo y en letra chica */

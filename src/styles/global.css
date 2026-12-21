@@ -1,4 +1,5 @@
 @import './tokens.css';
+@import './botones.css';
 
 /* Colores y letra: src/styles/tokens.css (opción D, 20-dic-2026). Aquí, las medidas. */
 :root {
@@ -95,11 +96,9 @@ h1, h2, h3,
   cursor: pointer;
   min-height: 52px;
   box-shadow: 0 8px 22px rgba(var(--dorado-rgb), 0.35);
-  transition: background var(--transition), transform var(--transition), box-shadow var(--transition);
   white-space: nowrap;
 }
-.btn-primary:hover  { background: var(--dorado-osc); transform: translateY(-2px); box-shadow: 0 12px 28px rgba(var(--dorado-rgb), 0.5); }
-.btn-primary:active { transform: translateY(0); }
+.btn-primary:hover  { background: var(--dorado-osc); box-shadow: 0 12px 28px rgba(var(--dorado-rgb), 0.5); }
 
 .btn-outline {
   display: inline-flex;
