@@ -176,7 +176,7 @@ El repo es **público**: nada secreto en el código ni en `wrangler.toml`.
 - **La versión de prueba usa el Google Calendar real.** Una reserva de prueba crea una cita de verdad: borrarla después.
 - Mercado Pago de prueba también cobra de verdad si se paga.
 - En local, `wrangler pages dev` lee las `[vars]` de producción (con `DISPONIBILIDAD_CALENDARIO = "1"`). La pestaña «Disponibilidad» igual no escribe en el calendario: solo lo hace un pedido a `www.ajlnutricion.com` o `ajlnutricion.com`. Poner `DISPONIBILIDAD_CALENDARIO=0` en `.dev.vars` es una segunda llave, no hace falta.
-- Lo que hace el código de medición (píxel, conversiones, cookies) y lo que dice `public/privacidad/` tienen que coincidir. Si cambia uno, cambia el otro.
+- Lo que hace el código de medición (píxel, conversiones, cookies) y lo que dice `src/pages/privacidad.astro` tienen que coincidir. Si cambia uno, cambia el otro.
 - Las condiciones del servicio están en `src/pages/condiciones.astro` y en el resumen `src/data/condiciones.js`. Si cambia el texto, subir `CONDICIONES_VERSION`.
 - Correo del negocio para herramientas: `ajlnutricion@gmail.com`.
 - Las carpetas `02-comercial/`, `04-automatizaciones/`, `infografias/`, `api/` y `vercel.json` son de la etapa anterior (Vercel) y no forman parte de la web actual.

@@ -97,7 +97,7 @@ este checklist.
 
 ⚠️ **Este paso es el más fácil de olvidar y el más reclamable.**
 
-- [ ] Actualizar `/privacidad/index.html`:
+- [ ] Actualizar `src/pages/privacidad.astro` (página /privacidad/):
   - [ ] Agregar el nuevo procesador a la **tabla del Bloque 4** (Encargados
         del tratamiento y transferencias internacionales) con:
     - Nombre del proveedor
