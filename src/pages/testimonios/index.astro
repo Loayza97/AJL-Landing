@@ -51,7 +51,7 @@ import Footer from '../../components/Footer.astro';
     background: linear-gradient(110deg, var(--dorado) 0%, var(--dorado) 35%, #ecd08a 50%, var(--dorado) 65%, var(--dorado) 100%);
     background-size: 250% 100%;
     animation: tp-brillo 3.2s ease-in-out 1.6s infinite, tp-halo 3.2s ease-out 1.6s infinite;
-    color: #fff;
+    color: var(--tinta-boton);
     text-align: center;
     text-decoration: none;
     line-height: 1.3;
@@ -59,7 +59,6 @@ import Footer from '../../components/Footer.astro';
   }
   .tp-float__top { font-size: 0.75rem; font-weight: 600; }
   .tp-float__main { font-size: 1.05rem; font-weight: 800; }
-  .tp-float__top, .tp-float__main { text-shadow: 0 1px 2px rgba(var(--azul-rgb),0.35); }
   @keyframes tp-brillo { 0% { background-position: 100% 0; } 55%, 100% { background-position: 0% 0; } }
   @keyframes tp-halo {
     0% { box-shadow: 0 0 0 0 rgba(var(--dorado-rgb),0.55), 0 10px 26px rgba(var(--dorado-rgb),0.35); }
