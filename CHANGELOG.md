@@ -2,10 +2,10 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
-## Pendiente de publicar
+## 2026-12-20 · publicado (conteo de los pasos de la reserva)
 
 - `/reservar/`: cuenta anónima de los pasos de antes del 4: llegó al paso 1 (elegir acompañamiento), llegó al calendario y tocó una hora. Una vez por pestaña; no cambia nada a la vista y no viaja nada de lo elegido ni de lo escrito. Experimentos `reservar_p1`, `reservar_p3` y `reservar_hora` en `ab_eventos`; sin migración. Hasta ahora solo se contaba desde el paso 4 y no se sabía cuántos empezaban ni cuántos se iban en el calendario.
-- Consulta del embudo por día (paso 1 → calendario → hora → paso 4 → enviado): `scripts/embudo-reserva.sql`. Pedido por Alejandro el 20-dic-2026.
+- Consulta del embudo por día (paso 1 → calendario → hora → paso 4 → enviado): `scripts/embudo-reserva.sql`. Pedido por Alejandro el 20-dic-2026; se publica con su OK del mismo día.
 
 ## 2026-12-13 · publicado (pagos rechazados: nombre y validación de tarjeta)
 
