@@ -26,6 +26,7 @@ test('portada: la cifra de pacientes se escribe en un solo lugar', () => {
 test('portada: el botón del menú dice «Agendar» y lleva a /reservar/', () => {
   assert.match(encabezado, /<a class="enc__agendar" href="\/reservar\/" data-cta="menu_agendar">Agendar<\/a>/);
   assert.ok(!/>\s*Reservar\s*</.test(encabezado));
+  assert.ok(encabezado.includes("experimento: 'menu_agendar', evento: 'click'"), 'su clic se cuenta aparte del botón de la portada');
 });
 
 test('portada: el título sube en 0,5 s y se queda quieto con «menos movimiento»', () => {

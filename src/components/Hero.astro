@@ -17,7 +17,7 @@ import CuponLinea from './navidad/CuponLinea.astro';
         <span class="hero__accent">Aprende a comer.</span>
       </h1>
 
-      <p class="hero__sub" id="hero-cta-promesa">Te mostramos cuánto cuesta y cómo te acompañamos, sin compromiso.</p>
+      <p class="hero__sub">Te mostramos cuánto cuesta y cómo te acompañamos, sin compromiso.</p>
 
       {NAVIDAD && <CuponLinea href="#section-navidad" />}
 
@@ -71,7 +71,7 @@ import CuponLinea from './navidad/CuponLinea.astro';
     </div>
 
     <picture class="hero__foto">
-      <source type="image/webp" srcset="/equipo-portada-720.webp 720w, /equipo-portada-1200.webp 1200w" sizes="(max-width: 768px) 92vw, 560px" />
+      <source type="image/webp" srcset="/equipo-portada-720.webp 720w, /equipo-portada-1200.webp 1200w" sizes="(max-width: 768px) 92vw, (max-width: 1240px) 43vw, 530px" />
       <img src="/equipo-portada-1200.jpg" width="1200" height="732" alt="El equipo de nutricionistas de AJL Nutrición" fetchpriority="high" decoding="async" />
     </picture>
   </div>
@@ -115,6 +115,5 @@ import CuponLinea from './navidad/CuponLinea.astro';
   .hero__cta-group { align-items: flex-start; }
   .hero .btn-primary { width: auto; padding-inline: 2.75rem; }
   .hero__confianza { text-align: left; }
-  .hero__foto img { max-height: 560px; object-fit: cover; object-position: top; }
 }
 </style>
