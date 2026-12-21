@@ -11,7 +11,8 @@ import { resumenReserva, textoBotonPago, esMensual, esPareja } from '../data/res
 import { nodoResumen } from './resumen.js';
 import { vigilarCampos } from './campos.js';
 import { armarFecha } from '../data/fecha-nacimiento.js';
-import { mejorarFechas } from './fecha-nacimiento.js';
+import { mejorarFechas, ponerFechaActiva } from './fecha-nacimiento.js';
+import { datosParaQuien, etiquetaFecha } from '../data/para-quien.js';
 import { mejorarDesplegables } from './desplegable.js';
 
 const catalogo = JSON.parse(document.getElementById('catalogo').textContent);
@@ -327,11 +328,15 @@ for (const [tipo, doc] of [['#f-tipo-doc', '#f-doc'], ['#f-pac-tipo-doc', '#f-pa
   });
 }
 
-// Paciente menor de 14 (solo como «otra persona»): casilla del padre, madre o tutor.
+// «¿Para quién es la sesión?»: 'yo', 'otra' o null si todavía no eligió (ninguno viene marcado).
+const paraQuien = () => ($('#f-para-yo').checked ? 'yo' : $('#f-para-otra').checked ? 'otra' : null);
+
+// Paciente menor de 14 (solo como «otra persona»): casilla del padre, madre o tutor. La fecha es la de la
+// única caja, que con «Para otra persona» es la del paciente.
 function sincronizarTutor() {
-  $('#l-tutor').hidden = $('#f-para-mi').checked || !pideConsentimientoTutor(fechaNacimiento('#f-pac-nac'), hoyEnLima(new Date()));
+  $('#l-tutor').hidden = paraQuien() !== 'otra' || !pideConsentimientoTutor(fechaNacimiento(), hoyEnLima(new Date()));
 }
-for (const s of ['dia', 'mes', 'anio']) $(`#f-pac-nac-${s}`).addEventListener('input', sincronizarTutor);
+for (const s of ['dia', 'mes', 'anio']) $(`#f-nac-${s}`).addEventListener('input', sincronizarTutor);
 
 // Plan Parejas: casilla del tutor de cada paciente menor de 14, y los datos de quien paga solo con «Otra persona».
 function sincronizarPareja() {
@@ -343,18 +348,25 @@ $('#f-quien-paga').addEventListener('change', () => { sincronizarPareja(); if ($
 sincronizarPareja();
 window.addEventListener('pageshow', sincronizarPareja);
 
-// «La sesión es para mí»: desmarcada, se despliegan los datos del paciente (spec 2026-11-10).
-function sincronizarParaMi() {
-  const paraMi = $('#f-para-mi').checked;
-  $('#f-yo').hidden = !paraMi;
-  $('#f-otro').hidden = paraMi;
+// Con «Para otra persona» se abren los datos del paciente (spec 2026-11-10; antes, al desmarcar la casilla
+// «La sesión es para mí»). Cerrados quedan `inert`: ni foco ni lector de pantalla. La fecha sigue gris
+// hasta elegir y su etiqueta dice de quién es. Sin mover el foco: con las flechas se recorre la pregunta.
+function sincronizarParaQuien() {
+  const e = paraQuien();
+  const otra = e === 'otra';
+  $('#f-otro').classList.toggle('rs-pac--abierto', otra);
+  $('#f-otro').inert = !otra;
+  $('#l-nacimiento').textContent = etiquetaFecha(e);
+  ponerFechaActiva($('#f-nac'), e !== null);
+  // El navegador solo autocompleta la fecha guardada de quien llena: con otra persona, no.
+  for (const s of ['dia', 'mes', 'anio']) $(`#f-nac-${s}`).autocomplete = otra ? 'off' : `bday-${s === 'anio' ? 'year' : s === 'mes' ? 'month' : 'day'}`;
+  if (e) $('#f-para-error').textContent = '';
   sincronizarTutor();
-  return paraMi;
 }
-$('#f-para-mi').addEventListener('change', () => { if (!sincronizarParaMi()) $('#f-pac-nombres').focus(); });
-// El navegador puede restaurar la casilla al recargar o volver: los campos visibles la siguen.
-sincronizarParaMi();
-window.addEventListener('pageshow', sincronizarParaMi);
+for (const id of ['#f-para-yo', '#f-para-otra']) $(id).addEventListener('change', sincronizarParaQuien);
+// El navegador puede restaurar la elección al recargar o volver: los campos la siguen.
+sincronizarParaQuien();
+window.addEventListener('pageshow', sincronizarParaQuien);
 
 // Datos de una persona del formulario de pareja: `pre` es '#f-p1', '#f-p2' o '#f-pg' (quien paga, sin fecha de nacimiento).
 function datosPersona(pre, { nacimiento = true } = {}) {
@@ -404,13 +416,22 @@ async function pagar(e) {
   $('#p4-error').textContent = '';
   medirPaso4('reservar_p4', 'click');
   if (estado.pareja) return enviarPago(datosPareja(), validarDatosPareja);
+  // Sin elegir para quién es la sesión no se paga: el aviso va junto a la pregunta.
+  const quien = datosParaQuien(paraQuien(), fechaNacimiento());
+  if (!quien.ok) {
+    $('#f-para-error').textContent = quien.error;
+    boton.disabled = false;
+    $('#f-para-quien').scrollIntoView?.({ behavior: 'auto', block: 'center' });
+    $('#f-para-yo').focus?.();
+    return;
+  }
   const datos = {
     token: estado.reserva.token, nombres: $('#f-nombres').value, apellido_paterno: $('#f-paterno').value,
     apellido_materno: $('#f-materno').value, whatsapp: telefonoCompleto($('#f-pais').value, $('#f-whatsapp').value), email: $('#f-email').value,
-    fecha_nacimiento: fechaNacimiento(), tipo_documento: $('#f-tipo-doc').value, documento: $('#f-doc').value,
-    para_mi: $('#f-para-mi').checked,
+    fecha_nacimiento: quien.fecha_nacimiento, tipo_documento: $('#f-tipo-doc').value, documento: $('#f-doc').value,
+    para_mi: quien.para_mi,
     paciente_nombres: $('#f-pac-nombres').value, paciente_apellido_paterno: $('#f-pac-paterno').value,
-    paciente_apellido_materno: $('#f-pac-materno').value, paciente_fecha_nacimiento: fechaNacimiento('#f-pac-nac'),
+    paciente_apellido_materno: $('#f-pac-materno').value, paciente_fecha_nacimiento: quien.paciente_fecha_nacimiento,
     paciente_tipo_documento: $('#f-pac-tipo-doc').value, paciente_documento: $('#f-pac-doc').value, paciente_email: $('#f-pac-email').value,
     consentimiento_tutor: !$('#l-tutor').hidden && $('#f-tutor').checked,
     acepto: $('#f-acepto').checked, novedades: $('#f-novedades').checked,

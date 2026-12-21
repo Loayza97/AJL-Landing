@@ -172,27 +172,37 @@ const VENTANAS = [
         </Campo>
         <Campo id="f-email" etiqueta="Correo" ayuda="Aquí llega tu comprobante" regla="correo" type="email" autocomplete="email" required />
 
-        <label class="rs-check rs-para-mi"><input type="checkbox" id="f-para-mi" checked> <span><b>La sesión es para mí</b><small>Desmárcala si pagas por tu hijo, tu mamá u otra persona.</small></span></label>
+        <!-- «¿Para quién es la sesión?» (mockup aprobado por Alejandro el 21-dic-2026): dos botones, ninguno marcado al
+             inicio; reemplazan la casilla «La sesión es para mí» y mandan lo mismo (src/data/para-quien.js). La fecha queda
+             gris hasta elegir. Con «Para otra persona» se abren los datos del paciente y la fecha pasa a ser la suya. -->
+        <fieldset class="rs-para" id="f-para-quien">
+          <legend id="l-para-quien">¿Para quién es la sesión?</legend>
+          <div class="rs-seg">
+            <label class="rs-seg-op"><input type="radio" name="para-quien" id="f-para-yo" value="yo" aria-describedby="f-para-error"><span>Para mí</span></label>
+            <label class="rs-seg-op"><input type="radio" name="para-quien" id="f-para-otra" value="otra" aria-describedby="f-para-error"><span>Para otra persona</span></label>
+          </div>
+          <p class="rs-error" id="f-para-error" role="alert"></p>
+        </fieldset>
 
-        <div id="f-yo">
-        <FechaNacimiento id="f-nac" idEtiqueta="l-nacimiento" etiqueta="Tu fecha de nacimiento" autocompletar />
+        <div class="rs-pac" id="f-otro" inert>
+          <div class="rs-pac-in">
+            <p class="rs-nota">Los datos de quien va a la sesión: tu hijo, tu mamá u otra persona.</p>
+            <Campo id="f-pac-nombres" etiqueta="Nombres del paciente" regla="nombre" type="text" maxlength="60" />
+            <div class="rs-dos">
+              <Campo id="f-pac-paterno" etiqueta="Apellido paterno" regla="nombre" type="text" maxlength="60" />
+              <Campo id="f-pac-materno" etiqueta="Apellido materno" nota="(si tiene)" regla="nombre-opcional" type="text" maxlength="60" />
+            </div>
+            <Campo id="f-pac-doc" etiqueta="Documento del paciente" regla="documento" type="text" inputmode="numeric" maxlength="8">
+              <select slot="antes" data-desplegable id="f-pac-tipo-doc" aria-label="Tipo de documento del paciente">
+                <option value="dni">DNI</option><option value="ce">Carné de Extranjería</option><option value="pasaporte">Pasaporte</option>
+              </select>
+            </Campo>
+            <Campo id="f-pac-email" etiqueta="Correo del paciente" nota="(opcional · aquí le llega la invitación; si lo dejas vacío, te llega a ti)" regla="correo-opcional" type="email" />
+          </div>
         </div>
 
-        <fieldset class="rs-paciente" id="f-otro" hidden>
-          <legend>¿Para quién es la sesión?</legend>
-          <Campo id="f-pac-nombres" etiqueta="Nombres del paciente" regla="nombre" type="text" maxlength="60" />
-          <div class="rs-dos">
-            <Campo id="f-pac-paterno" etiqueta="Apellido paterno" regla="nombre" type="text" maxlength="60" />
-            <Campo id="f-pac-materno" etiqueta="Apellido materno" nota="(si tiene)" regla="nombre-opcional" type="text" maxlength="60" />
-          </div>
-          <FechaNacimiento id="f-pac-nac" idEtiqueta="l-pac-nacimiento" etiqueta="Fecha de nacimiento del paciente" />
-          <Campo id="f-pac-doc" etiqueta="Documento del paciente" regla="documento" type="text" inputmode="numeric" maxlength="8">
-          <select slot="antes" data-desplegable id="f-pac-tipo-doc" aria-label="Tipo de documento del paciente">
-              <option value="dni">DNI</option><option value="ce">Carné de Extranjería</option><option value="pasaporte">Pasaporte</option>
-            </select>
-        </Campo>
-          <Campo id="f-pac-email" etiqueta="Correo del paciente" nota="(opcional · aquí le llega la invitación; si lo dejas vacío, te llega a ti)" regla="correo-opcional" type="email" />
-        </fieldset>
+        <!-- Una sola fecha: la de quien paga con «Para mí», la del paciente con «Para otra persona». -->
+        <FechaNacimiento id="f-nac" idEtiqueta="l-nacimiento" etiqueta="Tu fecha de nacimiento" autocompletar desactivada />
 
         <!-- Paciente menor de 14 (política de privacidad, sección 10): la muestra reservar.js. -->
         <label class="rs-check" id="l-tutor" hidden><input type="checkbox" id="f-tutor"> <span>Soy su padre, madre o tutor y doy mi consentimiento para el tratamiento de sus datos.</span></label>

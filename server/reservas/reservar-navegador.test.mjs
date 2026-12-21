@@ -84,7 +84,7 @@ function llenarDatos(tomar) {
   v('#f-pais', '51'); v('#f-whatsapp', '987654321'); v('#f-email', 'ana@example.com');
   v('#f-nac-dia', '15'); v('#f-nac-mes', '06'); v('#f-nac-anio', '1990');
   v('#f-tipo-doc', 'dni'); v('#f-doc', '12345678');
-  tomar('#f-para-mi').checked = true;
+  tomar('#f-para-yo').checked = true;
   tomar('#f-acepto').checked = true;
 }
 
@@ -426,4 +426,67 @@ test('venta de parejas abierta: el paso `pp` muestra los botones de compra y ocu
   await cargarReservar({ search: '?plan=parejas', grupos: pp.grupos, responder: rutasPareja() });
   assert.ok(pp.compra.every((e) => !e.hidden), 'los botones de compra se ven');
   assert.ok(pp.info.every((e) => e.hidden), '«Quiero el Plan Parejas» se oculta');
+});
+
+// ─── «¿Para quién es la sesión?» (21-dic-2026) ───────────────────────────────
+// Dos botones en lugar de la casilla «La sesión es para mí», ninguno marcado al inicio. Lo que se manda
+// al servidor es lo mismo que con la casilla: para_mi y la fecha en el campo que corresponde.
+const rutasIndividual = (pagos) => (url, init) => {
+  if (url.startsWith('/api/reservas/opciones')) return json(200, { suscripciones: false });
+  if (url.startsWith('/api/reservas/estado')) return json(200, reservaApartada('tok-q'));
+  if (url.startsWith('/api/reservas/pagar')) { pagos.push(JSON.parse(init.body)); return json(200, { ok: true, url: 'https://mp.local/pagar' }); }
+  throw new Error(`fetch inesperado: ${url}`);
+};
+
+test('para quién: sin elegir no se paga y el error sale junto a la pregunta', async () => {
+  const pagos = [];
+  const { tomar } = await cargarReservar({ search: '?r=tok-q', responder: rutasIndividual(pagos) });
+  llenarDatos(tomar);
+  tomar('#f-para-yo').checked = false;
+  tomar('#f-para-otra').checked = false;
+  await tomar('#p4-form').disparar('submit', { preventDefault() {} });
+  assert.equal(pagos.length, 0, 'no se llama a pagar');
+  assert.equal(tomar('#f-para-error').textContent, 'Elige para quién es la sesión.');
+  assert.equal(tomar('#p4-pagar').disabled, false, '«Pagar» sigue activo');
+});
+
+test('para quién: «Para mí» manda para_mi true y la fecha de la caja en fecha_nacimiento', async () => {
+  const pagos = [];
+  const { tomar } = await cargarReservar({ search: '?r=tok-q', responder: rutasIndividual(pagos) });
+  llenarDatos(tomar);
+  // La caja acepta un día o un mes de una cifra: se completa con 0.
+  tomar('#f-nac-dia').value = '5'; tomar('#f-nac-mes').value = '6';
+  await tomar('#p4-form').disparar('submit', { preventDefault() {} });
+  assert.equal(tomar('#p4-error').textContent, '');
+  assert.equal(pagos.length, 1);
+  assert.equal(pagos[0].para_mi, true);
+  assert.equal(pagos[0].fecha_nacimiento, '1990-06-05');
+  assert.equal(pagos[0].paciente_fecha_nacimiento, '');
+  assert.equal(tomar('#f-para-error').textContent, '');
+});
+
+test('para quién: «Para otra persona» manda para_mi false, los datos del paciente y su fecha', async () => {
+  const pagos = [];
+  const { tomar } = await cargarReservar({ search: '?r=tok-q', responder: rutasIndividual(pagos) });
+  llenarDatos(tomar);
+  tomar('#f-para-yo').checked = false;
+  tomar('#f-para-otra').checked = true;
+  const v = (s, valor) => { tomar(s).value = valor; };
+  v('#f-pac-nombres', 'Lucía'); v('#f-pac-paterno', 'Prueba'); v('#f-pac-materno', '');
+  v('#f-pac-tipo-doc', 'dni'); v('#f-pac-doc', '87654321'); v('#f-pac-email', '');
+  v('#f-nac-dia', '01'); v('#f-nac-mes', '06'); v('#f-nac-anio', '2000');
+  await tomar('#p4-form').disparar('submit', { preventDefault() {} });
+  assert.equal(tomar('#p4-error').textContent, '');
+  assert.equal(pagos.length, 1);
+  const c = pagos[0];
+  assert.equal(c.para_mi, false);
+  assert.equal(c.fecha_nacimiento, '');
+  assert.equal(c.paciente_fecha_nacimiento, '2000-06-01');
+  assert.equal(c.paciente_nombres, 'Lucía');
+  assert.equal(c.paciente_documento, '87654321');
+  assert.equal(c.nombres, 'Ana', 'quien paga sigue siendo quien llena arriba');
+  assert.deepEqual(Object.keys(c).sort(), ['acepto', 'acepto_suscripcion', 'apellido_materno', 'apellido_paterno', 'consentimiento_tutor', 'dispositivo',
+    'documento', 'email', 'fecha_nacimiento', 'nombres', 'novedades', 'paciente_apellido_materno', 'paciente_apellido_paterno',
+    'paciente_documento', 'paciente_email', 'paciente_fecha_nacimiento', 'paciente_nombres', 'paciente_tipo_documento', 'para_mi', 'tipo_documento', 'token', 'whatsapp'],
+    'los mismos campos que con la casilla');
 });
