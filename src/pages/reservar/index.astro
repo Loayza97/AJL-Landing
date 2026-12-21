@@ -161,12 +161,12 @@ const VENTANAS = [
           <Campo id="f-materno" etiqueta="Apellido materno" nota="(si tienes)" regla="nombre-opcional" type="text" maxlength="60" />
         </div>
         <Campo id="f-doc" etiqueta="Documento" ayuda="Para tu comprobante" regla="documento" type="text" inputmode="numeric" maxlength="8" required>
-          <select slot="antes" id="f-tipo-doc" aria-label="Tipo de documento">
+          <select slot="antes" data-desplegable id="f-tipo-doc" aria-label="Tipo de documento">
             <option value="dni">DNI</option><option value="ce">Carné de Extranjería</option><option value="pasaporte">Pasaporte</option>
           </select>
         </Campo>
         <Campo id="f-whatsapp" etiqueta="WhatsApp" ayuda="Aquí te escribimos si hace falta" regla="whatsapp" type="tel" autocomplete="tel-national" inputmode="tel" placeholder="9__ ___ ___" required>
-          <select slot="antes" id="f-pais" aria-label="Código de país">
+          <select slot="antes" data-desplegable id="f-pais" aria-label="Código de país">
             {PAISES.map(([bandera, nombre, codigo]) => <option value={codigo}>{bandera} {nombre} +{codigo}</option>)}
           </select>
         </Campo>
@@ -187,7 +187,7 @@ const VENTANAS = [
           </div>
           <FechaNacimiento id="f-pac-nac" idEtiqueta="l-pac-nacimiento" etiqueta="Fecha de nacimiento del paciente" />
           <Campo id="f-pac-doc" etiqueta="Documento del paciente" regla="documento" type="text" inputmode="numeric" maxlength="8">
-          <select slot="antes" id="f-pac-tipo-doc" aria-label="Tipo de documento del paciente">
+          <select slot="antes" data-desplegable id="f-pac-tipo-doc" aria-label="Tipo de documento del paciente">
               <option value="dni">DNI</option><option value="ce">Carné de Extranjería</option><option value="pasaporte">Pasaporte</option>
             </select>
         </Campo>
@@ -210,13 +210,13 @@ const VENTANAS = [
                 <Campo id={`f-p${n}-materno`} etiqueta="Apellido materno" nota="(si tiene)" regla="nombre-opcional" type="text" maxlength="60" />
               </div>
               <Campo id={`f-p${n}-doc`} etiqueta="Documento" regla="documento" type="text" inputmode="numeric" maxlength="8">
-          <select slot="antes" id={`f-p${n}-tipo-doc`} aria-label={`Tipo de documento del paciente ${n}`}>
+          <select slot="antes" data-desplegable id={`f-p${n}-tipo-doc`} aria-label={`Tipo de documento del paciente ${n}`}>
                   <option value="dni">DNI</option><option value="ce">Carné de Extranjería</option><option value="pasaporte">Pasaporte</option>
                 </select>
         </Campo>
               <FechaNacimiento id={`f-p${n}-nac`} idEtiqueta={`l-p${n}-nacimiento`} etiqueta="Fecha de nacimiento" autocompletar={n === 1} />
               <Campo id={`f-p${n}-whatsapp`} etiqueta="WhatsApp" regla="whatsapp" type="tel" inputmode="tel" placeholder="9__ ___ ___" autocomplete={n === 1 ? 'tel-national' : 'off'}>
-          <select slot="antes" id={`f-p${n}-pais`} aria-label={`Código de país del paciente ${n}`}>
+          <select slot="antes" data-desplegable id={`f-p${n}-pais`} aria-label={`Código de país del paciente ${n}`}>
                   {PAISES.map(([bandera, nombre, codigo]) => <option value={codigo}>{bandera} {nombre} +{codigo}</option>)}
                 </select>
         </Campo>
@@ -240,12 +240,12 @@ const VENTANAS = [
               <Campo id="f-pg-materno" etiqueta="Apellido materno" nota="(si tiene)" regla="nombre-opcional" type="text" maxlength="60" />
             </div>
             <Campo id="f-pg-doc" etiqueta="Documento" ayuda="Para el comprobante" regla="documento" type="text" inputmode="numeric" maxlength="8">
-          <select slot="antes" id="f-pg-tipo-doc" aria-label="Tipo de documento de quien paga">
+          <select slot="antes" data-desplegable id="f-pg-tipo-doc" aria-label="Tipo de documento de quien paga">
                 <option value="dni">DNI</option><option value="ce">Carné de Extranjería</option><option value="pasaporte">Pasaporte</option>
               </select>
         </Campo>
             <Campo id="f-pg-whatsapp" etiqueta="WhatsApp" ayuda="Aquí le escribimos si hace falta" regla="whatsapp" type="tel" inputmode="tel" placeholder="9__ ___ ___">
-          <select slot="antes" id="f-pg-pais" aria-label="Código de país de quien paga">
+          <select slot="antes" data-desplegable id="f-pg-pais" aria-label="Código de país de quien paga">
                 {PAISES.map(([bandera, nombre, codigo]) => <option value={codigo}>{bandera} {nombre} +{codigo}</option>)}
               </select>
         </Campo>

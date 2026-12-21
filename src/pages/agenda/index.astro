@@ -45,7 +45,7 @@ import { BOTON_WHATSAPP } from '../../data/lo-que-sigue.js';
       <h1>¿Cuál es tu documento?</h1>
       <form id="a-form-dni" novalidate>
         <Campo id="a-dni" etiqueta="Documento" ayuda="Si ya eres paciente, no llenas nada más" regla="documento" type="text" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="8 dígitos" required>
-          <select slot="antes" id="a-tipo-doc" aria-label="Tipo de documento">
+          <select slot="antes" data-desplegable id="a-tipo-doc" aria-label="Tipo de documento">
             <option value="dni">DNI</option><option value="ce">Carné de Extranjería</option><option value="pasaporte">Pasaporte</option>
           </select>
         </Campo>
@@ -88,7 +88,7 @@ import { BOTON_WHATSAPP } from '../../data/lo-que-sigue.js';
         <Campo id="a-nombres" etiqueta="Nombres" regla="nombre" type="text" autocomplete="given-name" maxlength="60" required />
         <Campo id="a-email" etiqueta="Correo" ayuda="Aquí llega la invitación para tu calendario" regla="correo" type="email" autocomplete="email" required />
         <Campo id="a-whatsapp" etiqueta="WhatsApp" regla="whatsapp" type="tel" autocomplete="tel-national" inputmode="tel" placeholder="9__ ___ ___" required>
-          <select slot="antes" id="a-pais" aria-label="Código de país">
+          <select slot="antes" data-desplegable id="a-pais" aria-label="Código de país">
             {PAISES.map(([bandera, nombre, codigo]) => <option value={codigo}>{bandera} {nombre} +{codigo}</option>)}
           </select>
         </Campo>

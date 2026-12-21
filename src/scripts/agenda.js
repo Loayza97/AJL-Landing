@@ -10,6 +10,7 @@ import { nodoResumen } from './resumen.js';
 import { vigilarCampos } from './campos.js';
 import { armarFecha } from '../data/fecha-nacimiento.js';
 import { mejorarFechas } from './fecha-nacimiento.js';
+import { mejorarDesplegables } from './desplegable.js';
 
 const $ = (s) => document.querySelector(s);
 const token = new URLSearchParams(location.search).get('l') || '';
@@ -177,6 +178,9 @@ $('#a-pais').addEventListener('change', () => { $('#a-whatsapp').placeholder = p
 // AAAA-MM-DD desde la caja «DD / MM / AAAA» (FechaNacimiento.astro), como mandaban las tres listas.
 const nacimientoAgenda = () => armarFecha($('#a-nac-dia').value, $('#a-nac-mes').value, $('#a-nac-anio').value);
 mejorarFechas($('#a-form-datos'));
+// Listas propias de documento y país (src/scripts/desplegable.js), en los dos formularios.
+mejorarDesplegables($('#a-form-dni'));
+mejorarDesplegables($('#a-form-datos'));
 // Paciente menor de 14: casilla del padre, madre o tutor (política de privacidad, sección 10).
 function sincronizarTutor() {
   $('#a-l-tutor').hidden = !pideConsentimientoTutor(nacimientoAgenda(), hoyEnLima(new Date()));

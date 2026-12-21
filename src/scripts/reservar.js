@@ -12,6 +12,7 @@ import { nodoResumen } from './resumen.js';
 import { vigilarCampos } from './campos.js';
 import { armarFecha } from '../data/fecha-nacimiento.js';
 import { mejorarFechas } from './fecha-nacimiento.js';
+import { mejorarDesplegables } from './desplegable.js';
 
 const catalogo = JSON.parse(document.getElementById('catalogo').textContent);
 const $ = (s) => document.querySelector(s);
@@ -314,8 +315,9 @@ $('#p4-form').addEventListener('change', alEscribirP4);
 function fechaNacimiento(pre = '#f-nac') {
   return armarFecha(...['dia', 'mes', 'anio'].map((s) => $(`${pre}-${s}`).value));
 }
-// La caja de la fecha y su teclado de números (nace desde el clic).
+// La caja de la fecha y su teclado de números, y las listas de documento y país: nacen desde el clic.
 mejorarFechas($('#p4-form'));
+mejorarDesplegables($('#p4-form'));
 
 for (const [tipo, doc] of [['#f-tipo-doc', '#f-doc'], ['#f-pac-tipo-doc', '#f-pac-doc'], ...['p1', 'p2', 'pg'].map((x) => [`#f-${x}-tipo-doc`, `#f-${x}-doc`])]) {
   $(tipo).addEventListener('change', () => {

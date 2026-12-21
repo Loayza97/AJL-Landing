@@ -3,6 +3,7 @@ import { formatoSoles } from '../data/duraciones.js';
 import { telefonoCompleto } from '../data/telefono.js';
 import { nodoResumen } from './resumen.js';
 import { vigilarCampos } from './campos.js';
+import { mejorarDesplegables } from './desplegable.js';
 import { textoBotonPago } from '../data/resumen-reserva.js';
 
 const $ = (s) => document.querySelector(s);
@@ -19,6 +20,8 @@ function ajustarDoc() {
 $('#s-tipo-doc').addEventListener('change', ajustarDoc);
 ajustarDoc();
 vigilarCampos($('#sus-form'));
+// Listas propias de documento y país (src/scripts/desplegable.js).
+mejorarDesplegables($('#sus-form'));
 
 (async () => {
   let r = null;
