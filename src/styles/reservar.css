@@ -324,3 +324,10 @@ button.sel-d[aria-pressed=true] { background: var(--ink); color: #fff; }
 .rs-eval-btn { margin-top: 10px; min-height: 44px; padding: 8px 18px; border-radius: 999px; border: 1.5px solid var(--azul); background: transparent; color: var(--azul); font: inherit; font-size: .9rem; font-weight: 700; cursor: pointer; }
 .rs-eval-btn:focus-visible { outline: 3px solid var(--gold-ink); outline-offset: 2px; }
 .rs-eval .if-franja--solo { margin-top: 8px; text-align: left; }
+
+/* «Continuar» fijo abajo (continuar-fijo.js): solo en celular, después de tocar una opción. */
+.rs-fijo { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(rgba(251, 249, 244, 0), var(--fondo, #fbf9f4) 30%); transform: translateY(115%); transition: transform .28s cubic-bezier(.2, .8, .2, 1); pointer-events: none; }
+.rs-fijo.is-on { transform: none; pointer-events: auto; }
+.rs-fijo .rs-fijo-btn { margin: 0; }
+@media (min-width: 720px) { .rs-fijo { display: none; } }
+@media (prefers-reduced-motion: reduce) { .rs-fijo { transition: none; } }
