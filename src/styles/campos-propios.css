@@ -62,6 +62,21 @@
 .rs-dd-lista li[aria-selected="true"]::after { content: " ✓"; color: var(--dorado-texto); }
 @media (prefers-reduced-motion: reduce) { .rs-dd-flecha { transition: none; } }
 
+/* Lista de países con buscador (src/scripts/desplegable-pais.js) */
+.rs-pais { width: 300px; max-width: 80vw; overflow: hidden; outline: none; }
+.rs input[type=text].rs-pais-buscar { display: block; width: calc(100% - 16px); margin: 8px; border-radius: 10px; padding: 10px 12px; font-size: 16px; }
+.rs input[type=text].rs-pais-buscar:focus { outline: none; border-color: var(--dorado); box-shadow: 0 0 0 3px rgba(var(--dorado-rgb), .25); }
+.rs-pais-lista { position: relative; max-height: 264px; overflow-y: auto; overscroll-behavior: contain; }
+.rs-pais-lista[hidden] { display: none; }
+.rs-pais-titulo { padding: 8px 14px 4px; font-size: 12px; font-weight: 600; color: var(--gris); background: var(--crema); }
+.rs-pais-op { display: flex; justify-content: space-between; gap: 10px; padding: 11px 14px; font-size: 15px; cursor: pointer; border-top: 1px solid var(--linea); }
+.rs-pais-op.rs-dd-activa { background: var(--crema); box-shadow: inset 3px 0 0 var(--dorado); }
+.rs-pais-op[aria-selected="true"] { font-weight: 700; }
+.rs-pais-op[aria-selected="true"] > span:first-child::after { content: " ✓"; color: var(--dorado-texto); }
+.rs-pais-codigo { flex: none; color: var(--gris); }
+.rs .rs-pais-aviso { margin: 0; padding: 14px; font-size: 14px; }
+.rs .rs-solo-lector { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
 /* «¿Para quién es la sesión?»: dos botones (radios nativos, así las flechas y el lector de pantalla los
    tratan como un grupo), ninguno marcado al inicio; y los datos del paciente que se abren en ~180 ms. */
 .rs-para { border: 0; margin: 18px 0 0; padding: 0; min-width: 0; }

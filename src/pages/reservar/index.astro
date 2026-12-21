@@ -11,10 +11,10 @@ import VideoPaso1 from '../../components/VideoPaso1.astro';
 import WhatsAppDudas from '../../components/WhatsAppDudas.astro';
 import Bolitas from '../../components/reserva/Bolitas.astro';
 import Campo from '../../components/reserva/Campo.astro';
+import ListaPais from '../../components/reserva/ListaPais.astro';
 import FechaNacimiento from '../../components/reserva/FechaNacimiento.astro';
 import { duracionesDe, formatoSoles } from '../../data/duraciones.js';
 import { condicionesSuscripcion } from '../../../server/suscripciones/calculo.mjs';
-import { PAISES } from '../../data/telefono.js';
 import { NOVEDADES_TEXTO, RESUMEN_CONDICIONES, RESUMEN_PRIVACIDAD } from '../../data/condiciones.js';
 import '../../styles/reservar.css';
 
@@ -166,9 +166,7 @@ const VENTANAS = [
           </select>
         </Campo>
         <Campo id="f-whatsapp" etiqueta="WhatsApp" ayuda="Aquí te escribimos si hace falta" regla="whatsapp" type="tel" autocomplete="tel-national" inputmode="tel" placeholder="9__ ___ ___" required>
-          <select slot="antes" data-desplegable id="f-pais" aria-label="Código de país">
-            {PAISES.map(([bandera, nombre, codigo]) => <option value={codigo}>{bandera} {nombre} +{codigo}</option>)}
-          </select>
+          <ListaPais slot="antes" id="f-pais" />
         </Campo>
         <Campo id="f-email" etiqueta="Correo" ayuda="Aquí llega tu comprobante" regla="correo" type="email" autocomplete="email" required />
 
@@ -226,9 +224,7 @@ const VENTANAS = [
         </Campo>
               <FechaNacimiento id={`f-p${n}-nac`} idEtiqueta={`l-p${n}-nacimiento`} etiqueta="Fecha de nacimiento" autocompletar={n === 1} />
               <Campo id={`f-p${n}-whatsapp`} etiqueta="WhatsApp" regla="whatsapp" type="tel" inputmode="tel" placeholder="9__ ___ ___" autocomplete={n === 1 ? 'tel-national' : 'off'}>
-          <select slot="antes" data-desplegable id={`f-p${n}-pais`} aria-label={`Código de país del paciente ${n}`}>
-                  {PAISES.map(([bandera, nombre, codigo]) => <option value={codigo}>{bandera} {nombre} +{codigo}</option>)}
-                </select>
+          <ListaPais slot="antes" id={`f-p${n}-pais`} etiqueta={`Código de país del paciente ${n}`} />
         </Campo>
               <Campo id={`f-p${n}-email`} etiqueta="Correo" ayuda="Aquí le llega la invitación a su cita" regla="correo" type="email" autocomplete={n === 1 ? 'email' : 'off'} />
               <label class="rs-check" id={`l-p${n}-tutor`} hidden><input type="checkbox" id={`f-p${n}-tutor`}> <span>Soy su padre, madre o tutor y doy mi consentimiento para el tratamiento de sus datos.</span></label>
@@ -255,9 +251,7 @@ const VENTANAS = [
               </select>
         </Campo>
             <Campo id="f-pg-whatsapp" etiqueta="WhatsApp" ayuda="Aquí le escribimos si hace falta" regla="whatsapp" type="tel" inputmode="tel" placeholder="9__ ___ ___">
-          <select slot="antes" data-desplegable id="f-pg-pais" aria-label="Código de país de quien paga">
-                {PAISES.map(([bandera, nombre, codigo]) => <option value={codigo}>{bandera} {nombre} +{codigo}</option>)}
-              </select>
+          <ListaPais slot="antes" id="f-pg-pais" etiqueta="Código de país de quien paga" />
         </Campo>
             <Campo id="f-pg-email" etiqueta="Correo" ayuda="Aquí llega el comprobante" regla="correo" type="email" />
           </fieldset>

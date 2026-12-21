@@ -5,8 +5,8 @@
 // Sin el Layout no llega global.css: los colores y la letra se cargan aquí.
 import '../../styles/tokens.css';
 import '../../styles/reservar.css';
-import { PAISES } from '../../data/telefono.js';
 import Campo from '../../components/reserva/Campo.astro';
+import ListaPais from '../../components/reserva/ListaPais.astro';
 import FechaNacimiento from '../../components/reserva/FechaNacimiento.astro';
 import LoQueSigue from '../../components/reserva/LoQueSigue.astro';
 import { BOTON_WHATSAPP } from '../../data/lo-que-sigue.js';
@@ -88,9 +88,7 @@ import { BOTON_WHATSAPP } from '../../data/lo-que-sigue.js';
         <Campo id="a-nombres" etiqueta="Nombres" regla="nombre" type="text" autocomplete="given-name" maxlength="60" required />
         <Campo id="a-email" etiqueta="Correo" ayuda="Aquí llega la invitación para tu calendario" regla="correo" type="email" autocomplete="email" required />
         <Campo id="a-whatsapp" etiqueta="WhatsApp" regla="whatsapp" type="tel" autocomplete="tel-national" inputmode="tel" placeholder="9__ ___ ___" required>
-          <select slot="antes" data-desplegable id="a-pais" aria-label="Código de país">
-            {PAISES.map(([bandera, nombre, codigo]) => <option value={codigo}>{bandera} {nombre} +{codigo}</option>)}
-          </select>
+          <ListaPais slot="antes" id="a-pais" />
         </Campo>
         <FechaNacimiento id="a-nac" idEtiqueta="a-l-nac" etiqueta="Fecha de nacimiento" autocompletar />
         <!-- Paciente menor de 14 (política de privacidad, sección 10): la muestra agenda.js. -->

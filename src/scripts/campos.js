@@ -4,7 +4,7 @@
 import { campoValido } from '../data/campo-valido.js';
 
 function revisar(campo) {
-  const entrada = campo.querySelector('input');
+  const entrada = campo.querySelector('.rs-in-caja input'); // no el buscador de la lista de países
   if (!entrada) return;
   campo.classList.toggle('rs-campo--ok', campoValido(campo.dataset.regla, entrada.value, campo.querySelector('select')?.value));
 }

@@ -1,0 +1,9 @@
+---
+// Código de país del WhatsApp: todos los países, con Perú elegido. src/scripts/desplegable-pais.js le pone encima la
+// lista con buscador. El valor es el país (ISO), no el número, porque varios comparten número (src/data/paises.js).
+import { PAISES, PAIS_INICIAL } from '../../data/paises.js';
+const { id, etiqueta = 'Código de país' } = Astro.props;
+---
+<select data-desplegable="pais" id={id} aria-label={etiqueta}>
+  {PAISES.map(([bandera, nombre, codigo, iso]) => <option value={iso} selected={iso === PAIS_INICIAL}>{bandera} {nombre} +{codigo}</option>)}
+</select>
