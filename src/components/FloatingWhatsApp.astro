@@ -22,6 +22,11 @@ import { WA_FALLBACK_URL } from '../config.js';
   <span class="wa-float__label">Te ayudamos a elegir</span>
 </a>
 
+<script>
+  import { apartarFlotante } from '../scripts/flotante-se-aparta.js';
+  apartarFlotante(document.querySelector('.wa-float'));
+</script>
+
 <style>
 .wa-float {
   position: fixed;
@@ -50,6 +55,20 @@ import { WA_FALLBACK_URL } from '../config.js';
 
 .wa-float:active {
   transform: translateY(0);
+}
+
+/* En celular se aparta cuando un botón principal o el pie llega a la franja baja de la pantalla
+   (src/scripts/flotante-se-aparta.js), para no taparlos. */
+.wa-float.flotante--apartado {
+  opacity: 0;
+  transform: translateY(12px);
+  pointer-events: none;
+  visibility: hidden;
+  transition: opacity var(--transition), transform var(--transition), visibility 0s linear 220ms;
+}
+.wa-float { transition: transform var(--transition), box-shadow var(--transition), opacity var(--transition); }
+@media (prefers-reduced-motion: reduce) {
+  .wa-float, .wa-float.flotante--apartado { transition: none; transform: none; }
 }
 
 /* En mobile muy pequeño, solo mostrar el ícono */

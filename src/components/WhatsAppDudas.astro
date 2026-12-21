@@ -24,8 +24,12 @@ const href = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(WA_DUDA_PLANE
 </a>
 
 <script>
+  import { apartarFlotante } from '../scripts/flotante-se-aparta.js';
   const wd = document.getElementById('wd');
   if (wd) {
+    // En celular se aparta cuando un botón del paso (.rs-btn, enviar) llega a la franja baja de la
+    // pantalla, para no taparlo (21-dic-2026).
+    apartarFlotante(wd);
     // Celular: solo el círculo; a los 10 s de haber entrado se abre la etiqueta y queda abierta.
     const ESPERA = 10000;
     if (matchMedia('(max-width: 640px)').matches) {
@@ -85,6 +89,14 @@ const href = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(WA_DUDA_PLANE
     box-shadow: 0 4px 16px rgba(17, 17, 17, .14);
     transition: opacity .2s ease, transform .2s ease;
   }
+  .wd.flotante--apartado {
+    opacity: 0;
+    transform: translateY(12px);
+    pointer-events: none;
+    visibility: hidden;
+    transition: opacity .2s ease, transform .2s ease, visibility 0s linear .2s;
+  }
+  .wd { transition: opacity .2s ease, transform .2s ease; }
   .wd--chico .wd-txt { opacity: 0; transform: translateX(10px); pointer-events: none; }
   .wd:hover .wd-ico { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(37, 211, 102, .5); }
   .wd:active .wd-ico { transform: translateY(0); }
@@ -103,7 +115,7 @@ const href = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(WA_DUDA_PLANE
     .wd-txt { font-size: .78rem; padding: 0 34px 0 12px; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .wd { animation: none; }
+    .wd, .wd.flotante--apartado { animation: none; transition: none; transform: none; }
     .wd-ico, .wd-txt { transition: none; }
   }
 </style>
