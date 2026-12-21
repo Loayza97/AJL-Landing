@@ -84,8 +84,8 @@ h1, h2, h3,
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  background: var(--dorado);
-  color: var(--tinta-boton);
+  background: var(--boton);
+  color: var(--boton-tinta);
   font-weight: 800;
   font-size: 1rem;
   letter-spacing: 0.02em;
@@ -98,7 +98,7 @@ h1, h2, h3,
   box-shadow: 0 8px 22px rgba(var(--dorado-rgb), 0.35);
   white-space: nowrap;
 }
-.btn-primary:hover  { background: var(--dorado-osc); box-shadow: 0 12px 28px rgba(var(--dorado-rgb), 0.5); }
+.btn-primary:hover  { background: var(--boton-osc); box-shadow: 0 12px 28px rgba(var(--dorado-rgb), 0.5); }
 
 .btn-outline {
   display: inline-flex;

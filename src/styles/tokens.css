@@ -32,6 +32,10 @@
   --gris:          #585d70;   /* texto secundario */
   --gris-suave:    #8a8f9f;   /* ayudas y notas */
   --tinta-boton:   #14182b;   /* texto sobre dorado */
+  /* Botones principales en amarillo cálido (Alejandro, 21-dic-2026: «el amarillo cálido también para los colores de botón»). */
+  --boton:         #ffcc4d;
+  --boton-osc:     #f0bd3e;   /* al pasar el cursor */
+  --boton-tinta:   #0d1020;
   --verde-ok:      #2e8b57;   /* campo válido */
   --rojo-error:    #8a2a1c;
   --rojo-claro:    #f6dcd6;

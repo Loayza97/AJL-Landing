@@ -55,21 +55,28 @@ import { WA_FALLBACK_URL } from '../config.js';
   align-items: center;
   justify-content: center;
   gap: 0.625rem;
-  background: var(--dorado);
-  color: var(--tinta-boton);
+  /* Verde de WhatsApp, el mismo del botón flotante, con letra oscura (contraste 9,6:1; blanco
+     sobre este verde no llega a AA). Sin mayúsculas y en una sola línea: en 360 px entra entero. */
+  background: #25D366;
+  color: #0d1020;
   font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
+  letter-spacing: 0;
   font-size: 1.05rem;
+  white-space: nowrap;
+  max-width: 100%;
   padding: 1rem 2.25rem;
   border-radius: 999px;
   min-height: 54px;
-  box-shadow: 0 8px 22px rgba(var(--dorado-rgb), 0.35);
+  box-shadow: 0 8px 22px rgba(37, 211, 102, 0.35);
   transition: transform var(--transition), box-shadow var(--transition);
 }
 
 .cta-final__btn:hover {
   transform: translateY(-2px);
   box-shadow: 0 14px 32px rgba(var(--azul-rgb), 0.24);
+}
+
+@media (max-width: 420px) {
+  .cta-final__btn { font-size: 1rem; padding-inline: 1.5rem; gap: 0.5rem; }
 }
 </style>

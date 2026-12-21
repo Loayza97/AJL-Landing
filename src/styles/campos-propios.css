@@ -38,7 +38,7 @@
   color: var(--ink); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
 }
 .rs-fn-tec button:active { background: rgba(var(--dorado-rgb), .35); transform: scale(.96); }
-.rs-fn-tec .rs-fn-listo { background: var(--dorado); color: var(--tinta-boton); font-weight: 700; font-size: 14px; }
+.rs-fn-tec .rs-fn-listo { background: var(--boton); color: var(--boton-tinta); font-weight: 700; font-size: 14px; }
 
 /* Desplegables propios (src/scripts/desplegable.js): tipo de documento y código de país */
 .rs-dd { position: relative; flex: 0 0 42%; min-width: 0; }

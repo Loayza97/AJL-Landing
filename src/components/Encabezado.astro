@@ -39,7 +39,8 @@ const enlaces = [
 </script>
 
 <style>
-.enc { background: var(--fondo); border-bottom: 1px solid var(--linea); }
+/* Franja crema (21-dic-2026): separa la cabecera de la portada, que sigue en --fondo. */
+.enc { background: var(--crema); border-bottom: 1px solid var(--linea); }
 .enc__in {
   max-width: var(--container-max, 1200px); margin-inline: auto; padding: 13px var(--container-px, 1.25rem);
   display: flex; align-items: center; justify-content: center;
@@ -56,8 +57,8 @@ const enlaces = [
   .enc__menu a:not(.enc__agendar) { transition: color var(--transition, 220ms ease); }
   .enc__menu a:hover { color: var(--azul); }
   .enc__menu .enc__agendar {
-    background: var(--dorado); color: var(--tinta-boton); font-weight: 800; border-radius: 999px; padding: 9px 22px;
+    background: var(--boton); color: var(--boton-tinta); font-weight: 800; border-radius: 999px; padding: 9px 22px;
   }
-  .enc__menu .enc__agendar:hover { background: var(--dorado-osc); color: var(--tinta-boton); }
+  .enc__menu .enc__agendar:hover { background: var(--boton-osc); color: var(--boton-tinta); }
 }
 </style>
