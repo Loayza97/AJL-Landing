@@ -61,6 +61,7 @@ test('pago mensual: el primer cobro tarda; no se le dice «no completaste» a qu
 test('se venció el tiempo para pagar', () => {
   assert.equal(pantallaDePago({ estado: 'expirada' }, vino), 'vencida');
   assert.equal(pantallaDePago({ estado: 'expirada', ultimo_pago: 'rejected' }, vino), 'vencida');
+  assert.equal(pantallaDePago({ estado: 'expirada', ultimo_pago: null }, { pagoReal: false, mensual: false }), 'vencida');
   assert.equal(sigueConsultando('vencida'), false);
 });
 
@@ -92,4 +93,29 @@ test('la página final decide con pantallaDePago y no vuelve a escribir la regla
   assert.ok(s.includes('✓ Pago aceptado'));
   assert.ok(!/estado === 'confirmada'/.test(s), 'la regla vive en src/data/destino-pago.js');
   assert.ok(!/catch\s*\{\s*\}/.test(s), 'ningún catch vacío');
+});
+
+test('reserva vencida con un pago todavía en camino: no se le dice «elige tu hora de nuevo»', () => {
+  // El servidor revive una reserva vencida si su pago se aprueba después (server/reservas/confirmar.mjs).
+  // Decirle «se venció, elige otra hora» la llevaría a pagar dos veces.
+  assert.equal(pantallaDePago({ estado: 'expirada', ultimo_pago: 'pending' }, vino), 'en_revision');
+  assert.equal(pantallaDePago({ estado: 'expirada', ultimo_pago: 'in_process' }, vino), 'en_revision');
+  assert.equal(pantallaDePago({ estado: 'expirada', ultimo_pago: 'approved' }, vino), 'espera', 'ya cobró: falta que la web confirme la cita');
+  for (const d of [{ estado: 'expirada', ultimo_pago: 'pending' }, { estado: 'expirada', ultimo_pago: 'approved' }]) {
+    assert.equal(sigueConsultando(pantallaDePago(d, vino)), true, JSON.stringify(d));
+  }
+});
+
+test('la espera agotada no promete nada: mensaje propio, sin «Pago en revisión» ni invitación', () => {
+  const s = leer('src/pages/reservar/listo.astro');
+  assert.ok(s.includes('function pintarSinConfirmar('), 'pantalla propia para cuando nunca hubo respuesta clara');
+  const cuerpo = s.slice(s.indexOf('function pintarSinConfirmar('), s.indexOf('async function consultar('));
+  assert.ok(!/Pago en revisión|Pago aceptado|invitación/.test(cuerpo));
+  assert.ok(cuerpo.includes('No pagues de nuevo'));
+});
+
+test('mientras se espera, la persona lee qué pasa y cuánto puede tardar', () => {
+  const s = leer('src/pages/reservar/listo.astro');
+  assert.ok(s.includes('Estamos confirmando tu pago…'));
+  assert.ok(s.includes('hasta 2 minutos'));
 });

@@ -20,7 +20,7 @@
  * } PantallaPago
  */
 
-/** Cada cuánto se pregunta y cuántas veces: 40 × 3 s = 2 minutos como máximo. */
+/** Cada cuánto se pregunta y cuántas veces: 40 consultas, una cada 3 s = 2 minutos como máximo. */
 export const SONDEO = Object.freeze({ cadaMs: 3000, intentos: 40 });
 
 const SIN_PAGAR = new Set(['apartada', 'pagando']);
@@ -38,8 +38,10 @@ export function pantallaDePago(d, { pagoReal, mensual }) {
   if (!d || typeof d !== 'object') return 'espera';
   if (d.estado === 'confirmada') return 'aceptado';
   if (d.estado === 'pagada_sin_hora') return 'sin_hora';
-  if (d.estado === 'expirada') return 'vencida';
+  // Un pago en camino manda sobre el plazo vencido: si se aprueba, el servidor revive la reserva. Decirle
+  // «se venció, elige otra hora» la llevaría a pagar dos veces.
   if (EN_REVISION.has(d.ultimo_pago)) return 'en_revision';
+  if (d.estado === 'expirada') return d.ultimo_pago === 'approved' ? 'espera' : 'vencida';
   if (d.ultimo_pago === 'rejected') return 'rechazado';
   // De aquí en adelante solo se decide algo con una reserva que sigue sin pagar y sin ningún pago registrado.
   if (!SIN_PAGAR.has(d.estado) || d.ultimo_pago) return 'espera';

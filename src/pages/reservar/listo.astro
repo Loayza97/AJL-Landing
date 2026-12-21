@@ -172,8 +172,8 @@ import '../../styles/reservar.css';
     return !sigueConsultando(pantalla); // 'espera': se queda lo que ya se ve y se vuelve a preguntar
   }
 
-  // «Recibimos tu pedido»: el pago está en revisión (o la espera se agotó sin respuesta clara). La persona puede
-  // cerrar la página: la confirmación le llega por correo. Nunca dice «Pago aceptado».
+  // «Recibimos tu pedido»: Mercado Pago dejó el pago en revisión. La persona puede cerrar la página: la
+  // confirmación le llega por correo. Nunca dice «Pago aceptado».
   function pintarEnRevision(d) {
     if (raiz.dataset.pantalla === 'en_revision') return; // ya está puesta: no se redibuja en cada consulta
     raiz.dataset.pantalla = 'en_revision';
@@ -187,31 +187,53 @@ import '../../styles/reservar.css';
       <p class="rs-nota" style="text-align:center">Si en una hora no te llega el correo, escríbenos.</p>`;
   }
 
-  // Pregunta al servidor cada 3 segundos, como máximo 2 minutos (SONDEO). Mientras tanto la persona ve «Un momento…»
-  // o, si el pago quedó en revisión, «Recibimos tu pedido». Si el servidor nunca da una respuesta clara, al agotarse
-  // la espera se le dice que puede cerrar la página y que la confirmación le llega por correo.
+  // Todavía no se sabe (la primera respuesta no fue clara o no llegó): se le dice qué pasa y cuánto puede tardar.
+  function pintarEspera() {
+    if (!raiz.querySelector('.rs-cargando')) return; // ya hay otra pantalla puesta
+    raiz.innerHTML = '<h1>Estamos confirmando tu pago…</h1><p class="rs-lead">Puede tardar hasta 2 minutos. No cierres esta página todavía.</p>';
+  }
+
+  // La espera se agotó sin una respuesta clara (sin red, estado que no conocemos, cobro sin confirmar).
+  // No se afirma nada sobre el pago: se le dice qué hacer para no pagar dos veces.
+  function pintarSinConfirmar() {
+    const wa = `https://wa.me/${contacto.whatsappPacientes}?text=${encodeURIComponent('Hola, hice una reserva en la web y no me aparece confirmada.')}`;
+    raiz.innerHTML = `<h1>Todavía no podemos confirmar tu pago.</h1>
+      <p class="rs-lead">Si pagaste, te llega un correo apenas Mercado Pago lo confirme. <b>No pagues de nuevo</b> sin escribirnos antes: lo revisamos contigo.</p>
+      ${boton(wa, 'Escríbenos por WhatsApp')}`;
+  }
+
+  // Pregunta al servidor cada 3 segundos, 40 veces como máximo: 2 minutos (SONDEO). Qué ve la persona mientras tanto:
+  // «Un momento…» durante la primera consulta; después, «Estamos confirmando tu pago…» o, si el pago quedó en
+  // revisión, «Recibimos tu pedido». Si se agota la espera: en revisión se queda como está (puede cerrar la página);
+  // en pago mensual, «Recibimos tu autorización»; en cualquier otro caso, «Todavía no podemos confirmar tu pago».
   async function consultar(intento) {
     let extra = pagoReal && intento === 0 && paymentId ? `&payment_id=${encodeURIComponent(paymentId)}` : '';
     // En el primer sondeo y luego cada 5, el servidor consulta Mercado Pago (pago mensual): con el
     // preapproval_id si volvió con él; si no (el regreso del plan puede no traerlo), con sync=1.
     if (intento % 5 === 0) extra += preapproval ? `&preapproval_id=${encodeURIComponent(preapproval)}` : '&sync=1';
+    let respuesta; // queda sin valor si el servidor no contestó algo legible
     try {
       const r = await fetch(`/api/reservas/estado?r=${encodeURIComponent(token)}${extra}`);
-      if (r.ok) { if (pintar(await r.json())) return; }
+      if (r.ok) respuesta = await r.json();
       else console.warn(`Estado de la reserva: el servidor respondió ${r.status}.`);
     } catch (e) {
       // Sin red o respuesta ilegible: se trata como «todavía no se sabe» y se vuelve a preguntar.
-      console.warn('Estado de la reserva: sin respuesta.');
+      console.warn(`Estado de la reserva: sin respuesta (${e?.name ?? 'error'}).`);
     }
-    if (intento < SONDEO.intentos) { setTimeout(() => consultar(intento + 1), SONDEO.cadaMs); return; }
-    if (mensual && pantallaDePago(ultima, { pagoReal, mensual }) === 'espera') {
+    // Fuera del try a propósito: si dibujar la pantalla falla, el error se ve en la consola y no se confunde con «sin red».
+    if (respuesta !== undefined && pintar(respuesta)) return;
+    pintarEspera();
+    if (intento + 1 < SONDEO.intentos) { setTimeout(() => consultar(intento + 1), SONDEO.cadaMs); return; }
+    const final = pantallaDePago(ultima, { pagoReal, mensual });
+    if (final === 'en_revision') return; // «Recibimos tu pedido» ya está puesta y ya dice que puede cerrar la página
+    if (mensual) {
       const h1 = document.createElement('h1');
       h1.textContent = 'Gracias.';
       const p = document.createElement('p');
       p.className = 'rs-lead';
       p.textContent = 'Recibimos tu autorización. El primer cobro puede tardar unos minutos; te llega un correo cuando se confirme.';
       raiz.replaceChildren(h1, p);
-    } else pintarEnRevision(ultima);
+    } else pintarSinConfirmar();
   }
 
   if (token) consultar(0);
