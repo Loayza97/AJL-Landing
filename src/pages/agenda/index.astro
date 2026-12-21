@@ -7,6 +7,8 @@ import '../../styles/tokens.css';
 import '../../styles/reservar.css';
 import { PAISES } from '../../data/telefono.js';
 import Campo from '../../components/reserva/Campo.astro';
+import LoQueSigue from '../../components/reserva/LoQueSigue.astro';
+import { BOTON_WHATSAPP } from '../../data/lo-que-sigue.js';
 const DIAS = Array.from({ length: 31 }, (_, i) => i + 1);
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const ANIO = new Date().getFullYear();
@@ -109,10 +111,12 @@ const ANIOS = Array.from({ length: 96 }, (_, i) => ANIO - 5 - i); // de los 5 a 
     </section>
 
     <section class="rs-paso" data-paso="listo" hidden>
+      <span class="rs-est rs-est--ok">✓ Listo</span>
       <h1 id="a-listo-t">Tu cita está agendada</h1>
       <p class="rs-lead" id="a-listo-d">Te mandamos la invitación a tu correo. Ya está también en nuestro calendario.</p>
       <div class="rs-resumen" id="a-listo"></div>
-      <a class="rs-btn rs-btn--wa" id="a-wa" target="_blank" rel="noopener">Avisar al equipo por WhatsApp</a>
+      <LoQueSigue />
+      <a class="rs-btn" id="a-wa" target="_blank" rel="noopener">{BOTON_WHATSAPP}</a>
       <a class="rs-btn" id="a-gcal" target="_blank" rel="noopener">Agregar a Google Calendar</a>
       <a class="rs-btn rs-btn--ghost" id="a-ics">Otro calendario (.ics)</a>
       <div id="a-ics-pareja"></div>

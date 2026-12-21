@@ -168,6 +168,27 @@ button.sel-d[aria-pressed=true] { background: var(--ink); color: #fff; }
 .rs-ayuda { display: block; font-size: .75rem; font-weight: 500; color: var(--muted); margin-top: 3px; line-height: 1.35; }
 @keyframes rs-ok-sube { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .rs-campo--ok .rs-ok { animation: none; } }
+/* Después del pago: etiqueta de estado, la cita, «Lo que sigue» (LoQueSigue.astro) y el código de operación */
+.rs-est { display: inline-block; font-weight: 700; font-size: .82rem; border-radius: 6px; padding: 5px 12px; margin: 0 0 12px; }
+.rs-est--ok { background: var(--gold); color: var(--tinta-boton); }
+.rs-est--pend { background: var(--crema); color: var(--gold-ink); border: 1px solid var(--gold); }
+.rs-est--mal { background: var(--rojo-claro); color: var(--rojo-error); }
+.rs-cita { background: var(--crema); border-radius: 12px; padding: 12px 14px; margin: 0 0 16px; font-size: .9rem; }
+.rs-cita b, .rs-cita span { display: block; }
+.rs-cita span { color: var(--muted); }
+.rs-sigue { border: 2px solid var(--gold); border-radius: 16px; background: #fff; padding: 16px 18px 8px; margin: 16px 0; }
+.rs-sigue[hidden] { display: none; }
+.rs-sigue h2 { font-size: 1rem; font-weight: 800; margin: 0 0 4px; color: var(--ink); }
+.rs-sigue ol { list-style: none; margin: 0; padding: 0; counter-reset: sigue; }
+.rs-sigue li { counter-increment: sigue; display: grid; grid-template-columns: 28px 1fr; column-gap: 10px; padding: 10px 0; font-size: .88rem; line-height: 1.45; color: var(--muted); }
+.rs-sigue li + li { border-top: 1px solid var(--linea); }
+.rs-sigue li::before { content: counter(sigue); grid-row: span 2; width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: var(--gold); font-weight: 800; display: grid; place-items: center; }
+.rs-sigue li b { color: var(--ink); }
+.rs-sigue li b, .rs-sigue li span { grid-column: 2; }
+.rs-res { display: flex; flex-direction: column; gap: 2px; background: var(--crema); border-radius: 12px; padding: 12px 14px; margin: 16px 0 0; font-size: .85rem; }
+.rs-res b { font-size: 1.05rem; }
+.rs-cargando { min-height: 40vh; }
+
 /* Privacidad, abajo y en letra chica */
 .rs-priv { font-size: .72rem; color: var(--muted); text-align: center; line-height: 1.45; margin: 10px 0 0; }
 .rs-priv .rs-link, .rs-priv a { font-size: inherit; color: inherit; text-decoration: underline; }
