@@ -9,6 +9,8 @@ import Cupon from '../../components/navidad/Cupon.astro';
 import Nieve from '../../components/navidad/Nieve.astro';
 import VideoPaso1 from '../../components/VideoPaso1.astro';
 import WhatsAppDudas from '../../components/WhatsAppDudas.astro';
+import Bolitas from '../../components/reserva/Bolitas.astro';
+import Campo from '../../components/reserva/Campo.astro';
 import { duracionesDe, formatoSoles } from '../../data/duraciones.js';
 import { condicionesSuscripcion } from '../../../server/suscripciones/calculo.mjs';
 import { PAISES } from '../../data/telefono.js';
@@ -52,11 +54,11 @@ const VENTANAS = [
     <script is:inline type="application/json" id="catalogo" set:html={JSON.stringify(catalogo)} />
 
     <section class="rs-paso" data-paso="p1" hidden>
+      <Bolitas paso="p1" />
       {NAVIDAD ? (
         <div class="nv-banda">
           <Nieve densidad={32} />
           <div class="nv-banda__in">
-            <div class="rs-progreso"><span>Paso 1 de 4</span></div>
             <h1><span class="nv-gorrito">¿<svg aria-hidden="true" viewBox="0 0 220 130"><use href="#nv-gorro" /></svg></span>Cómo quieres que te acompañemos?</h1>
             <p class="rs-lead">Elige cada cuánto te vemos. Entre sesión y sesión, nunca te quedas solo.</p>
             <Cupon ver="pp" />
@@ -64,7 +66,6 @@ const VENTANAS = [
         </div>
       ) : (
         <Fragment>
-          <div class="rs-progreso"><span>Paso 1 de 4</span></div>
           <h1>¿Cómo quieres que te acompañemos?</h1>
           <p class="rs-lead">Elige cada cuánto te vemos. Entre sesión y sesión, nunca te quedas solo.</p>
         </Fragment>
@@ -124,7 +125,7 @@ const VENTANAS = [
 
     <section class="rs-paso" data-paso="p2" hidden>
       <button type="button" class="rs-volver" data-volver="p1">‹ Cambiar acompañamiento</button>
-      <div class="rs-progreso"><span>Paso 2 de 4</span></div>
+      <Bolitas paso="p2" />
       <h1>¿Por cuánto tiempo?</h1>
       <p class="rs-lead" id="p2-plan"></p>
       <div class="rs-duraciones" id="p2-opciones"></div>
@@ -142,7 +143,7 @@ const VENTANAS = [
 
     <section class="rs-paso" data-paso="p3" hidden>
       <button type="button" class="rs-volver" id="p3-volver" data-volver="p1">‹ Volver</button>
-      <div class="rs-progreso"><span>Paso 3 de 4</span></div>
+      <Bolitas paso="p3" />
       <h1 id="p3-titulo">Elige tu primera sesión</h1>
       <p class="rs-lead" id="p3-pareja" hidden>Cada horario es un bloque de 2 horas: primero la sesión de uno y, enseguida, la del otro, con la misma nutricionista.</p>
       <div id="p3-selector"></div>
@@ -151,34 +152,30 @@ const VENTANAS = [
 
     <section class="rs-paso" data-paso="p4" hidden>
       <button type="button" class="rs-volver" data-volver="p3">‹ Cambiar hora</button>
-      <div class="rs-progreso"><span>Paso 4 de 4</span><span>Guardamos tu horario · <span class="rs-reloj" id="p4-reloj"></span></span></div>
-      <h1 id="p4-titulo">Datos de pago</h1>
-      <div class="rs-resumen" id="p4-resumen"></div>
+      <Bolitas paso="p4" />
+      <h1 id="p4-titulo">Tus datos</h1>
+      <!-- Plan, duración, día, hora, nutricionista y precio: lo llena reservar.js con lo que respondió el servidor. -->
+      <div id="p4-resumen"></div>
+      <p class="rs-guardamos">Guardamos tu horario por <b class="rs-reloj" id="p4-reloj"></b> minutos.</p>
       <form id="p4-form" novalidate>
         <div id="f-individual">
         <p class="rs-nota rs-nota--arriba">Los datos de quien hace el pago. Así Mercado Pago lo reconoce y lo aprueba más fácil.</p>
-        <label for="f-nombres">Nombres</label>
-        <input type="text" id="f-nombres" autocomplete="given-name" maxlength="60" required>
+        <Campo id="f-nombres" etiqueta="Nombres" regla="nombre" type="text" autocomplete="given-name" maxlength="60" required />
         <div class="rs-dos">
-          <div><label for="f-paterno">Apellido paterno</label><input type="text" id="f-paterno" autocomplete="family-name" maxlength="60" required></div>
-          <div><label for="f-materno">Apellido materno <small>(si tienes)</small></label><input type="text" id="f-materno" maxlength="60"></div>
+          <Campo id="f-paterno" etiqueta="Apellido paterno" regla="nombre" type="text" autocomplete="family-name" maxlength="60" required />
+          <Campo id="f-materno" etiqueta="Apellido materno" nota="(si tienes)" regla="nombre-opcional" type="text" maxlength="60" />
         </div>
-        <label for="f-doc">Documento · para tu comprobante</label>
-        <div class="rs-doc">
-          <select id="f-tipo-doc" aria-label="Tipo de documento">
+        <Campo id="f-doc" etiqueta="Documento" ayuda="Para tu comprobante" regla="documento" type="text" inputmode="numeric" maxlength="8" required>
+          <select slot="antes" id="f-tipo-doc" aria-label="Tipo de documento">
             <option value="dni">DNI</option><option value="ce">Carné de Extranjería</option><option value="pasaporte">Pasaporte</option>
           </select>
-          <input type="text" id="f-doc" inputmode="numeric" maxlength="8" required>
-        </div>
-        <label for="f-whatsapp">WhatsApp · aquí te escribimos si hace falta</label>
-        <div class="rs-tel">
-          <select id="f-pais" aria-label="Código de país">
+        </Campo>
+        <Campo id="f-whatsapp" etiqueta="WhatsApp" ayuda="Aquí te escribimos si hace falta" regla="whatsapp" type="tel" autocomplete="tel-national" inputmode="tel" placeholder="9__ ___ ___" required>
+          <select slot="antes" id="f-pais" aria-label="Código de país">
             {PAISES.map(([bandera, nombre, codigo]) => <option value={codigo}>{bandera} {nombre} +{codigo}</option>)}
           </select>
-          <input type="tel" id="f-whatsapp" autocomplete="tel-national" inputmode="tel" placeholder="9__ ___ ___" required>
-        </div>
-        <label for="f-email">Correo · aquí llega tu comprobante</label>
-        <input type="email" id="f-email" autocomplete="email" required>
+        </Campo>
+        <Campo id="f-email" etiqueta="Correo" ayuda="Aquí llega tu comprobante" regla="correo" type="email" autocomplete="email" required />
 
         <label class="rs-check rs-para-mi"><input type="checkbox" id="f-para-mi" checked> <span><b>La sesión es para mí</b><small>Desmárcala si pagas por tu hijo, tu mamá u otra persona.</small></span></label>
 
@@ -202,11 +199,10 @@ const VENTANAS = [
 
         <fieldset class="rs-paciente" id="f-otro" hidden>
           <legend>¿Para quién es la sesión?</legend>
-          <label for="f-pac-nombres">Nombres del paciente</label>
-          <input type="text" id="f-pac-nombres" maxlength="60">
+          <Campo id="f-pac-nombres" etiqueta="Nombres del paciente" regla="nombre" type="text" maxlength="60" />
           <div class="rs-dos">
-            <div><label for="f-pac-paterno">Apellido paterno</label><input type="text" id="f-pac-paterno" maxlength="60"></div>
-            <div><label for="f-pac-materno">Apellido materno <small>(si tiene)</small></label><input type="text" id="f-pac-materno" maxlength="60"></div>
+            <Campo id="f-pac-paterno" etiqueta="Apellido paterno" regla="nombre" type="text" maxlength="60" />
+            <Campo id="f-pac-materno" etiqueta="Apellido materno" nota="(si tiene)" regla="nombre-opcional" type="text" maxlength="60" />
           </div>
         <label for="f-pac-nac-dia" id="l-pac-nacimiento">Fecha de nacimiento del paciente</label>
         <div class="rs-fecha" role="group" aria-labelledby="l-pac-nacimiento">
@@ -223,15 +219,12 @@ const VENTANAS = [
             {ANIOS.map((a) => <option value={String(a)}>{a}</option>)}
           </select>
         </div>
-          <label for="f-pac-doc">Documento del paciente</label>
-          <div class="rs-doc">
-            <select id="f-pac-tipo-doc" aria-label="Tipo de documento del paciente">
+          <Campo id="f-pac-doc" etiqueta="Documento del paciente" regla="documento" type="text" inputmode="numeric" maxlength="8">
+          <select slot="antes" id="f-pac-tipo-doc" aria-label="Tipo de documento del paciente">
               <option value="dni">DNI</option><option value="ce">Carné de Extranjería</option><option value="pasaporte">Pasaporte</option>
             </select>
-            <input type="text" id="f-pac-doc" inputmode="numeric" maxlength="8">
-          </div>
-          <label for="f-pac-email">Correo del paciente <small>(opcional · aquí le llega la invitación; si lo dejas vacío, te llega a ti)</small></label>
-          <input type="email" id="f-pac-email">
+        </Campo>
+          <Campo id="f-pac-email" etiqueta="Correo del paciente" nota="(opcional · aquí le llega la invitación; si lo dejas vacío, te llega a ti)" regla="correo-opcional" type="email" />
         </fieldset>
 
         <!-- Paciente menor de 14 (política de privacidad, sección 10): la muestra reservar.js. -->
@@ -244,19 +237,16 @@ const VENTANAS = [
           {[1, 2].map((n) => (
             <fieldset class="rs-paciente rs-pp-paciente" id={`f-p${n}`}>
               <legend>Paciente {n}</legend>
-              <label for={`f-p${n}-nombres`}>Nombres</label>
-              <input type="text" id={`f-p${n}-nombres`} maxlength="60" autocomplete={n === 1 ? 'given-name' : 'off'}>
+              <Campo id={`f-p${n}-nombres`} etiqueta="Nombres" regla="nombre" type="text" maxlength="60" autocomplete={n === 1 ? 'given-name' : 'off'} />
               <div class="rs-dos">
-                <div><label for={`f-p${n}-paterno`}>Apellido paterno</label><input type="text" id={`f-p${n}-paterno`} maxlength="60" autocomplete={n === 1 ? 'family-name' : 'off'}></div>
-                <div><label for={`f-p${n}-materno`}>Apellido materno <small>(si tiene)</small></label><input type="text" id={`f-p${n}-materno`} maxlength="60"></div>
+                <Campo id={`f-p${n}-paterno`} etiqueta="Apellido paterno" regla="nombre" type="text" maxlength="60" autocomplete={n === 1 ? 'family-name' : 'off'} />
+                <Campo id={`f-p${n}-materno`} etiqueta="Apellido materno" nota="(si tiene)" regla="nombre-opcional" type="text" maxlength="60" />
               </div>
-              <label for={`f-p${n}-doc`}>Documento</label>
-              <div class="rs-doc">
-                <select id={`f-p${n}-tipo-doc`} aria-label={`Tipo de documento del paciente ${n}`}>
+              <Campo id={`f-p${n}-doc`} etiqueta="Documento" regla="documento" type="text" inputmode="numeric" maxlength="8">
+          <select slot="antes" id={`f-p${n}-tipo-doc`} aria-label={`Tipo de documento del paciente ${n}`}>
                   <option value="dni">DNI</option><option value="ce">Carné de Extranjería</option><option value="pasaporte">Pasaporte</option>
                 </select>
-                <input type="text" id={`f-p${n}-doc`} inputmode="numeric" maxlength="8">
-              </div>
+        </Campo>
               <label for={`f-p${n}-nac-dia`} id={`l-p${n}-nacimiento`}>Fecha de nacimiento</label>
               <div class="rs-fecha" role="group" aria-labelledby={`l-p${n}-nacimiento`}>
                 <select id={`f-p${n}-nac-dia`} aria-label="Día">
@@ -272,15 +262,12 @@ const VENTANAS = [
                   {ANIOS.map((a) => <option value={String(a)}>{a}</option>)}
                 </select>
               </div>
-              <label for={`f-p${n}-whatsapp`}>WhatsApp</label>
-              <div class="rs-tel">
-                <select id={`f-p${n}-pais`} aria-label={`Código de país del paciente ${n}`}>
+              <Campo id={`f-p${n}-whatsapp`} etiqueta="WhatsApp" regla="whatsapp" type="tel" inputmode="tel" placeholder="9__ ___ ___" autocomplete={n === 1 ? 'tel-national' : 'off'}>
+          <select slot="antes" id={`f-p${n}-pais`} aria-label={`Código de país del paciente ${n}`}>
                   {PAISES.map(([bandera, nombre, codigo]) => <option value={codigo}>{bandera} {nombre} +{codigo}</option>)}
                 </select>
-                <input type="tel" id={`f-p${n}-whatsapp`} inputmode="tel" placeholder="9__ ___ ___" autocomplete={n === 1 ? 'tel-national' : 'off'}>
-              </div>
-              <label for={`f-p${n}-email`}>Correo · aquí le llega la invitación a su cita</label>
-              <input type="email" id={`f-p${n}-email`} autocomplete={n === 1 ? 'email' : 'off'}>
+        </Campo>
+              <Campo id={`f-p${n}-email`} etiqueta="Correo" ayuda="Aquí le llega la invitación a su cita" regla="correo" type="email" autocomplete={n === 1 ? 'email' : 'off'} />
               <label class="rs-check" id={`l-p${n}-tutor`} hidden><input type="checkbox" id={`f-p${n}-tutor`}> <span>Soy su padre, madre o tutor y doy mi consentimiento para el tratamiento de sus datos.</span></label>
             </fieldset>
           ))}
@@ -294,28 +281,22 @@ const VENTANAS = [
           <fieldset class="rs-paciente" id="f-pagador" hidden>
             <legend>Datos de quien paga</legend>
             <p class="rs-nota">Así Mercado Pago lo reconoce y lo aprueba más fácil.</p>
-            <label for="f-pg-nombres">Nombres</label>
-            <input type="text" id="f-pg-nombres" maxlength="60">
+            <Campo id="f-pg-nombres" etiqueta="Nombres" regla="nombre" type="text" maxlength="60" />
             <div class="rs-dos">
-              <div><label for="f-pg-paterno">Apellido paterno</label><input type="text" id="f-pg-paterno" maxlength="60"></div>
-              <div><label for="f-pg-materno">Apellido materno <small>(si tiene)</small></label><input type="text" id="f-pg-materno" maxlength="60"></div>
+              <Campo id="f-pg-paterno" etiqueta="Apellido paterno" regla="nombre" type="text" maxlength="60" />
+              <Campo id="f-pg-materno" etiqueta="Apellido materno" nota="(si tiene)" regla="nombre-opcional" type="text" maxlength="60" />
             </div>
-            <label for="f-pg-doc">Documento · para el comprobante</label>
-            <div class="rs-doc">
-              <select id="f-pg-tipo-doc" aria-label="Tipo de documento de quien paga">
+            <Campo id="f-pg-doc" etiqueta="Documento" ayuda="Para el comprobante" regla="documento" type="text" inputmode="numeric" maxlength="8">
+          <select slot="antes" id="f-pg-tipo-doc" aria-label="Tipo de documento de quien paga">
                 <option value="dni">DNI</option><option value="ce">Carné de Extranjería</option><option value="pasaporte">Pasaporte</option>
               </select>
-              <input type="text" id="f-pg-doc" inputmode="numeric" maxlength="8">
-            </div>
-            <label for="f-pg-whatsapp">WhatsApp · aquí le escribimos si hace falta</label>
-            <div class="rs-tel">
-              <select id="f-pg-pais" aria-label="Código de país de quien paga">
+        </Campo>
+            <Campo id="f-pg-whatsapp" etiqueta="WhatsApp" ayuda="Aquí le escribimos si hace falta" regla="whatsapp" type="tel" inputmode="tel" placeholder="9__ ___ ___">
+          <select slot="antes" id="f-pg-pais" aria-label="Código de país de quien paga">
                 {PAISES.map(([bandera, nombre, codigo]) => <option value={codigo}>{bandera} {nombre} +{codigo}</option>)}
               </select>
-              <input type="tel" id="f-pg-whatsapp" inputmode="tel" placeholder="9__ ___ ___">
-            </div>
-            <label for="f-pg-email">Correo · aquí llega el comprobante</label>
-            <input type="email" id="f-pg-email">
+        </Campo>
+            <Campo id="f-pg-email" etiqueta="Correo" ayuda="Aquí llega el comprobante" regla="correo" type="email" />
           </fieldset>
 
           <label class="rs-check"><input type="checkbox" id="f-autorizo-p2"> <span>Tengo la autorización de la otra persona para compartir sus datos con AJL Nutrición</span></label>
@@ -335,9 +316,10 @@ const VENTANAS = [
           <p id="p4-solo-tarjeta" hidden>En pago mensual: solo tarjeta de crédito o débito (Yape no permite cobros automáticos).</p>
         </div>
         <p class="rs-aviso" id="p4-yape" hidden>¿Pagarás con Yape? Revisa tu límite en la app: este monto puede superarlo. Con tarjeta no hay límite.</p>
-        <button type="submit" class="rs-btn" id="p4-pagar">Pagar</button>
-        <p class="rs-cuotas">Con tarjeta de crédito, en hasta 12 cuotas</p>
         <p class="rs-error" id="p4-error" role="alert"></p>
+        <button type="submit" class="rs-btn" id="p4-pagar">Pagar con Mercado Pago</button>
+        <p class="rs-cuotas">Con tarjeta de crédito, en hasta 12 cuotas</p>
+        <p class="rs-priv">Mercado Pago recibe tu tarjeta; nosotros no vemos esos datos. Tus datos los usamos solo para tu cita, tu comprobante y tus recordatorios: <button type="button" class="rs-link" data-ventana="privacidad">política de privacidad</button>.</p>
       </form>
     </section>
 

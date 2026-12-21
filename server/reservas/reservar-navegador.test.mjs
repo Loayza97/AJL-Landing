@@ -276,7 +276,7 @@ test('p4 de pareja muestra los dos pacientes y oculta los campos individuales', 
   await esperar();
   assert.equal(tomar('#f-pareja').hidden, false, 'se ven los dos pacientes');
   assert.equal(tomar('#f-individual').hidden, true, 'los campos de una persona se ocultan');
-  assert.equal(tomar('#p4-pagar').textContent, 'Pagar S/1.950', 'el botón dice el total de los dos');
+  assert.equal(tomar('#p4-pagar').textContent, 'Pagar S/1.950 con Mercado Pago', 'el botón dice el total de los dos');
   assert.equal(tomar('#l-acepto-sus').hidden, true);
 });
 
@@ -369,7 +369,7 @@ test('retomar una reserva de pareja (?r=) vuelve al formulario de dos', async ()
   });
   assert.equal(tomar('#f-pareja').hidden, false);
   assert.equal(tomar('#f-individual').hidden, true);
-  assert.equal(tomar('#p4-pagar').textContent, 'Pagar S/1.950');
+  assert.equal(tomar('#p4-pagar').textContent, 'Pagar S/1.950 con Mercado Pago');
 });
 
 test('un doble toque en un bloque manda un solo apartar', async () => {

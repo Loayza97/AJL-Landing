@@ -1,0 +1,25 @@
+---
+// Un campo de formulario con su etiqueta, su ayuda corta y el ✓ verde cuando lo escrito es válido
+// (src/scripts/campos.js lo enciende). Lo usan /reservar/, /agenda/ y /suscribirse/.
+//
+//   <Campo id="f-email" etiqueta="Correo" ayuda="Aquí llega tu comprobante" regla="correo" type="email" required />
+//   <Campo id="f-doc" etiqueta="Documento" regla="documento" inputmode="numeric">
+//     <select slot="antes" id="f-tipo-doc">…</select>     ← tipo de documento o código de país
+//   </Campo>
+//
+// `regla` es una de las de campoValido (src/data/campo-valido.js); sin ella el campo no lleva ✓.
+// Lo demás (type, inputmode, autocomplete, maxlength, required, placeholder…) pasa tal cual al <input>.
+const { id, etiqueta, nota = '', ayuda = '', regla, type = 'text', ...resto } = Astro.props;
+const idAyuda = ayuda ? `${id}-ayuda` : undefined;
+---
+<div class="rs-campo" data-regla={regla}>
+  <label for={id}>{etiqueta}{nota && <small> {nota}</small>}</label>
+  <div class="rs-in">
+    <slot name="antes" />
+    <span class="rs-in-caja">
+      <input type={type} id={id} aria-describedby={idAyuda} {...resto} />
+      {regla && <i class="rs-ok" aria-hidden="true">✓</i>}
+    </span>
+  </div>
+  {ayuda && <small class="rs-ayuda" id={idAyuda}>{ayuda}</small>}
+</div>

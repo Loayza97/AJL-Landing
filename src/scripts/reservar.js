@@ -7,6 +7,9 @@ import { formatoSoles, ordenDuraciones } from '../data/duraciones.js';
 import { validarDatos, validarDatosPareja, hoyEnLima, pideConsentimientoTutor } from '../data/validar-datos.js';
 import { telefonoCompleto, placeholderTelefono, whatsappCompleto } from '../data/telefono.js';
 import { destinoLink } from '../data/links-reserva.js';
+import { resumenReserva, textoBotonPago, esMensual, esPareja } from '../data/resumen-reserva.js';
+import { nodoResumen } from './resumen.js';
+import { vigilarCampos } from './campos.js';
 
 const catalogo = JSON.parse(document.getElementById('catalogo').textContent);
 const $ = (s) => document.querySelector(s);
@@ -232,20 +235,18 @@ async function apartar(eleccion) {
 function abrirP4(reserva) {
   estado.reserva = reserva;
   // Una reserva de pareja: `pareja: true` al apartar, o la lista de las dos citas al retomarla (?r=).
-  estado.pareja = reserva.pareja === true || Array.isArray(reserva.pareja);
-  $('#p4-resumen').innerHTML = '';
-  const linea = (t) => { const p = document.createElement('div'); p.textContent = t; $('#p4-resumen').append(p); };
-  const mensual = (reserva.forma ?? reserva.forma_pago) === 'mensual';
+  estado.pareja = esPareja(reserva);
+  const mensual = esMensual(reserva);
   estado.forma = mensual ? 'mensual' : 'completo';
-  linea(`${reserva.titulo} · ${soles(reserva.monto_centimos)}${mensual ? ' al mes' : ''}${estado.pareja ? ' los dos' : ''}`);
-  linea(`${reserva.etiqueta} · ${NOMBRE_MODALIDAD[reserva.modalidad]} · con ${reserva.nutricionista?.nombre ?? 'el equipo'}`);
+  // Arriba, el resumen: plan y duración, día y hora, nutricionista y precio (todo del servidor).
+  $('#p4-resumen').replaceChildren(nodoResumen(resumenReserva(reserva)));
   if (estado.pareja) {
     const segunda = reserva.inicio_segunda ?? reserva.pareja?.find((x) => x.orden === 2)?.inicio;
-    if (reserva.inicio && segunda) linea(`Paciente 1 a las ${horaLima(reserva.inicio)} y Paciente 2 a las ${horaLima(segunda)}, una sesión después de la otra.`);
+    if (reserva.inicio && segunda) $('#p4-resumen').append(h('p', 'rs-nota', `Paciente 1 a las ${horaLima(reserva.inicio)} y Paciente 2 a las ${horaLima(segunda)}, una sesión después de la otra.`));
   }
   $('#f-individual').hidden = estado.pareja;
   $('#f-pareja').hidden = !estado.pareja;
-  $('#p4-titulo').textContent = estado.pareja ? 'Datos de los dos' : 'Datos de pago';
+  $('#p4-titulo').textContent = estado.pareja ? 'Datos de los dos' : 'Tus datos';
   $('#p4-resumen').append(nodoDonde(reserva.modalidad));
   // Pago mensual: solo tarjeta, así que la nota de Yape no va (en pareja la cuota es de los dos).
   $('#p4-yape').hidden = mensual || reserva.monto_centimos <= 50000;
@@ -266,10 +267,8 @@ function abrirP4(reserva) {
       $('#t-acepto-sus').textContent = `Acepto ${reserva.cobros ?? 3} cobros mensuales automáticos de ${cuota} por los dos. Si cancelo el plan de una persona o el de las dos antes del último cobro, asumo la penalidad de cada persona que salga: la diferencia entre su cuota (${suya}) y el mes suelto (S/420) por cada mes pagado.`;
     }
   }
-  // En pareja el botón dice el total de los dos (lo cotiza el servidor; aquí solo se muestra).
-  $('#p4-pagar').textContent = mensual
-    ? (estado.pareja ? `Suscribirme · ${soles(reserva.monto_centimos)} al mes` : 'Suscribirme con Mercado Pago')
-    : `Pagar ${soles(reserva.monto_centimos)}`;
+  // El botón dice cuánto se paga ahora (lo cotiza el servidor; aquí solo se muestra). En pareja es el total de los dos.
+  $('#p4-pagar').textContent = textoBotonPago(reserva);
   // Al entrar al paso 4, «Pagar» siempre activo: tras un 410 (hora vencida) quedaba
   // desactivado y no respondía hasta recargar (auditoría 23-nov-2026).
   $('#p4-pagar').disabled = false;
@@ -304,6 +303,8 @@ function alEscribirP4(e) {
   if (e.target.matches('input[type="text"], input[type="tel"], input[type="email"]')) medirPaso4('reservar_p4_escribe');
   if ($('#f-nombres').value.trim().length >= 2 && whatsappCompleto($('#f-pais').value, $('#f-whatsapp').value)) medirPaso4('reservar_p4_contacto');
 }
+// El ✓ verde de los campos válidos (no cuenta ni manda nada: solo pinta).
+vigilarCampos($('#p4-form'));
 $('#p4-form').addEventListener('input', alEscribirP4);
 $('#p4-form').addEventListener('change', alEscribirP4);
 

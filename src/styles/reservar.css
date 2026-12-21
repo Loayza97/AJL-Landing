@@ -12,7 +12,16 @@
 .rs-paso[hidden] { display: none; }
 .rs-paso[data-paso="p3"] { max-width: 920px; margin: 0 auto; }
 .rs-paso[data-paso="p4"] { max-width: 560px; margin: 0 auto; }
-.rs-progreso { font-size: .8rem; color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between; }
+/* Barra de avance: Plan · Horario · Datos · Pago (Bolitas.astro) */
+.rs-bol { list-style: none; display: flex; padding: 0; margin: 0 0 16px; max-width: 560px; }
+.rs-bol li { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; position: relative; font-size: 11px; font-weight: 600; line-height: 1.2; text-align: center; color: var(--gris-suave); }
+.rs-bol span { position: relative; z-index: 1; width: 26px; height: 26px; border-radius: 50%; border: 2px solid #d8d2c2; background: #fff; display: grid; place-items: center; font-weight: 800; font-size: 12px; color: var(--gris-suave); }
+.rs-bol li + li::before { content: ""; position: absolute; top: 12px; left: calc(-50% + 15px); right: calc(50% + 15px); height: 2px; background: #d8d2c2; }
+.rs-bol--hecho { color: var(--gold-ink) !important; }
+.rs-bol--hecho span { background: var(--gold); border-color: var(--gold); color: var(--tinta-boton); }
+.rs-bol--hecho + li::before { background: var(--gold) !important; }
+.rs-bol--actual { color: var(--ink) !important; font-weight: 800 !important; }
+.rs-bol--actual span { background: var(--ink); border-color: var(--ink); color: #fff; }
 .rs h1 { font-family: inherit; font-weight: 800; letter-spacing: -.03em; color: var(--ink); font-size: clamp(1.5rem, 4.5vw, 2.2rem); line-height: 1.12; margin: 0 0 8px; }
 .rs-lead { color: var(--muted); margin: 0 0 20px; line-height: 1.5; }
 .rs-k { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--gold-ink); margin: 24px 0 10px; }
@@ -133,15 +142,35 @@ button.sel-d[aria-pressed=true] { background: var(--ink); color: #fff; }
 .rs-requisitos ul { margin: 0; padding-left: 18px; }
 .rs-requisitos li { margin-bottom: 6px; }
 .rs-resumen { background: var(--gold-pale); border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; font-size: .92rem; }
+/* Resumen de arriba en las pantallas de datos (src/scripts/resumen.js) */
+.rs-resu { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: #fff; border: 2px solid var(--gold); border-radius: 14px; padding: 10px 14px; margin: 0 0 10px; }
+.rs-resu b { display: block; font-size: .9rem; }
+.rs-resu span { display: block; font-size: .78rem; color: var(--muted); line-height: 1.4; }
+.rs-resu strong { flex: none; font-size: 1.25rem; font-weight: 800; white-space: nowrap; text-align: right; line-height: 1.15; }
+.rs-resu small { display: block; font-size: .7rem; font-weight: 500; color: var(--muted); }
+.rs-guardamos { color: var(--muted); font-size: .92rem; margin: 0 0 14px; }
+#p4-resumen .rs-nota { margin: 0 0 10px; }
+#p4-resumen .rs-donde { font-size: .85rem; margin: 0 0 10px; }
 .rs-reloj { font-weight: 700; color: var(--ink); }
 .rs label { display: block; font-size: .85rem; font-weight: 600; margin: 12px 0 4px; }
 .rs label small { font-weight: 400; color: var(--muted); }
 .rs input[type=text], .rs input[type=email], .rs input[type=tel], .rs input[type=date], .rs select { width: 100%; border: 1.5px solid var(--linea-campo); border-radius: 12px; padding: 12px; font: inherit; background: var(--paper); color: var(--ink); }
 .rs-dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .rs-fecha { display: grid; grid-template-columns: 1fr 1.6fr 1.2fr; gap: 8px; }
-.rs-tel, .rs-doc { display: flex; gap: 8px; }
-.rs-tel select { width: auto; max-width: 45%; }
-.rs-doc select { width: auto; max-width: 50%; }
+/* Campo.astro: etiqueta, caja con ✓ verde cuando lo escrito es válido, y ayuda corta debajo */
+.rs-campo { min-width: 0; }
+.rs-in { display: flex; gap: 8px; }
+.rs-in > select { width: auto; max-width: 45%; }
+.rs-in-caja { position: relative; flex: 1; min-width: 0; display: block; }
+.rs-ok { display: none; position: absolute; right: 12px; top: 50%; width: 20px; height: 20px; margin-top: -10px; border-radius: 50%; background: var(--verde-ok); color: #fff; font-style: normal; font-weight: 800; font-size: 11px; line-height: 20px; text-align: center; pointer-events: none; }
+.rs-campo--ok .rs-ok { display: block; animation: rs-ok-sube .25s both; }
+.rs-campo--ok input { border-color: var(--verde-ok) !important; padding-right: 40px !important; }
+.rs-ayuda { display: block; font-size: .72rem; font-weight: 500; color: var(--gris-suave); margin-top: 3px; line-height: 1.35; }
+@keyframes rs-ok-sube { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .rs-campo--ok .rs-ok { animation: none; } }
+/* Privacidad, abajo y en letra chica */
+.rs-priv { font-size: .7rem; color: var(--gris-suave); text-align: center; line-height: 1.45; margin: 10px 0 0; }
+.rs-priv .rs-link { font-size: inherit; color: inherit; }
 .rs .rs-check { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; }
 .rs .rs-check input { margin-top: 3px; accent-color: var(--azul); }
 .rs .rs-check[hidden], .rs-forma[hidden] { display: none; }
