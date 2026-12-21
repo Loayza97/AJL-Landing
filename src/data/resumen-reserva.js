@@ -25,13 +25,16 @@ export const esPareja = (r) => r.pareja === true || Array.isArray(r.pareja);
 
 /**
  * @param {ReservaApartada} r
- * @param {{ segundaHora?: string }} [extra]  Plan Parejas: la hora de la segunda sesión
+ * Precio (Alejandro, 21-dic-2026): si paga todo ahora, el monto entero; si paga mes a mes, solo el de cada mes
+ * («S/360 al mes»). El servidor ya manda en monto_centimos la cuota cuando es mensual.
+ * @param {{ segundaHora?: string, titulo?: string }} [extra]  Plan Parejas: la hora de la segunda sesión y el
+ *   título con sus sesiones (tituloPareja)
  * @returns {{ titulo: string, detalle: string, precio: string, sufijo: string }}
  */
-export function resumenReserva(r, { segundaHora = '' } = {}) {
+export function resumenReserva(r, { segundaHora = '', titulo = r.titulo } = {}) {
   const detalle = [segundaHora ? `${r.etiqueta} y ${segundaHora}` : r.etiqueta, NOMBRE_MODALIDAD[r.modalidad], `con ${r.nutricionista?.nombre ?? 'el equipo'}`].filter(Boolean).join(' · ');
   const sufijo = [esMensual(r) && 'al mes', esPareja(r) && 'los dos'].filter(Boolean).join(', ');
-  return { titulo: r.titulo, detalle, precio: soles(r.monto_centimos), sufijo };
+  return { titulo, detalle, precio: soles(r.monto_centimos), sufijo };
 }
 
 /**
@@ -40,4 +43,16 @@ export function resumenReserva(r, { segundaHora = '' } = {}) {
  */
 export function textoBotonPago(r) {
   return `Pagar ${soles(r.monto_centimos)}${esMensual(r) ? ' al mes' : ''} con Mercado Pago`;
+}
+
+/**
+ * Título del Plan Parejas con sus sesiones (Alejandro, 21-dic-2026: el resumen de los planes mensuales dice cuántas
+ * sesiones son): «Plan Parejas · 7 sesiones · 3 meses», con los nombres de las filas del paso `pp`. Las sesiones son
+ * de cada uno. Si el producto no es de parejas, null.
+ * @param {string} producto
+ * @param {{ id: string, nombre: string }[]} opciones  OPCIONES_PAREJA (src/data/pago-parejas.js)
+ */
+export function tituloPareja(producto, opciones) {
+  const o = opciones.find((x) => x.id === producto);
+  return o ? `Plan Parejas · ${o.nombre}` : null;
 }

@@ -7,7 +7,7 @@ import { formatoSoles, ordenDuraciones } from '../data/duraciones.js';
 import { validarDatos, validarDatosPareja, validarPacientePareja, hoyEnLima, pideConsentimientoTutor } from '../data/validar-datos.js';
 import { telefonoCompleto, placeholderTelefono, whatsappCompleto } from '../data/telefono.js';
 import { destinoLink } from '../data/links-reserva.js';
-import { resumenReserva, textoBotonPago, esMensual, esPareja } from '../data/resumen-reserva.js';
+import { resumenReserva, textoBotonPago, esMensual, esPareja, tituloPareja } from '../data/resumen-reserva.js';
 import { nodoResumen } from './resumen.js';
 import { vigilarCampos } from './campos.js';
 import { armarFecha } from '../data/fecha-nacimiento.js';
@@ -275,6 +275,9 @@ async function apartar(eleccion) {
   }
 }
 
+// Título del resumen: el del servidor; en el Plan Parejas, con sus sesiones («Plan Parejas · 7 sesiones · 3 meses»).
+const tituloDe = (r) => (esPareja(r) && tituloPareja(r.producto ?? estado.producto, OPCIONES_PAREJA)) || r.titulo;
+
 function abrirP4(reserva) {
   estado.reserva = reserva;
   // Una reserva de pareja: `pareja: true` al apartar, o la lista de las dos citas al retomarla (?r=).
@@ -283,7 +286,7 @@ function abrirP4(reserva) {
   estado.forma = mensual ? 'mensual' : 'completo';
   // Arriba, el resumen: plan y duración, día y hora, nutricionista y precio (todo del servidor).
   const segunda = estado.pareja ? reserva.inicio_segunda ?? reserva.pareja?.find((x) => x.orden === 2)?.inicio : null;
-  $('#p4-resumen').replaceChildren(nodoResumen(resumenReserva(reserva, { segundaHora: segunda ? horaLima(segunda) : '' })));
+  $('#p4-resumen').replaceChildren(nodoResumen(resumenReserva(reserva, { segundaHora: segunda ? horaLima(segunda) : '', titulo: tituloDe(reserva) })));
   if (estado.pareja) {
     if (segunda) $('#p4-resumen').append(h('p', 'rs-nota', 'Primero va tu sesión y después la de tu pareja.'));
     $('#p4-guardamos').textContent = 'Guardamos su horario por';
@@ -667,10 +670,11 @@ export function mostrarTransferencia(d, nombre = '') {
   const segunda = d.pareja?.find((x) => x.orden === 2)?.inicio;
   const cuando = segunda ? `${d.etiqueta} (y ${horaLima(segunda)})` : d.etiqueta;
   $('#pt-monto').textContent = monto;
-  $('#pt-resumen').textContent = [d.titulo, cuando].filter(Boolean).join(' · ');
+  const titulo = tituloDe(d);
+  $('#pt-resumen').textContent = [titulo, cuando].filter(Boolean).join(' · ');
   $('#pt-hasta').textContent = horaLimite(d.retencion_hasta);
   $('#pt-codigo').textContent = d.codigo;
-  $('#pt-wa').href = enlaceComprobante({ monto, codigo: d.codigo, plan: d.titulo, cuando, nombre: nombre || d.nombre });
+  $('#pt-wa').href = enlaceComprobante({ monto, codigo: d.codigo, plan: titulo, cuando, nombre: nombre || d.nombre });
   try {
     // Si elige otra hora, se suelta esta; si recarga, vuelve a esta pantalla.
     localStorage.setItem(CLAVE_APARTADA, JSON.stringify({ token: d.token, hasta: d.retencion_hasta }));
