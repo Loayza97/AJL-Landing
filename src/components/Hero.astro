@@ -149,12 +149,12 @@ const trust = [
   inset: 0;
   z-index: 0;
   background:
-    radial-gradient(1200px 500px at 82% -10%, rgba(214, 138, 92, 0.20), transparent 60%),
+    radial-gradient(1200px 500px at 82% -10%, rgba(var(--dorado-rgb), 0.20), transparent 60%),
     linear-gradient(95deg,
-      rgba(23, 60, 44, 0.95) 0%,
-      rgba(23, 60, 44, 0.86) 38%,
-      rgba(23, 60, 44, 0.55) 72%,
-      rgba(23, 60, 44, 0.35) 100%);
+      rgba(var(--azul-rgb), 0.95) 0%,
+      rgba(var(--azul-rgb), 0.86) 38%,
+      rgba(var(--azul-rgb), 0.55) 72%,
+      rgba(var(--azul-rgb), 0.35) 100%);
 }
 
 .hero__inner {
@@ -174,11 +174,11 @@ const trust = [
   }
   .hero::after {
     background:
-      radial-gradient(700px 380px at 80% -8%, rgba(214, 138, 92, 0.16), transparent 60%),
+      radial-gradient(700px 380px at 80% -8%, rgba(var(--dorado-rgb), 0.16), transparent 60%),
       linear-gradient(180deg,
-        rgba(23, 60, 44, 0.45) 0%,
-        rgba(23, 60, 44, 0.72) 42%,
-        rgba(23, 60, 44, 0.93) 100%);
+        rgba(var(--azul-rgb), 0.45) 0%,
+        rgba(var(--azul-rgb), 0.72) 42%,
+        rgba(var(--azul-rgb), 0.93) 100%);
   }
 }
 
@@ -218,7 +218,7 @@ const trust = [
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background: linear-gradient(110deg, var(--dorado) 0%, var(--dorado) 35%, #F0B48C 50%, var(--dorado) 65%, var(--dorado) 100%);
+  background: linear-gradient(110deg, var(--dorado) 0%, var(--dorado) 35%, #ecd08a 50%, var(--dorado) 65%, var(--dorado) 100%);
   background-size: 250% 100%;
   animation: hero-brillo 3.2s ease-in-out 1.6s infinite, hero-halo 3.2s ease-out 1.6s infinite;
   transition: transform 0.2s ease, box-shadow 0.2s ease;
@@ -226,8 +226,8 @@ const trust = [
 .hero .btn-primary:hover { transform: translateY(-2px) scale(1.04); background-color: var(--dorado-osc); }
 @keyframes hero-brillo { 0% { background-position: 100% 0; } 55%, 100% { background-position: 0% 0; } }
 @keyframes hero-halo {
-  0% { box-shadow: 0 0 0 0 rgba(214, 138, 92, 0.55), 0 10px 26px rgba(214, 138, 92, 0.35); }
-  60%, 100% { box-shadow: 0 0 0 14px rgba(214, 138, 92, 0), 0 10px 26px rgba(214, 138, 92, 0.35); }
+  0% { box-shadow: 0 0 0 0 rgba(var(--dorado-rgb), 0.55), 0 10px 26px rgba(var(--dorado-rgb), 0.35); }
+  60%, 100% { box-shadow: 0 0 0 14px rgba(var(--dorado-rgb), 0), 0 10px 26px rgba(var(--dorado-rgb), 0.35); }
 }
 @keyframes hero-tachar { to { transform: scaleX(1) rotate(-3deg); } }
 @keyframes hero-aparecer { from { opacity: 0; transform: translateY(0.35em); } to { opacity: 1; transform: none; } }
@@ -258,7 +258,7 @@ const trust = [
   font-size: 0.95rem;
   font-weight: 600;
   color: var(--gold);
-  border-bottom: 1px solid rgba(212, 168, 67, 0.4);
+  border-bottom: 1px solid rgba(var(--dorado-rgb), 0.4);
   padding-bottom: 2px;
   transition: color var(--transition), border-color var(--transition);
 }

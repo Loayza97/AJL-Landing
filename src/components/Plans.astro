@@ -181,12 +181,12 @@ const alMes = (prog) => prog.perMes.replace(/^S\/|\s*al mes$/g, '');
 <style>
 /* Paleta blanco y oro del banner v2, solo dentro de esta sección */
 .ajl-planes {
-  --ink: #111111; --muted: #6B6B6B; --hair: #E4E4E4; --paper: #FFFFFF;
-  --gold: #C9A24B; --gold-ink: #9C7A2B;
-  --ff: "Montserrat", "Helvetica Neue", Arial, sans-serif;
+  --ink: var(--azul); --muted: var(--gris); --hair: var(--linea); --paper: #FFFFFF;
+  --gold-ink: var(--dorado-texto);
+  --ff: var(--font);
   font-family: var(--ff);
   color: var(--ink);
-  background: var(--paper);
+  background: var(--crema);
   -webkit-font-smoothing: antialiased;
 }
 .ap-inner {
@@ -203,7 +203,7 @@ const alMes = (prog) => prog.perMes.replace(/^S\/|\s*al mes$/g, '');
 
 /* Aviso «Nuevo · Plan Parejas» (lleva a #section-parejas) */
 .ap-nuevo { align-self: center; display: inline-flex; align-items: center; gap: 10px; max-width: 100%; padding: 8px 14px 8px 8px; border: 1.5px solid var(--gold); border-radius: 99px; color: var(--ink); text-decoration: none; font-size: 14.5px; line-height: 1.25; transition: background .15s ease; }
-.ap-nuevo:hover { background: #FAF6EC; }
+.ap-nuevo:hover { background: var(--dorado-claro); }
 .ap-nuevo:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 .ap-nuevo-tag { flex: none; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #fff; background: var(--gold-ink); border-radius: 99px; padding: 5px 10px; }
 .ap-nuevo-txt b { font-weight: 800; }
@@ -224,7 +224,7 @@ const alMes = (prog) => prog.perMes.replace(/^S\/|\s*al mes$/g, '');
 .ap-cab { font-size: 14px; font-weight: 700; padding: 0 15px; }
 .ap-cab span:not(:first-child) { text-align: center; }
 /* Cada plan es una tarjeta; la recomendada lleva el borde dorado */
-.ap-fila { position: relative; padding: 18px 14px; border: 1px solid var(--hair); border-radius: 10px; }
+.ap-fila { position: relative; background: var(--paper); padding: 18px 14px; border: 1px solid var(--hair); border-radius: 10px; }
 .ap-fila--star { border: 1.5px solid var(--gold); margin-top: 10px; padding-top: 24px; }
 .ap-tag { position: absolute; top: 0; left: 14px; transform: translateY(-50%); font-size: 12px; font-weight: 700; color: #fff; background: var(--gold-ink); border-radius: 99px; padding: 4px 11px; white-space: nowrap; }
 .ap-plan { display: flex; flex-direction: column; gap: 4px; }
@@ -241,14 +241,14 @@ const alMes = (prog) => prog.perMes.replace(/^S\/|\s*al mes$/g, '');
 .ap-eq { display: block; font-size: 13px; color: var(--muted); margin-top: 4px; }
 
 /* Una sola sesión */
-.ap-sola { display: grid; grid-template-columns: 1.7fr 1.95fr 150px; align-items: center; column-gap: 12px; padding: 18px 14px; border: 1px solid var(--hair); border-radius: 10px; }
-.ajl-planes .ap-sola h4 { font-size: 17px; font-weight: 700; color: #5C5C5C; }
+.ap-sola { display: grid; grid-template-columns: 1.7fr 1.95fr 150px; align-items: center; column-gap: 12px; padding: 18px 14px; background: var(--paper); border: 1px solid var(--hair); border-radius: 10px; }
+.ajl-planes .ap-sola h4 { font-size: 17px; font-weight: 700; color: var(--gris); }
 .ajl-planes .ap-sola p { font-size: 14px; color: var(--muted); margin-top: 2px; }
-.ap-sola .ap-pr { color: #5C5C5C; }
+.ap-sola .ap-pr { color: var(--gris); }
 
 /* Botones: mismas clases que usa la medición (pbtn / pbtn--star / pbtn--ghost) */
 .pbtn { display: inline-flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; padding: 10px 14px; border-radius: 10px; font-family: var(--ff); font-size: 14.5px; font-weight: 700; text-decoration: none; color: #fff; background: var(--ink); border: 1.5px solid var(--ink); transition: transform .15s ease; }
-.pbtn--star { background: var(--gold-ink); border-color: var(--gold-ink); }
+.pbtn--star { background: var(--gold); border-color: var(--gold); color: var(--tinta-boton); }
 .pbtn--ghost { background: transparent; color: var(--ink); }
 .pbtn:hover { transform: translateY(-1px); }
 .pbtn:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
@@ -257,7 +257,7 @@ const alMes = (prog) => prog.perMes.replace(/^S\/|\s*al mes$/g, '');
 .ap-pago { display: flex; flex-direction: column; gap: 10px; align-items: center; margin-top: 6px; }
 .ap-pago-lab { font-size: 12px; font-weight: 700; letter-spacing: .28em; text-transform: uppercase; }
 .ap-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-.ap-pills span { border: 1px solid #CFCFCF; border-radius: 10px; padding: 9px 18px; font-size: 15px; font-weight: 700; text-align: center; }
+.ap-pills span { border: 1px solid var(--hair); background: var(--paper); border-radius: 10px; padding: 9px 18px; font-size: 15px; font-weight: 700; text-align: center; }
 .ap-pills em { display: block; font-style: normal; font-size: 12px; font-weight: 500; color: var(--muted); }
 
 /* Ícono «i» con el detalle de cada plan */

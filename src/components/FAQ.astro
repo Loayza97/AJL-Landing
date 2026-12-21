@@ -64,16 +64,16 @@ const faqSchema = {
 </section>
 
 <style>
-.bg-gray { background: var(--white); }
+.bg-gray { background: var(--fondo); }
 
 .faq-list {
   max-width: 800px;
   margin-inline: auto;
-  border-top: 1px solid #e0e0e0;
+  border-top: 1px solid var(--linea);
 }
 
 .faq-item {
-  border-bottom: 1px solid #e0e0e0;
+  border-bottom: 1px solid var(--linea);
 }
 
 .faq-question {
@@ -95,12 +95,12 @@ const faqSchema = {
 .faq-question::-webkit-details-marker { display: none; }
 .faq-question::marker              { display: none; }
 
-.faq-item[open] .faq-question { color: var(--gold); }
+.faq-item[open] .faq-question { color: var(--dorado-texto); }
 
 .faq-icon {
   font-size: 1.5rem;
   font-weight: 300;
-  color: var(--gold);
+  color: var(--dorado-texto);
   flex-shrink: 0;
   transition: transform 220ms ease;
   line-height: 1;
