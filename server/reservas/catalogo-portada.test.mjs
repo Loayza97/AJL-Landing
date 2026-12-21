@@ -152,3 +152,10 @@ test('la evaluación: misma tarjeta que Parejas y la devolución de los S/80 dic
     assert.match(t, /Más tarde ese (mismo )?día ya no aplica/, f);
   }
 });
+
+test('privacidad: las edades de quienes compran se miran en conjunto, en la política y en su resumen (21-dic-2026)', () => {
+  const politica = leer('public/privacidad/index.html');
+  assert.ok(politica.includes('De quien paga pedimos siempre la fecha de nacimiento: para comprobar que es mayor de edad y para conocer, en conjunto, las edades de quienes compran y así orientar nuestros servicios y nuestra publicidad.'));
+  assert.match(politica, /<td>Conocer, en conjunto y sin identificar a nadie, las edades/);
+  assert.match(leer('src/data/condiciones.js'), /miramos, en conjunto, las edades de quienes compran/);
+});
