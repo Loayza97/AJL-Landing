@@ -77,7 +77,7 @@ const BLOQUES_PAREJA = [
       <!-- Paso 1 como el mockup del 20-dic-2026 (Alejandro, 21-dic-2026: «Bolita a la izquierda y filas pequeñas»): una fila
            con bolita por opción, ya marcado el recomendado, y un solo «Continuar» al final. Lo mueve reservar.js (#p1-seguir). -->
       <div class="rs-ops" role="radiogroup" aria-labelledby="p1-k-mes">
-        <p class="rs-k" id="p1-k-mes">Planes con seguimiento continuo</p>
+        <p class="rs-k" id="p1-k-mes">Planes para ti</p>
         {monthlyPlans.map((p) => (
           <label class="rs-op">
             <input type="radio" name="p1-plan" value={p.id} checked={p.highlight} />
@@ -99,7 +99,7 @@ const BLOQUES_PAREJA = [
         </Fragment>
       ) : (
         <div class="rs-ops" role="radiogroup" aria-labelledby="p1-k-dos">
-          <p class="rs-k" id="p1-k-dos">Para venir de a dos</p>
+          <p class="rs-k" id="p1-k-dos">Planes para venir de a dos</p>
           <label class="rs-op">
             <input type="radio" name="p1-plan" value={planParejas.id} data-ver="pp" />
             <span class="rs-op-tx"><b>{planParejas.name}</b><small>desde {formatoSoles(planParejasDesde())} al mes, cada uno</small></span>
@@ -107,16 +107,15 @@ const BLOQUES_PAREJA = [
           </label>
         </div>
       )}
-      <div class="rs-ops" role="radiogroup" aria-labelledby="p1-k-sin">
-        <p class="rs-k" id="p1-k-sin">Sin seguimiento continuo</p>
-        <label class="rs-op">
-          <input type="radio" name="p1-plan" value="evaluacion" />
-          <span class="rs-op-tx"><b id="p1-eval-t">Evaluación · 30 minutos</b><small>No incluye plan de alimentación</small></span>
-          <strong class="rs-op-p">{formatoSoles(plans.evaluacion.price)}</strong>
-        </label>
-        <IncluyenFranja soloBoton boton="Ver en qué consiste" ideas={[]} detalle={plans.evaluacion.detalle} id="p1-eval-detalle" etiqueta="En qué consiste la evaluación" />
-      </div>
       <button type="button" class="rs-btn rs-seguir" id="p1-seguir">Continuar</button>
+      <!-- La evaluación, aparte y debajo de «Continuar» (Alejandro, 21-dic-2026, opción C: «vamos a ir con la C por
+           ahora»). Es para quien todavía tiene dudas: no compite con los planes y explica en una línea qué es. -->
+      <aside class="rs-eval" aria-labelledby="p1-eval-k">
+        <p class="rs-eval-k" id="p1-eval-k">¿Solo quieres una evaluación?</p>
+        <p class="rs-eval-tx"><b id="p1-eval-t">Evaluación · 30 minutos</b> · No incluye plan de alimentación · {formatoSoles(plans.evaluacion.price)}</p>
+        <button type="button" class="rs-eval-btn" data-producto="evaluacion">Elegir la evaluación</button>
+        <IncluyenFranja soloBoton boton="Ver en qué consiste" ideas={[]} detalle={plans.evaluacion.detalle} id="p1-eval-detalle" etiqueta="En qué consiste la evaluación" />
+      </aside>
     </section>
 
     <section class="rs-paso" data-paso="pp" hidden>

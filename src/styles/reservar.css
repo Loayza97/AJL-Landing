@@ -315,3 +315,12 @@ button.sel-d[aria-pressed=true] { background: var(--ink); color: #fff; }
 .rs-copiar:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 #p4-transferir[hidden] { display: none; }
 #p4-transferir { margin-top: 10px; }
+
+/* La evaluación aparte, debajo de «Continuar» (21-dic-2026, opción C). Caja apagada y botón de borde: segundo nivel. */
+.rs-eval { max-width: 560px; margin-top: 22px; background: #f3efe4; border-radius: 14px; padding: 14px 16px; text-align: left; }
+.rs-eval-k { margin: 0 0 2px; font-size: .98rem; font-weight: 800; color: var(--azul); }
+.rs-eval-tx { margin: 0; font-size: .86rem; line-height: 1.45; color: var(--muted); }
+.rs-eval-tx b { font-weight: 600; color: var(--azul); }
+.rs-eval-btn { margin-top: 10px; min-height: 44px; padding: 8px 18px; border-radius: 999px; border: 1.5px solid var(--azul); background: transparent; color: var(--azul); font: inherit; font-size: .9rem; font-weight: 700; cursor: pointer; }
+.rs-eval-btn:focus-visible { outline: 3px solid var(--gold-ink); outline-offset: 2px; }
+.rs-eval .if-franja--solo { margin-top: 8px; text-align: left; }

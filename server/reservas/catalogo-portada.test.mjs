@@ -113,7 +113,7 @@ test('evaluación: ya no tiene sección en la portada y se sigue vendiendo en /r
   for (const f of ['Encabezado', 'Hero', 'FAQ', 'Plans', 'Testimonials', 'CtaFinal', 'Footer', 'Ubicacion', 'VideoComoTrabajamos']) {
     assert.ok(!leer(`src/components/${f}.astro`).includes('section-evaluation'), `${f} no apunta a la sección que salió`);
   }
-  assert.ok(leer('src/pages/reservar/index.astro').includes('name="p1-plan" value="evaluacion"'));
+  assert.ok(leer('src/pages/reservar/index.astro').includes('class="rs-eval-btn" data-producto="evaluacion"'));
 });
 
 test('evaluación: avisa antes de pagar que no incluye plan de alimentación', () => {
@@ -145,8 +145,8 @@ test('la evaluación: misma tarjeta que Parejas y la devolución de los S/80 dic
   assert.equal(consiste.titulo, 'En qué consiste');
   assert.equal(devolucion.titulo, 'Si te suscribes al terminar');
   assert.match(devolucion.detalle, /^Si te suscribes al terminar la evaluación por 3 o 6 meses, te devolvemos los S\/80\. Cuando acaban los 30 minutos/);
-  // Desde el 21-dic-2026 es una fila con bolita del paso 1, como las demás opciones (mockup del 20-dic).
-  assert.match(leer('src/pages/reservar/index.astro'), /<label class="rs-op">\s*<input type="radio" name="p1-plan" value="evaluacion"/);
+  // Desde el 21-dic-2026 (opción C) va en una caja aparte, debajo de «Continuar», con su propio botón.
+  assert.match(leer('src/pages/reservar/index.astro'), /<aside class="rs-eval"[\s\S]{0,400}data-producto="evaluacion"/);
   for (const f of ['src/pages/condiciones.astro', 'src/data/condiciones.js', 'src/components/FAQ.astro']) {
     const t = leer(f);
     assert.match(t, /en la misma cita y antes de la entrevista a profundidad/, f);
