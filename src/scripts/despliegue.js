@@ -24,7 +24,7 @@ export function sostener(el, tiempo = duracion(true) + 60) {
   const paso = () => {
     if (suelto) return;
     const d = el.getBoundingClientRect().top - y0;
-    if (Math.abs(d) > 0.5) scrollBy(0, d);
+    if (Math.abs(d) > 0.5) scrollBy({ top: d, behavior: 'instant' }); // la página tiene scroll suave: aquí no
     if (performance.now() < fin) requestAnimationFrame(paso);
     else ev.forEach((e) => removeEventListener(e, soltar));
   };
