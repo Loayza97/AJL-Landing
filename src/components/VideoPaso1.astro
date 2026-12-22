@@ -144,9 +144,9 @@ const DURACION = '1:24';
 
 <style>
 .vp { display: flex; flex-direction: column; gap: 10px; margin: 0 0 8px; }
-.vp-marco { position: relative; aspect-ratio: 16 / 9; background: #0B0B0B; border-radius: 12px; overflow: hidden; }
+.vp-marco { position: relative; aspect-ratio: 16 / 9; background: #0B0B0B; border-radius: var(--esquina-marco); overflow: hidden; }
 .vp video { display: block; width: 100%; height: 100%; object-fit: cover; }
-.vp-sonido { position: absolute; top: 8px; right: 8px; display: inline-flex; align-items: center; justify-content: center; height: 36px; min-width: 36px; padding: 0 9px; border: 0; border-radius: 999px; background: rgba(11, 11, 11, .88); color: #fff; font: inherit; font-weight: var(--peso-fuerte); font-size: .84rem; cursor: pointer; touch-action: manipulation; }
+.vp-sonido { position: absolute; top: 8px; right: 8px; display: inline-flex; align-items: center; justify-content: center; height: 36px; min-width: 36px; padding: 0 9px; border: 0; border-radius: 999px; background: rgba(11, 11, 11, .88); color: #fff; font: inherit; font-weight: var(--peso-fuerte); font-size: var(--letra-apoyo); cursor: pointer; touch-action: manipulation; }
 /* El botón se ve de 36 px y se toca en 44. */
 .vp-sonido::before { content: ""; position: absolute; inset: -4px; }
 .vp-sonido[hidden] { display: none; }
@@ -156,14 +156,14 @@ const DURACION = '1:24';
 @media (prefers-reduced-motion: reduce) { .vp-sonido span { transition: none; } }
 .vp-sonido:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .vp-lado { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.vp-titulo { margin: 0; font-weight: var(--peso-titulo); font-size: 1rem; line-height: 1.3; }
-.vp-titulo span { font-weight: 600; color: #6B6B6B; font-size: .85rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vp-titulo { margin: 0; font-weight: var(--peso-titulo); font-size: var(--letra-lectura); line-height: 1.3; }
+.vp-titulo span { font-weight: 600; color: var(--gris); font-size: var(--letra-apoyo); font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Alto fijo de dos líneas: el contenido de abajo no salta con cada subtítulo. */
-.vp-sub { margin: 0; min-height: 2.8em; font-size: .92rem; line-height: 1.4; color: #2B2B2B; }
+.vp-sub { margin: 0; min-height: 2.8em; font-size: var(--letra-lectura); line-height: 1.4; color: var(--gris); }
 /* En celular el título se quita: la pantalla ya tiene el suyo y así los precios quedan más arriba. */
 @media (max-width: 760px) { .vp-titulo { display: none; } }
 @media (min-width: 761px) {
   .vp { display: grid; grid-template-columns: 480px minmax(0, 1fr); align-items: center; gap: 24px; }
-  .vp-titulo { font-size: 1.2rem; }
+  .vp-titulo { font-size: var(--letra-grupo); }
 }
 </style>

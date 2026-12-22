@@ -30,9 +30,9 @@
   --linea:         #e6dfcd;   /* bordes y separadores */
   --linea-campo:   #cfc8b6;   /* borde de los campos de un formulario */
   --gris:          #585d70;   /* texto secundario */
-  --gris-suave:    #8a8f9f;   /* ayudas y notas */
+  --gris-suave:    #6b6f7c;   /* ayudas y notas (antes #8a8f9f, 3,2 sobre blanco; ahora 5,0 sobre blanco y 4,5 sobre crema) */
   --texto-sobre-azul: #d9dcea;   /* texto secundario sobre el azul (contraste 10:1) */
-  --tinta-boton:   #14182b;   /* texto sobre dorado */
+  --tinta-boton:   var(--boton-tinta);   /* texto sobre dorado: una sola tinta (antes #14182b) */
   /* Botones principales en amarillo cálido (Alejandro, 21-dic-2026: «el amarillo cálido también para los colores de botón»). */
   --boton:         #ffcc4d;
   --boton-osc:     #f0bd3e;   /* al pasar el cursor */
