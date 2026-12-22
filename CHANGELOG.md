@@ -2,6 +2,17 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## 2026-12-22 · publicado (orden visual: contraste, esquinas, sombras y letra a la escala)
+
+Alejandro, 22-dic-2026, por voz, relayado por el chat orquestador, tras revisar lado a lado cada cambio (del 5.1 al 5.8): «Sí, esos 5 ajustes están bien. Publica.» (18:41). Antes: «Sí, la web pasa a ser la oficial» (17:00), y el subtítulo del video se queda.
+
+- Botón flotante de WhatsApp: el texto pasa de blanco a casi negro sobre el verde (contraste de 2,0 a 9,5). El ícono sigue blanco.
+- Calendario: los días sin horario se leen (contraste 3,0, antes 1,7), sin tachado y claramente apagados frente a los días con horario.
+- Reserva: unos 30 tamaños de letra pasan a los 8 de la portada, y las esquinas de 10 y 12 px pasan a 14.
+- Video del paso 1: subtítulo en el azul de la marca y en tamaño de apoyo, esquina de 14 px y sin el fondo negro que asomaba como raya.
+- Casi imperceptible: notas y guías en un gris más oscuro (contraste 5,0), bolitas de los pasos con el borde de los campos, sombras negras y verdes pasadas a las azules de la escala, burbuja «¿No sabes cuál elegir?» en píldora, una sola tinta sobre amarillo, y la caja de la evaluación con su tono de hoy, ahora con nombre en la paleta (`--crema-hondo`).
+- No cambia ningún texto ni precio.
+
 ## 2026-12-22 · publicado (ahorro bajo el precio y «Recomendado» discreto)
 
 Alejandro, 22-dic-2026, por voz, relayado por el chat orquestador: pidió ver el ahorro («Sigo sin ver lo que me ahorro»); de las maquetas, «me gusta la sombra abajo del precio de cuánto ahorras», «ese recomendado está un poquito chillón», el tamaño del ahorro «muy grande con respecto al precio». Publicación, a las 16:59: «Sí, súbelo con el fondo, lo que acabas de recomendar» (tamaño «Chico», fondo crema y «Recomendado» discreto).
