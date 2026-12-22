@@ -21,7 +21,6 @@ const nuevo = isPage ? testimonios.at(-1)?.slug : null;
   <div class="container">
     <div class="vt-head">
       <div>
-        <p class="label">Pacientes reales</p>
         <h2 class="title" style="margin-bottom: 0.75rem;">
           No te lo contamos nosotros.<br />Te lo cuentan ellos.
         </h2>
@@ -114,7 +113,7 @@ const nuevo = isPage ? testimonios.at(-1)?.slug : null;
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  border: 1px solid #ccc;
+  border: 1px solid var(--linea);
   background: var(--white);
   color: var(--black);
   font-size: 1.5rem;
@@ -140,6 +139,7 @@ const nuevo = isPage ? testimonios.at(-1)?.slug : null;
   padding-inline: var(--container-px);
   scrollbar-width: thin;
   scrollbar-color: var(--gold) transparent;
+  scroll-padding-inline: var(--container-px);
 }
 
 .vt-scroller::-webkit-scrollbar { height: 6px; }
@@ -158,10 +158,10 @@ const nuevo = isPage ? testimonios.at(-1)?.slug : null;
 .vt-video {
   position: relative;
   aspect-ratio: 9 / 16;
-  border-radius: 12px;
+  border-radius: var(--esquina);
   overflow: hidden;
   background: var(--black);
-  box-shadow: 0 4px 20px rgba(0,0,0,0.12);
+  box-shadow: var(--sombra-marco);
 }
 
 .vt-player { width: 100%; height: 100%; object-fit: cover; }
@@ -203,8 +203,8 @@ const nuevo = isPage ? testimonios.at(-1)?.slug : null;
   animation: vt-nuevo-halo 2.4s ease-in-out infinite;
 }
 @keyframes vt-nuevo-halo {
-  0%, 100% { box-shadow: 0 4px 20px rgba(0,0,0,0.12), 0 0 0 0 rgba(var(--dorado-rgb),0); }
-  50%      { box-shadow: 0 4px 20px rgba(0,0,0,0.12), 0 0 24px 6px rgba(var(--dorado-rgb),0.6); }
+  0%, 100% { box-shadow: var(--sombra-marco), 0 0 0 0 rgba(var(--dorado-rgb),0); }
+  50%      { box-shadow: var(--sombra-marco), 0 0 24px 6px rgba(var(--dorado-rgb),0.6); }
 }
 /* Reflejo que cruza la portada; va en la capa del play, que se oculta al reproducir. */
 .vt-card--nuevo .vt-play::after {
@@ -226,13 +226,13 @@ const nuevo = isPage ? testimonios.at(-1)?.slug : null;
   left: 0.6rem;
   z-index: 2;
   padding: 0.3rem 0.65rem;
-  border-radius: 999px;
+  border-radius: var(--pildora);
   background: linear-gradient(110deg, var(--dorado) 0%, var(--dorado) 35%, #ecd08a 50%, var(--dorado) 65%, var(--dorado) 100%);
   background-size: 250% 100%;
   animation: vt-badge-brillo 3.2s ease-in-out infinite;
   color: var(--tinta-boton);
-  font-size: 0.72rem;
-  font-weight: 800;
+  font-size: var(--letra-legal);
+  font-weight: 700;
   letter-spacing: 0.4px;
   text-transform: uppercase;
   box-shadow: 0 2px 8px rgba(0,0,0,0.3);
@@ -249,19 +249,19 @@ const nuevo = isPage ? testimonios.at(-1)?.slug : null;
 }
 
 .vt-cap { display: flex; flex-direction: column; text-align: center; }
-.vt-name { font-size: 0.95rem; font-weight: 800; color: var(--black); letter-spacing: -0.2px; }
-.vt-role { font-size: 0.75rem; color: var(--gray-mid); margin-top: 0.1rem; }
+.vt-name { font-size: var(--letra-lectura); font-weight: var(--peso-fuerte); color: var(--black); letter-spacing: -0.2px; }
+.vt-role { font-size: var(--letra-legal); color: var(--gray-mid); margin-top: 0.1rem; }
 
 .vt-hint {
-  font-size: 0.78rem;
+  font-size: var(--letra-legal);
   color: var(--gray-mid);
   text-align: center;
   margin-top: 0.5rem;
 }
 
 .t-disclaimer {
-  font-size: 0.75rem;
-  color: #aaa;
+  font-size: var(--letra-legal);
+  color: var(--gris);
   text-align: center;
   margin-top: 1.75rem;
 }
@@ -272,7 +272,7 @@ const nuevo = isPage ? testimonios.at(-1)?.slug : null;
 }
 
 /* Acceso a la cuadrícula completa (escritorio; en móvil está .vt-mobile__cta) */
-.vt-all { display: flex; justify-content: center; margin-top: 1.25rem; }
+.vt-all { display: flex; justify-content: flex-start; margin-top: 1.25rem; }
 
 /* Bloque compacto para móvil (solo en la landing) */
 .vt-mobile { display: none; }
@@ -288,13 +288,13 @@ const nuevo = isPage ? testimonios.at(-1)?.slug : null;
   height: auto;
   aspect-ratio: 9 / 16;
   object-fit: cover;
-  border-radius: 10px;
-  box-shadow: 0 4px 14px rgba(0,0,0,0.12);
+  border-radius: var(--esquina);
+  box-shadow: var(--sombra-chica);
   flex: 0 0 auto;
 }
 .vt-mobile__more {
   font-family: var(--font-head);
-  font-weight: 700;
+  font-weight: 600;
   font-size: 1.5rem;
   color: var(--verde-osc);
   margin-left: 0.25rem;
@@ -327,6 +327,9 @@ const nuevo = isPage ? testimonios.at(-1)?.slug : null;
 @media (max-width: 700px) {
   .vt--page .vt-scroller { grid-template-columns: repeat(2, 1fr); gap: 1rem; }
 }
+
+/* Con el carrusel a la vista, la nota sigue el borde izquierdo (en celular va centrada bajo el botón ancho). */
+@media (min-width: 701px) { .t-disclaimer { text-align: left; } }
 </style>
 
 <script>
@@ -342,6 +345,9 @@ const nuevo = isPage ? testimonios.at(-1)?.slug : null;
     cards.forEach(c => wall.appendChild(c));
     const nueva = wall.querySelector('.vt-card--nuevo');
     if (nueva) wall.prepend(nueva);
+    // Tras mezclar, el carrusel vuelve al inicio. Si no, el navegador sigue a la tarjeta que estaba primera
+    // y la lista arranca corrida, con una tarjeta a medias y la flecha «anterior» encendida (22-dic-2026).
+    wall.scrollTo({ left: 0, behavior: 'instant' });
     const posters = cards.map(c => c.querySelector('.vt-player')?.getAttribute('poster'));
     document.querySelectorAll('.vt-mobile__thumb').forEach((img, i) => {
       if (posters[i]) img.setAttribute('src', posters[i]);

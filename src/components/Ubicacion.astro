@@ -4,9 +4,8 @@ import { contacto } from '../data/contacto.js';
 ---
 
 <section id="section-ubicacion" class="section bg-gray ubicacion">
-  <div class="container">
+  <div class="container ubi-cuerpo">
     <div class="ubi-head">
-      <p class="label">Dónde estamos</p>
       <h2 class="title" style="margin-bottom: 0.75rem;">Nos encontramos en Lince</h2>
       <p class="subtitle">
         {contacto.direccion} · Atención presencial y virtual desde cualquier lugar del país.
@@ -60,11 +59,19 @@ import { contacto } from '../data/contacto.js';
 }
 
 .ubi-cta {
-  text-align: center;
+  text-align: left;
   margin-top: 1.75rem;
 }
 
 @media (max-width: 640px) {
   .mapa iframe { height: 300px; }
+}
+
+/* Computadora: la dirección y el botón a la izquierda, el mapa a la derecha (desde 1200 px, como las preguntas). */
+@media (min-width: 1200px) {
+  .ubi-cuerpo { display: grid; grid-template-columns: var(--dos-columnas); grid-template-rows: auto 1fr; column-gap: var(--dos-columnas-gap); align-items: start; }
+  .ubi-head { grid-column: 1; grid-row: 1; margin-bottom: 0; }
+  .mapa { grid-column: 2; grid-row: 1 / span 2; }
+  .ubi-cta { grid-column: 1; grid-row: 2; }
 }
 </style>

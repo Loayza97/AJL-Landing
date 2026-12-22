@@ -100,17 +100,17 @@ const { ideas, detalle, id, nota, etiqueta = 'Qué incluyen todos los planes', b
 <style>
 .if-franja {
   --if-ink: var(--azul); --if-muted: var(--gris); --if-gold: var(--dorado); --if-gold-ink: var(--dorado-texto);
-  position: relative; background: #fff; border: 2px solid var(--if-gold); border-radius: 14px; padding: 14px 16px;
+  position: relative; background: #fff; border: 2px solid var(--if-gold); border-radius: var(--esquina); padding: 14px 16px;
   text-align: left; font-family: var(--font); color: var(--if-ink);
 }
 .if-franja--solo { border: 0; background: none; padding: 0; margin-top: 16px; text-align: center; }
 .if-franja--solo .if-ventana { text-align: left; left: 50%; margin-left: calc(min(340px, 100% - 24px) / -2); top: calc(100% + 8px); }
 .if-franja * { box-sizing: border-box; }
-.if-franja .if-t { margin: 0 0 6px; font-family: inherit; font-size: 14px; font-weight: 700; letter-spacing: 0; line-height: 1.35; color: inherit; }
-.if-nota { font-weight: 500; font-size: 12.5px; color: var(--if-muted); }
+.if-franja .if-t { margin: 0 0 6px; font-family: inherit; font-size: var(--letra-apoyo); font-weight: 600; letter-spacing: 0; line-height: 1.35; color: inherit; }
+.if-nota { font-weight: 500; font-size: var(--letra-legal); color: var(--if-muted); }
 .if-ideas { list-style: none; margin: 0; padding: 0; display: grid; }
-.if-ideas li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; font-size: 13.5px; font-weight: 600; line-height: 1.35; }
-.if-ideas li + li { border-top: 1px solid #eee3c8; }
+.if-ideas li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; font-size: var(--letra-apoyo); font-weight: 500; line-height: 1.35; }
+.if-ideas li + li { border-top: 1px solid var(--linea); }
 .if-check { flex: none; width: 22px; height: 22px; }
 .if-check circle { fill: var(--crema); transform-origin: 11px 11px; }
 .if-check path { fill: none; stroke: var(--if-gold-ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 16; stroke-dashoffset: 0; }
@@ -124,14 +124,14 @@ const { ideas, detalle, id, nota, etiqueta = 'Qué incluyen todos los planes', b
 .if-ideas.is-marcando li { opacity: 1; transform: none; transition: opacity .35s, transform .35s cubic-bezier(.2, .8, .2, 1); transition-delay: calc(var(--if-i) * .55s + .1s); }
 .if-ideas.is-marcando .if-check circle { transform: none; opacity: 1; transition: transform .3s cubic-bezier(.3, 1.4, .5, 1), opacity .25s; transition-delay: calc(var(--if-i) * .55s + .2s); }
 .if-ideas.is-marcando .if-check path { stroke-dashoffset: 0; transition: stroke-dashoffset .35s ease-out; transition-delay: calc(var(--if-i) * .55s + .4s); }
-.if-verinc { border: 0; background: none; padding: 0; min-height: 28px; margin-top: 4px; font: 700 13.5px var(--font); color: var(--if-gold-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.if-verinc { border: 0; background: none; padding: 0; min-height: 28px; margin-top: 4px; font: 600 var(--letra-apoyo) var(--font); color: var(--if-gold-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .if-verinc:focus-visible { outline: 3px solid var(--if-gold-ink); outline-offset: 3px; }
-.if-ventana { scroll-margin: 16px; position: absolute; z-index: 20; top: calc(100% - 6px); left: 12px; width: min(340px, calc(100% - 24px)); background: #fff; border: 2px solid var(--if-gold); border-radius: 14px; padding: 14px 34px 12px 16px; box-shadow: 0 16px 40px rgba(var(--azul-rgb), .25); font-size: 13.5px; line-height: 1.5; color: var(--if-muted); transform-origin: 60px -8px; transform: scale(.25); opacity: 0; transition: transform .22s cubic-bezier(.2, .8, .2, 1.1), opacity .18s; }
+.if-ventana { scroll-margin: 16px; position: absolute; z-index: 20; top: calc(100% - 6px); left: 12px; width: min(340px, calc(100% - 24px)); background: #fff; border: 2px solid var(--if-gold); border-radius: var(--esquina); padding: 14px 34px 12px 16px; box-shadow: 0 16px 40px rgba(var(--azul-rgb), .25); font-size: var(--letra-apoyo); line-height: 1.5; color: var(--if-muted); transform-origin: 60px -8px; transform: scale(.25); opacity: 0; transition: transform .22s cubic-bezier(.2, .8, .2, 1.1), opacity .18s; }
 .if-ventana.is-on { transform: none; opacity: 1; }
 .if-ventana:focus { outline: none; }
 .if-ventana p { margin: 0; font-family: inherit; }
 .if-ventana p + p { margin-top: 9px; }
-.if-ventana b { display: block; color: var(--if-ink); font-size: 14.5px; margin-bottom: 3px; }
+.if-ventana b { display: block; color: var(--if-ink); font-size: var(--letra-lectura); margin-bottom: 3px; }
 .if-ventana-x { position: absolute; top: 2px; right: 4px; width: 36px; height: 36px; border: 0; background: none; font-size: 20px; line-height: 1; color: var(--if-muted); cursor: pointer; border-radius: 50%; }
 .if-ventana-x:focus-visible { outline: 3px solid var(--if-gold-ink); outline-offset: -4px; }
 @media (min-width: 720px) {

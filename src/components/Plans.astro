@@ -21,7 +21,6 @@ import ListaPlanes from './ListaPlanes.astro';
 
 <section id="section-packages" class="ajl-planes" aria-label="Planes de nutrición">
   <div class="ap-inner">
-    <p class="ap-eyebrow">Planes</p>
     <h2 class="ap-hl">Estamos contigo durante todo el proceso</h2>
 
     {NAVIDAD && (
@@ -54,20 +53,18 @@ import ListaPlanes from './ListaPlanes.astro';
   -webkit-font-smoothing: antialiased;
 }
 .ap-inner {
-  max-width: 880px; margin: 0 auto; padding: 56px 20px;
+  max-width: var(--container-max); margin: 0 auto; padding: var(--section-py) var(--container-px);
   display: flex; flex-direction: column; gap: 22px;
 }
 .ajl-planes * { box-sizing: border-box; }
 .ajl-planes h2, .ajl-planes h3, .ajl-planes h4, .ajl-planes p { margin: 0; font-family: var(--ff); color: inherit; }
 
-.ajl-planes .ap-eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--gold-ink); text-align: center; }
-.ajl-planes .ap-hl { font-size: clamp(28px, 5vw, 40px); font-weight: 800; letter-spacing: -.035em; line-height: 1.06; text-align: center; text-wrap: balance; }
-.ap-hl::after { content: ""; display: block; width: 52px; height: 3px; background: var(--gold); border-radius: 2px; margin: 14px auto 0; }
+.ajl-planes .ap-hl { font-size: var(--letra-titulo); font-weight: var(--peso-titulo); letter-spacing: -0.02em; line-height: 1.12; text-align: left; text-wrap: balance; margin-bottom: 1rem; }
 /* Aviso de Navidad (lleva a #section-navidad) */
-.ap-nuevo { align-self: center; display: inline-flex; align-items: center; gap: 10px; max-width: 100%; padding: 8px 14px 8px 8px; border: 1.5px solid var(--gold); border-radius: 99px; color: var(--ink); text-decoration: none; font-size: 14.5px; line-height: 1.25; transition: background .15s ease; }
+.ap-nuevo { align-self: center; display: inline-flex; align-items: center; gap: 10px; max-width: 100%; padding: 8px 14px 8px 8px; border: 1.5px solid var(--gold); border-radius: var(--pildora); color: var(--ink); text-decoration: none; font-size: var(--letra-apoyo); line-height: 1.25; transition: background .15s ease; }
 .ap-nuevo:hover { background: var(--dorado-claro); }
 .ap-nuevo:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
-.ap-nuevo-tag { flex: none; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--boton-tinta); background: var(--boton); border-radius: 99px; padding: 5px 10px; }
+.ap-nuevo-tag { flex: none; font-size: var(--letra-legal); font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--boton-tinta); background: var(--boton); border-radius: var(--pildora); padding: 5px 10px; }
 .ap-nuevo-txt b { font-weight: 800; }
 .ap-nuevo-ir { flex: none; font-weight: 700; color: var(--gold-ink); white-space: nowrap; }
 
@@ -75,7 +72,10 @@ import ListaPlanes from './ListaPlanes.astro';
 .ajl-planes .ap-inner :global(.il-check circle) { fill: var(--paper); }
 
 /* Formas de pago, en una frase */
-.ajl-planes .ap-pago { font-size: 13.5px; color: var(--muted); text-align: center; }
+.ajl-planes .ap-pago { font-size: var(--letra-apoyo); color: var(--muted); text-align: left; }
 
-@media (max-width: 640px) { .ap-inner { padding: 40px 16px; } }
+/* Computadora: «Pagas con…» va bajo la columna de elegir (la derecha de ListaPlanes.astro). */
+@media (min-width: 1000px) {
+  .ajl-planes .ap-pago { align-self: flex-end; width: calc((100% - var(--dos-columnas-gap)) * 1.45 / 2.45); }
+}
 </style>

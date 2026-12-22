@@ -7,9 +7,9 @@
   --container-px:      clamp(1.25rem, 5vw, 3rem);
   --section-py:        clamp(4rem, 8vw, 7rem);
 
-  --radius:            14px;
-  --radius-lg:         18px;
-  --shadow:            0 10px 30px rgba(var(--azul-rgb), 0.10);
+  --radius:            var(--esquina);
+  --radius-lg:         var(--esquina-marco);
+  --shadow:            var(--sombra-marco);
   --shadow-strong:     0 18px 50px rgba(var(--azul-rgb), 0.18);
   --transition:        220ms ease;
 }
@@ -48,13 +48,13 @@ h1, h2, h3,
 .hero__title,
 .checkout-title {
   font-family: var(--font-head);
-  font-weight: 800;
-  letter-spacing: -0.01em;
+  font-weight: var(--peso-titulo);
+  letter-spacing: -0.02em;
   /* Sin color aquí: los títulos heredan el azul del cuerpo y, dentro de una tarjeta azul, el blanco. */
 }
 
 .label {
-  font-size: 0.75rem;
+  font-size: var(--letra-legal);
   font-weight: 700;
   letter-spacing: 2.5px;
   text-transform: uppercase;
@@ -63,17 +63,18 @@ h1, h2, h3,
 }
 
 .title {
-  font-size: clamp(1.75rem, 4.5vw, 2.875rem);
-  font-weight: 800;
+  font-size: var(--letra-titulo);
+  font-weight: var(--peso-titulo);
   line-height: 1.12;
-  letter-spacing: -0.5px;
+  letter-spacing: -0.02em;
   color: var(--azul);
+  text-wrap: balance;
 }
 
 .subtitle {
-  font-size: clamp(1rem, 2vw, 1.125rem);
+  font-size: var(--letra-bajada);
   color: var(--gris);
-  line-height: 1.75;
+  line-height: 1.6;
   max-width: 600px;
 }
 
@@ -86,19 +87,19 @@ h1, h2, h3,
   gap: 0.5rem;
   background: var(--boton);
   color: var(--boton-tinta);
-  font-weight: 800;
-  font-size: 1rem;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  padding: 1rem 2rem;
-  border-radius: 999px;
+  font-weight: var(--peso-fuerte);
+  font-size: var(--letra-lectura);
+  letter-spacing: 0;
+  text-transform: none;
+  padding: 0.75rem 2rem;
+  border-radius: var(--pildora);
   border: none;
   cursor: pointer;
-  min-height: 52px;
-  box-shadow: 0 8px 22px rgba(var(--dorado-rgb), 0.35);
+  min-height: var(--alto-boton);
+  box-shadow: var(--sombra-boton);
   white-space: nowrap;
 }
-.btn-primary:hover  { background: var(--boton-osc); box-shadow: 0 12px 28px rgba(var(--dorado-rgb), 0.5); }
+.btn-primary:hover  { background: var(--boton-osc); }
 
 .btn-outline {
   display: inline-flex;
@@ -109,16 +110,17 @@ h1, h2, h3,
      homogéneamente»); antes este era solo un borde dorado. */
   background: var(--boton);
   color: var(--boton-tinta);
-  font-weight: 800;
-  font-size: 1rem;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  padding: 0.9rem 2rem;
-  border-radius: 999px;
+  font-weight: var(--peso-fuerte);
+  font-size: var(--letra-lectura);
+  letter-spacing: 0;
+  text-transform: none;
+  padding: 0.75rem 2rem;
+  border-radius: var(--pildora);
   border: 2px solid var(--boton);
   cursor: pointer;
-  min-height: 52px;
+  min-height: var(--alto-boton);
   white-space: nowrap;
+  box-shadow: var(--sombra-boton);
 }
 .btn-outline:hover { background: var(--boton-osc); border-color: var(--boton-osc); color: var(--boton-tinta); }
 
@@ -136,3 +138,6 @@ h1, h2, h3,
   outline: 2px solid var(--dorado-texto);
   outline-offset: 3px;
 }
+
+/* Lo que se selecciona con el cursor, en los colores de la casa. */
+::selection { background: var(--boton); color: var(--boton-tinta); }

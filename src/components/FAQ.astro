@@ -41,10 +41,9 @@ const faqSchema = {
 <script type="application/ld+json" set:html={JSON.stringify(faqSchema)} />
 
 <section id="section-faq" class="section bg-white">
-  <div class="container">
-    <p class="label">Preguntas frecuentes</p>
-    <h2 class="title" style="margin-bottom: 3rem;">
-      Resuelve tus dudas antes<br />de escribirnos.
+  <div class="container faq-cuerpo">
+    <h2 class="title faq-titulo">
+      Resuelve tus dudas antes<br class="faq-corte" /> de escribirnos.
     </h2>
 
     <div class="faq-list" role="list">
@@ -67,8 +66,8 @@ const faqSchema = {
 .bg-white { background: var(--crema); }
 
 .faq-list {
-  max-width: 800px;
-  margin-inline: auto;
+  max-width: 50rem;
+  margin-inline: 0;
   border-top: 1px solid var(--linea);
 }
 
@@ -83,8 +82,8 @@ const faqSchema = {
   gap: 1.5rem;
   padding: 1.4rem 0;
   cursor: pointer;
-  font-weight: 700;
-  font-size: 0.95rem;
+  font-weight: var(--peso-fuerte);
+  font-size: var(--letra-bajada);
   line-height: 1.4;
   color: var(--black);
   list-style: none;
@@ -114,8 +113,21 @@ const faqSchema = {
 }
 
 .faq-answer p {
-  font-size: 0.92rem;
+  font-size: var(--letra-lectura);
   color: var(--gray-dark);
-  line-height: 1.75;
+  line-height: 1.65;
+  max-width: 65ch;
+}
+
+/* El corte a mano del título es para pantallas anchas: en un celular caía a mitad de renglón y dejaba «antes» solo. */
+@media (max-width: 768px) { .faq-corte { display: none; } }
+
+.faq-titulo { margin-bottom: 2.5rem; }
+/* Computadora: el título a la izquierda (acompaña al bajar) y las preguntas a la derecha, en las mismas dos
+   columnas que el video y los planes. Desde 1200 px, donde el título entra en su columna sin achicarse. */
+@media (min-width: 1200px) {
+  .faq-cuerpo { display: grid; grid-template-columns: var(--dos-columnas); column-gap: var(--dos-columnas-gap); align-items: start; }
+  .faq-titulo { margin-bottom: 0; position: sticky; top: 2rem; }
+  .faq-list { max-width: none; }
 }
 </style>

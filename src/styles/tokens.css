@@ -31,6 +31,7 @@
   --linea-campo:   #cfc8b6;   /* borde de los campos de un formulario */
   --gris:          #585d70;   /* texto secundario */
   --gris-suave:    #8a8f9f;   /* ayudas y notas */
+  --texto-sobre-azul: #d9dcea;   /* texto secundario sobre el azul (contraste 10:1) */
   --tinta-boton:   #14182b;   /* texto sobre dorado */
   /* Botones principales en amarillo cálido (Alejandro, 21-dic-2026: «el amarillo cálido también para los colores de botón»). */
   --boton:         #ffcc4d;
@@ -57,4 +58,49 @@
 
   --font:      'Poppins', 'Poppins reserva', system-ui, sans-serif;
   --font-head: var(--font);
+}
+
+/* ─── Medidas (pulido del 22-dic-2026) ──────────────────────────────────────────────────────────
+   Una sola escala para la portada y para la lista de planes. Antes cada pieza traía su número:
+   27 tamaños de letra en celular y 29 en computadora, 8 a 10 esquinas distintas y 7 a 8 sombras.
+   En código nuevo se usa uno de estos nombres; no se escribe un tamaño suelto. */
+:root {
+  /* Letra: ocho pasos. Los tres del medio crecen un paso desde 900 px de ancho. */
+  --letra-legal:     0.75rem;    /* 12 · avisos legales, etiquetas, unidad del precio */
+  --letra-apoyo:     0.875rem;   /* 14 · texto de apoyo */
+  --letra-lectura:   1rem;       /* 16 · texto para leer y botones */
+  --letra-bajada:    1rem;       /* 16 → 18 · bajada de una sección, nombre de un plan, pregunta */
+  --letra-grupo:     1.125rem;   /* 18 → 20 · título de un grupo */
+  --letra-destacado: 1.125rem;   /* 18 → 24 · el precio de una fila */
+  --letra-titulo:    clamp(1.75rem, 4.5vw, 2.875rem);   /* 28 → 46 · título de sección */
+  --letra-portada:   clamp(2.25rem, 9.6vw, 3.75rem);    /* 36 → 60 · título de la portada */
+
+  /* Esquinas: dos, más la píldora. Lo redondo de verdad (fotos de perfil, botón de play) va en 50 %. */
+  --esquina:       14px;    /* filas, cajas y botones rectos */
+  --esquina-marco: 18px;    /* fotos, videos y el mapa */
+  --pildora:       999px;
+
+  /* Sombras: una para lo grande, una para lo chico y una para lo que flota. Los botones no llevan. */
+  --sombra-marco: 0 10px 30px rgba(var(--azul-rgb), 0.10);
+  --sombra-chica: 0 4px 14px rgba(var(--azul-rgb), 0.12);
+  --sombra-boton: none;      /* los botones van planos: el color ya los separa del fondo */
+  --sombra-boton-wa: none;
+  --sombra-flotante: 0 6px 20px rgba(var(--azul-rgb), 0.22);   /* lo que flota sobre la página (el botón de WhatsApp) */
+
+  /* Alto de un botón principal. */
+  --alto-boton: 56px;
+
+  /* Grosor de la letra: tres papeles. Antes, más de la mitad de los textos de la portada iba en 700 u 800
+     y nada destacaba; ahora lo más grueso de cada fila es el precio. */
+  --peso-titulo: 600;   /* títulos de portada, de sección y de grupo */
+  --peso-fuerte: 600;   /* nombres, botones, preguntas y enlaces */
+  --peso-precio: 700;   /* el precio */
+
+  /* Secciones de dos columnas en computadora: texto a la izquierda, lo que se usa a la derecha
+     (video, planes, preguntas y mapa comparten las mismas dos columnas). */
+  --dos-columnas: minmax(0, 1fr) minmax(0, 1.45fr);
+  --dos-columnas-gap: clamp(2rem, 4vw, 3.5rem);
+}
+@media (min-width: 900px) {
+  :root { --letra-bajada: 1.125rem; --letra-grupo: 1.25rem; --letra-destacado: 1.5rem; }
 }

@@ -45,10 +45,10 @@ import { WA_FALLBACK_URL } from '../config.js';
   background: #25D366;
   color: #ffffff;
   padding: 0.875rem 1.25rem;
-  border-radius: 50px;
-  box-shadow: 0 4px 20px rgba(37,211,102,0.4);
-  font-weight: 700;
-  font-size: 0.9rem;
+  border-radius: var(--pildora);
+  box-shadow: var(--sombra-flotante);
+  font-weight: 600;
+  font-size: var(--letra-apoyo);
   transition: transform var(--transition), box-shadow var(--transition);
   min-height: 52px;
   text-decoration: none;
@@ -67,14 +67,14 @@ import { WA_FALLBACK_URL } from '../config.js';
 
 .wa-float:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 28px rgba(37,211,102,0.5);
+  box-shadow: 0 10px 26px rgba(var(--azul-rgb), 0.28);
 }
 
 .wa-float:active {
   transform: translateY(0);
 }
 
-/* En celular se aparta cuando un botón principal o el pie llega a la franja baja de la pantalla
+/* Se aparta cuando un botón principal o el pie llega a la franja baja de la pantalla y quedaría debajo
    (src/scripts/flotante-se-aparta.js), para no taparlos. */
 .wa-float.flotante--apartado {
   opacity: 0;
