@@ -59,8 +59,9 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
         <label class="lp-op">
           <input type="radio" name={nombre} value={p.id} checked={p.id === recomendado.id} data-tipo="individual"
             data-recomendado={p.id === recomendado.id ? 'si' : 'no'} data-pkg={p.name} data-sesiones={sesionesDe(p)} />
-          <span class="lp-op-tx"><b>{p.name}</b><small>S/<span class="lp-num" data-precios={MESES.map((m) => precios[m]).join(',')}>{precios[MESES_INICIAL]}</span> al mes</small></span>
-          {p.id === recomendado.id && <span class="lp-badge">{p.badge}</span>}
+          {/* El precio va a la derecha, en negrita: es lo que se compara (Alejandro, 22-dic-2026). */}
+          <span class="lp-op-tx"><span class="lp-nom"><b>{p.name}</b>{p.id === recomendado.id && <span class="lp-badge">{p.badge}</span>}</span></span>
+          <span class="lp-pr"><strong>S/<span class="lp-num" data-precios={MESES.map((m) => precios[m]).join(',')}>{precios[MESES_INICIAL]}</span></strong><span class="lp-u">al mes</span></span>
           {/* Sin JavaScript la barra no funciona: aquí quedan las tres duraciones a la vista. */}
           <noscript><small class="lp-sinjs">{MESES.map((m) => `${etiquetaMeses(m)}: S/${precios[m]} al mes`).join(' · ')}</small></noscript>
         </label>
@@ -82,7 +83,8 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
             <label class="lp-op" hidden={o.meses !== 3}>
               <input type="radio" name={nombre} value={o.id} data-tipo="pareja" data-meses={o.meses}
                 data-recomendado={o.recomendada ? 'si' : 'no'} data-pkg={`${planParejas.name}: ${o.nombre}`} />
-              <span class="lp-op-tx"><b>{o.fila}</b><small>{formatoSoles(o.precio)} {o.unidad.replace(',', '')}</small><small>{o.filaDetalle}</small></span>
+              <span class="lp-op-tx"><b>{o.fila}</b><small>{o.filaDetalle}</small></span>
+              <span class="lp-pr"><strong>{formatoSoles(o.precio)}</strong><span class="lp-u">{o.unidad}</span></span>
             </label>
           ))}
           <p class="lp-nota6" data-lp-nota6 hidden>El {planParejas.name} es de 1 o 3 meses.</p>
@@ -151,8 +153,15 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
 .lp .lp-op:has(input:checked) { border-color: var(--azul); box-shadow: inset 0 0 0 1px var(--azul); }
 .lp-op-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35; }
 .lp-op-tx b { color: var(--azul); font-size: .98rem; font-weight: 700; }
+/* Precio a la derecha de cada fila, en negrita (mockup aprobado por Alejandro el 22-dic-2026). «al mes» o
+   «al mes, cada uno» va en una sola línea debajo. */
+.lp-nom { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.lp-pr { flex: none; display: flex; flex-direction: column; align-items: flex-end; text-align: right; line-height: 1.15; }
+.lp-pr strong { color: var(--azul); font-size: 1.12rem; font-weight: 800; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lp-pr .lp-num { font: inherit; color: inherit; }
+.lp-u { margin-top: 2px; font-size: .74rem; color: var(--lp-muted); white-space: nowrap; }
 .lp-op-tx small { font-size: .84rem; font-weight: 400; color: var(--lp-muted); font-variant-numeric: tabular-nums; }
-.lp-badge { flex: none; background: var(--boton); color: var(--boton-tinta); font-weight: 700; font-size: .7rem; line-height: 1.5; border-radius: 99px; padding: 3px 9px; white-space: nowrap; }
+.lp-badge { flex: none; background: var(--boton); color: var(--boton-tinta); font-weight: 700; font-size: .68rem; line-height: 1.5; border-radius: 99px; padding: 3px 9px; white-space: nowrap; }
 .lp-op .lp-sinjs { flex-basis: 100%; }
 
 /* «Plan Parejas»: una fila que se abre hacia abajo (0fr → 1fr). Cerrado, `visibility` lo saca de Tab y de los lectores. */
@@ -183,5 +192,22 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
 .lp .lp-eval-btn:focus-visible { outline: 3px solid var(--lp-gold-ink); outline-offset: 2px; }
 .lp-eval :global(.if-franja--solo) { margin-top: 8px; text-align: left; }
 
+/* Computadora: la lista más ancha y con letra más grande (mockup aprobado por Alejandro el 22-dic-2026; con 560 px
+   y la letra del celular quedaba chica y con mucho espacio a los lados). */
+@media (min-width: 900px) {
+  .lp { max-width: 720px; gap: 22px; }
+  .lp .lp-k { font-size: 1.2rem; }
+  .lp .lp-op, .lp .lp-fam { padding: 17px 20px; gap: 16px; border-radius: 16px; }
+  .lp .lp-op input { width: 22px; height: 22px; }
+  .lp .lp-op input:checked { border-width: 7px; }
+  .lp-op-tx b { font-size: 1.12rem; }
+  .lp-op-tx small { font-size: .92rem; }
+  .lp-pr strong { font-size: 1.4rem; }
+  .lp-u { font-size: .84rem; }
+  .lp-badge { font-size: .74rem; padding: 3px 10px; }
+  .lp-seg { max-width: 480px; }
+  .lp .lp-seg button { font-size: 15px; padding-top: 11px; padding-bottom: 11px; }
+  .lp .pbtn { min-height: 54px; font-size: 1.05rem; }
+}
 @media (prefers-reduced-motion: reduce) { .lp-op, .lp-op input, .lp-seg-ind, .lp-famdet, .lp-famdet.is-open, .lp-fl { transition: none; } }
 </style>

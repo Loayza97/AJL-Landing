@@ -110,6 +110,13 @@ const partes = (frase: string) => {
 .il-lista.is-marcando .il-it { opacity: 1; transform: none; transition: opacity .35s, transform .35s cubic-bezier(.2, .8, .2, 1); transition-delay: calc(var(--il-i) * .55s + .1s); }
 .il-lista.is-marcando .il-check circle { transform: none; opacity: 1; transition: transform .3s cubic-bezier(.3, 1.4, .5, 1), opacity .25s; transition-delay: calc(var(--il-i) * .55s + .2s); }
 .il-lista.is-marcando .il-check path { stroke-dashoffset: 0; transition: stroke-dashoffset .35s ease-out; transition-delay: calc(var(--il-i) * .55s + .4s); }
+/* Computadora: del ancho de la lista de planes y con letra más grande (22-dic-2026, junto con ListaPlanes). */
+@media (min-width: 900px) {
+  .il { max-width: none; }
+  .il .il-t { font-size: 16px; }
+  .il .il-b { font-size: 16px; padding: 13px 0; }
+  .il .il-d p { font-size: 14px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .il-fl, .il-d, .il-d.is-on { transition: none; }
 }
