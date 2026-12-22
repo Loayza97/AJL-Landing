@@ -48,7 +48,7 @@ export function montarSelector(raiz, { producto, duracion, onElegir, onMarcar = 
       </div>
       <div class="sel-donde"></div>
       <p class="sel-etq">Elige a tu nutricionista</p>
-      <p class="sel-toca">👆 Toca una foto para conocer a cada nutricionista</p>
+      <p class="sel-toca">👆 Toca una foto para ver sus horas y su perfil</p>
       <div class="sel-nutris"></div>
       <div class="sel-perfil" aria-live="polite"></div>
     </div>
