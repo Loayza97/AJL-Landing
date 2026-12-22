@@ -2,9 +2,9 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
-## 2026-12-22 · sin publicar (pulido de la portada, propuesta B)
+## 2026-12-22 · publicado (pulido de la portada, propuesta B)
 
-Alejandro, 22-dic-2026, después de comparar en vivo la versión publicada con las propuestas A y B: «si me gustaria optar por la opcion mas delgada» (la B). **Todavía no es el OK de publicar.** Reemplaza la lista de planes centrada de 720 px en computadora (arreglo del 22-dic, «Sí, ármalo») por dos columnas desde 1.000 px; se le avisó antes de elegir.
+Alejandro, 22-dic-2026, después de comparar en vivo la versión publicada con las propuestas A y B: «si me gustaria optar por la opcion mas delgada» (la B). Publicación: «hazlo», en respuesta a «¿Publico la B ya?». Reemplaza la lista de planes centrada de 720 px en computadora (arreglo del 22-dic, «Sí, ármalo») por dos columnas desde 1.000 px; se le avisó antes de elegir.
 
 - Letra menos gruesa en la portada y en la reserva: títulos y nombres en 600, el precio en 700 (antes 700 a 800). El precio queda como lo único en negrita.
 - Botones en frase (sin mayúsculas), sin brillo y en forma de píldora, también en la reserva.
