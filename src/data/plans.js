@@ -28,7 +28,8 @@ export const plans = {
   // cuánto nos vemos. Los ids se conservan (URLs de checkout, anuncios,
   // analítica); lo que cambia es `name`. Columnas: 1, 3 y 6 meses (hoja
   // «Paquetes por permanencia», 2026-10-09). En la landing, bajo cada total va
-  // su equivalente mensual, sin tachados; el ahorro se muestra solo en /reservar.
+  // su equivalente mensual, sin tachados; bajo cada precio, el ahorro en soles de la
+  // duración marcada (ListaPlanes, desde el 22-dic-2026, en la portada y en /reservar/).
   basico: {
     id: 'basico',
     // Nombre que usa el equipo en el panel; nunca se muestra al paciente.

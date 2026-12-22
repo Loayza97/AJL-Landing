@@ -64,6 +64,14 @@ export function montarListaPlanes(root) {
       };
       enCurso.set(el, requestAnimationFrame(paso));
     });
+    // El ahorro en soles de la duración marcada (cifras del servidor, puestas en data-sol); en 1 mes no hay.
+    root.querySelectorAll('.lp-ahs[data-sol]').forEach((el) => {
+      const sol = Number(el.dataset.sol.split(',')[k]);
+      el.hidden = !(sol > 0);
+      if (sol > 0) el.querySelector('.lp-ah').textContent = `Ahorras S/${String(sol).replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+    });
+    const nota = root.querySelector('[data-lp-ah-nota]');
+    if (nota) { nota.hidden = meses === 1; nota.textContent = `Ahorro por los ${meses} meses, frente a pagar mes a mes`; }
   }
 
   // Las filas de Parejas de la duración marcada; con 6 meses, el aviso.
