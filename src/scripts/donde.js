@@ -41,3 +41,22 @@ export function nodoDonde(modalidad, meet = null, { corto = false } = {}) {
   if (link.href) caja.append(' ', link);
   return caja;
 }
+
+// Plan Parejas por videollamada, cada quien con su link: el texto una vez y un link por persona.
+// enlaces: [{ nombre, meet }].
+export function nodoDondeEnlaces(enlaces) {
+  const caja = document.createElement('div');
+  caja.className = 'rs-donde';
+  const texto = document.createElement('span');
+  texto.textContent = 'Por Google Meet.';
+  caja.append(texto);
+  enlaces.forEach((e, i) => {
+    const link = document.createElement('a');
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.href = e.meet;
+    link.textContent = `Videollamada de ${e.nombre}`;
+    caja.append(i ? ' · ' : ' ', link);
+  });
+  return caja;
+}

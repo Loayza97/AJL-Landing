@@ -19,9 +19,9 @@ import '../../styles/reservar.css';
 <script>
   import { contacto } from '../../data/contacto.js';
   import { motivoRechazo } from '../../data/motivos-pago.js';
-  import { NOMBRE_MODALIDAD, nodoDonde, nodoRequisitos } from '../../scripts/donde.js';
+  import { NOMBRE_MODALIDAD, nodoDonde, nodoDondeEnlaces, nodoRequisitos } from '../../scripts/donde.js';
   import { pantallaDePago, sigueConsultando, SONDEO } from '../../data/destino-pago.js';
-  import { htmlConfirmada } from '../../scripts/listo.js';
+  import { htmlConfirmada, dondePareja } from '../../scripts/listo.js';
   const raiz = document.getElementById('listo');
   // «Lo que sigue» viene dibujada en la página (LoQueSigue.astro, con los pasos del registro): aquí solo se coloca.
   const sigue = document.getElementById('ls-sigue');
@@ -73,9 +73,16 @@ import '../../styles/reservar.css';
     raiz.innerHTML = htmlConfirmada(d);
     ponerSigue();
     if (esPareja) {
-      for (const x of d.pareja) raiz.querySelector(`[data-orden="${CSS.escape(String(x.orden))}"]`)?.append(nodoDonde(x.modalidad, x.meet));
-      // Los requisitos de la modalidad, una vez (mismo bloque: misma modalidad para los dos).
-      raiz.querySelector('#ls-requisitos').replaceWith(nodoRequisitos(d.pareja[0].modalidad));
+      // Una tarjeta para los dos. El «dónde» va una vez si es el mismo; si no, bajo cada persona (dondePareja).
+      const tarjeta = raiz.querySelector('.rs-resumen');
+      for (const x of dondePareja(d.pareja)) {
+        const nodo = x.enlaces ? nodoDondeEnlaces(x.enlaces) : nodoDonde(x.modalidad, x.meet);
+        const hueco = x.orden == null ? null : tarjeta.querySelector(`[data-donde="${CSS.escape(String(x.orden))}"]`);
+        if (hueco) hueco.replaceWith(nodo); else tarjeta.append(nodo);
+      }
+      // Los requisitos, una vez por modalidad (casi siempre la misma para los dos).
+      const modalidades = [...new Set(d.pareja.map((x) => (x.modalidad === 'video' ? 'video' : 'presencial')))];
+      raiz.querySelector('#ls-requisitos').replaceWith(...modalidades.map((m) => nodoRequisitos(m)));
     } else {
       raiz.querySelector('.rs-resumen').append(nodoDonde(d.modalidad, d.meet));
       raiz.querySelector('.rs-resumen').after(nodoRequisitos(d.modalidad));
