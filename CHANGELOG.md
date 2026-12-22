@@ -2,6 +2,20 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## 2026-12-22 · sin publicar (pulido de la portada, propuesta B)
+
+Alejandro, 22-dic-2026, después de comparar en vivo la versión publicada con las propuestas A y B: «si me gustaria optar por la opcion mas delgada» (la B). **Todavía no es el OK de publicar.** Reemplaza la lista de planes centrada de 720 px en computadora (arreglo del 22-dic, «Sí, ármalo») por dos columnas desde 1.000 px; se le avisó antes de elegir.
+
+- Letra menos gruesa en la portada y en la reserva: títulos y nombres en 600, el precio en 700 (antes 700 a 800). El precio queda como lo único en negrita.
+- Botones en frase (sin mayúsculas), sin brillo y en forma de píldora, también en la reserva.
+- Sin los cinco rótulos chicos sobre los títulos de sección; los títulos van al borde izquierdo, salvo el cierre.
+- En computadora: planes en dos columnas desde 1.000 px, con «Todos los planes incluyen» fijo al bajar; preguntas y ubicación en dos columnas desde 1.200 px. En celular el orden no cambia.
+- El cierre va sobre una banda azul.
+- Una sola escala de letra, esquinas y sombras: 7 tamaños de letra en vez de 27, un solo tamaño de título de sección y 4 redondeos.
+- Los títulos no dejan una palabra sola en el último renglón.
+- Arreglo: el carrusel de testimonios arranca en el primero y alineado con el título (antes arrancaba corrido).
+- Arreglo: el botón flotante de WhatsApp ya no tapa «Elegir mi primera sesión» en pantallas medianas ni el aviso legal del pie.
+
 ## 2026-12-22 · publicado (perfil de la nutricionista en una hoja)
 
 Alejandro, 22-dic-2026: en el celular, al tocar la foto de una nutricionista, la tarjeta del perfil «llena toda la pantalla» y había que bajar para marcar la fecha. Probó cuatro versiones en el celular, eligió la B y pidió quitar «Ver perfil» bajo cada foto («ya no sería necesario»). Publicación: «deployea porfa».
