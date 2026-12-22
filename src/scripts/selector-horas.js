@@ -107,15 +107,18 @@ export function montarSelector(raiz, { producto, duracion, onElegir, onMarcar = 
     // mover de mes; antes eso rompía la página con «e.datos.nutricionistas» (Clarity, nov-2026).
     const nutris = estado.datos?.nutricionistas ?? [];
     const equipo = Object.fromEntries(nutris.map((n) => [n.id, n]));
-    // Burbujas con la cara de cada una: al tocar, se ve su perfil y solo sus horas.
+    // Burbujas con la cara de cada una: al tocar, solo sus horas y una franja de una línea.
+    // Alejandro, 22-dic-2026: en el celular la tarjeta del perfil «llena toda la pantalla» y había
+    // que bajar para marcar la fecha. Eligió la opción B: franja «Horas de…» y el perfil completo
+    // en una hoja que sube desde abajo; y sin «Ver perfil» bajo cada foto («ya no sería necesario»).
     $('.sel-nutris').classList.toggle('sel-nutris--elegida', Boolean(estado.nutricionista));
-    $('.sel-nutris').innerHTML = nutris.map((n) => `<button type="button" data-filtro="${esc(n.id)}" aria-pressed="${estado.nutricionista === n.id}" aria-label="Ver perfil y horas de ${esc(n.nombre)}">`
-      + `${n.foto ? `<img src="${esc(n.foto)}" alt="">` : ''}<b>${esc(n.nombre)}</b><small>${estado.nutricionista === n.id ? 'Elegido' : 'Ver perfil'}</small></button>`).join('');
+    $('.sel-nutris').innerHTML = nutris.map((n) => `<button type="button" data-filtro="${esc(n.id)}" aria-pressed="${estado.nutricionista === n.id}" aria-label="Ver las horas de ${esc(n.nombre)}">`
+      + `${n.foto ? `<img src="${esc(n.foto)}" alt="">` : ''}<b>${esc(n.nombre)}</b></button>`).join('');
     const elegida = equipo[estado.nutricionista];
-    $('.sel-perfil').classList.toggle('sel-perfil--abierta', Boolean(elegida?.perfil));
-    $('.sel-perfil').innerHTML = elegida?.perfil
-      ? `<div class="sel-perfil-tarjeta">${elegida.foto ? `<img src="${esc(elegida.foto)}" alt="">` : ''}<div><b>${esc(elegida.nombre)}</b><small>${esc(elegida.tema ?? '')}</small></div></div>`
-        + `<p>${esc(elegida.perfil)}</p><button type="button" class="sel-todas" data-filtro="${esc(elegida.id)}">Ver horas de todo el equipo</button>`
+    estado.elegida = elegida;
+    $('.sel-perfil').innerHTML = elegida
+      ? `<div class="sel-franja">${elegida.foto ? `<img src="${esc(elegida.foto)}" alt="">` : ''}<div><b>Horas de ${esc(elegida.nombre)}</b>${elegida.tema ? `<small>${esc(elegida.tema)}</small>` : ''}</div>`
+        + `${elegida.perfil ? '<button type="button" class="sel-ver-perfil" aria-haspopup="dialog">Ver perfil</button>' : ''}</div>`
       : '';
 
     const horas = porFecha();
@@ -154,6 +157,7 @@ export function montarSelector(raiz, { producto, duracion, onElegir, onMarcar = 
   raiz.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b || b.disabled) return;
+    if (b.classList.contains('sel-ver-perfil')) { abrirPerfil(estado.elegida, b); return; }
     if (b.classList.contains('sel-hora') && onMarcar) {
       estado.marcada = { inicio: b.dataset.inicio, nutricionista: b.dataset.nutri, modalidad: estado.modalidad, nutricionistaNombre: b.dataset.nombre };
       raiz.querySelectorAll('.sel-hora').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
@@ -178,6 +182,55 @@ export function montarSelector(raiz, { producto, duracion, onElegir, onMarcar = 
       estado.mes = meses[Math.min(meses.length - 1, meses.indexOf(estado.mes) + 1)]; pintar();
     }
   });
+
+  // El perfil completo, en una hoja que sube desde abajo (22-dic-2026). Se cierra con la ×,
+  // con «Ver horas de…», tocando afuera, con Esc o arrastrándola hacia abajo; el foco vuelve a «Ver perfil».
+  function abrirPerfil(n, origen) {
+    if (!n?.perfil || document.querySelector('.sel-hoja')) return;
+    const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const velo = document.createElement('div');
+    velo.className = 'sel-velo';
+    const hoja = document.createElement('div');
+    hoja.className = 'sel-hoja';
+    hoja.setAttribute('role', 'dialog');
+    hoja.setAttribute('aria-modal', 'true');
+    hoja.setAttribute('aria-label', `Perfil de ${n.nombre}`);
+    hoja.innerHTML = '<div class="sel-hoja-asa" aria-hidden="true"></div><button type="button" class="sel-hoja-cerrar" aria-label="Cerrar">×</button>'
+      + `<div class="sel-hoja-cab">${n.foto ? `<img src="${esc(n.foto)}" alt="">` : ''}<div><h3>${esc(n.nombre)}</h3>${n.tema ? `<small>${esc(n.tema)}</small>` : ''}</div></div>`
+      + `<p>${esc(n.perfil)}</p><button type="button" class="rs-btn sel-hoja-listo">Ver horas de ${esc(n.nombre)}</button>`
+      + '<button type="button" class="sel-hoja-todas">Ver horas de todo el equipo</button>';
+    document.body.append(velo, hoja);
+    requestAnimationFrame(() => requestAnimationFrame(() => { velo.classList.add('is-on'); hoja.classList.add('is-on'); }));
+    hoja.querySelector('.sel-hoja-cerrar').focus({ preventScroll: true });
+    const alTeclado = (e) => {
+      if (e.key === 'Escape') cerrar();
+      if (e.key === 'Tab') {
+        const f = [...hoja.querySelectorAll('button')];
+        if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+        else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+      }
+    };
+    document.addEventListener('keydown', alTeclado);
+    function cerrar(despues) {
+      document.removeEventListener('keydown', alTeclado);
+      velo.classList.remove('is-on'); hoja.classList.remove('is-on');
+      setTimeout(() => { velo.remove(); hoja.remove(); }, quieto ? 0 : 280);
+      if (despues) despues(); else if (origen?.isConnected) origen.focus({ preventScroll: true });
+    }
+    velo.addEventListener('click', () => cerrar());
+    hoja.querySelector('.sel-hoja-cerrar').addEventListener('click', () => cerrar());
+    hoja.querySelector('.sel-hoja-listo').addEventListener('click', () => cerrar());
+    hoja.querySelector('.sel-hoja-todas').addEventListener('click', () => cerrar(() => { estado.nutricionista = ''; cargar(); }));
+    let y0 = null;
+    hoja.addEventListener('touchstart', (e) => { y0 = hoja.scrollTop > 0 ? null : e.touches[0].clientY; }, { passive: true });
+    hoja.addEventListener('touchmove', (e) => { if (y0 == null) return; const d = e.touches[0].clientY - y0; if (d > 0) hoja.style.transform = `translateY(${d}px)`; }, { passive: true });
+    hoja.addEventListener('touchend', (e) => {
+      if (y0 == null) return;
+      const d = e.changedTouches[0].clientY - y0;
+      hoja.style.transform = ''; y0 = null;
+      if (d > 90) cerrar();
+    });
+  }
 
   cargar();
   // recargar(cambios): vuelve a pedir las horas; con { producto, duracion, bloqueMin }, para otro producto
