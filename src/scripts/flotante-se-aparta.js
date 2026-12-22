@@ -1,6 +1,8 @@
 // El botón flotante de WhatsApp se aparta (21-dic-2026) cuando en la franja baja de la pantalla hay
-// un botón principal, un botón de enviar o el pie: así no los tapa. Solo en celular; en computadora
-// el flotante queda al costado y no tapa nada. Lo usan FloatingWhatsApp.astro (portada) y
+// un botón principal, un botón de enviar o el pie: así no los tapa. En celular esos botones van de
+// borde a borde y siempre quedarían debajo; en pantallas más anchas solo se aparta ante lo que llega
+// hasta su esquina (22-dic-2026: el botón de la lista de planes en la columna derecha, y el pie, cuyo
+// aviso legal tapaba al final de la página). Lo usan FloatingWhatsApp.astro (portada) y
 // WhatsAppDudas.astro (/reservar/). El estilo del estado apartado (clase `flotante--apartado`) lo
 // pone cada componente, con su respeto a «menos movimiento».
 
@@ -23,8 +25,19 @@ export function apartarFlotante(flotante, selectores = SELECTORES_QUE_NO_SE_TAPA
   const enFranja = new Set();
   const observados = new WeakSet();
 
+  // ¿Quedaría debajo del flotante? En celular, siempre. En pantallas más anchas se compara de lado a
+  // lado: solo cuenta lo que llega hasta la esquina donde está el flotante.
+  const loTaparia = (el) => {
+    if (celular.matches) return true;
+    const f = flotante.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.right > f.left && r.left < f.right;
+  };
+
   const aplicar = () => {
-    flotante.classList.toggle('flotante--apartado', celular.matches && enFranja.size > 0);
+    let tapa = false;
+    for (const el of enFranja) if (loTaparia(el)) { tapa = true; break; }
+    flotante.classList.toggle('flotante--apartado', tapa);
   };
 
   const io = new IntersectionObserver((entradas) => {
@@ -56,4 +69,11 @@ export function apartarFlotante(flotante, selectores = SELECTORES_QUE_NO_SE_TAPA
     requestAnimationFrame(() => { pendiente = false; observarNuevos(); aplicar(); });
   }).observe(document.body, { childList: true, subtree: true });
   celular.addEventListener?.('change', aplicar);
+  // Al cambiar el ancho de la ventana cambia qué queda debajo.
+  let midiendo = false;
+  addEventListener('resize', () => {
+    if (midiendo) return;
+    midiendo = true;
+    requestAnimationFrame(() => { midiendo = false; aplicar(); });
+  }, { passive: true });
 }
