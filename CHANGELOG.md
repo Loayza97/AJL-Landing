@@ -4,7 +4,7 @@ Cambios visibles del sitio y de la reserva web, del más reciente al más antigu
 
 ## Parte 7 · Texto de «Tus sesiones» (22-dic-2026)
 
-- En «Todos los planes incluyen» (portada y reserva), el detalle de «Sesiones uno a uno con tu nutricionista» dice «Un nutricionista de nuestro equipo tendrá una sesión uno a uno contigo para entender tu vida: …» en lugar de «Alguien de nuestro equipo de nutricionistas conversa contigo a solas…».
+- En «Todos los planes incluyen» (portada y reserva), el detalle de «Sesiones uno a uno con tu nutricionista» dice «Un o una nutricionista de nuestro equipo tendrá una sesión uno a uno contigo para entender tu vida: …» en lugar de «Alguien de nuestro equipo de nutricionistas conversa contigo a solas…».
 
 ## Parte 7 · «Continuar» en el horario (22-dic-2026)
 

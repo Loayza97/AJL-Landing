@@ -160,8 +160,9 @@ export const incluyenTodos = [
     idea: 'Sesiones uno a uno con tu nutricionista',
     titulo: 'Tus sesiones',
     // Alejandro, 22-dic-2026, por voz: «un nutricionista de nuestro equipo tendrá una sesión uno a uno contigo para
-    // entender tu vida», en lugar de «Alguien de nuestro equipo de nutricionistas conversa contigo a solas…».
-    detalle: 'Un nutricionista de nuestro equipo tendrá una sesión uno a uno contigo para entender tu vida: tu rutina, cómo comes hoy, lo que te gusta y tu objetivo.',
+    // entender tu vida», en lugar de «Alguien de nuestro equipo de nutricionistas conversa contigo a solas…»; luego
+    // eligió «un o una» (regla del 21-dic-2026: «un o una nutricionista del equipo»).
+    detalle: 'Un o una nutricionista de nuestro equipo tendrá una sesión uno a uno contigo para entender tu vida: tu rutina, cómo comes hoy, lo que te gusta y tu objetivo.',
   },
   {
     // Alejandro, 22-dic-2026: «lo que la gente quiere saber es cómo manejar su dieta cuando están en la calle»;
