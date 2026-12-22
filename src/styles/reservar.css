@@ -146,7 +146,7 @@
 .sel-d { aspect-ratio: 1; max-height: 52px; width: 100%; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: var(--letra-lectura); }
 button.sel-d { border: 0; background: var(--gold-pale); color: var(--ink); font: inherit; font-weight: var(--peso-fuerte); cursor: pointer; }
 button.sel-d[aria-pressed=true] { background: var(--ink); color: #fff; }
-.sel-d--off { color: var(--gris-suave); text-decoration: line-through; text-decoration-color: var(--linea-campo); }   /* antes #c9c5ba (1,7): ahora se lee y el tachado dice que no se puede */
+.sel-d--off { color: #949189; }   /* días sin horario: apagados pero legibles (antes #c9c5ba, 1,7; ahora 3,0 sobre el fondo). Es un control desactivado: va más claro que los días con horario a propósito */
 .sel-dia { border-left: 1px solid var(--hair); padding-left: 24px; }
 .sel-dia-t { display: block; font-size: var(--letra-lectura); margin-bottom: 4px; }
 .sel-horas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
