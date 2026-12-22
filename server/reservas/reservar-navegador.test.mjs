@@ -45,6 +45,10 @@ const toqueHora = (raiz, inicio = '2026-12-01T15:00:00Z') => {
   return raiz.disparar('click', { target: { closest: () => boton } });
 };
 
+// En /reservar/ tocar una hora solo la marca; «Continuar» del horario la aparta (22-dic-2026).
+const continuar = (tomar) => tomar('#p3-continuar').disparar('click');
+const elegirHora = async (tomar, inicio) => { await toqueHora(tomar('#p3-selector'), inicio); return continuar(tomar); };
+
 const esperar = () => new Promise((ok) => setTimeout(ok, 0));
 const json = (status, cuerpo) => ({ ok: status >= 200 && status < 300, status, json: async () => cuerpo });
 const futuro = () => new Date(Date.now() + 10 * 60000).toISOString();
@@ -123,7 +127,7 @@ test('bug 1: tras una hora vencida (410), al elegir otra hora «Pagar» vuelve a
   assert.equal(tomar('#p3-error').textContent, 'Se venció el tiempo para apartar tu hora. Elige otra.', 'el 410 lleva al paso 3');
 
   // Elige otra hora en el selector del paso 3: vuelve al paso 4.
-  await toqueHora(tomar('#p3-selector'));
+  await elegirHora(tomar);
   await esperar();
   assert.ok(llamadas.some((l) => l.url.startsWith('/api/reservas/apartar')), 'se apartó la nueva hora');
   assert.equal(boton.disabled, false, '«Pagar» tiene que responder en el paso 4 sin recargar');
@@ -146,18 +150,23 @@ test('bug 2: un doble toque en una hora manda un solo «apartar»; al terminar, 
   const apartados = () => llamadas.filter((l) => l.url.startsWith('/api/reservas/apartar')).length;
   const raiz = tomar('#p3-selector');
 
-  toqueHora(raiz);
-  toqueHora(raiz);
+  await toqueHora(raiz);
+  assert.equal(apartados(), 0, 'tocar la hora solo la marca: no aparta');
+  assert.equal(tomar('#p3-continuar').disabled, false, 'con la hora marcada, «Continuar» se enciende');
+  continuar(tomar);
+  continuar(tomar);
   await esperar();
-  assert.equal(apartados(), 1, 'el segundo toque, con el primero en curso, se ignora');
+  assert.equal(apartados(), 1, 'el segundo toque en «Continuar», con el primero en curso, se ignora');
 
   soltar();
   await esperar(); await esperar();
   assert.equal(tomar('#p3-error').textContent, 'Esa hora ya no está disponible.');
 
-  toqueHora(raiz);
+  assert.equal(tomar('#p3-continuar').disabled, true, 'la hora tomada se desmarca y «Continuar» se apaga');
+  await toqueHora(raiz);
+  continuar(tomar);
   await esperar();
-  assert.equal(apartados(), 2, 'terminado el primero (con error), otro toque sí aparta');
+  assert.equal(apartados(), 2, 'terminado el primero (con error), otra hora y «Continuar» sí apartan');
 });
 
 test('selector de horas (también /reservar/reubicar/): ignora toques mientras onElegir está en curso y se suelta con éxito o con error', async () => {
@@ -268,7 +277,7 @@ test('una opción de Parejas elegida en la portada abre su calendario con bloque
   const dia = tomar('#p3-selector').querySelector('.sel-dia').innerHTML;
   assert.match(dia, /5:00\sp\.\sm\. – 7:00\sp\.\sm\./);
 
-  await toqueHora(tomar('#p3-selector'), '2026-12-10T22:00:00Z');
+  await elegirHora(tomar, '2026-12-10T22:00:00Z');
   await esperar();
   const apartar = JSON.parse(llamadas.find((l) => l.url.startsWith('/api/reservas/apartar')).init.body);
   assert.equal(apartar.producto, 'pareja_constancia');
@@ -303,7 +312,7 @@ test('p4 de pareja muestra los dos pacientes y oculta los campos individuales', 
     responder: rutasPareja({ '/api/reservas/apartar': () => json(200, apartadaPareja('tok-p')) }),
   });
   await esperar(); await esperar();
-  await toqueHora(tomar('#p3-selector'), '2026-12-10T22:00:00Z');
+  await elegirHora(tomar, '2026-12-10T22:00:00Z');
   await esperar();
   assert.equal(tomar('#f-pareja').hidden, false, 'se ven los dos pacientes');
   assert.equal(tomar('#f-individual').hidden, true, 'los campos de una persona se ocultan');
@@ -321,7 +330,7 @@ test('pagar en pareja manda p1, p2, quien_paga y autorizo_p2', async () => {
     }),
   });
   await esperar(); await esperar();
-  await toqueHora(tomar('#p3-selector'), '2026-12-10T22:00:00Z');
+  await elegirHora(tomar, '2026-12-10T22:00:00Z');
   await esperar();
 
   await llenarBloques(tomar, { quien: 'p2' });
@@ -356,7 +365,7 @@ test('paso 4 de pareja: un bloque a la vez; no se avanza con datos inválidos', 
     search: '?plan=parejas&opcion=pareja_mes', responder: rutasPareja({ '/api/reservas/apartar': () => json(200, apartadaPareja('tok-p')) }),
   });
   await esperar(); await esperar();
-  await toqueHora(tomar('#p3-selector'), '2026-12-10T22:00:00Z');
+  await elegirHora(tomar, '2026-12-10T22:00:00Z');
   await esperar();
   const abiertos = () => [1, 2, 3].filter((n) => !tomar(`#f-b${n}-panel`).inert);
   assert.deepEqual(abiertos(), [1]);
@@ -405,7 +414,7 @@ test('pagar en pareja: un error del servidor abre el bloque que corresponde', as
     }),
   });
   await esperar(); await esperar();
-  await toqueHora(tomar('#p3-selector'), '2026-12-10T22:00:00Z');
+  await elegirHora(tomar, '2026-12-10T22:00:00Z');
   await esperar();
   await llenarBloques(tomar);
 
@@ -450,8 +459,9 @@ test('un doble toque en un bloque manda un solo apartar', async () => {
   });
   await esperar(); await esperar();
   const raiz = tomar('#p3-selector');
-  toqueHora(raiz, '2026-12-10T22:00:00Z');
-  toqueHora(raiz, '2026-12-10T22:00:00Z');
+  await toqueHora(raiz, '2026-12-10T22:00:00Z');
+  continuar(tomar);
+  continuar(tomar);
   await esperar();
   assert.equal(llamadas.filter((l) => l.url.startsWith('/api/reservas/apartar')).length, 1);
   soltar();
@@ -607,7 +617,7 @@ test('paso 4: la forma elegida sigue marcada al cambiar de hora', async () => {
   });
   await elegirForma('completo');
   await tocar('button[data-producto],button[data-volver]', { volver: 'p3' });
-  await toqueHora(tomar('#p3-selector'));
+  await elegirHora(tomar);
   await esperar();
   assert.equal(tomar('#p4-pagar').textContent, 'Pagar S/1.950 con Mercado Pago', 'no vuelve sola al cobro mensual');
 });
@@ -622,7 +632,7 @@ test('paso 4 de pareja: «¿Cómo quieren pagar?» con los montos de los dos; el
     }),
   });
   await esperar(); await esperar();
-  await toqueHora(tomar('#p3-selector'), '2026-12-10T22:00:00Z');
+  await elegirHora(tomar, '2026-12-10T22:00:00Z');
   await esperar();
   assert.equal(tomar('#p4-forma').hidden, false);
   assert.equal(tomar('#p4-forma-t').textContent, '¿Cómo quieren pagar?');

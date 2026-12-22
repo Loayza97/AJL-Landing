@@ -143,8 +143,27 @@ function abrirP3(mensaje = '') {
   irA('p3');
   const opciones = { producto: estado.producto, duracion: estado.duracion, bloqueMin: estado.pareja ? BLOQUE_PAREJA_MIN : null };
   if (estado.selector) { estado.selector.recargar(opciones); return; }
-  estado.selector = montarSelector($('#p3-selector'), { ...opciones, onElegir: apartar });
+  estado.selector = montarSelector($('#p3-selector'), { ...opciones, onElegir: apartar, onMarcar: marcarHora });
 }
+
+// «Continuar» del horario (Alejandro, 22-dic-2026: al tocar la hora «de frente me está lanzando a la otra página»).
+// Tocar una hora la marca y enciende «Continuar»; «Continuar» la aparta y abre los datos. Mientras aparta, un
+// segundo toque no hace nada (antes lo cuidaba el selector: auditoría del 23-nov-2026, doble toque = dos horas).
+let apartando = false;
+function marcarHora(eleccion) {
+  estado.horaMarcada = eleccion;
+  if (eleccion) $('#p3-error').textContent = '';
+  if (!apartando) $('#p3-continuar').disabled = !eleccion;
+}
+$('#p3-continuar').addEventListener('click', async () => {
+  if (apartando || !estado.horaMarcada) return;
+  apartando = true;
+  $('#p3-continuar').disabled = true;
+  try { await apartar(estado.horaMarcada); } finally {
+    apartando = false;
+    $('#p3-continuar').disabled = !estado.horaMarcada;
+  }
+});
 
 // La hora apartada se recuerda en el navegador hasta que vence su plazo, para
 // soltarla si la persona elige otra (también si cerró la pestaña y volvió).

@@ -2,6 +2,10 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## Parte 7 · «Continuar» en el horario (22-dic-2026)
+
+- En /reservar/, tocar una hora ya no salta a los datos: la marca (en azul) y enciende «Continuar», que aparta la hora y abre los datos. En celular, si el botón queda fuera de la pantalla, sale abajo la misma barra amarilla «Continuar» que al elegir un plan. Cambiar de día, modalidad o nutricionista desmarca la hora y apaga el botón. Agenda con link y reubicar siguen eligiendo con un toque.
+
 ## Parte 7 · «Qué incluye» propio de cada plan (22-dic-2026)
 
 - Bajo los planes para ti, un enlace cerrado «Qué incluye 2 sesiones al mes» que sigue al plan marcado. Cada texto empieza por las sesiones que se prometen cada mes («4 sesiones cada mes: …») y luego las desglosa; los controles dicen «donde ajustamos tu plan». En 2 y 4 sesiones: «El primer mes, además: 1 evaluación al cierre del mes». Reemplaza la línea «Con 2 sesiones al mes: …» del primer beneficio.

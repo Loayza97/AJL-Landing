@@ -137,6 +137,11 @@ button.sel-d[aria-pressed=true] { background: var(--ink); color: #fff; }
 .sel-horas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
 .sel-dia .sel-hora { display: flex; flex-direction: column; align-items: center; gap: 4px; border: 1px solid var(--hair); background: var(--paper); border-radius: 10px; padding: 10px 6px; font: inherit; cursor: pointer; color: var(--ink); }
 .sel-dia .sel-hora:hover { border-color: var(--gold); }
+/* Hora marcada (22-dic-2026): tocarla la marca; «Continuar» la aparta. */
+.sel-dia .sel-hora[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.sel-dia .sel-hora[aria-pressed=true] span { color: rgba(255, 255, 255, .85); }
+/* «Continuar» del horario: apagado hasta marcar una hora. */
+#p3-continuar:disabled { opacity: .4; cursor: default; transform: none; }
 .sel-hora span { display: inline-flex; align-items: center; gap: 5px; font-size: .78rem; color: var(--muted); }
 .sel-hora img { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; }
 .sel-msg { color: var(--muted); }
