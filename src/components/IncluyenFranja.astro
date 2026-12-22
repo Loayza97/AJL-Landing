@@ -1,0 +1,145 @@
+---
+// ─── Franja «Todos los planes incluyen» con «Ver qué incluye» ───────────────
+// Una sola para todo el catálogo (21-dic-2026): los planes individuales y los familiares de la
+// portada, y el paso de Plan Parejas de /reservar/. Tres ideas con check y, detrás del botón, el
+// detalle de cada una (20-dic-2026: «Sí, prefiero un botón»). La ventana nace desde el botón con una
+// animación corta (regla del 21-dic-2026) y se cierra con la ×, con Esc o tocando afuera.
+//
+// Props:
+//   ideas    las tres frases de la franja (incluyenTodos[].idea).
+//   detalle  [{ titulo, detalle }], una por idea y en el mismo orden.
+//   id       id de la ventana (único en la página).
+//   nota     opcional, al lado del título: «para cada uno» en Parejas.
+//   etiqueta nombre de la ventana para lectores de pantalla.
+//   boton    texto del botón que abre la ventana (la evaluación usa «Ver en qué consiste»).
+//   soloBoton  sin la caja ni las tres ideas: solo «Ver qué incluye», centrado (la evaluación y el Plan Parejas en ListaPlanes.astro).
+interface Props {
+  ideas: string[];
+  detalle: { titulo: string; detalle: string }[];
+  id: string;
+  nota?: string;
+  etiqueta?: string;
+  boton?: string;
+  soloBoton?: boolean;
+}
+const { ideas, detalle, id, nota, etiqueta = 'Qué incluyen todos los planes', boton = 'Ver qué incluye', soloBoton = false } = Astro.props;
+---
+
+<div class:list={['if-franja', { 'if-franja--solo': soloBoton }]}>
+  {!soloBoton && <h3 class="if-t">Todos los planes incluyen{nota && <span class="if-nota"> · {nota}</span>}</h3>}
+  {!soloBoton && <ol class="if-ideas">
+    {ideas.map((x, i) => (
+      <li style={`--if-i:${i}`}><svg class="if-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="11" /><path d="M6.5 11.4l3 3 6-6.2" /></svg><span>{x}</span></li>
+    ))}
+  </ol>}
+  <button type="button" class="if-verinc" aria-expanded="false" aria-controls={id}>{boton}</button>
+  <div class="if-ventana" id={id} role="dialog" aria-label={etiqueta} tabindex="-1" hidden>
+    <button type="button" class="if-ventana-x" aria-label="Cerrar">×</button>
+    {detalle.map((x) => (
+      <p><b>{x.titulo}</b>{x.detalle}</p>
+    ))}
+  </div>
+</div>
+
+<script>
+  // Cada idea aparece con su check, una tras otra, al llegar a la franja (Alejandro, 21-dic-2026: «que aparezcan
+  // uno, dos, tres, y que se vayan ticleando»; eligió la opción B: «cada texto aparece con su check»).
+  // Sin JavaScript o con «menos movimiento», los checks ya están puestos.
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window) {
+    const marcar = new IntersectionObserver((lista) => lista.forEach((q) => {
+      if (!q.isIntersecting) return;
+      marcar.unobserve(q.target);
+      q.target.classList.add('is-marcando');
+    }), { threshold: 0.6 });
+    document.querySelectorAll<HTMLElement>('.if-ideas').forEach((ol) => { ol.classList.add('is-espera'); marcar.observe(ol); });
+  }
+
+  // Vale para todas las franjas de la página: abrir una cierra las demás.
+  const quieto = matchMedia('(prefers-reduced-motion: reduce)');
+  const franjas = [...document.querySelectorAll<HTMLElement>('.if-franja')].map((f) => ({
+    boton: f.querySelector<HTMLButtonElement>('.if-verinc')!,
+    ventana: f.querySelector<HTMLElement>('.if-ventana')!,
+  }));
+  const cerrarVentana = (fr: (typeof franjas)[number], devolverFoco = false) => {
+    if (fr.ventana.hidden) return;
+    fr.ventana.classList.remove('is-on');
+    fr.ventana.hidden = true;
+    fr.boton.setAttribute('aria-expanded', 'false');
+    if (devolverFoco) fr.boton.focus();
+  };
+  for (const fr of franjas) {
+    const { boton, ventana } = fr;
+    boton.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!ventana.hidden) { cerrarVentana(fr); return; }
+      franjas.forEach((otra) => otra !== fr && cerrarVentana(otra));
+      ventana.hidden = false;
+      boton.setAttribute('aria-expanded', 'true');
+      // Dos cuadros: primero se dibuja chica y después crece.
+      requestAnimationFrame(() => requestAnimationFrame(() => ventana.classList.add('is-on')));
+      ventana.focus({ preventScroll: true });
+      // Baja lo justo para que se vea entera, cuando terminó de crecer: antes la página todavía no cuenta su alto.
+      setTimeout(() => ventana.scrollIntoView({ block: 'nearest', behavior: quieto.matches ? 'auto' : 'smooth' }), quieto.matches ? 40 : 240);
+    });
+    ventana.querySelector('.if-ventana-x')!.addEventListener('click', () => cerrarVentana(fr, true));
+    // Al salir con Tab, la ventana no se queda abierta tapando la primera tarjeta.
+    ventana.addEventListener('focusout', (e) => {
+      if (!ventana.contains(e.relatedTarget as Node) && e.relatedTarget !== boton) cerrarVentana(fr);
+    });
+  }
+  document.addEventListener('click', (e) => {
+    const dentro = (e.target as Element).closest('.if-ventana');
+    franjas.forEach((fr) => fr.ventana !== dentro && cerrarVentana(fr));
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    franjas.forEach((fr) => cerrarVentana(fr, !fr.ventana.hidden));
+  });
+</script>
+
+<style>
+.if-franja {
+  --if-ink: var(--azul); --if-muted: var(--gris); --if-gold: var(--dorado); --if-gold-ink: var(--dorado-texto);
+  position: relative; background: #fff; border: 2px solid var(--if-gold); border-radius: 14px; padding: 14px 16px;
+  text-align: left; font-family: var(--font); color: var(--if-ink);
+}
+.if-franja--solo { border: 0; background: none; padding: 0; margin-top: 16px; text-align: center; }
+.if-franja--solo .if-ventana { text-align: left; left: 50%; margin-left: calc(min(340px, 100% - 24px) / -2); top: calc(100% + 8px); }
+.if-franja * { box-sizing: border-box; }
+.if-franja .if-t { margin: 0 0 6px; font-family: inherit; font-size: 14px; font-weight: 700; letter-spacing: 0; line-height: 1.35; color: inherit; }
+.if-nota { font-weight: 500; font-size: 12.5px; color: var(--if-muted); }
+.if-ideas { list-style: none; margin: 0; padding: 0; display: grid; }
+.if-ideas li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; font-size: 13.5px; font-weight: 600; line-height: 1.35; }
+.if-ideas li + li { border-top: 1px solid #eee3c8; }
+.if-check { flex: none; width: 22px; height: 22px; }
+.if-check circle { fill: var(--crema); transform-origin: 11px 11px; }
+.if-check path { fill: none; stroke: var(--if-gold-ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 16; stroke-dashoffset: 0; }
+/* En espera: la idea oculta, círculo chico y check sin dibujar. Al llegar, cada 0,55 s entra una idea, crece su
+   círculo y se dibuja su check; cada idea tarda 0,75 s y las tres, 1,95 s. Historia: 0,45 s entre ideas (total 1,5 s,
+   «ocurre tan rápido que se pierde»), luego 0,7 s (total 2,4 s, «hay mucho tiempo de espera» entre una y otra),
+   ahora el punto medio (Alejandro, 21-dic-2026, «Probemos el punto medio»). */
+.if-ideas.is-espera li { opacity: 0; transform: translateY(8px); }
+.if-ideas.is-espera .if-check circle { transform: scale(.4); opacity: 0; }
+.if-ideas.is-espera .if-check path { stroke-dashoffset: 16; }
+.if-ideas.is-marcando li { opacity: 1; transform: none; transition: opacity .35s, transform .35s cubic-bezier(.2, .8, .2, 1); transition-delay: calc(var(--if-i) * .55s + .1s); }
+.if-ideas.is-marcando .if-check circle { transform: none; opacity: 1; transition: transform .3s cubic-bezier(.3, 1.4, .5, 1), opacity .25s; transition-delay: calc(var(--if-i) * .55s + .2s); }
+.if-ideas.is-marcando .if-check path { stroke-dashoffset: 0; transition: stroke-dashoffset .35s ease-out; transition-delay: calc(var(--if-i) * .55s + .4s); }
+.if-verinc { border: 0; background: none; padding: 0; min-height: 28px; margin-top: 4px; font: 700 13.5px var(--font); color: var(--if-gold-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.if-verinc:focus-visible { outline: 3px solid var(--if-gold-ink); outline-offset: 3px; }
+.if-ventana { scroll-margin: 16px; position: absolute; z-index: 20; top: calc(100% - 6px); left: 12px; width: min(340px, calc(100% - 24px)); background: #fff; border: 2px solid var(--if-gold); border-radius: 14px; padding: 14px 34px 12px 16px; box-shadow: 0 16px 40px rgba(var(--azul-rgb), .25); font-size: 13.5px; line-height: 1.5; color: var(--if-muted); transform-origin: 60px -8px; transform: scale(.25); opacity: 0; transition: transform .22s cubic-bezier(.2, .8, .2, 1.1), opacity .18s; }
+.if-ventana.is-on { transform: none; opacity: 1; }
+.if-ventana:focus { outline: none; }
+.if-ventana p { margin: 0; font-family: inherit; }
+.if-ventana p + p { margin-top: 9px; }
+.if-ventana b { display: block; color: var(--if-ink); font-size: 14.5px; margin-bottom: 3px; }
+.if-ventana-x { position: absolute; top: 2px; right: 4px; width: 36px; height: 36px; border: 0; background: none; font-size: 20px; line-height: 1; color: var(--if-muted); cursor: pointer; border-radius: 50%; }
+.if-ventana-x:focus-visible { outline: 3px solid var(--if-gold-ink); outline-offset: -4px; }
+@media (min-width: 720px) {
+  .if-ideas { grid-template-columns: repeat(3, 1fr); }
+  .if-ideas li + li { border-top: 0; border-left: 1px solid #eee3c8; padding-left: 16px; }
+  .if-ideas li { padding-right: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .if-ventana { transition: none; transform: none; }
+}
+</style>

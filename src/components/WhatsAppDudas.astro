@@ -5,9 +5,9 @@
 // 79 se fueron sin enviar sus datos y 12 los enviaron y no pagaron).
 //   - Es el mismo círculo verde de la portada, unido a una etiqueta verde: «¿No sabes cuál elegir?
 //     Escríbenos». Está desde que se entra a la reserva. En computadora, con la etiqueta abierta.
-//     En celular entra solo el círculo y a los 10 s de estar en la reserva (en el paso que sea) la
-//     etiqueta se abre y ya no se recoge (pedido de Alejandro, 2-dic-2026). La página gana espacio
-//     al final para no tapar el último botón.
+//     En celular entra solo el círculo y la etiqueta se abre si la persona lleva 20 s sin moverse ni
+//     tocar nada; al moverse vuelve a círculo (21-dic-2026; antes se abría a los 10 s y ya no se
+//     recogía, pedido del 2-dic-2026). La página gana espacio al final para no tapar el último botón.
 //   - No sale en el detalle del Plan Parejas (tiene su propio botón) ni, en celular, mientras
 //     se escribe en el formulario (quedaría sobre el teclado, tapando los campos).
 //   - Mensaje y sección: WA_DUDA_PLANES_MESSAGE (decisión 5 del 22-nov-2026) y `reservar_dudas`.
@@ -24,14 +24,16 @@ const href = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(WA_DUDA_PLANE
 </a>
 
 <script>
+  import { apartarFlotante } from '../scripts/flotante-se-aparta.js';
+  import { encogerAlMoverse } from '../scripts/flotante-se-encoge.js';
   const wd = document.getElementById('wd');
   if (wd) {
-    // Celular: solo el círculo; a los 10 s de haber entrado se abre la etiqueta y queda abierta.
-    const ESPERA = 10000;
-    if (matchMedia('(max-width: 640px)').matches) {
-      wd.classList.add('wd--chico');
-      window.setTimeout(() => wd.classList.remove('wd--chico'), ESPERA);
-    }
+    // En celular se aparta cuando un botón del paso (.rs-btn, enviar) llega a la franja baja de la
+    // pantalla, para no taparlo (21-dic-2026).
+    apartarFlotante(wd);
+    // Celular: solo el círculo; la etiqueta se abre si la persona lleva 20 s sin desplazarse ni tocar
+    // nada (regla de «duda», 21-dic-2026), y vuelve a círculo apenas se mueve.
+    encogerAlMoverse(wd, { clase: 'wd--chico', espera: 20000, empiezaChico: true, contarToques: true });
     const alCambiarDePaso = () => {
       const paso = document.body.dataset.rsPaso;
       if (paso) wd.hidden = paso === 'pp';
@@ -80,11 +82,19 @@ const href = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(WA_DUDA_PLANE
     border-radius: 22px;
     background: #25D366;
     color: #111111;
-    font: 700 .9rem/1 "Montserrat", "Helvetica Neue", Arial, sans-serif;
+    font: 700 .9rem/1 var(--font);
     white-space: nowrap;
     box-shadow: 0 4px 16px rgba(17, 17, 17, .14);
     transition: opacity .2s ease, transform .2s ease;
   }
+  .wd.flotante--apartado {
+    opacity: 0;
+    transform: translateY(12px);
+    pointer-events: none;
+    visibility: hidden;
+    transition: opacity .2s ease, transform .2s ease, visibility 0s linear .2s;
+  }
+  .wd { transition: opacity .2s ease, transform .2s ease; }
   .wd--chico .wd-txt { opacity: 0; transform: translateX(10px); pointer-events: none; }
   .wd:hover .wd-ico { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(37, 211, 102, .5); }
   .wd:active .wd-ico { transform: translateY(0); }
@@ -93,7 +103,7 @@ const href = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(WA_DUDA_PLANE
   @keyframes wd-entra { from { opacity: 0; transform: translateY(8px); } }
 
   @media (max-width: 640px) {
-    /* La etiqueta queda abierta: este espacio deja subir el final de cada paso por encima. */
+    /* La etiqueta puede abrirse: este espacio deja subir el final de cada paso por encima. */
     :global(body:has(.wd:not([hidden]))) { padding-bottom: 5.5rem; }
     /* Mientras se escribe en el formulario, el botón quedaría sobre el teclado. */
     :global(body:has(.rs :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus)) .wd { opacity: 0; pointer-events: none; }
@@ -103,7 +113,7 @@ const href = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(WA_DUDA_PLANE
     .wd-txt { font-size: .78rem; padding: 0 34px 0 12px; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .wd { animation: none; }
+    .wd, .wd.flotante--apartado { animation: none; transition: none; transform: none; }
     .wd-ico, .wd-txt { transition: none; }
   }
 </style>

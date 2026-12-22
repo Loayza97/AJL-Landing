@@ -9,47 +9,58 @@
 <title>Reclamo recibido · AJL Nutrición</title>
 
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preload" href="/fuentes/poppins-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fuentes/poppins-700.woff2" as="font" type="font/woff2" crossorigin>
 
 <style>
-  /* ── Base autocontenida — Tema AJL (verde + terracota) ───────────────────── */
+  /* ── Base autocontenida — colores y letra de src/styles/tokens.css (opción D, 20-dic-2026) ──
+     Esta página es HTML fijo de public/ y no carga global.css: si cambian los tokens, cambiar aquí.
+     Botón principal: amarillo cálido #ffcc4d con letra #0d1020 (21-dic-2026). */
+  @font-face { font-family: 'Poppins'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fuentes/poppins-400.woff2') format('woff2'); }
+  @font-face { font-family: 'Poppins'; font-style: normal; font-weight: 600; font-display: swap; src: url('/fuentes/poppins-600.woff2') format('woff2'); }
+  @font-face { font-family: 'Poppins'; font-style: normal; font-weight: 700; font-display: swap; src: url('/fuentes/poppins-700.woff2') format('woff2'); }
+  @font-face { font-family: 'Poppins'; font-style: normal; font-weight: 800; font-display: swap; src: url('/fuentes/poppins-800.woff2') format('woff2'); }
   :root {
-    --verde: #2F6E52; --verde-osc: #173C2C; --verde-claro: #E9F1EB;
-    --dorado: #D68A5C; --dorado-osc: #BE6E42; --dorado-claro: #F6E5D9;
-    --crema: #FBF7F1; --ink: #20302A; --ink-soft: #5E6B63;
-    --gold: #D68A5C; --green: #2F6E52; --bg: #FBF7F1;
-    --card: #ffffff; --line: #e6e2d9;
-    --font: 'Inter', 'Segoe UI', system-ui, sans-serif;
-    --font-head: 'Fraunces', Georgia, 'Times New Roman', serif;
+    --azul: #202a4d; --azul-rgb: 32, 42, 77;
+    --dorado: #d4a843; --dorado-osc: #c2962f; --dorado-texto: #8a6a1f; --dorado-claro: #fffaf0;
+    --crema: #f8f3e6; --fondo: #fdfbf6; --linea: #e6dfcd; --linea-campo: #cfc8b6;
+    --gris: #585d70; --rojo-error: #8a2a1c; --rojo-claro: #f6dcd6;
+    --boton: #ffcc4d; --boton-osc: #f5bd2e; --boton-tinta: #0d1020;
+    /* Nombres que usan las reglas de abajo */
+    --ink: var(--azul); --ink-soft: var(--gris);
+    --gold: var(--dorado); --green: var(--azul); --bg: var(--fondo);
+    --card: #ffffff; --line: var(--linea);
+    --font: 'Poppins', system-ui, sans-serif;
+    --font-head: var(--font);
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: var(--font); background: var(--crema); color: var(--ink); line-height: 1.65; -webkit-font-smoothing: antialiased; }
+  body { font-family: var(--font); background: var(--fondo); color: var(--ink); line-height: 1.65; -webkit-font-smoothing: antialiased; }
   a { color: inherit; text-decoration: none; }
   .container { max-width: 820px; margin-inline: auto; padding-inline: clamp(1rem, 4vw, 2rem); }
   main { padding-block: clamp(1.75rem, 4vw, 3rem); }
-  .checkout-nav { background: var(--verde-osc); color: #fff; padding: 14px 0; }
+  .checkout-nav { background: var(--crema); color: var(--azul); border-bottom: 1px solid var(--linea); padding: 14px 0; }
   .checkout-nav .container { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-  .checkout-nav .logo { display: inline-flex; align-items: center; gap: 10px; font-family: var(--font-head); font-weight: 600; font-size: 1.05rem; color: #fff; }
-  .checkout-nav .logo-mark { width: 30px; height: 30px; border-radius: 50%; background: var(--dorado); color: var(--verde-osc); display: inline-flex; align-items: center; justify-content: center; font-weight: 800; }
-  .checkout-nav .back-link { font-size: 0.85rem; color: var(--dorado-claro); font-weight: 600; }
-  .checkout-nav .back-link:hover { color: #fff; }
+  .checkout-nav .logo { display: inline-flex; align-items: center; gap: 10px; font-family: var(--font-head); font-weight: 800; font-size: 1.05rem; color: var(--azul); }
+  .checkout-nav .logo-mark { width: 30px; height: 30px; border-radius: 50%; background: var(--azul); color: var(--dorado); display: inline-flex; align-items: center; justify-content: center; font-weight: 800; }
+  .checkout-nav .back-link { font-size: 0.85rem; color: var(--dorado-texto); font-weight: 600; }
+  .checkout-nav .back-link:hover { color: var(--azul); text-decoration: underline; }
 
   /* ── Contenido ───────────────────────────────────────────────────────────── */
-  .gracias-card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: clamp(32px, 6vw, 56px); text-align: center; margin: 32px 0; box-shadow: 0 10px 30px rgba(23,60,44,.06); }
-  .check-icon { width: 64px; height: 64px; border-radius: 50%; background: rgba(47,110,82,0.12); color: var(--verde); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 20px; }
-  .gracias-card h1 { font-family: var(--font-head); font-weight: 600; color: var(--verde-osc); font-size: clamp(26px, 4vw, 34px); margin-bottom: 12px; }
+  .gracias-card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: clamp(32px, 6vw, 56px); text-align: center; margin: 32px 0; box-shadow: 0 10px 30px rgba(var(--azul-rgb),.06); }
+  .check-icon { width: 64px; height: 64px; border-radius: 50%; background: rgba(212,168,67,0.18); color: var(--dorado-texto); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 20px; }
+  .gracias-card h1 { font-family: var(--font-head); font-weight: 800; color: var(--azul); font-size: clamp(26px, 4vw, 34px); margin-bottom: 12px; }
   .gracias-card .subtitle { color: var(--ink-soft); font-size: 15px; line-height: 1.6; max-width: 480px; margin: 0 auto 24px; }
-  .correlativo-box { background: var(--verde-claro); border: 1px dashed var(--dorado); border-radius: 12px; padding: 16px 20px; margin: 24px auto; max-width: 320px; }
+  .correlativo-box { background: var(--crema); border: 1px dashed var(--dorado); border-radius: 12px; padding: 16px 20px; margin: 24px auto; max-width: 320px; }
   .correlativo-box .label { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); margin-bottom: 6px; }
-  .correlativo-box .codigo { font-family: var(--font-head); font-size: 26px; font-weight: 700; color: var(--dorado-osc); letter-spacing: 0.04em; }
+  .correlativo-box .codigo { font-family: var(--font-head); font-size: 26px; font-weight: 700; color: var(--azul); letter-spacing: 0.04em; }
   .next-steps { text-align: left; max-width: 460px; margin: 32px auto 0; }
-  .next-steps h3 { font-family: var(--font); font-size: 13px; font-weight: 700; color: var(--verde); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 12px; }
+  .next-steps h3 { font-family: var(--font); font-size: 13px; font-weight: 700; color: var(--dorado-texto); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 12px; }
   .next-steps ol { margin: 0; padding-left: 20px; color: var(--ink); }
   .next-steps li { margin-bottom: 8px; font-size: 14px; line-height: 1.55; }
-  .home-cta { display: inline-block; background: var(--dorado); color: #fff; padding: 12px 26px; border-radius: 999px; font-weight: 700; font-size: 14px; margin-top: 24px; box-shadow: 0 8px 20px rgba(214,138,92,.3); transition: all 0.18s; }
-  .home-cta:hover { background: var(--dorado-osc); transform: translateY(-1px); }
+  .home-cta { display: inline-block; background: var(--boton); color: var(--boton-tinta); padding: 12px 26px; border-radius: 999px; font-weight: 800; font-size: 14px; margin-top: 24px; box-shadow: 0 8px 20px rgba(255,204,77,.35); transition: background-color 0.18s, transform 0.18s; }
+  .home-cta:hover { background: var(--boton-osc); transform: translateY(-1px); }
+  .home-cta:focus-visible { outline: 3px solid var(--azul); outline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) { .home-cta, .home-cta:hover { transition: none; transform: none; } }
 </style>
 </head>
 <body>

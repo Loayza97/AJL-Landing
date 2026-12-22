@@ -6,15 +6,15 @@ const faqs = [
   },
   {
     q: '¿Qué pasa exactamente después de la Evaluación de S/80?',
-    a: 'Recibes un diagnóstico completo de tu situación actual y una dirección clara de acción. Desde ahí, decides con tu nutricionista si contratas algún paquete y cuál se ajusta mejor a tu caso.',
+    a: 'Recibes un diagnóstico completo de tu situación actual y una dirección clara de acción. Desde ahí, decides con tu nutricionista si contratas algún paquete y cuál se ajusta mejor a tu caso. Si confirmas tu suscripción por 3 o 6 meses al terminar la evaluación, en la misma cita y antes de la entrevista a profundidad, te devolvemos los S/80 después de confirmar el pago del paquete. Más tarde ese día ya no aplica, y el plan de 1 mes no tiene esta devolución.',
   },
   {
     q: '¿Hay permanencia o puedo cancelar cuando quiera?',
-    a: 'El plan de 1 mes se paga una sola vez, sin cobro automático: tú decides si sigues. Los paquetes de 3 y 6 meses se pueden pagar completos o con un cobro mensual automático, que termina solo con el último cobro. En ese pago mensual puedes cancelar cuando quieras; si cancelas antes del último cobro, pagas la diferencia de los meses usados con el precio que les correspondía, y ves el monto antes de confirmar. También puedes cambiar cuántas sesiones tienes al mes. Si pagaste el paquete completo y cancelas, no devolvemos dinero: el saldo que quede a tu favor sirve para tu renovación. La sesión única y la evaluación se devuelven si cancelas hasta 48 horas antes de tu cita.',
+    a: 'El plan de 1 mes se paga una sola vez, sin cobro automático: tú decides si sigues. Los paquetes de 3 y 6 meses se pueden pagar completos o con un cobro mensual automático, que termina solo con el último cobro. En ese pago mensual puedes cancelar cuando quieras; si cancelas antes del último cobro, pagas la diferencia de los meses usados con el precio que les correspondía, y ves el monto antes de confirmar. También puedes cambiar cuántas sesiones tienes al mes. Si pagaste el paquete completo y cancelas, no devolvemos dinero: el saldo que quede a tu favor sirve para tu renovación. La evaluación se devuelve si cancelas hasta 48 horas antes de tu cita.',
   },
   {
     q: '¿En qué se diferencia cada plan?',
-    a: 'En cada cuánto nos vemos: 1, 2 o 4 sesiones al mes. En los de 2 y 4, la mitad son controles virtuales de 30 minutos para revisar tu avance. Siempre con el equipo respondiéndote por WhatsApp y las clases en vivo. Si prefieres una sola sesión sin acompañamiento continuo, también existe esa opción.',
+    a: 'En cada cuánto nos vemos: 1, 2 o 4 sesiones al mes. En los de 2 y 4, la mitad son controles virtuales de 30 minutos para revisar tu avance. Siempre con el equipo respondiéndote por WhatsApp, de lunes a sábado.',
   },
   {
     q: '¿Cuánto tiempo lleva ver resultados reales?',
@@ -40,7 +40,7 @@ const faqSchema = {
 
 <script type="application/ld+json" set:html={JSON.stringify(faqSchema)} />
 
-<section id="section-faq" class="section bg-gray">
+<section id="section-faq" class="section bg-white">
   <div class="container">
     <p class="label">Preguntas frecuentes</p>
     <h2 class="title" style="margin-bottom: 3rem;">
@@ -64,16 +64,16 @@ const faqSchema = {
 </section>
 
 <style>
-.bg-gray { background: var(--white); }
+.bg-white { background: var(--crema); }
 
 .faq-list {
   max-width: 800px;
   margin-inline: auto;
-  border-top: 1px solid #e0e0e0;
+  border-top: 1px solid var(--linea);
 }
 
 .faq-item {
-  border-bottom: 1px solid #e0e0e0;
+  border-bottom: 1px solid var(--linea);
 }
 
 .faq-question {
@@ -95,12 +95,12 @@ const faqSchema = {
 .faq-question::-webkit-details-marker { display: none; }
 .faq-question::marker              { display: none; }
 
-.faq-item[open] .faq-question { color: var(--gold); }
+.faq-item[open] .faq-question { color: var(--dorado-texto); }
 
 .faq-icon {
   font-size: 1.5rem;
-  font-weight: 300;
-  color: var(--gold);
+  font-weight: 400;
+  color: var(--dorado-texto);
   flex-shrink: 0;
   transition: transform 220ms ease;
   line-height: 1;

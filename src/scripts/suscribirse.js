@@ -1,6 +1,10 @@
 // /suscribirse/?l=…: muestra el plan que armó el equipo y abre Mercado Pago.
 import { formatoSoles } from '../data/duraciones.js';
 import { telefonoCompleto } from '../data/telefono.js';
+import { nodoResumen } from './resumen.js';
+import { vigilarCampos } from './campos.js';
+import { mejorarDesplegables } from './desplegable.js';
+import { textoBotonPago } from '../data/resumen-reserva.js';
 
 const $ = (s) => document.querySelector(s);
 const soles = (c) => formatoSoles(Math.round(c / 100));
@@ -15,6 +19,9 @@ function ajustarDoc() {
 }
 $('#s-tipo-doc').addEventListener('change', ajustarDoc);
 ajustarDoc();
+vigilarCampos($('#sus-form'));
+// Listas propias de documento y país (src/scripts/desplegable.js).
+mejorarDesplegables($('#sus-form'));
 
 (async () => {
   let r = null;
@@ -25,8 +32,9 @@ ajustarDoc();
     ? [`Hoy pagas ${soles(d.cuota_centimos)}; luego se cobra solo cada mes.`, `Son ${d.cobros} cobros y termina, sin renovación.`,
       'Cancelas cuando quieras con el botón de cada recibo.', 'Si cancelas antes de terminar, pagas la diferencia entre lo que pagaste y el precio que corresponde a los meses usados.']
     : [`Hoy pagas ${soles(d.cuota_centimos)}; luego se cobra solo cada mes.`, 'Cancelas cuando quieras, sin penalidad.'];
-  const caja = h('div', '', 'rs-resumen');
-  caja.append(h('b', d.titulo), h('div', `${soles(d.cuota_centimos)} cada mes`));
+  // El mismo resumen y el mismo botón de /reservar/, con la cuota que armó el equipo.
+  const caja = nodoResumen({ titulo: d.titulo, detalle: 'Se cobra cada mes, con tarjeta', precio: soles(d.cuota_centimos), sufijo: 'al mes' });
+  $('#s-pagar').textContent = textoBotonPago({ titulo: d.titulo, monto_centimos: d.cuota_centimos, forma: 'mensual' });
   const ul = document.createElement('ul');
   ul.append(...puntos.map((p) => h('li', p)));
   $('#sus').replaceChildren(h('h1', `Hola, ${d.nombre}. Este es tu plan`), caja, ul);

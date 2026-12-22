@@ -1,39 +1,25 @@
 ---
 // Link de suscripción que manda el equipo (spec 2026-10-27). Sirve una vez y vence en 7 días.
 import Layout from '../../layouts/Layout.astro';
-import { PAISES } from '../../data/telefono.js';
+import Campo from '../../components/reserva/Campo.astro';
+import ListaPais from '../../components/reserva/ListaPais.astro';
 import '../../styles/reservar.css';
 ---
 <Layout noindex title="Tu plan · AJL Nutrición">
   <main class="rs">
     <section id="sus" aria-live="polite"><h1>Cargando tu plan…</h1></section>
     <form id="sus-form" hidden novalidate>
-      <label for="s-email">Correo · aquí llegan tus recibos</label>
-      <input type="email" id="s-email" autocomplete="email" required>
-      <label for="s-doc">Documento</label>
-      <div class="rs-doc">
-        <select id="s-tipo-doc" aria-label="Tipo de documento"><option value="dni">DNI</option><option value="ce">CE</option><option value="pasaporte">Pasaporte</option></select>
-        <input type="text" id="s-doc" inputmode="numeric" maxlength="8" required>
-      </div>
-      <label for="s-whatsapp">WhatsApp</label>
-      <div class="rs-tel">
-        <select id="s-pais" aria-label="Código de país">{PAISES.map(([bandera, nombre, codigo]) => <option value={codigo}>{bandera} {nombre} +{codigo}</option>)}</select>
-        <input type="tel" id="s-whatsapp" inputmode="tel" required>
-      </div>
+      <Campo id="s-email" etiqueta="Correo" ayuda="Aquí llegan tus recibos" regla="correo" type="email" autocomplete="email" required />
+      <Campo id="s-doc" etiqueta="Documento" regla="documento" type="text" inputmode="numeric" maxlength="8" required>
+          <select slot="antes" data-desplegable id="s-tipo-doc" aria-label="Tipo de documento"><option value="dni">DNI</option><option value="ce">CE</option><option value="pasaporte">Pasaporte</option></select>
+        </Campo>
+      <Campo id="s-whatsapp" etiqueta="WhatsApp" regla="whatsapp" type="tel" inputmode="tel" required>
+          <ListaPais slot="antes" id="s-pais" />
+        </Campo>
       <label class="rs-check"><input type="checkbox" id="s-acepto"> <span id="s-acepto-t"></span></label>
-      <div class="rs-consejos">
-        <b>Antes de pagar, para que pase a la primera</b>
-        <ol>
-          <li>Paga desde <b>tu</b> celular o computadora de siempre, con el wifi de tu casa o tus datos móviles. Evita redes ajenas o equipos prestados.</li>
-          <li>Revisa en la app de tu banco que tu tarjeta tenga <b>activas las compras por internet</b> y cupo suficiente.</li>
-          <li>Si tienes cuenta de Mercado Pago, <b>entra con ella</b> al pagar.</li>
-          <li>Si te sale rechazado, <b>no lo repitas enseguida</b>: espera unos minutos o usa otra tarjeta.</li>
-        </ol>
-        <p>El pago mensual automático solo funciona con tarjeta de crédito o débito (Yape no permite cobros mensuales).</p>
-      </div>
-      <button type="submit" class="rs-btn" id="s-pagar">Suscribirme con Mercado Pago</button>
-      <p class="rs-nota" style="text-align:center">Pones tu tarjeta en Mercado Pago. Nosotros no vemos tus datos.</p>
       <p class="rs-error" id="s-error" role="alert"></p>
+      <button type="submit" class="rs-btn" id="s-pagar">Pagar con Mercado Pago</button>
+      <p class="rs-priv">Mercado Pago recibe tu tarjeta; nosotros no vemos esos datos. El cobro mensual solo funciona con tarjeta.</p>
     </form>
   </main>
 </Layout>

@@ -12,3 +12,9 @@ export const RETENCION_MIN = 15;
 export const RETENCION_MAX_MIN = 30;
 export const PESO_EVALUACION = 0.5; // «cuentan como 1/2»: lectura pendiente de Alejandro
 export const MAX_RETENCIONES = 2;   // horas apartadas a la vez por persona
+// Pago por transferencia (Alejandro, 21-dic-2026: «Pongamos 2 horas»): el horario se guarda
+// mientras llega el comprobante por WhatsApp y el equipo lo confirma en el panel.
+export const RETENCION_TRANSFERENCIA_MIN = 120;
+// Tope de esa retención desde que se apartó la hora: los 30 min del formulario más las 2 horas.
+// Así ir y volver entre Mercado Pago y la transferencia no la alarga sin fin.
+export const RETENCION_TRANSFERENCIA_TOPE_MIN = RETENCION_MAX_MIN + RETENCION_TRANSFERENCIA_MIN;

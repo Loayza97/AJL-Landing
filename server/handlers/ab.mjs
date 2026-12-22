@@ -4,6 +4,8 @@
 //   del botón. Las reservas pagadas por versión salen de reservas.variante.
 // POST /api/ab  { experimento: 'hero_navidad', evento: 'click', variante: 'a' | 'b' }
 //   Clic al cupón de Navidad de la portada, para compararlo con los clics al botón.
+// POST /api/ab  { experimento: 'menu_agendar', evento: 'click', variante: 'a' | 'b' | '-' }
+//   El botón «Agendar» del menú; «-» es quien no pasó por la portada.
 // POST /api/ab  { experimento: 'video_como_trabajamos', evento: 'play' | 'p50' | 'p100', variante: 'a' | 'b' }
 //   Cuenta cuántas veces se da play al video «cómo trabajamos» de la portada y
 //   cuántas llegan a la mitad y al final. La variante es la del botón que vio
@@ -11,7 +13,7 @@
 // POST /api/ab  { experimento: 'video_reservar' | 'video_reservar_silencio', evento, variante: 'a' | 'b' | '-' }
 //   El mismo video en el paso 1 de /reservar/: vistas, activaciones de sonido y avance, con y sin sonido.
 //   La variante es «-» cuando la persona entró directo a /reservar/ y nunca vio el botón de la portada.
-// POST /api/ab  { experimento: 'reservar_p4' | 'reservar_p4_escribe' | 'reservar_p4_contacto' | 'reservar_p4_enviado', evento, variante }
+// POST /api/ab  { experimento: 'reservar_p4' | 'reservar_p4_escribe' | 'reservar_p4_contacto' | 'reservar_p4_enviado' | 'reservar_p4_transferencia', evento, variante }
 //   Hasta dónde llega cada hora apartada en el paso 4 (el formulario de datos y pago). Una vez por hora
 //   apartada. No viaja nada de lo escrito: solo que ocurrió.
 // POST /api/ab  { experimento: 'reservar_p1' | 'reservar_p3' | 'reservar_hora', evento: 'vista', variante }
@@ -23,6 +25,9 @@ const EXPERIMENTOS = {
   hero_cta: new Set(['vista', 'click']),
   // Cupón de Navidad de la portada (12-dic-2026): solo el clic; las vistas son las de hero_cta.
   hero_navidad: new Set(['click']),
+  // Botón «Agendar» del menú (20-dic-2026): solo el clic. En computadora compite con el botón de la portada;
+  // se cuenta aparte para que el clic/vista de hero_cta se siga pudiendo comparar con lo anterior.
+  menu_agendar: new Set(['click']),
   video_como_trabajamos: new Set(['play', 'p50', 'p100']),
   // Video del paso 1 de /reservar/ (29-nov-2026). Arranca solo y en silencio, así que «play» es quien activó el sonido.
   video_reservar: new Set(['vista', 'play', 'p50', 'p100']),
@@ -34,6 +39,7 @@ const EXPERIMENTOS = {
   reservar_p4_escribe: new Set(['vista']),    // escribió algo en un campo de texto
   reservar_p4_contacto: new Set(['vista']),   // dejó escritos el nombre y un WhatsApp completo
   reservar_p4_enviado: new Set(['vista']),    // el servidor aceptó los datos: sale a Mercado Pago
+  reservar_p4_transferencia: new Set(['vista']), // el servidor aceptó los datos: pagará por transferencia (21-dic-2026)
   // Pasos anteriores de /reservar/ (20-dic-2026): hasta entonces solo se contaba desde el paso 4 y no se sabía
   // cuántos empezaban ni cuántos se iban en el calendario. Una vez por pestaña.
   reservar_p1: new Set(['vista']),            // llegó al paso 1 (elegir acompañamiento)
@@ -45,8 +51,8 @@ const VARIANTES = new Set(['a', 'b']);
 // versión. Se cuenta igual, con «-», para que el video del paso 1 mida a todos y no solo a quien pasó por la portada.
 const SIN_VERSION = '-';
 const ADMITEN_SIN_VERSION = new Set(['video_reservar', 'video_reservar_silencio',
-  'reservar_p4', 'reservar_p4_escribe', 'reservar_p4_contacto', 'reservar_p4_enviado',
-  'reservar_p1', 'reservar_p3', 'reservar_hora']);
+  'reservar_p4', 'reservar_p4_escribe', 'reservar_p4_contacto', 'reservar_p4_enviado', 'reservar_p4_transferencia',
+  'reservar_p1', 'reservar_p3', 'reservar_hora', 'menu_agendar']);
 
 export async function handleAb(request, env, deps) {
   if (request.method !== 'POST') return json(405, { ok: false, error: 'Método no permitido' });

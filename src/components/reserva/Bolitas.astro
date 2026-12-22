@@ -1,0 +1,15 @@
+---
+// Barra de avance de /reservar/: Plan · Horario · Datos · Pago. Qué bolita toca lo decide
+// estadoBolitas (src/data/pasos-reserva.js). Uso: <Bolitas paso="p3" />.
+import { estadoBolitas } from '../../data/pasos-reserva.js';
+const { paso } = Astro.props;
+const bolitas = estadoBolitas(paso);
+const actual = bolitas.find((b) => b.estado === 'actual');
+---
+<ol class="rs-bol" aria-label={actual ? `Paso ${actual.n} de ${bolitas.length}: ${actual.nombre}` : 'Pasos de la reserva'}>
+  {bolitas.map((b) => (
+    <li class={`rs-bol--${b.estado}`} aria-current={b.estado === 'actual' ? 'step' : undefined}>
+      <span aria-hidden="true">{b.estado === 'hecho' ? '✓' : b.n}</span>{b.nombre}
+    </li>
+  ))}
+</ol>

@@ -7,7 +7,8 @@ import { WA_FALLBACK_URL } from '../config.js';
      Del 29-nov al 12-dic-2026 fue solo un círculo («con el texto, la gente escribía antes de ver los
      precios»). Vuelve el texto (Alejandro, 12-dic-2026): con el círculo los toques bajaron de 5,1 % a
      3,2 % de las visitas, y los chats que llegan desde los botones de la web compran más (≈ 20 % en
-     noviembre) que los que escriben por su cuenta (≈ 11 %). -->
+     noviembre) que los que escriben por su cuenta (≈ 11 %). En celular, desde el 21-dic-2026, se
+     encoge a círculo mientras se desplaza y el texto vuelve al quedarse quieto (flotante-se-encoge.js). -->
 <a
   href={WA_FALLBACK_URL}
   class="wa-float"
@@ -21,6 +22,16 @@ import { WA_FALLBACK_URL } from '../config.js';
   </svg>
   <span class="wa-float__label">Te ayudamos a elegir</span>
 </a>
+
+<script>
+  import { apartarFlotante } from '../scripts/flotante-se-aparta.js';
+  import { encogerAlMoverse } from '../scripts/flotante-se-encoge.js';
+  const flotante = document.querySelector('.wa-float');
+  apartarFlotante(flotante);
+  // Celular: con texto al llegar, círculo mientras se desplaza (en ambos sentidos), texto otra vez
+  // a 1,5 s de quedarse quieto (21-dic-2026).
+  encogerAlMoverse(flotante, { clase: 'wa-float--chico', espera: 1500 });
+</script>
 
 <style>
 .wa-float {
@@ -43,6 +54,17 @@ import { WA_FALLBACK_URL } from '../config.js';
   text-decoration: none;
 }
 
+.wa-float__label {
+  display: inline-block;
+  max-width: 12rem;
+  overflow: hidden;
+  white-space: nowrap;
+  transition: max-width .3s cubic-bezier(.2, .8, .2, 1), opacity .2s ease;
+}
+/* Encogido a círculo mientras la persona se desplaza (solo celular, lo pone flotante-se-encoge.js). */
+.wa-float--chico { padding: 0.875rem; gap: 0; }
+.wa-float--chico .wa-float__label { max-width: 0; opacity: 0; }
+
 .wa-float:hover {
   transform: translateY(-2px);
   box-shadow: 0 8px 28px rgba(37,211,102,0.5);
@@ -50,6 +72,20 @@ import { WA_FALLBACK_URL } from '../config.js';
 
 .wa-float:active {
   transform: translateY(0);
+}
+
+/* En celular se aparta cuando un botón principal o el pie llega a la franja baja de la pantalla
+   (src/scripts/flotante-se-aparta.js), para no taparlos. */
+.wa-float.flotante--apartado {
+  opacity: 0;
+  transform: translateY(12px);
+  pointer-events: none;
+  visibility: hidden;
+  transition: opacity var(--transition), transform var(--transition), visibility 0s linear 220ms;
+}
+.wa-float { transition: transform var(--transition), box-shadow var(--transition), opacity var(--transition), padding .3s cubic-bezier(.2, .8, .2, 1), gap .3s; }
+@media (prefers-reduced-motion: reduce) {
+  .wa-float, .wa-float.flotante--apartado, .wa-float__label { transition: none; transform: none; }
 }
 
 /* En mobile muy pequeño, solo mostrar el ícono */

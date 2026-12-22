@@ -1,50 +1,37 @@
 ---
 import Layout from '../../layouts/Layout.astro';
-import { plans, monthlyPlans, planParejas, planParejasDesde } from '../../data/plans.js';
-import PlanParejas from '../../components/PlanParejas.astro';
-// Navidad 2026 (src/data/temporada.js): banda con nieve y cupón arriba, y la oferta en lugar del Plan Parejas.
-import { NAVIDAD, OFERTA_NAVIDAD } from '../../data/temporada.js';
-import OfertaNavidad from '../../components/navidad/Oferta.astro';
-import Cupon from '../../components/navidad/Cupon.astro';
-import Nieve from '../../components/navidad/Nieve.astro';
+import { plans, monthlyPlans } from '../../data/plans.js';
+import ListaPlanes from '../../components/ListaPlanes.astro';
 import VideoPaso1 from '../../components/VideoPaso1.astro';
 import WhatsAppDudas from '../../components/WhatsAppDudas.astro';
-import { duracionesDe, formatoSoles } from '../../data/duraciones.js';
+import Bolitas from '../../components/reserva/Bolitas.astro';
+import Campo from '../../components/reserva/Campo.astro';
+import ListaPais from '../../components/reserva/ListaPais.astro';
+import FechaNacimiento from '../../components/reserva/FechaNacimiento.astro';
+import { duracionesDe } from '../../data/duraciones.js';
 import { condicionesSuscripcion } from '../../../server/suscripciones/calculo.mjs';
-import { PAISES } from '../../data/telefono.js';
 import { NOVEDADES_TEXTO, RESUMEN_CONDICIONES, RESUMEN_PRIVACIDAD } from '../../data/condiciones.js';
+import { transferencia, soloDigitos, HORAS_TRANSFERENCIA } from '../../data/transferencia.js';
 import '../../styles/reservar.css';
-
-// Todo lo que trae cada plan, para el recuadro «Incluye» de la pantalla 2.
-const incluyeDe = (p) => [
-  ...p.consultasMes,
-  p.sessionsPerMonth >= 4 ? '2 planes nutricionales en la app, ajustados a tu día a día' : 'Tu plan nutricional en la app, ajustado a tu día a día',
-  'Seguimiento continuo por WhatsApp con el equipo de nutricionistas (L–V 9–18 h, S 9–13 h)',
-  '2 clases en vivo por semana (miércoles con el equipo, domingos con Alejandro) y comunidad',
-  ...(p.checkoutSummary.includes('Atención prioritaria') ? ['Atención prioritaria'] : []),
-];
-
-// Precio «desde» de cada plan (Joaquín, 2026-10-26): el mensual más bajo, el del paquete más largo.
-const desdeMes = (id) => formatoSoles(Math.min(...duracionesDe(id).map((d) => d.porMes)));
 
 const catalogo = {};
 for (const p of monthlyPlans) {
-  catalogo[p.id] = { nombre: p.name, mensual: true, incluye: incluyeDe(p),
+  catalogo[p.id] = { nombre: p.name, mensual: true,
     duraciones: duracionesDe(p.id).map((d) => ({ ...d, sus: condicionesSuscripcion(p.id, d.meses) })) };
 }
+// «Una sola sesión» ya no se ofrece en el paso 1 (Alejandro, 21-dic-2026), pero un link viejo a ?plan=basico sigue sirviendo.
 catalogo.basico = { nombre: plans.basico.name, mensual: false, precio: plans.basico.price };
 catalogo.evaluacion = { nombre: plans.evaluacion.name, mensual: false, precio: plans.evaluacion.price };
-
-// Fecha de nacimiento en tres listas: más fácil que un calendario que abre en
-// el año actual. Años de los 5 a los 100 años (lo que acepta validar-datos.js).
-const DIAS = Array.from({ length: 31 }, (_, i) => i + 1);
-const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
-const ANIO = new Date().getFullYear();
-const ANIOS = Array.from({ length: 96 }, (_, i) => ANIO - 5 - i);
 
 const VENTANAS = [
   ['condiciones', 'Condiciones del servicio', RESUMEN_CONDICIONES, '/condiciones/'],
   ['privacidad', 'Política de privacidad', RESUMEN_PRIVACIDAD, '/privacidad/'],
+];
+// Paso 4 del Plan Parejas: un bloque por persona y «¿Quién paga?».
+const BLOQUES_PAREJA = [
+  { n: 1, titulo: 'Tus datos', pre: 'p1', suyos: true, de: '', ayudaCorreo: 'Aquí te llega la invitación a tu cita', seguir: 'Seguir con los datos de tu pareja' },
+  { n: 2, titulo: 'Los datos de tu pareja', pre: 'p2', suyos: false, de: ' de tu pareja', ayudaCorreo: 'Aquí le llega la invitación a su cita', seguir: 'Seguir con el pago' },
+  { n: 3, titulo: '¿Quién paga?' },
 ];
 ---
 <Layout noindex title="Reserva tu primera sesión · AJL Nutrición">
@@ -52,293 +39,206 @@ const VENTANAS = [
     <script is:inline type="application/json" id="catalogo" set:html={JSON.stringify(catalogo)} />
 
     <section class="rs-paso" data-paso="p1" hidden>
-      {NAVIDAD ? (
-        <div class="nv-banda">
-          <Nieve densidad={32} />
-          <div class="nv-banda__in">
-            <div class="rs-progreso"><span>Paso 1 de 4</span></div>
-            <h1><span class="nv-gorrito">¿<svg aria-hidden="true" viewBox="0 0 220 130"><use href="#nv-gorro" /></svg></span>Cómo quieres que te acompañemos?</h1>
-            <p class="rs-lead">Elige cada cuánto te vemos. Entre sesión y sesión, nunca te quedas solo.</p>
-            <Cupon ver="pp" />
-          </div>
-        </div>
-      ) : (
-        <Fragment>
-          <div class="rs-progreso"><span>Paso 1 de 4</span></div>
-          <h1>¿Cómo quieres que te acompañemos?</h1>
-          <p class="rs-lead">Elige cada cuánto te vemos. Entre sesión y sesión, nunca te quedas solo.</p>
-        </Fragment>
-      )}
+      <Bolitas paso="p1" />
+      <h1>¿Cómo quieres que te acompañemos?</h1>
+      <p class="rs-lead">Elige cada cuánto te vemos. Entre sesión y sesión, nunca te quedas solo.</p>
       <!-- Sin fondo ni tarjetas alrededor (Alejandro, 29-nov-2026): las únicas cajas son las opciones que se eligen. -->
       <VideoPaso1 />
-      <p class="rs-k">Planes con seguimiento continuo</p>
-      <div class="rs-planes">
-        {monthlyPlans.map((p) => (
-          <article class:list={['rs-plan', { 'rs-plan--star': p.highlight }]}>
-            <header><b>{p.name}</b>{p.highlight && <span class="rs-badge">Recomendado</span>}</header>
-            <p class="rs-desde"><small>desde</small><b>{desdeMes(p.id)}</b> <span>al mes</span></p>
-            <ul class="rs-lista">
-              <li>{p.sessionsPerMonth === 1 ? '1 sesión' : `${p.sessionsPerMonth} sesiones`} al mes con tu nutricionista</li>
-              <li>Tu plan ajustado a tu día a día</li>
-              <li>Tu seguimiento entre sesiones</li>
-            </ul>
-            <button type="button" class:list={['rs-btn', { 'rs-btn--ghost': !p.highlight }]} data-producto={p.id}>Elegir</button>
-          </article>
-        ))}
-      </div>
-      <!-- Plan Parejas: sin checkout para dos personas todavía; se compra por WhatsApp. Desde el 29-nov-2026 (Alejandro) el paso 1
-           muestra su precio «desde» y abre el detalle (paso `pp`) en vez de mandar directo a WhatsApp. Sin data-producto a propósito:
-           la opción y la forma de pago se eligen en el paso `pp` (dic-2026).
-           Va antes de la sesión única y la evaluación (Alejandro, 29-nov-2026). -->
-      {NAVIDAD ? (
-        <Fragment>
-          <p class="rs-k nv-k">Navidad · hasta el {OFERTA_NAVIDAD.finTexto}</p>
-          <button type="button" class="rs-suelta nv-card" data-ver="pp" data-plan="navidad">
-            <span class="nv-card__pct" aria-hidden="true">40<i>%</i></span>
-            <span class="nv-card__tx"><b>{OFERTA_NAVIDAD.nombre}</b><small>Tú pagas tu membresía. Quien traes paga 40&nbsp;% menos que el precio de 1 mes.</small></span>
-            <span class="rs-ir"><span class="rs-pp-desde"><small>desde</small><b>S/192</b><small>al mes</small></span>Ver ›</span>
-          </button>
-        </Fragment>
-      ) : (
-        <Fragment>
-          <p class="rs-k">Para venir de a dos</p>
-          <button type="button" class="rs-suelta rs-parejas" data-ver="pp" data-plan={planParejas.id}>
-            <span><b>{planParejas.name} <span class="rs-badge">{planParejas.badge}</span></b><small>3 meses, en cuotas mensuales</small></span>
-            <span class="rs-ir"><span class="rs-pp-desde"><small>desde</small><b>{formatoSoles(planParejasDesde())}</b><small>al mes, cada uno</small></span>Ver ›</span>
-          </button>
-        </Fragment>
-      )}
-      <p class="rs-k">Sin seguimiento continuo</p>
-      <div class="rs-sueltas">
-        <button type="button" class="rs-suelta" data-producto="basico"><span><b>Una sola sesión</b><small>Tu plan, sin seguimiento</small></span><span class="rs-ir"><b>{formatoSoles(plans.basico.price)}</b>Elegir ›</span></button>
-        <button type="button" class="rs-suelta" data-producto="evaluacion"><span><b>Una evaluación</b><small>30 minutos con el equipo</small></span><span class="rs-ir"><b>{formatoSoles(plans.evaluacion.price)}</b>Elegir ›</span></button>
-      </div>
-    </section>
-
-    <section class="rs-paso" data-paso="pp" hidden>
-      <button type="button" class="rs-volver" data-volver="p1">‹ Volver a los planes</button>
-      <!-- Modo compra (tarea 11, dic-2026): cada opción tiene sus botones de pago y WhatsApp queda para dudas. Con PAREJAS_ABIERTAS
-           apagado (producción hasta publicar) se ve como antes, con «Quiero el Plan Parejas» por WhatsApp: reservar.js decide. -->
-      {NAVIDAD ? <OfertaNavidad seccion="reservar_navidad" /> : <PlanParejas modo="compra" seccion="reservar_parejas" />}
-    </section>
-
-    <section class="rs-paso" data-paso="p2" hidden>
-      <button type="button" class="rs-volver" data-volver="p1">‹ Cambiar acompañamiento</button>
-      <div class="rs-progreso"><span>Paso 2 de 4</span></div>
-      <h1>¿Por cuánto tiempo?</h1>
-      <p class="rs-lead" id="p2-plan"></p>
-      <div class="rs-duraciones" id="p2-opciones"></div>
-      <div class="rs-consultas" id="p2-consultas"></div>
-      <div class="rs-forma" id="p2-forma" hidden>
-        <h2 id="p2-forma-t">¿Cómo quieres pagar?</h2>
-        <div class="rs-formas" role="radiogroup" aria-labelledby="p2-forma-t">
-          <label class="rs-forma-op"><input type="radio" name="forma" value="mensual"><span id="p2-mensual"></span></label>
-          <label class="rs-forma-op"><input type="radio" name="forma" value="completo"><span id="p2-completo"></span></label>
-        </div>
-        <button type="button" class="rs-btn" id="p2-seguir" disabled>Elegir mi primera sesión ›</button>
-      </div>
-      <p class="rs-nota">Tu plazo empieza cuando recibes tu plan, no cuando pagas. No necesitas agendar todo ahora: eliges la primera cita y las demás las coordinas con tu nutricionista. Pagas con tarjeta o con Yape, sin recargo. Con pago completo y tarjeta de crédito puedes pagar en hasta 12 cuotas; si hay intereses, los cobra tu banco.</p>
+      <!-- Un solo paso para plan y meses, igual que en la portada (ListaPlanes.astro; Alejandro, 22-dic-2026, mockup C2):
+           ya no hay pantalla «¿Por cuánto tiempo?» ni pantalla propia del Plan Parejas, y «¿Cómo quieres pagar?» se
+           pregunta en el paso de datos y pago. Lo mueven lista-planes.js y reservar.js. -->
+      <ListaPlanes modo="reserva">
+        <p slot="nota" class="rs-nota">Tu plazo empieza cuando recibes tu plan, no cuando pagas. No necesitas agendar todo ahora: eliges la primera cita y las demás las coordinas con tu nutricionista.</p>
+      </ListaPlanes>
     </section>
 
     <section class="rs-paso" data-paso="p3" hidden>
       <button type="button" class="rs-volver" id="p3-volver" data-volver="p1">‹ Volver</button>
-      <div class="rs-progreso"><span>Paso 3 de 4</span></div>
+      <Bolitas paso="p3" />
       <h1 id="p3-titulo">Elige tu primera sesión</h1>
-      <p class="rs-lead" id="p3-pareja" hidden>Cada horario es un bloque de 2 horas: primero la sesión de uno y, enseguida, la del otro, con la misma nutricionista.</p>
+      <p class="rs-lead" id="p3-pareja" hidden>Cada horario es un bloque de 2 horas: primero la sesión de uno y, enseguida, la del otro, con la misma persona del equipo.</p>
       <div id="p3-selector"></div>
       <p class="rs-error" id="p3-error" role="alert"></p>
+      <button type="button" class="rs-btn rs-seguir" id="p3-continuar" disabled>Continuar</button>
     </section>
 
     <section class="rs-paso" data-paso="p4" hidden>
       <button type="button" class="rs-volver" data-volver="p3">‹ Cambiar hora</button>
-      <div class="rs-progreso"><span>Paso 4 de 4</span><span>Guardamos tu horario · <span class="rs-reloj" id="p4-reloj"></span></span></div>
-      <h1 id="p4-titulo">Datos de pago</h1>
-      <div class="rs-resumen" id="p4-resumen"></div>
+      <Bolitas paso="p4" />
+      <h1 id="p4-titulo">Tus datos</h1>
+      <!-- Plan, duración, día, hora, nutricionista y precio: lo llena reservar.js con lo que respondió el servidor. -->
+      <div id="p4-resumen"></div>
+      <p class="rs-guardamos"><span id="p4-guardamos">Guardamos tu horario por</span> <b class="rs-reloj" id="p4-reloj"></b> minutos.</p>
       <form id="p4-form" novalidate>
         <div id="f-individual">
         <p class="rs-nota rs-nota--arriba">Los datos de quien hace el pago. Así Mercado Pago lo reconoce y lo aprueba más fácil.</p>
-        <label for="f-nombres">Nombres</label>
-        <input type="text" id="f-nombres" autocomplete="given-name" maxlength="60" required>
+        <Campo id="f-nombres" etiqueta="Nombres" regla="nombre" type="text" autocomplete="given-name" maxlength="60" required />
         <div class="rs-dos">
-          <div><label for="f-paterno">Apellido paterno</label><input type="text" id="f-paterno" autocomplete="family-name" maxlength="60" required></div>
-          <div><label for="f-materno">Apellido materno <small>(si tienes)</small></label><input type="text" id="f-materno" maxlength="60"></div>
+          <Campo id="f-paterno" etiqueta="Apellido paterno" regla="nombre" type="text" autocomplete="family-name" maxlength="60" required />
+          <Campo id="f-materno" etiqueta="Apellido materno" nota="(si tienes)" regla="nombre-opcional" type="text" maxlength="60" />
         </div>
-        <label for="f-doc">Documento · para tu comprobante</label>
-        <div class="rs-doc">
-          <select id="f-tipo-doc" aria-label="Tipo de documento">
+        <Campo id="f-doc" etiqueta="Documento" ayuda="Para tu comprobante" regla="documento" type="text" inputmode="numeric" maxlength="8" required>
+          <select slot="antes" data-desplegable id="f-tipo-doc" aria-label="Tipo de documento">
             <option value="dni">DNI</option><option value="ce">Carné de Extranjería</option><option value="pasaporte">Pasaporte</option>
           </select>
-          <input type="text" id="f-doc" inputmode="numeric" maxlength="8" required>
-        </div>
-        <label for="f-whatsapp">WhatsApp · aquí te escribimos si hace falta</label>
-        <div class="rs-tel">
-          <select id="f-pais" aria-label="Código de país">
-            {PAISES.map(([bandera, nombre, codigo]) => <option value={codigo}>{bandera} {nombre} +{codigo}</option>)}
-          </select>
-          <input type="tel" id="f-whatsapp" autocomplete="tel-national" inputmode="tel" placeholder="9__ ___ ___" required>
-        </div>
-        <label for="f-email">Correo · aquí llega tu comprobante</label>
-        <input type="email" id="f-email" autocomplete="email" required>
+        </Campo>
+        <Campo id="f-whatsapp" etiqueta="WhatsApp" ayuda="Aquí te escribimos si hace falta" regla="whatsapp" type="tel" autocomplete="tel-national" inputmode="tel" placeholder="9__ ___ ___" required>
+          <ListaPais slot="antes" id="f-pais" />
+        </Campo>
+        <Campo id="f-email" etiqueta="Correo" ayuda="Aquí llega tu comprobante" regla="correo" type="email" autocomplete="email" required />
 
-        <label class="rs-check rs-para-mi"><input type="checkbox" id="f-para-mi" checked> <span><b>La sesión es para mí</b><small>Desmárcala si pagas por tu hijo, tu mamá u otra persona.</small></span></label>
+        <!-- La fecha de quien paga se pide siempre: tiene que ser mayor de edad, pague para quien pague. -->
+        <FechaNacimiento id="f-nac" idEtiqueta="l-nacimiento" etiqueta="Tu fecha de nacimiento" autocompletar />
 
-        <div id="f-yo">
-        <label for="f-nac-dia" id="l-nacimiento">Tu fecha de nacimiento</label>
-        <div class="rs-fecha" role="group" aria-labelledby="l-nacimiento">
-          <select id="f-nac-dia" aria-label="Día" autocomplete="bday-day" required>
-            <option value="">Día</option>
-            {DIAS.map((d) => <option value={String(d).padStart(2, '0')}>{d}</option>)}
-          </select>
-          <select id="f-nac-mes" aria-label="Mes" autocomplete="bday-month" required>
-            <option value="">Mes</option>
-            {MESES.map((m, i) => <option value={String(i + 1).padStart(2, '0')}>{m}</option>)}
-          </select>
-          <select id="f-nac-anio" aria-label="Año" autocomplete="bday-year" required>
-            <option value="">Año</option>
-            {ANIOS.map((a) => <option value={String(a)}>{a}</option>)}
-          </select>
-        </div>
-        </div>
-
-        <fieldset class="rs-paciente" id="f-otro" hidden>
-          <legend>¿Para quién es la sesión?</legend>
-          <label for="f-pac-nombres">Nombres del paciente</label>
-          <input type="text" id="f-pac-nombres" maxlength="60">
-          <div class="rs-dos">
-            <div><label for="f-pac-paterno">Apellido paterno</label><input type="text" id="f-pac-paterno" maxlength="60"></div>
-            <div><label for="f-pac-materno">Apellido materno <small>(si tiene)</small></label><input type="text" id="f-pac-materno" maxlength="60"></div>
+        <!-- «¿Para quién es la sesión?» (mockup aprobado por Alejandro el 21-dic-2026): dos botones, ninguno marcado al
+             inicio (src/data/para-quien.js). Con «Para otra persona» se abren los datos del paciente. -->
+        <fieldset class="rs-para" id="f-para-quien">
+          <legend id="l-para-quien">¿Para quién es la sesión?</legend>
+          <div class="rs-seg" id="f-para-seg">
+            <label class="rs-seg-op"><input type="radio" name="para-quien" id="f-para-yo" value="yo" aria-describedby="f-para-error"><span>Para mí</span></label>
+            <label class="rs-seg-op"><input type="radio" name="para-quien" id="f-para-otra" value="otra" aria-describedby="f-para-error"><span>Para otra persona</span></label>
           </div>
-        <label for="f-pac-nac-dia" id="l-pac-nacimiento">Fecha de nacimiento del paciente</label>
-        <div class="rs-fecha" role="group" aria-labelledby="l-pac-nacimiento">
-          <select id="f-pac-nac-dia" aria-label="Día" required>
-            <option value="">Día</option>
-            {DIAS.map((d) => <option value={String(d).padStart(2, '0')}>{d}</option>)}
-          </select>
-          <select id="f-pac-nac-mes" aria-label="Mes" required>
-            <option value="">Mes</option>
-            {MESES.map((m, i) => <option value={String(i + 1).padStart(2, '0')}>{m}</option>)}
-          </select>
-          <select id="f-pac-nac-anio" aria-label="Año" required>
-            <option value="">Año</option>
-            {ANIOS.map((a) => <option value={String(a)}>{a}</option>)}
-          </select>
-        </div>
-          <label for="f-pac-doc">Documento del paciente</label>
-          <div class="rs-doc">
-            <select id="f-pac-tipo-doc" aria-label="Tipo de documento del paciente">
-              <option value="dni">DNI</option><option value="ce">Carné de Extranjería</option><option value="pasaporte">Pasaporte</option>
-            </select>
-            <input type="text" id="f-pac-doc" inputmode="numeric" maxlength="8">
-          </div>
-          <label for="f-pac-email">Correo del paciente <small>(opcional · aquí le llega la invitación; si lo dejas vacío, te llega a ti)</small></label>
-          <input type="email" id="f-pac-email">
+          <p class="rs-error" id="f-para-error" role="alert"></p>
         </fieldset>
 
-        <!-- Paciente menor de 14 (política de privacidad, sección 10): la muestra reservar.js. -->
-        <label class="rs-check" id="l-tutor" hidden><input type="checkbox" id="f-tutor"> <span>Soy su padre, madre o tutor y doy mi consentimiento para el tratamiento de sus datos.</span></label>
-        </div>
-
-        <!-- Plan Parejas (tarea 11): los datos de cada paciente y quién paga. Lo muestra reservar.js. -->
-        <div id="f-pareja" hidden>
-          <p class="rs-nota rs-nota--arriba">Los datos de cada uno. A cada uno le llega la invitación a su cita.</p>
-          {[1, 2].map((n) => (
-            <fieldset class="rs-paciente rs-pp-paciente" id={`f-p${n}`}>
-              <legend>Paciente {n}</legend>
-              <label for={`f-p${n}-nombres`}>Nombres</label>
-              <input type="text" id={`f-p${n}-nombres`} maxlength="60" autocomplete={n === 1 ? 'given-name' : 'off'}>
-              <div class="rs-dos">
-                <div><label for={`f-p${n}-paterno`}>Apellido paterno</label><input type="text" id={`f-p${n}-paterno`} maxlength="60" autocomplete={n === 1 ? 'family-name' : 'off'}></div>
-                <div><label for={`f-p${n}-materno`}>Apellido materno <small>(si tiene)</small></label><input type="text" id={`f-p${n}-materno`} maxlength="60"></div>
-              </div>
-              <label for={`f-p${n}-doc`}>Documento</label>
-              <div class="rs-doc">
-                <select id={`f-p${n}-tipo-doc`} aria-label={`Tipo de documento del paciente ${n}`}>
-                  <option value="dni">DNI</option><option value="ce">Carné de Extranjería</option><option value="pasaporte">Pasaporte</option>
-                </select>
-                <input type="text" id={`f-p${n}-doc`} inputmode="numeric" maxlength="8">
-              </div>
-              <label for={`f-p${n}-nac-dia`} id={`l-p${n}-nacimiento`}>Fecha de nacimiento</label>
-              <div class="rs-fecha" role="group" aria-labelledby={`l-p${n}-nacimiento`}>
-                <select id={`f-p${n}-nac-dia`} aria-label="Día">
-                  <option value="">Día</option>
-                  {DIAS.map((d) => <option value={String(d).padStart(2, '0')}>{d}</option>)}
-                </select>
-                <select id={`f-p${n}-nac-mes`} aria-label="Mes">
-                  <option value="">Mes</option>
-                  {MESES.map((m, i) => <option value={String(i + 1).padStart(2, '0')}>{m}</option>)}
-                </select>
-                <select id={`f-p${n}-nac-anio`} aria-label="Año">
-                  <option value="">Año</option>
-                  {ANIOS.map((a) => <option value={String(a)}>{a}</option>)}
-                </select>
-              </div>
-              <label for={`f-p${n}-whatsapp`}>WhatsApp</label>
-              <div class="rs-tel">
-                <select id={`f-p${n}-pais`} aria-label={`Código de país del paciente ${n}`}>
-                  {PAISES.map(([bandera, nombre, codigo]) => <option value={codigo}>{bandera} {nombre} +{codigo}</option>)}
-                </select>
-                <input type="tel" id={`f-p${n}-whatsapp`} inputmode="tel" placeholder="9__ ___ ___" autocomplete={n === 1 ? 'tel-national' : 'off'}>
-              </div>
-              <label for={`f-p${n}-email`}>Correo · aquí le llega la invitación a su cita</label>
-              <input type="email" id={`f-p${n}-email`} autocomplete={n === 1 ? 'email' : 'off'}>
-              <label class="rs-check" id={`l-p${n}-tutor`} hidden><input type="checkbox" id={`f-p${n}-tutor`}> <span>Soy su padre, madre o tutor y doy mi consentimiento para el tratamiento de sus datos.</span></label>
-            </fieldset>
-          ))}
-
-          <label for="f-quien-paga">¿Quién paga?</label>
-          <select id="f-quien-paga">
-            <option value="p1">Paciente 1</option><option value="p2">Paciente 2</option><option value="otro">Otra persona</option>
-          </select>
-          <p class="rs-nota">A quien paga le llegan el comprobante y el link para cancelar.</p>
-
-          <fieldset class="rs-paciente" id="f-pagador" hidden>
-            <legend>Datos de quien paga</legend>
-            <p class="rs-nota">Así Mercado Pago lo reconoce y lo aprueba más fácil.</p>
-            <label for="f-pg-nombres">Nombres</label>
-            <input type="text" id="f-pg-nombres" maxlength="60">
-            <div class="rs-dos">
-              <div><label for="f-pg-paterno">Apellido paterno</label><input type="text" id="f-pg-paterno" maxlength="60"></div>
-              <div><label for="f-pg-materno">Apellido materno <small>(si tiene)</small></label><input type="text" id="f-pg-materno" maxlength="60"></div>
-            </div>
-            <label for="f-pg-doc">Documento · para el comprobante</label>
-            <div class="rs-doc">
-              <select id="f-pg-tipo-doc" aria-label="Tipo de documento de quien paga">
+        <div class="rs-pac" id="f-otro" inert>
+          <div class="rs-pac-in">
+            <p class="rs-nota">Los datos de quien va a la sesión: tu hijo, tu mamá u otra persona.</p>
+            <Campo id="f-pac-nombres" etiqueta="Nombres del paciente" regla="nombre" type="text" maxlength="60" />
+            <Campo id="f-pac-apellidos" etiqueta="Apellidos del paciente" regla="nombre" type="text" maxlength="60" />
+            <Campo id="f-pac-doc" etiqueta="Documento del paciente" regla="documento" type="text" inputmode="numeric" maxlength="8">
+              <select slot="antes" data-desplegable id="f-pac-tipo-doc" aria-label="Tipo de documento del paciente">
                 <option value="dni">DNI</option><option value="ce">Carné de Extranjería</option><option value="pasaporte">Pasaporte</option>
               </select>
-              <input type="text" id="f-pg-doc" inputmode="numeric" maxlength="8">
-            </div>
-            <label for="f-pg-whatsapp">WhatsApp · aquí le escribimos si hace falta</label>
-            <div class="rs-tel">
-              <select id="f-pg-pais" aria-label="Código de país de quien paga">
-                {PAISES.map(([bandera, nombre, codigo]) => <option value={codigo}>{bandera} {nombre} +{codigo}</option>)}
-              </select>
-              <input type="tel" id="f-pg-whatsapp" inputmode="tel" placeholder="9__ ___ ___">
-            </div>
-            <label for="f-pg-email">Correo · aquí llega el comprobante</label>
-            <input type="email" id="f-pg-email">
-          </fieldset>
+            </Campo>
+            <FechaNacimiento id="f-pac-nac" idEtiqueta="l-pac-nacimiento" etiqueta="Fecha de nacimiento del paciente" />
+            <!-- Opcional y siempre a la vista (Alejandro, 21-dic-2026). -->
+            <Campo id="f-pac-email" etiqueta="Correo del paciente" nota="(opcional)" ayuda="Aquí le llega la invitación a su cita. Si lo dejas vacío, te llega a ti." regla="correo-opcional" type="email" autocomplete="off" />
+            <!-- Una de las dos, según la edad del paciente (reservar.js). Menor de 14: política de privacidad, sección 10. -->
+            <label class="rs-check" id="l-autorizo-paciente"><input type="checkbox" id="f-autorizo-paciente"> <span>Tengo la autorización de esta persona para compartir sus datos con AJL Nutrición.</span></label>
+            <label class="rs-check" id="l-tutor" hidden><input type="checkbox" id="f-tutor"> <span>Soy su padre, madre o tutor y doy mi consentimiento para el tratamiento de sus datos.</span></label>
+          </div>
+        </div>
+        </div>
 
-          <label class="rs-check"><input type="checkbox" id="f-autorizo-p2"> <span>Tengo la autorización de la otra persona para compartir sus datos con AJL Nutrición</span></label>
+        <!-- Plan Parejas (mockup aprobado por Alejandro el 21-dic-2026): tres bloques, uno abierto a la vez. Los mueve
+             reservar.js. p1 es quien compra (va primero) y p2, su pareja. -->
+        <div id="f-pareja" hidden>
+          {BLOQUES_PAREJA.map((b) => (
+            <section class:list={['rs-per', { 'rs-per--act': b.n === 1 }]} id={`f-b${b.n}`} aria-labelledby={`f-b${b.n}-t`}>
+              <h2>
+                <button type="button" class="rs-per-cab" id={`f-b${b.n}-cab`} data-bloque={b.n} aria-expanded={b.n === 1 ? 'true' : 'false'} aria-controls={`f-b${b.n}-panel`} disabled={b.n > 1}>
+                  <span class="rs-per-n" aria-hidden="true">{b.n}</span>
+                  <span class="rs-per-t"><span id={`f-b${b.n}-t`}>{b.titulo}</span><small id={`f-b${b.n}-nombre`}></small></span>
+                  <span class="rs-per-ed">Editar</span>
+                </button>
+              </h2>
+              <div class="rs-pac" id={`f-b${b.n}-panel`} inert>
+                <div class="rs-pac-in">
+                  {b.pre && (
+                    <Fragment>
+                      <Campo id={`f-${b.pre}-nombres`} etiqueta="Nombres" regla="nombre" type="text" maxlength="60" autocomplete={b.suyos ? 'given-name' : 'off'} />
+                      <div class="rs-dos">
+                        <Campo id={`f-${b.pre}-paterno`} etiqueta="Apellido paterno" regla="nombre" type="text" maxlength="60" autocomplete={b.suyos ? 'family-name' : 'off'} />
+                        <Campo id={`f-${b.pre}-materno`} etiqueta="Apellido materno" nota={b.suyos ? '(si tienes)' : '(si tiene)'} regla="nombre-opcional" type="text" maxlength="60" />
+                      </div>
+                      <Campo id={`f-${b.pre}-doc`} etiqueta="Documento" regla="documento" type="text" inputmode="numeric" maxlength="8">
+                        <select slot="antes" data-desplegable id={`f-${b.pre}-tipo-doc`} aria-label={`Tipo de documento${b.de}`}>
+                          <option value="dni">DNI</option><option value="ce">Carné de Extranjería</option><option value="pasaporte">Pasaporte</option>
+                        </select>
+                      </Campo>
+                      <FechaNacimiento id={`f-${b.pre}-nac`} idEtiqueta={`l-${b.pre}-nacimiento`} etiqueta="Fecha de nacimiento" autocompletar={b.suyos} />
+                      <Campo id={`f-${b.pre}-whatsapp`} etiqueta="WhatsApp" regla="whatsapp" type="tel" inputmode="tel" placeholder="9__ ___ ___" autocomplete={b.suyos ? 'tel-national' : 'off'}>
+                        <ListaPais slot="antes" id={`f-${b.pre}-pais`} etiqueta={`Código de país${b.de}`} />
+                      </Campo>
+                      <Campo id={`f-${b.pre}-email`} etiqueta="Correo" ayuda={b.ayudaCorreo} regla="correo" type="email" autocomplete={b.suyos ? 'email' : 'off'} />
+                      <label class="rs-check" id={`l-${b.pre}-tutor`} hidden><input type="checkbox" id={`f-${b.pre}-tutor`}> <span>Soy su padre, madre o tutor y doy mi consentimiento para el tratamiento de sus datos.</span></label>
+                      {b.n === 2 && <label class="rs-check"><input type="checkbox" id="f-autorizo-p2"> <span>Tengo su autorización para compartir sus datos con AJL Nutrición.</span></label>}
+                      <p class="rs-error" id={`f-b${b.n}-error`} role="alert"></p>
+                      <button type="button" class="rs-sig" data-seguir={b.n}>{b.seguir}</button>
+                    </Fragment>
+                  )}
+                  {b.n === 3 && (
+                    <Fragment>
+                      <div class="rs-seg rs-seg--tres" id="f-paga-seg" data-sel="p1" role="radiogroup" aria-labelledby="f-b3-t" aria-describedby="f-paga-ayuda">
+                        <label class="rs-seg-op"><input type="radio" name="quien-paga" id="f-paga-p1" value="p1" checked><span>Yo</span></label>
+                        <label class="rs-seg-op"><input type="radio" name="quien-paga" id="f-paga-p2" value="p2"><span>Mi pareja</span></label>
+                        <label class="rs-seg-op"><input type="radio" name="quien-paga" id="f-paga-otro" value="otro"><span>Otra persona</span></label>
+                      </div>
+                      <small class="rs-ayuda" id="f-paga-ayuda">A quien paga le llegan el comprobante y el enlace para cancelar.</small>
+                      <div class="rs-pac" id="f-pagador" role="group" aria-label="Datos de quien paga" inert>
+                        <div class="rs-pac-in">
+                          <Campo id="f-pg-nombres" etiqueta="Nombres" regla="nombre" type="text" maxlength="60" autocomplete="off" />
+                          <div class="rs-dos">
+                            <Campo id="f-pg-paterno" etiqueta="Apellido paterno" regla="nombre" type="text" maxlength="60" autocomplete="off" />
+                            <Campo id="f-pg-materno" etiqueta="Apellido materno" nota="(si tiene)" regla="nombre-opcional" type="text" maxlength="60" />
+                          </div>
+                          <Campo id="f-pg-doc" etiqueta="Documento" regla="documento" type="text" inputmode="numeric" maxlength="8">
+                            <select slot="antes" data-desplegable id="f-pg-tipo-doc" aria-label="Tipo de documento de quien paga">
+                              <option value="dni">DNI</option><option value="ce">Carné de Extranjería</option><option value="pasaporte">Pasaporte</option>
+                            </select>
+                          </Campo>
+                          <!-- Tiene que ser mayor de edad, como todo el que paga (validarDatosPareja). -->
+                          <FechaNacimiento id="f-pg-nac" idEtiqueta="l-pg-nacimiento" etiqueta="Fecha de nacimiento" />
+                          <Campo id="f-pg-whatsapp" etiqueta="WhatsApp" regla="whatsapp" type="tel" inputmode="tel" placeholder="9__ ___ ___" autocomplete="off">
+                            <ListaPais slot="antes" id="f-pg-pais" etiqueta="Código de país de quien paga" />
+                          </Campo>
+                          <Campo id="f-pg-email" etiqueta="Correo" ayuda="Aquí llega el comprobante" regla="correo" type="email" autocomplete="off" />
+                        </div>
+                      </div>
+                      <!-- Aquí va #p4-final cuando la compra es de pareja (reservar.js). -->
+                      <div id="f-b3-final"></div>
+                    </Fragment>
+                  )}
+                </div>
+              </div>
+            </section>
+          ))}
+        </div>
+
+        <!-- Condiciones, avisos y pago: los mismos para uno y para dos. En pareja van dentro del bloque «¿Quién paga?». -->
+        <div id="p4-final">
+        <!-- «¿Cómo quieres pagar?» va aquí, al final (Alejandro, 22-dic-2026: «me imagino que debería salir en la tab de
+             pago»). Solo en 3 y 6 meses con el cobro mensual abierto; el cobro mes a mes viene marcado (de las 23
+             compras de 3 y 6 meses pagadas en la web hasta el 22-dic-2026, las 23 fueron con cobro mensual). El
+             servidor fija la forma y el monto al pagar, no al apartar la hora. Lo pinta reservar.js. -->
+        <div class="rs-forma" id="p4-forma" hidden>
+          <h2 id="p4-forma-t">¿Cómo quieres pagar?</h2>
+          <div class="rs-ops" role="radiogroup" aria-labelledby="p4-forma-t">
+            <label class="rs-op"><input type="radio" name="forma" value="mensual"><span class="rs-op-tx" id="p4-mensual"></span></label>
+            <label class="rs-op"><input type="radio" name="forma" value="completo"><span class="rs-op-tx" id="p4-completo"></span></label>
+          </div>
         </div>
         <label class="rs-check" id="l-acepto-sus" hidden><input type="checkbox" id="f-acepto-sus"> <span id="t-acepto-sus"></span></label>
         <label class="rs-check"><input type="checkbox" id="f-acepto" required> <span>Acepto las <button type="button" class="rs-link" data-ventana="condiciones">condiciones del servicio</button> y he leído la <button type="button" class="rs-link" data-ventana="privacidad">política de privacidad</button>.</span></label>
         <label class="rs-check"><input type="checkbox" id="f-novedades"> <span>{NOVEDADES_TEXTO.replace(/ \(v[\d-]+\)$/, '')} (opcional)</span></label>
-        <p class="rs-nota">Mover tu cita es gratis hasta 48 h antes; después cuesta S/80.</p>
-        <div class="rs-consejos">
-          <b>Antes de pagar, para que pase a la primera</b>
-          <ol>
-            <li>Paga desde <b>tu</b> celular o computadora de siempre, con el wifi de tu casa o tus datos móviles. Evita redes ajenas o equipos prestados.</li>
-            <li>Revisa en la app de tu banco que tu tarjeta tenga <b>activas las compras por internet</b> y cupo suficiente.</li>
-            <li>Si tienes cuenta de Mercado Pago, <b>entra con ella</b> al pagar.<span id="p4-consejo-yape"> Si no, puedes pagar como invitado o con <b>Yape</b>.</span></li>
-            <li>Si te sale rechazado, <b>no lo repitas enseguida</b>: te mostramos otras formas de pagar.</li>
-          </ol>
-          <p id="p4-solo-tarjeta" hidden>En pago mensual: solo tarjeta de crédito o débito (Yape no permite cobros automáticos).</p>
-        </div>
+        <p class="rs-aviso" id="p4-solo-tarjeta" hidden>En pago mensual: solo tarjeta de crédito o débito (Yape no permite cobros automáticos).</p>
         <p class="rs-aviso" id="p4-yape" hidden>¿Pagarás con Yape? Revisa tu límite en la app: este monto puede superarlo. Con tarjeta no hay límite.</p>
-        <button type="submit" class="rs-btn" id="p4-pagar">Pagar</button>
-        <p class="rs-cuotas">Con tarjeta de crédito, en hasta 12 cuotas</p>
         <p class="rs-error" id="p4-error" role="alert"></p>
+        <button type="submit" class="rs-btn" id="p4-pagar">Pagar con Mercado Pago</button>
+        <!-- Solo en pago completo (reservar.js): transfiere y manda el comprobante por WhatsApp (21-dic-2026). -->
+        <button type="button" class="rs-btn" id="p4-transferir" hidden>Pagar por transferencia</button>
+        <p class="rs-priv">Mercado Pago recibe tu tarjeta; nosotros no vemos esos datos. Cómo usamos los tuyos está en la <button type="button" class="rs-link" data-ventana="privacidad">política de privacidad</button>.</p>
+        </div>
       </form>
+    </section>
+
+    <!-- Pago por transferencia (21-dic-2026): la cuenta, hasta cuándo guardamos el horario y el comprobante por WhatsApp.
+         Monto, código, hora límite y enlace los llena reservar.js con lo que respondió el servidor. -->
+    <section class="rs-paso" data-paso="pt" hidden>
+      <Bolitas paso="pt" />
+      <h1 class="rs-transf-monto">Transfiere <span id="pt-monto"></span></h1>
+      <p class="rs-lead" id="pt-resumen"></p>
+      <dl class="rs-cuenta">
+        <div><dt>Banco</dt><dd>{transferencia.banco} · Cuenta en {transferencia.moneda.toLowerCase()}</dd></div>
+        <div><dt>Cuenta</dt><dd><span>{transferencia.cuenta}</span><button type="button" class="rs-copiar" data-copiar={soloDigitos(transferencia.cuenta)} aria-label="Copiar el número de cuenta">Copiar</button></dd></div>
+        <div><dt>Cuenta interbancaria (CCI)</dt><dd><span>{transferencia.cci}</span><button type="button" class="rs-copiar" data-copiar={soloDigitos(transferencia.cci)} aria-label="Copiar el CCI">Copiar</button></dd></div>
+        <div><dt>Titular</dt><dd><span>{transferencia.titular}</span><button type="button" class="rs-copiar" data-copiar={transferencia.titular} aria-label="Copiar el nombre del titular">Copiar</button></dd></div>
+      </dl>
+      <p class="rs-guardamos">Te guardamos tu horario hasta las <b id="pt-hasta"></b></p>
+      <a class="rs-btn rs-btn--wa" id="pt-wa" href={`https://wa.me/${transferencia.whatsapp}`} target="_blank" rel="noopener">Enviar mi comprobante por WhatsApp</a>
+      <p class="rs-nota">Al WhatsApp {transferencia.whatsappTexto}. Código de tu reserva: <b id="pt-codigo"></b>.</p>
+      <p class="rs-nota">Si no recibimos tu comprobante en {HORAS_TRANSFERENCIA} horas, el horario se libera.</p>
     </section>
 
     {VENTANAS.map(([id, titulo, puntos, ruta]) => (
@@ -360,35 +260,8 @@ const VENTANAS = [
   <WhatsAppDudas />
 <script>
   import '../../scripts/reservar.js';
+  import { montarContinuarFijo } from '../../scripts/continuar-fijo.js';
+  montarContinuarFijo();
 </script>
 
-{NAVIDAD && (
-  <Fragment>
-    <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="nv-r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E5433A"/><stop offset=".55" stop-color="#C6211F"/><stop offset="1" stop-color="#8F130F"/></linearGradient><g id="nv-gorro"><path d="M30 100 C34 52 74 14 122 16 C158 18 182 42 190 76 C178 60 164 52 150 54 C162 70 168 86 170 100 Z" fill="url(#nv-r)"/><ellipse cx="100" cy="104" rx="80" ry="19" fill="#fff"/><circle cx="190" cy="82" r="15" fill="#fff"/></g></defs></svg>
-    <style is:global>
-      .nv-banda { position: relative; overflow: hidden; background: #173C2C; color: #fff; border-radius: 20px; padding: 26px 28px; margin-bottom: 22px; }
-      .nv-banda__in { position: relative; z-index: 2; }
-      .nv-banda .rs-progreso, .nv-banda .rs-progreso span { color: #CFE0D6 !important; }
-      .nv-banda h1 { color: #fff !important; margin-top: 18px !important; }
-      .nv-banda .rs-lead { color: #E4EEE8 !important; }
-      .nv-gorrito { position: relative; display: inline-block; }
-      .nv-gorrito svg { position: absolute; width: 1.15em; height: .68em; left: -.32em; top: -.42em; transform: rotate(-14deg); pointer-events: none; }
-      .nv-banda .nv-ticket-wrap { margin-top: 18px; }
-      .nv-k { color: #A81C1C !important; }
-      .nv-card { border: 1.5px solid #A81C1C !important; background: #FFF6F3 !important; display: flex !important; align-items: center; gap: 16px; }
-      .nv-card__pct { flex: none; background: #A81C1C; color: #fff; border-radius: 12px; width: 74px; height: 64px; display: flex; align-items: center; justify-content: center; font-family: var(--font-head, Georgia), serif; font-weight: 900; font-size: 30px; letter-spacing: -.03em; }
-      .nv-card__pct i { font-style: normal; font-size: .5em; vertical-align: .6em; }
-      .nv-card__tx { flex: 1; display: flex; flex-direction: column; gap: 2px; text-align: left; }
-      .nv-card__tx small { line-height: 1.35; }
-      .nv-card .rs-ir { color: #A81C1C; }
-      @media (max-width: 640px) {
-        .nv-banda { padding: 20px 18px; border-radius: 16px; margin-inline: -4px; }
-        .nv-card { flex-wrap: wrap; }
-        .nv-card__pct { width: 58px; height: 52px; font-size: 24px; }
-        .nv-card__tx { min-width: 0; flex: 1 1 60%; }
-        .nv-card .rs-ir { width: 100%; justify-content: space-between; }
-      }
-    </style>
-  </Fragment>
-)}
 </Layout>

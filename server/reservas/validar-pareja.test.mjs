@@ -1,7 +1,7 @@
 // validarDatosPareja (src/data/validar-datos.js): datos de los dos pacientes del Plan Parejas y de quien paga.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validarDatos, validarDatosPareja } from '../../src/data/validar-datos.js';
+import { validarPacientePareja, validarDatosPareja } from '../../src/data/validar-datos.js';
 
 const HOY = '2026-10-05';
 // Datos de prueba, inventados.
@@ -62,7 +62,7 @@ test('paga el paciente 2: pagador con los datos de p2 y quienPaga p2', () => {
   assert.equal(r.ok, true);
   assert.equal(r.quienPaga, 'p2');
   assert.deepEqual(r.pagador, { nombres: 'Beto', apellido_paterno: 'Prueba', apellido_materno: 'Dos', tipo_documento: 'dni',
-    documento: '22222222', whatsapp: '900000002', email: 'beto@ejemplo.pe' });
+    documento: '22222222', whatsapp: '900000002', email: 'beto@ejemplo.pe', fecha_nacimiento: r.pacientes[1].fecha_nacimiento });
 });
 
 test('paga otra persona: sus datos van en pagador', () => {
@@ -74,25 +74,16 @@ test('paga otra persona: sus datos van en pagador', () => {
   assert.equal(r.pacientes[0].dni, '11111111');
 });
 
-test('paga otra persona: se valida como hoy con «para otra persona» (sin fecha de nacimiento, mismos errores)', () => {
-  const sinFecha = { ...OTRO };
-  delete sinFecha.fecha_nacimiento;
-  const ok = v({ quien_paga: 'otro', pagador: sinFecha });
-  assert.equal(ok.ok, true);
-  assert.equal(ok.pagador.documento, '33333333');
-  // Una fecha de menor de edad no se mira, igual que hoy.
-  assert.equal(v({ quien_paga: 'otro', pagador: { ...OTRO, fecha_nacimiento: '2010-01-01' } }).ok, true);
-  // Lo que hoy se rechaza de quien paga se rechaza igual, con el mismo texto.
-  const hoy = validarDatos({ para_mi: false, nombres: 'Carla', apellido_paterno: 'Prueba', tipo_documento: 'dni', documento: '',
-    whatsapp: '900000003', email: 'carla@ejemplo.pe' }, HOY);
-  for (const [o, error] of [[{ documento: '' }, hoy.error], [{ email: 'malo' }, 'Revisa tu correo.'], [{ whatsapp: '12' }, 'Revisa tu número de WhatsApp.'],
-    [{ nombres: '' }, 'Escribe tus nombres.']]) {
-    const r = v({ quien_paga: 'otro', pagador: { ...sinFecha, ...o } });
-    assert.equal(r.ok, false);
-    assert.equal(r.error, error, JSON.stringify(o));
-    assert.equal(r.campo, 'pagador');
+test('paga otra persona: se piden todos sus datos, también la fecha, y cada error dice su campo', () => {
+  assert.equal(v({ quien_paga: 'otro', pagador: OTRO }).pagador.fecha_nacimiento, '1970-01-01', 'va a pagador_fecha_nacimiento');
+  for (const [o, error, campo] of [[{ documento: '' }, 'Quien paga: escribe el DNI (8 dígitos).', 'pagador.documento'],
+    [{ email: 'malo' }, 'Quien paga: revisa el correo.', 'pagador.email'], [{ whatsapp: '12' }, 'Quien paga: revisa el número de WhatsApp.', 'pagador.whatsapp'],
+    [{ nombres: '' }, 'Quien paga: escribe los nombres.', 'pagador.nombres'],
+    [{ fecha_nacimiento: '' }, 'Quien paga: revisa la fecha de nacimiento.', 'pagador.fecha_nacimiento'],
+    [{ fecha_nacimiento: '2008-10-06' }, 'Quien paga tiene que ser mayor de edad.', 'pagador.fecha_nacimiento']]) {
+    assert.deepEqual(v({ quien_paga: 'otro', pagador: { ...OTRO, ...o } }), { ok: false, error, campo });
   }
-  assert.equal(hoy.error, 'Escribe tu DNI (8 dígitos).');
+  assert.equal(v({ quien_paga: 'otro', pagador: { ...OTRO, fecha_nacimiento: '2008-10-05' } }).ok, true, 'cumple 18 hoy');
   assert.equal(v({ quien_paga: 'otro', pagador: undefined }).ok, false);
 });
 
@@ -101,26 +92,26 @@ test('el paciente que paga tiene que ser mayor de edad; el que no paga puede ser
   const r = v({ quien_paga: 'p2', p2: menor });
   assert.equal(r.ok, false);
   assert.match(r.error, /^Quien paga tiene que ser mayor de edad/);
-  assert.equal(r.campo, 'p2');
+  assert.equal(r.campo, 'quien_paga', 'se corrige en «¿Quién paga?»');
   assert.equal(v({ p2: menor }).ok, true);
+});
+
+test('por bloque: cada persona se revisa sola, sin mirar todavía quién paga', () => {
+  assert.equal(validarPacientePareja('p1', { p1: P1 }, HOY).ok, true, 'el primer bloque no pide nada del segundo');
+  assert.equal(validarPacientePareja('p1', { p1: { ...P1, fecha_nacimiento: '2012-01-01' } }, HOY).ok, true);
+  assert.equal(validarPacientePareja('p1', {}, HOY).campo, 'p1.nombres');
+  assert.equal(validarPacientePareja('p2', { p1: P1, p2: P2 }, HOY).campo, 'autorizo_p2');
+  assert.equal(validarPacientePareja('p2', { p1: P1, p2: P2, autorizo_p2: true }, HOY).ok, true);
 });
 
 test('menor de 14: pide el consentimiento del tutor en ese paciente', () => {
   const nino = { ...P2, fecha_nacimiento: '2018-01-01' };
   const r = v({ p2: nino });
-  assert.equal(r.ok, false);
-  assert.equal(r.campo, 'p2');
-  assert.match(r.error, /consentimiento del padre, madre o tutor/);
+  assert.equal(r.campo, 'p2.consentimiento_tutor');
+  assert.equal(r.error, 'Tu pareja: para continuar, marca la casilla de consentimiento del padre, madre o tutor.');
   assert.equal(v({ p2: { ...nino, consentimiento_tutor: true } }).ok, true);
-});
-
-test('un dato mal en un paciente dice cuál', () => {
-  const r = v({ p2: { ...P2, email: 'malo' } });
-  assert.equal(r.ok, false);
-  assert.equal(r.campo, 'p2');
-  assert.match(r.error, /^Paciente 2: /);
-  assert.equal(r.error, 'Paciente 2: revisa el correo.');
-  assert.match(v({ p1: { ...P1, documento: '' } }).error, /^Paciente 1: /);
+  const yo = v({ quien_paga: 'p2', p1: { ...P1, fecha_nacimiento: '2018-01-01' } });
+  assert.equal(yo.campo, 'p1.consentimiento_tutor');
 });
 
 test('quien_paga desconocido → error', () => {
@@ -129,36 +120,20 @@ test('quien_paga desconocido → error', () => {
   assert.equal(r.campo, 'quien_paga');
 });
 
-test('cada error por paciente se lee en tercera persona, sin «tu» ni contracciones rotas', () => {
+test('cada error dice de quién es y qué campo: los de la pareja, en tercera persona', () => {
   const casos = [
-    [{ tipo_documento: 'xx' }, 'Paciente 2: elige el tipo de documento.'],
-    [{ documento: '123' }, 'Paciente 2: escribe el DNI (8 dígitos).'],
-    [{ tipo_documento: 'ce', documento: '12' }, 'Paciente 2: revisa el número del documento.'],
-    [{ nombres: '' }, 'Paciente 2: escribe los nombres.'],
-    [{ apellido_paterno: '' }, 'Paciente 2: escribe el apellido paterno.'],
-    [{ apellido_materno: '1' }, 'Paciente 2: revisa el apellido materno.'],
-    [{ fecha_nacimiento: '' }, 'Paciente 2: revisa la fecha de nacimiento.'],
-    [{ whatsapp: '12' }, 'Paciente 2: revisa el número de WhatsApp.'],
-    [{ email: 'malo' }, 'Paciente 2: revisa el correo.'],
+    [{ tipo_documento: 'xx' }, 'Tu pareja: elige el tipo de documento.', 'documento', 'Elige tu tipo de documento.'],
+    [{ documento: '123' }, 'Tu pareja: escribe el DNI (8 dígitos).', 'documento', 'Escribe tu DNI (8 dígitos).'],
+    [{ tipo_documento: 'ce', documento: '12' }, 'Tu pareja: revisa el número del documento.', 'documento', 'Revisa el número de tu documento.'],
+    [{ nombres: '' }, 'Tu pareja: escribe los nombres.', 'nombres', 'Escribe tus nombres.'],
+    [{ apellido_paterno: '' }, 'Tu pareja: escribe el apellido paterno.', 'apellido_paterno', 'Escribe tu apellido paterno.'],
+    [{ apellido_materno: '1' }, 'Tu pareja: revisa el apellido materno.', 'apellido_materno', 'Revisa tu apellido materno.'],
+    [{ fecha_nacimiento: '' }, 'Tu pareja: revisa la fecha de nacimiento.', 'fecha_nacimiento', 'Revisa tu fecha de nacimiento.'],
+    [{ whatsapp: '12' }, 'Tu pareja: revisa el número de WhatsApp.', 'whatsapp', 'Revisa tu número de WhatsApp.'],
+    [{ email: 'malo' }, 'Tu pareja: revisa el correo.', 'email', 'Revisa tu correo.'],
   ];
-  for (const [cambio, esperado] of casos) {
-    const r = v({ p2: { ...P2, ...cambio } });
-    assert.equal(r.ok, false);
-    assert.equal(r.error, esperado);
-    assert.equal(r.campo, 'p2');
-    assert.doesNotMatch(r.error, /\btus?\b|de el /);
-  }
-});
-
-test('menor sin la casilla del tutor: el error nombra al paciente y se lee en tercera persona', () => {
-  const textos = { 1: 'Paciente 1: para continuar, marca la casilla de consentimiento del padre, madre o tutor.',
-    2: 'Paciente 2: para continuar, marca la casilla de consentimiento del padre, madre o tutor.' };
-  const nino = { fecha_nacimiento: '2018-01-01' };
-  for (const [n, clave] of [[1, 'p1'], [2, 'p2']]) {
-    // Quien paga es mayor: el menor es el otro paciente.
-    const r = v({ quien_paga: n === 1 ? 'p2' : 'p1', [clave]: { ...(n === 1 ? P1 : P2), ...nino } });
-    assert.equal(r.ok, false);
-    assert.equal(r.campo, clave);
-    assert.equal(r.error, textos[n]);
+  for (const [cambio, suyo, dato, mio] of casos) {
+    assert.deepEqual(v({ p2: { ...P2, ...cambio } }), { ok: false, error: suyo, campo: `p2.${dato}` });
+    assert.deepEqual(v({ p1: { ...P1, ...cambio } }), { ok: false, error: mio, campo: `p1.${dato}` });
   }
 });

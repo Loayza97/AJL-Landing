@@ -25,7 +25,7 @@ const waHref = `https://wa.me/${contacto.whatsappNumber}?text=${encodeURICompone
     <div class="nv-tabla" role="table" aria-label="Precios con la oferta de Navidad">
       {filas.map((f) => (
         <div class:list={['nv-fila', { 'nv-fila--star': f.star }]} role="row">
-          <div class="nv-plan" role="rowheader">{f.star && <em>✦ El que recomendamos</em>}<strong>{f.n}</strong></div>
+          <div class="nv-plan" role="rowheader">{f.star && <em>✦ Recomendado</em>}<strong>{f.n}</strong></div>
           <div class="nv-antes" role="cell"><span class="nv-lab">Precio de 1 mes</span>{soles(f.base)}</div>
           <div class="nv-ahora" role="cell"><span class="nv-lab">Con la oferta</span><span class="nv-p"><span class="nv-cu">S/</span>{f.oferta}</span><span class="nv-e">al mes</span></div>
           <div class="nv-tot" role="cell"><span class="nv-lab">Total</span>3 meses <b>{soles(f.oferta * 3)}</b><br />6 meses <b>{soles(f.oferta * 6)}</b></div>
@@ -50,7 +50,7 @@ const waHref = `https://wa.me/${contacto.whatsappNumber}?text=${encodeURICompone
   </div></div>
 </section>
 <style is:global>
-.nv{--ink:#111;--muted:#5F5F5F;--hair:#E4E4E4;--soft:#F4F4F2;--gold:#C9A24B;--gold-ink:#8A6A1F;--rojo:#A81C1C;font-family:"Montserrat","Helvetica Neue",Arial,sans-serif;color:var(--ink);background:#fff;font-variant-numeric:tabular-nums;scroll-margin-top:16px;padding:8px 20px 40px}
+.nv{--ink:#111;--muted:#5F5F5F;--hair:#E4E4E4;--soft:#F4F4F2;--gold:#C9A24B;--gold-ink:#8A6A1F;--rojo:#A81C1C;font-family:var(--font);color:var(--ink);background:#fff;font-variant-numeric:tabular-nums;scroll-margin-top:16px;padding:8px 20px 40px}
 .nv *{box-sizing:border-box}
 .nv h2,.nv h3,.nv p{margin:0;font-family:inherit;color:inherit}
 .nv-inner{max-width:860px;margin:0 auto}

@@ -1,4 +1,5 @@
 ---
+// Fuera de uso desde el 2026-12-21: salió de la portada (ver src/pages/index.astro).
 import { plans } from '../data/plans.js';
 
 const evaluacion = plans.evaluacion;
@@ -56,7 +57,7 @@ const includes = [
 </section>
 
 <style>
-.bg-white { background: var(--verde-claro); }
+.bg-white { background: var(--crema); }
 
 .eval-layout {
   display: grid;
@@ -83,8 +84,8 @@ const includes = [
 }
 
 .eval-check {
-  color: var(--gold);
-  font-weight: 900;
+  color: var(--dorado-texto);
+  font-weight: 800;
   font-size: 1.1rem;
   flex-shrink: 0;
   margin-top: 0.05em;
@@ -93,7 +94,7 @@ const includes = [
 
 /* Card */
 .eval-card {
-  background: linear-gradient(160deg, var(--verde-osc) 0%, var(--verde) 140%);
+  background: var(--azul);
   color: var(--white);
   border-radius: var(--radius-lg);
   padding: 2.25rem;
@@ -117,7 +118,7 @@ const includes = [
 
 .eval-card__price {
   font-size: 4.5rem;
-  font-weight: 900;
+  font-weight: 800;
   color: var(--gold);
   letter-spacing: -3px;
   line-height: 1;

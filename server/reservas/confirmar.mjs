@@ -60,6 +60,13 @@ async function crearEventoDe(deps, r, nutricionista) {
   return { meet, pendiente };
 }
 
+// Pago mensual confirmado al autorizar, con el primer cobro todavía por llegar: el correo al equipo lo dice.
+async function sinPrimerCobro(deps, r) {
+  if ((r.forma_pago ?? 'completo') !== 'mensual') return false;
+  const s = await sus.porReserva(deps.db, r.id);
+  return Boolean(s) && s.cobros_aprobados === 0;
+}
+
 export async function finalizarConfirmacion(deps, env, r) {
   const nutricionista = deps.nutricionistas.find((n) => n.id === r.nutricionista_id);
   const precio = cotizar(r.producto, r.duracion_meses, r.forma_pago ?? 'completo');
@@ -71,6 +78,7 @@ export async function finalizarConfirmacion(deps, env, r) {
   const destinos = [r.email, ...(r.pagador_email && r.pagador_email !== r.email ? [r.pagador_email] : [])];
   const confirmacion = correoConfirmacion({ nombre: r.nombre, titulo, etiqueta, modalidad: r.modalidad, direccion: contacto.direccion, meet,
     nutricionista: nutricionista.nombre, urlIcs: `${siteUrl(env)}/api/reservas/ics?r=${r.token}` });
+  const porCobrar = await sinPrimerCobro(deps, r);
   await Promise.all([
     ...destinos.map((to) => deps.sendEmail({ from: remitente(env), to, ...confirmacion })),
     deps.sendEmail({
@@ -78,7 +86,7 @@ export async function finalizarConfirmacion(deps, env, r) {
       ...correoEquipoConfirmada({ nombre: r.nombre, whatsapp: r.whatsapp, email: r.email, dni: r.dni,
         tipo_documento: r.tipo_documento, fecha_nacimiento: r.fecha_nacimiento, titulo, etiqueta,
         modalidad: r.modalidad, nutricionista: nutricionista.nombre, monto: r.monto_centimos / 100,
-        calendarioPendiente: pendiente, novedades: Boolean(r.novedades_optin),
+        calendarioPendiente: pendiente, novedades: Boolean(r.novedades_optin), porCobrar,
         pagador: otroPagador ? { nombre: [r.pagador_nombres, r.pagador_apellido_paterno, r.pagador_apellido_materno].filter(Boolean).join(' '),
           whatsapp: r.pagador_whatsapp, email: r.pagador_email, tipo_documento: r.pagador_tipo_documento, documento: r.pagador_documento } : null }),
     }),
@@ -89,7 +97,7 @@ export async function finalizarConfirmacion(deps, env, r) {
 // Lo que pasa con un pago ya leído de Mercado Pago y su reserva. Lo usan el pago único
 // (procesarPago) y el primer cobro de una suscripción (suscripciones/procesar.mjs).
 export async function confirmarConPago(deps, env, reserva, pago) {
-  let r = reserva;
+  const r = reserva;
   const montoPagado = Math.round(Number(pago.transaction_amount) * 100);
   // Lo que queda tras la comisión de Mercado Pago; un pago pendiente aún no lo trae (0 o sin dato).
   const neto = Number(pago.transaction_details?.net_received_amount);
@@ -115,6 +123,45 @@ export async function confirmarConPago(deps, env, reserva, pago) {
       `Reserva ${r.id}: Mercado Pago cobró ${pago.transaction_amount} ${pago.currency_id}; se esperaba ${esperado / 100} PEN. Pago ${pago.id}.`);
     return { estado: 'monto_invalido' };
   }
+  return confirmarHora(deps, env, r, pareja);
+}
+
+// Pago mensual autorizado en Mercado Pago (spec 2026-12-16-confirmacion-sin-espera): la reserva se confirma
+// como con un pago aprobado, sin pago que registrar ni monto que revisar (el monto es el del plan que creó
+// la web). Cuando llegue el primer cobro, confirmarConPago la encuentra confirmada y solo registra el pago.
+export async function confirmarAutorizada(deps, env, reserva) {
+  if (reserva.forma_pago !== 'mensual') throw new Error(`reserva ${reserva.id}: solo un pago mensual se confirma al autorizar`);
+  const pareja = reserva.pareja_id ? await repo.reservasDePareja(deps.db, reserva.pareja_id) : null;
+  if (pareja && (pareja.length !== 2 || pareja[0].id !== reserva.id)) throw new Error(`pareja ${reserva.pareja_id}: la suscripción no es de la reserva 1 o falta una`);
+  return confirmarHora(deps, env, reserva, pareja);
+}
+
+// Transferencia confirmada por el equipo en el panel (21-dic-2026): lo mismo que cuando Mercado Pago aprueba un
+// pago completo (confirmarConPago): se registra el pago y la hora pasa a «confirmada», con evento y correos, o
+// a «pagada sin hora» si venció y se ocupó. El pago no tiene id de Mercado Pago: se guarda con uno propio,
+// `transf-<id de la reserva>` (uno por reserva, así confirmar dos veces no lo duplica), método
+// 'transferencia', el monto esperado y el neto igual al monto (no hay comisión). `por`: correo de quien confirmó.
+// Devuelve { estado } como confirmarConPago; 'no_transferencia' o el estado actual si no se puede confirmar.
+export const idPagoTransferencia = (reservaId) => `transf-${reservaId}`;
+export async function confirmarTransferencia(deps, env, reserva, { por }) {
+  let r = reserva;
+  // En pareja el pago es de la reserva 1.
+  if (r.pareja_id && r.id !== r.pareja_id) r = await repo.reservaPorId(deps.db, r.pareja_id);
+  if (!r || r.forma_pago !== 'transferencia') return { estado: 'no_transferencia' };
+  if (r.estado === 'confirmada' || r.estado === 'pagada_sin_hora') return { estado: r.estado };
+  if (!['pagando', 'expirada'].includes(r.estado)) return { estado: r.estado };
+  const pareja = r.pareja_id ? await repo.reservasDePareja(deps.db, r.pareja_id) : null;
+  if (pareja && (pareja.length !== 2 || pareja[0].id !== r.id)) throw new Error(`pareja ${r.pareja_id}: falta una reserva`);
+  const monto = pareja ? pareja[0].monto_centimos + pareja[1].monto_centimos : r.monto_centimos;
+  await repo.registrarPago(deps.db, { reserva_id: r.id, mp_payment_id: idPagoTransferencia(r.id), estado: 'approved',
+    monto_centimos: monto, metodo: 'transferencia', neto_centimos: monto, detalle: `Transferencia confirmada en el panel por ${por}`,
+    ahora: deps.ahora() });
+  return confirmarHora(deps, env, r, pareja);
+}
+
+// La hora pagada (o autorizada) pasa a «confirmada», con evento y correos, o a «pagada sin hora» si se ocupó.
+// pareja: las dos reservas del Plan Parejas (r es la 1), o null.
+async function confirmarHora(deps, env, r, pareja) {
   if (pareja) return confirmarPagoPareja(deps, env, pareja[0], pareja[1]);
 
   // La disponibilidad de ese día (D1), leída solo para esa fecha. Si no se puede leer, el pago
@@ -256,7 +303,7 @@ export async function finalizarPareja(deps, env, a, b) {
       from: remitente(env), to: env.NOTIFICATION_EMAIL,
       ...correoEquipoConfirmada({ ...datosPaciente(ia), titulo, modalidad: a.modalidad, nutricionista: nutricionista.nombre,
         monto: total / 100, calendarioPendiente: citas.some((c) => c.pendiente), novedades: Boolean(a.novedades_optin || b.novedades_optin),
-        pareja: datosPaciente(ib),
+        porCobrar: Boolean(s) && s.cobros_aprobados === 0, pareja: datosPaciente(ib),
         pagador: { nombre: pagador.nombre, whatsapp: pagador.whatsapp, email: pagador.email, tipo_documento: pagador.tipo_documento, documento: pagador.documento } }),
     }),
     avisarEquipo(deps, env, { tipo: 'nueva', r: a, pareja: b }),

@@ -1,0 +1,60 @@
+/* ─── Colores y tipografía de AJL: opción D (20-dic-2026) ─────────────────────
+   Única fuente de los colores y de la letra. La cargan global.css (todas las
+   páginas con <Layout>) y /agenda/ (que no usa el Layout).
+   Regla del color D: base clara y cálida; el azul marino va solo en títulos y
+   en tarjetas puntuales; el dorado es para la acción (botones y cifras).
+   Sobre fondo claro, el texto dorado usa --dorado-texto (el dorado de relleno
+   no alcanza el contraste mínimo para leerse). */
+
+/* Poppins servida desde la propia web (public/fuentes/, licencia OFL): sin
+   pedidos a Google y sin que el texto cambie de forma al cargar. */
+@font-face { font-family: 'Poppins'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fuentes/poppins-400.woff2') format('woff2'); }
+@font-face { font-family: 'Poppins'; font-style: normal; font-weight: 500; font-display: swap; src: url('/fuentes/poppins-500.woff2') format('woff2'); }
+@font-face { font-family: 'Poppins'; font-style: normal; font-weight: 600; font-display: swap; src: url('/fuentes/poppins-600.woff2') format('woff2'); }
+@font-face { font-family: 'Poppins'; font-style: normal; font-weight: 700; font-display: swap; src: url('/fuentes/poppins-700.woff2') format('woff2'); }
+@font-face { font-family: 'Poppins'; font-style: normal; font-weight: 800; font-display: swap; src: url('/fuentes/poppins-800.woff2') format('woff2'); }
+/* Letra de reserva con las medidas de Poppins: mientras llega la fuente, el
+   texto ocupa lo mismo y la página no salta. */
+@font-face { font-family: 'Poppins reserva'; src: local('Arial'); size-adjust: 112.5%; ascent-override: 93%; descent-override: 31%; line-gap-override: 9%; }
+
+:root {
+  --azul:          #202a4d;   /* títulos y tarjetas puntuales */
+  --azul-rgb:      32, 42, 77;
+  --dorado:        #d4a843;   /* relleno de botones y acentos */
+  --dorado-rgb:    212, 168, 67;
+  --dorado-osc:    #c2962f;   /* botón al pasar el cursor */
+  --dorado-texto:  #8a6a1f;   /* texto dorado sobre fondo claro */
+  --dorado-claro:  #fffaf0;   /* fondo de lo elegido */
+  --crema:         #f8f3e6;   /* secciones alternas */
+  --fondo:         #fdfbf6;   /* fondo de la página */
+  --linea:         #e6dfcd;   /* bordes y separadores */
+  --linea-campo:   #cfc8b6;   /* borde de los campos de un formulario */
+  --gris:          #585d70;   /* texto secundario */
+  --gris-suave:    #8a8f9f;   /* ayudas y notas */
+  --tinta-boton:   #14182b;   /* texto sobre dorado */
+  /* Botones principales en amarillo cálido (Alejandro, 21-dic-2026: «el amarillo cálido también para los colores de botón»). */
+  --boton:         #ffcc4d;
+  --boton-osc:     #f0bd3e;   /* al pasar el cursor */
+  --boton-tinta:   #0d1020;
+  --verde-ok:      #2e8b57;   /* campo válido */
+  --rojo-error:    #8a2a1c;
+  --rojo-claro:    #f6dcd6;
+  --ink:           var(--azul);
+  --white:         #ffffff;
+
+  /* Nombres de la paleta anterior (verde y terracota): se conservan como alias
+     para no reescribir cada componente. No usar en código nuevo. */
+  --verde:        var(--azul);
+  --verde-osc:    var(--azul);
+  --verde-claro:  var(--crema);
+  --black:        var(--azul);
+  --gray-light:   var(--crema);
+  --gray-mid:     var(--gris);
+  --gray-dark:    var(--gris);
+  --gold:         var(--dorado);
+  --gold-dark:    var(--dorado-osc);
+  --gold-pale:    var(--crema);
+
+  --font:      'Poppins', 'Poppins reserva', system-ui, sans-serif;
+  --font-head: var(--font);
+}

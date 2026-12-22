@@ -107,9 +107,9 @@ Los planes se diferencian por **frecuencia de acompañamiento**, no por objetivo
 
 | Producto | Precio | Propósito |
 |---|---|---|
-| Evaluación Nutricional Personal | S/80 | Consulta 20-60 min. Diagnóstico + dirección clara. Los S/80 se descuentan del primer mes si contrata. |
+| Evaluación Nutricional Personal | S/80 | Consulta 20-60 min. Diagnóstico + dirección clara. Si se suscribe por 3 o 6 meses al terminar la evaluación, en la misma cita y antes de la entrevista a profundidad, se le devuelven los S/80 (21-dic-2026). |
 
-La evaluación de S/80 es el punto de entrada para leads fríos (Meta Ads). Sin riesgo para el lead porque el pago se descuenta si contrata.
+La evaluación de S/80 es el punto de entrada para leads fríos (Meta Ads). El pago se devuelve si se suscribe por 3 o 6 meses al terminar la evaluación, en la misma cita.
 
 ## 7. Objetivos que trabajan
 

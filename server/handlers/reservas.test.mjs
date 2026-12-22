@@ -100,7 +100,7 @@ test('pagar: valida datos, exige documento y aceptar condiciones; guarda el deta
   assert.equal((await pagar({ fecha_nacimiento: '' })).status, 400);
   assert.equal((await pagar({ acepto: false })).status, 400);
   // Menor de edad: no puede ser quien paga; menor de 14, como otra persona, pide la casilla del padre, madre o tutor.
-  const nino = { para_mi: false, paciente_nombres: 'Lucía', paciente_apellido_paterno: 'Pérez', paciente_fecha_nacimiento: '2020-01-01',
+  const nino = { para_mi: false, paciente_nombres: 'Lucía', paciente_apellidos: 'Pérez', paciente_fecha_nacimiento: '2020-01-01',
     paciente_tipo_documento: 'dni', paciente_documento: '81234567' };
   const r1 = await pagar({ fecha_nacimiento: '2020-01-01' });
   assert.equal(r1.status, 400);
@@ -639,8 +639,8 @@ test('pagar para otra persona: a Mercado Pago van los datos de quien paga; la fi
   let pedido;
   const d = deps({ mp: { crearPreferencia: async (p) => { pedido = p; return { id: 'pref', init_point: 'https://mp/pagar' }; } } });
   const { token } = await (await apartar(d)).json();
-  const otro = { ...datos, token, para_mi: false, fecha_nacimiento: '', dispositivo: 'armor.abc12345',
-    paciente_nombres: 'Lucía', paciente_apellido_paterno: 'Rojas', paciente_apellido_materno: '', paciente_fecha_nacimiento: '2011-03-14',
+  const otro = { ...datos, token, para_mi: false, autorizo_paciente: true, dispositivo: 'armor.abc12345',
+    paciente_nombres: 'Lucía', paciente_apellidos: 'Rojas Díaz', paciente_fecha_nacimiento: '2011-03-14',
     paciente_tipo_documento: 'dni', paciente_documento: '81234567', paciente_email: 'lucia@x.pe' };
   const r = await handlePagar(post('/api/reservas/pagar', otro), env, d);
   assert.equal(r.status, 200);
@@ -649,7 +649,11 @@ test('pagar para otra persona: a Mercado Pago van los datos de quien paga; la fi
   assert.equal(pedido.dispositivo, 'armor.abc12345');
   const ficha = await d.db.prepare('SELECT c.* FROM reservas r JOIN clientes c ON c.id = r.cliente_id WHERE r.token = ?1').bind(token).first();
   assert.deepEqual([ficha.nombre, ficha.dni, ficha.email, ficha.paciente_es_pagador, ficha.pagador_documento, ficha.pagador_email],
-    ['Lucía Rojas', '81234567', 'lucia@x.pe', 0, '12345678', 'ana@x.pe']);
+    ['Lucía Rojas Díaz', '81234567', 'lucia@x.pe', 0, '12345678', 'ana@x.pe']);
+  assert.deepEqual([ficha.apellido_paterno, ficha.apellido_materno, ficha.fecha_nacimiento, ficha.pagador_fecha_nacimiento],
+    ['Rojas Díaz', null, '2011-03-14', '1990-05-04']);
+  // La fecha de quien paga no sale hacia Mercado Pago.
+  assert.ok(!JSON.stringify(pedido).includes('1990-05-04'));
 });
 
 // Caso Nico (12-nov-2026): el aviso del cobro llegó 1 s antes de que Mercado Pago lo aprobara y no hubo
@@ -828,4 +832,296 @@ test('horas a y media: /horas ofrece 10:30, /apartar y /reubicar la aceptan; una
   const ok = await mover('2026-12-05T16:30:00Z');
   assert.equal(ok.status, 200);
   assert.equal((await repo.reservaPorToken(d.db, r.token)).inicio_utc, '2026-12-05T16:30:00Z');
+});
+
+// ─── La forma de pago se elige al pagar (Alejandro, 22-dic-2026) ─────────────
+// /apartar y /estado dicen cuánto cuesta cada forma (`formas`) y si todavía se puede cambiar (`forma_fija`);
+// /pagar recibe `forma` y, mientras la reserva siga solo apartada, cambia la forma y el monto guardados.
+
+const SIN_MENSUAL = { ...env, SUSCRIPCIONES_ABIERTAS: undefined };
+const apartarEn = (d, e, o = {}) => handleApartar(post('/api/reservas/apartar', { producto: 'constancia', duracion: 3, modalidad: 'presencial', inicio: '2026-10-06T17:00:00Z', ...o }), e, d);
+const estadoDe = async (d, token, e = env) => (await handleEstado(get(`/api/reservas/estado?r=${token}`), e, d)).json();
+const pagarCon = (d, token, o = {}, e = env) => handlePagar(post('/api/reservas/pagar', { ...datos, token, ...o }), e, d);
+const filaDe = (d, token) => d.db.prepare('SELECT * FROM reservas WHERE token = ?1').bind(token).first();
+const mes = (monto, cobros, precioMes, precio3m = null) => ({ monto_centimos: monto, cobros, precio_mes_centimos: precioMes, precio_3m_centimos: precio3m });
+// producto, meses, total de pagar todo ahora y lo que cuesta pagar cada mes (null: esa compra no tiene cobro mensual).
+const FORMAS = [
+  ['acompanamiento', 1, 32000, null], ['acompanamiento', 3, 81000, mes(27000, 3, 32000)], ['acompanamiento', 6, 150000, mes(25000, 6, 32000, 27000)],
+  ['constancia', 1, 44000, null], ['constancia', 3, 108000, mes(36000, 3, 44000)], ['constancia', 6, 195000, mes(32500, 6, 44000, 36000)],
+  ['transformacion', 1, 60000, null], ['transformacion', 3, 153000, mes(51000, 3, 60000)], ['transformacion', 6, 280800, mes(46800, 6, 60000, 51000)],
+  ['evaluacion', 1, 8000, null],
+];
+
+test('apartar y estado: `formas` trae el total de cada forma de pago y `forma_fija` false mientras está apartada', async () => {
+  for (const [producto, duracion, total, mensual] of FORMAS) {
+    const d = deps();
+    const r = await apartarEn(d, env, { producto, duracion });
+    assert.equal(r.status, 200, `${producto} ${duracion}`);
+    const j = await r.json();
+    assert.deepEqual(j.formas, { completo: { monto_centimos: total }, mensual }, `apartar ${producto} ${duracion}`);
+    assert.equal(j.forma_fija, false);
+    // El frente nuevo no manda forma: queda como pago completo, con el total.
+    assert.equal(j.forma, 'completo');
+    assert.equal(j.monto_centimos, total);
+    const v = await estadoDe(d, j.token);
+    assert.deepEqual(v.formas, j.formas, `estado ${producto} ${duracion}`);
+    assert.equal(v.forma_fija, false);
+    assert.equal(v.forma_pago, 'completo');
+  }
+});
+
+test('apartar y estado con el pago mensual cerrado: `formas.mensual` es null en todas', async () => {
+  for (const [producto, duracion, total] of FORMAS) {
+    const d = deps();
+    const j = await (await apartarEn(d, SIN_MENSUAL, { producto, duracion })).json();
+    assert.deepEqual(j.formas, { completo: { monto_centimos: total }, mensual: null }, `apartar ${producto} ${duracion}`);
+    assert.equal(j.forma_fija, false);
+    assert.deepEqual((await estadoDe(d, j.token, SIN_MENSUAL)).formas, j.formas, `estado ${producto} ${duracion}`);
+  }
+});
+
+test('apartar mandando la forma (página en caché): igual que antes, y `formas` no depende de la que eligió', async () => {
+  for (const [producto, duracion, total, mensual] of FORMAS.filter((f) => f[3])) {
+    const d = deps();
+    const j = await (await apartarEn(d, env, { producto, duracion, forma: 'mensual' })).json();
+    assert.equal(j.forma, 'mensual');
+    // Lo que /apartar devuelve hoy para esa forma es lo mismo que dice `formas`.
+    assert.equal(j.monto_centimos, mensual.monto_centimos);
+    assert.deepEqual([j.cobros, j.precio_mes_centimos, j.precio_3m_centimos], [mensual.cobros, mensual.precio_mes_centimos, mensual.precio_3m_centimos]);
+    assert.deepEqual(j.formas, { completo: { monto_centimos: total }, mensual });
+    assert.equal(j.forma_fija, false);
+    const v = await estadoDe(d, j.token);
+    assert.deepEqual(v.formas, j.formas);
+    assert.equal(v.forma_fija, false);
+    assert.equal(v.forma_pago, 'mensual');
+  }
+});
+
+test('apartar sin forma y pagar con forma mensual: la fila queda mensual con la cuota y a Mercado Pago va la cuota', async () => {
+  const d = deps();
+  const { token } = await (await apartarEn(d, env)).json();
+  assert.deepEqual([(await filaDe(d, token)).forma_pago, (await filaDe(d, token)).monto_centimos], ['completo', 108000]);
+  const r = await pagarCon(d, token, { forma: 'mensual', acepto_suscripcion: true });
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { ok: true, url: 'https://mp/sus' });
+  const f = await filaDe(d, token);
+  assert.deepEqual([f.forma_pago, f.monto_centimos, f.estado], ['mensual', 36000, 'pagando']);
+  const s = await sus.porReserva(d.db, f.id);
+  assert.deepEqual([s.cuota_centimos, s.precio_mes_centimos, s.precio_3m_centimos, s.duracion_meses, s.estado], [36000, 44000, null, 3, 'pendiente']);
+  assert.deepEqual(d.creadas, [{ suscripcionId: s.id, titulo: '2 sesiones al mes · 3 meses · pago mensual', cuotaCentimos: 36000, cobros: 3,
+    urlRetorno: `https://www.ajlnutricion.com/reservar/listo/?r=${token}`, numeroPlan: 0 }]);
+  const v = await estadoDe(d, token);
+  assert.deepEqual([v.forma_pago, v.monto_centimos, v.cobros, v.forma_fija], ['mensual', 36000, 3, true]);
+  assert.deepEqual(v.formas, { completo: { monto_centimos: 108000 }, mensual: mes(36000, 3, 44000) });
+});
+
+test('pagar con forma mensual en el paquete de 6 meses: cuota y precios de referencia del de 6', async () => {
+  const d = deps();
+  const { token } = await (await apartarEn(d, env, { duracion: 6 })).json();
+  assert.equal((await pagarCon(d, token, { forma: 'mensual', acepto_suscripcion: true })).status, 200);
+  const f = await filaDe(d, token);
+  assert.deepEqual([f.forma_pago, f.monto_centimos], ['mensual', 32500]);
+  const s = await sus.porReserva(d.db, f.id);
+  assert.deepEqual([s.cuota_centimos, s.precio_mes_centimos, s.precio_3m_centimos], [32500, 44000, 36000]);
+  assert.deepEqual([d.creadas[0].cuotaCentimos, d.creadas[0].cobros, d.creadas[0].titulo], [32500, 6, '2 sesiones al mes · 6 meses · pago mensual']);
+});
+
+test('apartar como mensual y pagar con forma completo: la fila queda completa con el total y se abre una preferencia por el total', async () => {
+  const prefs = [];
+  const d = deps({ mp: { crearPreferencia: async (p) => { prefs.push(p); return { id: 'pref', init_point: 'https://mp/pagar' }; } } });
+  const { token } = await (await apartarEn(d, env, { forma: 'mensual' })).json();
+  assert.deepEqual([(await filaDe(d, token)).forma_pago, (await filaDe(d, token)).monto_centimos], ['mensual', 36000]);
+  // Pagar todo ahora no pide aceptar los cobros mensuales.
+  const r = await pagarCon(d, token, { forma: 'completo' });
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { ok: true, url: 'https://mp/pagar' });
+  const f = await filaDe(d, token);
+  assert.deepEqual([f.forma_pago, f.monto_centimos, f.estado, f.mp_preference_id], ['completo', 108000, 'pagando', 'pref']);
+  assert.equal(prefs.length, 1);
+  assert.deepEqual([prefs[0].montoCentimos, prefs[0].titulo, prefs[0].reservaId], [108000, '2 sesiones al mes · 3 meses', f.id]);
+  assert.equal(d.creadas.length, 0);
+  assert.equal(await sus.porReserva(d.db, f.id), null);
+  assert.equal((await estadoDe(d, token)).forma_fija, true);
+});
+
+test('pagar con otra forma cuando el pago ya empezó: 409 forma_fija y la fila no cambia', async () => {
+  const MSJ = 'Ya empezaste este pago. Para cambiar la forma de pago, vuelve a elegir tu hora.';
+  // Empezó pagando todo y ahora pide el mensual.
+  const d = deps();
+  const { token } = await (await apartarEn(d, env)).json();
+  assert.equal((await pagarCon(d, token, { forma: 'completo' })).status, 200);
+  const antes = await filaDe(d, token);
+  assert.equal(antes.estado, 'pagando');
+  const r = await pagarCon(d, token, { forma: 'mensual', acepto_suscripcion: true });
+  assert.equal(r.status, 409);
+  assert.deepEqual(await r.json(), { ok: false, error: MSJ, motivo: 'forma_fija' });
+  assert.deepEqual(await filaDe(d, token), antes);
+  assert.equal(d.creadas.length, 0);
+  assert.equal(await sus.porReserva(d.db, antes.id), null);
+  // Con la misma forma se puede reintentar, como siempre.
+  assert.equal((await pagarCon(d, token, { forma: 'completo' })).status, 200);
+
+  // Empezó el mensual y ahora pide pagar todo.
+  const d2 = deps();
+  const prefs = [];
+  d2.mp.crearPreferencia = async (p) => { prefs.push(p); return { id: 'pref', init_point: 'https://mp/pagar' }; };
+  const t2 = (await (await apartarEn(d2, env)).json()).token;
+  assert.equal((await pagarCon(d2, t2, { forma: 'mensual', acepto_suscripcion: true })).status, 200);
+  const antes2 = await filaDe(d2, t2);
+  const r2 = await pagarCon(d2, t2, { forma: 'completo' });
+  assert.equal(r2.status, 409);
+  assert.equal((await r2.json()).motivo, 'forma_fija');
+  assert.deepEqual(await filaDe(d2, t2), antes2);
+  assert.equal(prefs.length, 0);
+  assert.equal(d2.creadas.length, 1);
+});
+
+test('409 forma_fija también si los demás datos vienen mal: depende solo de la reserva y de la forma', async () => {
+  const d = deps();
+  const { token } = await (await apartarEn(d, env)).json();
+  assert.equal((await pagarCon(d, token)).status, 200);
+  const r = await pagarCon(d, token, { forma: 'mensual', email: 'malo' });
+  assert.equal(r.status, 409);
+  assert.equal((await r.json()).motivo, 'forma_fija');
+});
+
+test('pagar con forma mensual cuando no se puede: 400 con los mensajes de /apartar y la fila no cambia', async () => {
+  // Pago mensual cerrado.
+  let d = deps();
+  let token = (await (await apartarEn(d, SIN_MENSUAL)).json()).token;
+  let antes = await filaDe(d, token);
+  let r = await pagarCon(d, token, { forma: 'mensual', acepto_suscripcion: true }, SIN_MENSUAL);
+  assert.equal(r.status, 400);
+  assert.equal((await r.json()).error, 'El pago mensual todavía no está disponible.');
+  assert.deepEqual(await filaDe(d, token), antes);
+  assert.equal(d.creadas.length, 0);
+  // Plan de 1 mes.
+  d = deps();
+  token = (await (await apartarEn(d, env, { duracion: 1 })).json()).token;
+  antes = await filaDe(d, token);
+  r = await pagarCon(d, token, { forma: 'mensual', acepto_suscripcion: true });
+  assert.equal(r.status, 400);
+  assert.equal((await r.json()).error, 'El plan de 1 mes se paga una sola vez, sin cobro automático.');
+  assert.deepEqual(await filaDe(d, token), antes);
+  // Un producto sin cobro mensual (sesión única, evaluación).
+  for (const producto of ['basico', 'evaluacion']) {
+    d = deps();
+    token = (await (await apartarEn(d, env, { producto, duracion: 1 })).json()).token;
+    antes = await filaDe(d, token);
+    r = await pagarCon(d, token, { forma: 'mensual', acepto_suscripcion: true });
+    assert.equal(r.status, 400, producto);
+    assert.deepEqual(await filaDe(d, token), antes);
+    assert.equal(d.creadas.length, 0);
+  }
+});
+
+test('pagar con forma mensual sin aceptar los cobros automáticos: el rechazo de siempre y la fila no cambia', async () => {
+  const d = deps();
+  const { token } = await (await apartarEn(d, env)).json();
+  const antes = await filaDe(d, token);
+  const r = await pagarCon(d, token, { forma: 'mensual' });
+  assert.equal(r.status, 400);
+  assert.equal((await r.json()).error, 'Para continuar, acepta los cobros mensuales automáticos.');
+  assert.deepEqual(await filaDe(d, token), antes);
+  assert.equal(d.creadas.length, 0);
+  // Tampoco con datos inválidos o con una penalidad pendiente se cambia la forma.
+  assert.equal((await pagarCon(d, token, { forma: 'mensual', acepto_suscripcion: true, email: 'malo' })).status, 400);
+  assert.deepEqual(await filaDe(d, token), antes);
+  await sus.crear(d.db, { id: 'old', token: 'told', producto: 'constancia', duracion_meses: 3, cuota_centimos: 36000, precio_mes_centimos: 44000, penalidad_centimos: 8000,
+    estado: 'cancelada', penalidad_estado: 'pendiente', dni: '12345678', email: 'deudor@x.pe', creado_en: t0.toISOString() });
+  const deuda = await pagarCon(d, token, { forma: 'mensual', acepto_suscripcion: true });
+  assert.equal(deuda.status, 409);
+  assert.equal((await deuda.json()).motivo, 'penalidad');
+  assert.deepEqual(await filaDe(d, token), antes);
+});
+
+test('pagar con la misma forma que la guardada, o con un valor que no es una forma: igual que sin forma', async () => {
+  for (const forma of ['completo', 'transferencia', 'cuotas', '', null, 7]) {
+    const prefs = [];
+    const d = deps({ mp: { crearPreferencia: async (p) => { prefs.push(p); return { id: 'pref', init_point: 'https://mp/pagar' }; } } });
+    const { token } = await (await apartarEn(d, env)).json();
+    const r = await pagarCon(d, token, { forma });
+    assert.equal(r.status, 200, String(forma));
+    const f = await filaDe(d, token);
+    assert.deepEqual([f.forma_pago, f.monto_centimos, f.estado], ['completo', 108000, 'pagando'], String(forma));
+    assert.equal(prefs[0].montoCentimos, 108000);
+  }
+  // Guardada mensual y pide mensual: no vuelve a mirar el interruptor, como hoy.
+  const d = deps();
+  const { token } = await (await apartarEn(d, env, { forma: 'mensual' })).json();
+  assert.equal((await pagarCon(d, token, { forma: 'mensual', acepto_suscripcion: true }, SIN_MENSUAL)).status, 200);
+  assert.equal(d.creadas[0].cuotaCentimos, 36000);
+});
+
+test('pagar con otra forma una reserva vencida: 410 como siempre y la fila no cambia', async () => {
+  let reloj = t0;
+  const d = deps({ ahora: () => reloj });
+  const { token } = await (await apartarEn(d, env)).json();
+  const antes = await filaDe(d, token);
+  reloj = new Date(t0.getTime() + 16 * 60000);
+  const r = await pagarCon(d, token, { forma: 'mensual', acepto_suscripcion: true });
+  assert.equal(r.status, 410);
+  assert.equal((await r.json()).motivo, 'vencida');
+  assert.deepEqual(await filaDe(d, token), antes);
+  assert.equal(d.creadas.length, 0);
+});
+
+test('dos pagos a la vez con formas distintas: el que llega tarde recibe 409 y no abre nada en Mercado Pago con otro monto', async () => {
+  const prefs = [];
+  const d = deps({ mp: { crearPreferencia: async (p) => { prefs.push(p); return { id: 'pref', init_point: 'https://mp/pagar' }; } } });
+  const { token } = await (await apartarEn(d, env)).json();
+  // Justo antes de que este pago (completo) guarde sus datos, otro pago de la misma reserva deja fijada la forma mensual.
+  const batch = d.db.batch;
+  let colado = false;
+  d.db.batch = async (s) => {
+    if (!colado) {
+      colado = true;
+      await d.db.prepare(`UPDATE reservas SET forma_pago = 'mensual', monto_centimos = 36000 WHERE token = ?1`).bind(token).run();
+    }
+    return batch(s);
+  };
+  const r = await pagarCon(d, token, { forma: 'completo' });
+  assert.equal(r.status, 409);
+  assert.equal((await r.json()).motivo, 'forma_fija');
+  assert.equal(prefs.length, 0);
+  assert.equal(d.creadas.length, 0);
+  const f = await filaDe(d, token);
+  assert.deepEqual([f.forma_pago, f.monto_centimos], ['mensual', 36000]);
+});
+
+test('otro pago empieza justo antes de cambiar la forma: 409 forma_fija, la fila sigue con la forma con que empezó', async () => {
+  const d = deps();
+  const { token } = await (await apartarEn(d, env)).json();
+  // Entre que /pagar lee la reserva (apartada) y cambia la forma, otro intento ya la dejó «pagando».
+  const prepare = d.db.prepare;
+  d.db.prepare = (sql) => {
+    if (/SET forma_pago = \?1, monto_centimos = \?2/.test(sql)) {
+      d.db.prepare = prepare;
+      const cambiar = prepare(sql);
+      return { bind: (...p) => ({ run: async () => {
+        await prepare(`UPDATE reservas SET estado = 'pagando' WHERE token = ?1`).bind(token).run();
+        return cambiar.bind(...p).run();
+      } }) };
+    }
+    return prepare(sql);
+  };
+  const r = await pagarCon(d, token, { forma: 'mensual', acepto_suscripcion: true });
+  assert.equal(r.status, 409);
+  assert.equal((await r.json()).motivo, 'forma_fija');
+  const f = await filaDe(d, token);
+  assert.deepEqual([f.forma_pago, f.monto_centimos, f.estado], ['completo', 108000, 'pagando']);
+  assert.equal(d.creadas.length, 0);
+  assert.equal(await d.db.prepare('SELECT COUNT(*) AS n FROM clientes').first().then((x) => x.n), 0);
+});
+
+test('reubicar: la vista de la cita ya pagada trae `formas` y `forma_fija` true', async () => {
+  const d = deps();
+  const { token } = await (await apartarEn(d, env)).json();
+  assert.equal((await pagarCon(d, token)).status, 200);
+  await d.db.prepare(`UPDATE reservas SET estado = 'pagada_sin_hora' WHERE token = ?1`).bind(token).run();
+  const r = await handleReubicar(post('/api/reservas/reubicar', { token, modalidad: 'presencial', inicio: '2026-10-06T20:00:00Z', nutricionista: 'nico' }), env, d);
+  assert.equal(r.status, 200);
+  const v = await r.json();
+  assert.equal(v.forma_fija, true);
+  assert.deepEqual(v.formas, { completo: { monto_centimos: 108000 }, mensual: mes(36000, 3, 44000) });
 });

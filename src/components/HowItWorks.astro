@@ -9,8 +9,9 @@
 //     cada cuánto nos vemos.
 //   - Un solo nombre para la cita: "sesión".
 //   - Una idea por paso, máximo 12 palabras por línea, el dibujo carga el peso.
-// Los pasos 4 y 5 son la bifurcación: solo existen en los planes con
-// acompañamiento. La sesión única termina en el 3.
+// Los pasos 4 y 5 son los del acompañamiento continuo, que traen todos los
+// planes (la sesión suelta dejó de ofrecerse el 21-dic-2026). Sin «en la app»
+// ni clases en vivo (20-dic-2026).
 
 const steps = [
   {
@@ -27,7 +28,7 @@ const steps = [
   },
   {
     n: 3,
-    title: 'Recibes tu plan en la app.',
+    title: 'Recibes tu plan.',
     lines: [
       'Incluye todo lo que conversamos en tu sesión.',
       'Desde que lo recibes corre tu mes.',
@@ -39,7 +40,6 @@ const steps = [
     title: 'Arranca tu acompañamiento.',
     lines: [
       'Escribes al equipo por WhatsApp de lunes a sábado.',
-      'Y hay dos clases en vivo por semana, si quieres entrar.',
     ],
     art: 'acompanamiento',
   },
@@ -254,8 +254,6 @@ const acompanados = steps.filter(s => s.n >= 4);
       ))}
     </ol>
 
-    <p class="hiw__foot">La sesión única incluye los pasos 1 al 3.</p>
-
     <div class="hiw__cta">
       <a href="#section-packages" class="btn-primary" data-cta="hiw_primary">Ver los planes →</a>
     </div>
@@ -329,7 +327,7 @@ const acompanados = steps.filter(s => s.n >= 4);
   font-family: var(--font-head);
   font-weight: 700;
   font-size: 1.15rem;
-  box-shadow: 0 4px 12px rgba(23, 60, 44, 0.25);
+  box-shadow: 0 4px 12px rgba(var(--azul-rgb), 0.25);
 }
 
 .hiw-step__title {
@@ -395,10 +393,10 @@ const acompanados = steps.filter(s => s.n >= 4);
 /* Colores de los dibujos (heredan de la paleta) */
 .f-osc      { fill: var(--verde-osc); }
 .f-verde    { fill: var(--verde); }
-.f-verde-op { fill: rgba(47, 110, 82, 0.35); }
+.f-verde-op { fill: rgba(var(--azul-rgb), 0.35); }
 .f-claro    { fill: var(--verde-claro); }
 .f-terra    { fill: var(--dorado); }
-.f-terra-op { fill: rgba(214, 138, 92, 0.4); }
+.f-terra-op { fill: rgba(var(--dorado-rgb), 0.4); }
 .f-pale     { fill: var(--dorado-claro); }
 .f-white    { fill: #fff; }
 .f-wa       { fill: #25D366; }

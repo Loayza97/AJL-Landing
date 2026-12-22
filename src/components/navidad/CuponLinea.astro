@@ -12,12 +12,11 @@ const fin = `${Number(O.fin.slice(8, 10))}-dic`;
   <span class="nv-linea__t"><b>{O.nombre}:</b> quien traigas paga 40&nbsp;% menos, hasta el {fin}. <span class="nv-linea__go">Ver&nbsp;→</span></span>
 </a>
 <style>
-  .nv-linea { display: inline-flex; align-items: center; gap: .6rem; margin-top: 1.1rem; max-width: 100%;
-    padding: .45rem .95rem .45rem .45rem; border-radius: 999px; color: #FBF7F1; text-decoration: none;
-    font-size: .92rem; line-height: 1.3; background: rgba(251, 247, 241, .10); border: 1px solid rgba(251, 247, 241, .28);
-    -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); transition: background .2s, border-color .2s; }
-  .nv-linea:hover { background: rgba(251, 247, 241, .16); border-color: rgba(251, 247, 241, .45); }
-  .nv-linea:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+  .nv-linea { display: inline-flex; align-items: center; gap: .6rem; margin: 0 0 1rem; max-width: 100%;
+    padding: .45rem .95rem .45rem .45rem; border-radius: 999px; color: var(--azul); text-decoration: none;
+    font-size: .92rem; line-height: 1.3; background: #fff; border: 1px solid var(--linea); transition: background .2s, border-color .2s; }
+  .nv-linea:hover { background: var(--dorado-claro); border-color: var(--dorado); }
+  .nv-linea:focus-visible { outline: 3px solid var(--dorado-texto); outline-offset: 3px; }
   .nv-linea__b { flex: none; background: #A81C1C; color: #fff; font-weight: 800; font-size: .8rem; letter-spacing: .02em;
     border-radius: 999px; padding: .3rem .6rem; }
   .nv-linea__go { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }

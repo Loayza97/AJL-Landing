@@ -1,0 +1,241 @@
+---
+// ─── Lista de planes: la misma en la portada y en el paso 1 de /reservar/ (22-dic-2026) ─────────
+// Alejandro, 22-dic-2026: la portada y la lista de planes «deberían estar iguales»; «el tab del plan parejas
+// pareciese que viene como que de otro flujo»; quiso conservar la barra de 1, 3 y 6 meses («ahorraría una hoja»)
+// y aprobó el mockup C2 («construyámoslo de esa forma»,
+// investigacion-embudos/.archify/web-remaster/FLUJO-UNICO-OPCIONES-2026-12-22.html):
+//   - Una sola barra de meses para todos los planes (en 24 referencias de Mobbin nadie usa dos). Entra en 6 meses.
+//   - «Planes para ti»: una fila por plan con el precio al mes de la duración marcada.
+//   - «Planes para venir de a dos»: una fila recogida, «Plan Parejas · desde S/…», que al tocarla muestra sus
+//     opciones nombradas como los individuales («Parejas · 2 sesiones al mes»). Parejas existe en 1 y 3 meses:
+//     al abrirla con 6 meses, la barra pasa a 3.
+//   - Un solo botón para lo marcado. Ya no hay pantalla «¿Por cuánto tiempo?» ni pantalla propia de Parejas, y
+//     «¿Cómo quieres pagar?» se pregunta al final, en el paso de datos y pago.
+//   - Debajo, la evaluación, aparte (opción C del 21-dic-2026).
+// El comportamiento vive en src/scripts/lista-planes.js. Precios: preciosAlMes() y OPCIONES_PAREJA, las mismas
+// cuentas que usa el servidor. Clases pbtn / data-section / data-pkg / aria-label: las usa la medición.
+//
+// Props:
+//   modo  'portada' (el botón es un enlace a /reservar/) o 'reserva' (reservar.js sigue sin recargar).
+import { monthlyPlans, incluyenTodos, planParejas, planParejasDesde, plans } from '../data/plans.js';
+import { preciosAlMes, formatoSoles } from '../data/duraciones.js';
+import { OPCIONES_PAREJA } from '../data/pago-parejas.js';
+import { WA_NUMBER } from '../config.js';
+import IncluyenLista from './IncluyenLista.astro';
+import IncluyenFranja from './IncluyenFranja.astro';
+
+interface Props { modo: 'portada' | 'reserva'; conParejas?: boolean }
+const { modo, conParejas = true } = Astro.props;
+const MESES = [1, 3, 6];
+const MESES_INICIAL = 6;
+const etiquetaMeses = (m: number) => (m === 1 ? '1 mes' : `${m} meses`);
+const nombre = `lp-plan-${modo}`;
+// Las sesiones de cada plan, para el detalle del primer beneficio: al marcar un plan, ese detalle dice qué sesiones
+// trae cada mes (antes lo decía la pantalla «¿Por cuánto tiempo?», que ya no existe).
+// «Qué incluye» de cada plan: la evaluación del primer mes solo en los planes que la traen (firstMonthEval).
+const EVAL_PRIMER_MES = '1 evaluación al cierre del mes, donde medimos tu avance y decides cómo sigues.';
+// Frase de Alejandro, 22-dic-2026 (seguimiento diario y grupales en una sola línea, igual en los tres planes).
+const SEGUIMIENTO = 'de lunes a viernes de 9 a. m. a 6 p. m. y los sábados de 9 a. m. a 1 p. m. por WhatsApp, y 2 asesorías grupales cada semana: los miércoles de 7 a 8 p. m. y los domingos de 8 a 9 p. m.';
+const recomendado = monthlyPlans.find((p) => p.highlight) ?? monthlyPlans[0];
+const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planParejas.waMensaje)}`;
+---
+
+<div class="lp" data-lp data-modo={modo} data-meses-inicial={MESES_INICIAL} data-incluye={`lp-incluye-${modo}`}>
+  <IncluyenLista ideas={incluyenTodos.map((x) => x.idea)} detalle={incluyenTodos} id={`lp-incluye-${modo}`} />
+
+  <div class="lp-seg" role="group" aria-label="Duración del plan">
+    <span class="lp-seg-ind" aria-hidden="true"></span>
+    {MESES.map((m) => (
+      <button type="button" data-lp-meses={m} aria-pressed={m === MESES_INICIAL ? 'true' : 'false'}>{etiquetaMeses(m)}</button>
+    ))}
+  </div>
+  <p class="lp-aviso" aria-live="polite"></p>
+
+  <div class="lp-ops" role="radiogroup" aria-labelledby={`${nombre}-k1`}>
+    <p class="lp-k" id={`${nombre}-k1`}>Planes para ti</p>
+    {monthlyPlans.map((p) => {
+      const precios = preciosAlMes(p.id);
+      return (
+        <label class="lp-op">
+          <input type="radio" name={nombre} value={p.id} checked={p.id === recomendado.id} data-tipo="individual"
+            data-recomendado={p.id === recomendado.id ? 'si' : 'no'} data-pkg={p.name} />
+          {/* El precio va a la derecha, en negrita: es lo que se compara (Alejandro, 22-dic-2026). */}
+          <span class="lp-op-tx"><span class="lp-nom"><b>{p.name}</b>{p.id === recomendado.id && <span class="lp-badge">{p.badge}</span>}</span></span>
+          <span class="lp-pr"><strong>S/<span class="lp-num" data-precios={MESES.map((m) => precios[m]).join(',')}>{precios[MESES_INICIAL]}</span></strong><span class="lp-u">al mes</span></span>
+          {/* Sin JavaScript la barra no funciona: aquí quedan las tres duraciones a la vista. */}
+          <noscript><small class="lp-sinjs">{MESES.map((m) => `${etiquetaMeses(m)}: S/${precios[m]} al mes`).join(' · ')}</small></noscript>
+        </label>
+      );
+    })}
+    {/* Lo que incluye el plan marcado (Alejandro, 22-dic-2026: «un detalle» por plan, opcional, para que esté escrito
+        en la web). Cerrado al entrar; los tres textos van en la página y se muestra el del plan marcado. */}
+    <details class="lp-det" data-lp-det>
+      <summary>Qué incluye <span data-lp-det-nom>{recomendado.name}</span><i aria-hidden="true"></i></summary>
+      <div class="lp-det-in">
+        {monthlyPlans.map((p) => (
+          <div data-lp-det-plan={p.id} hidden={p.id !== recomendado.id}>
+            <p><b>{p.incluyeMes.total}:</b> {p.incluyeMes.desglose}</p>
+            {p.firstMonthEval && <p><b>El primer mes, además:</b> {EVAL_PRIMER_MES}</p>}
+          </div>
+        ))}
+        <p><b>Seguimiento diario con el equipo de nutricionistas:</b> {SEGUIMIENTO}</p>
+      </div>
+    </details>
+  </div>
+
+  {conParejas && (
+    <div class="lp-ops lp-dos" id={modo === 'portada' ? 'section-familiares' : undefined}>
+      <p class="lp-k" id={`${nombre}-k2`}>Planes para venir de a dos</p>
+      <button type="button" class="lp-fam" data-lp-fam aria-expanded="false" aria-controls={`${nombre}-parejas`}
+        data-section="paquetes" data-pkg={planParejas.name}>
+        <span class="lp-op-tx"><b>{planParejas.name}</b><small>desde {formatoSoles(planParejasDesde())} al mes cada uno</small></span>
+        <i class="lp-fl" aria-hidden="true"></i>
+      </button>
+      <div class="lp-famdet" id={`${nombre}-parejas`} data-lp-famdet>
+        <div class="lp-famdet-in" role="radiogroup" aria-labelledby={`${nombre}-k2`}>
+          {OPCIONES_PAREJA.map((o) => (
+            <label class="lp-op" hidden={o.meses !== 3}>
+              <input type="radio" name={nombre} value={o.id} data-tipo="pareja" data-meses={o.meses}
+                data-recomendado={o.recomendada ? 'si' : 'no'} data-pkg={`${planParejas.name}: ${o.nombre}`} />
+              <span class="lp-op-tx"><b>{o.fila}</b><small>{o.filaDetalle}</small></span>
+              <span class="lp-pr"><strong>{formatoSoles(o.precio)}</strong><span class="lp-u">{o.unidad}</span></span>
+            </label>
+          ))}
+          <p class="lp-nota6" data-lp-nota6 hidden>El {planParejas.name} es de 1 o 3 meses.</p>
+          {/* Lo propio de venir de a dos (el bloque de 2 horas, el chat de cada uno) queda detrás de un enlace. */}
+          <div class="lp-fam-pie">
+            <IncluyenFranja soloBoton boton="Ver cómo funciona" ideas={[]} detalle={planParejas.incluye} id={`${nombre}-parejas-incluye`}
+              etiqueta={`Qué incluye el ${planParejas.name}`} />
+          {/* Solo este enlace abre WhatsApp y cuenta como contacto (Layout.astro arma el link y lo mide). */}
+          <a class="lp-dudas" href={waParejas} data-wa-section={modo === 'portada' ? 'parejas' : 'reservar_parejas'} data-wa-pkg={planParejas.name}
+            data-wa-msg={planParejas.waMensaje} target="_blank" rel="noopener noreferrer">¿Dudas? Escríbenos</a>
+          </div>
+        </div>
+      </div>
+      {/* Sin JavaScript la fila no se despliega: el panel queda abierto con todas las opciones. */}
+      <noscript><style is:inline>.lp-famdet{grid-template-rows:1fr!important;visibility:visible!important}.lp-famdet .lp-op[hidden]{display:flex!important}</style></noscript>
+    </div>
+  )}
+
+  <a href={`/reservar/?plan=${recomendado.id}&meses=${MESES_INICIAL}`} class="pbtn pbtn--star lp-seguir" data-lp-seguir
+    data-section="paquetes" data-pkg={recomendado.name} aria-label={`Quiero ${recomendado.name}`}>Elegir mi primera sesión ›</a>
+  {/* Una nota bajo el botón (en /reservar/: cuándo empieza el plazo). */}
+  <slot name="nota" />
+
+  {/* La evaluación, aparte y debajo del botón (Alejandro, 21-dic-2026, opción C): para quien todavía tiene dudas. */}
+  <aside class="lp-eval" aria-labelledby={`${nombre}-eval`}>
+    <p class="lp-eval-k" id={`${nombre}-eval`}>¿Solo quieres una evaluación?</p>
+    <p class="lp-eval-tx"><b>Evaluación · 30 minutos</b> · No incluye plan de alimentación · {formatoSoles(plans.evaluacion.price)}</p>
+    {modo === 'reserva'
+      ? <button type="button" class="lp-eval-btn" data-producto="evaluacion">Elegir la evaluación</button>
+      : <a class="lp-eval-btn" href="/reservar/?plan=evaluacion" data-section="paquetes" data-pkg={plans.evaluacion.name}>Elegir la evaluación</a>}
+    <IncluyenFranja soloBoton boton="Ver en qué consiste" ideas={[]} detalle={plans.evaluacion.detalle} id={`${nombre}-eval-detalle`} etiqueta="En qué consiste la evaluación" />
+  </aside>
+</div>
+
+<script>
+  import { montarListaPlanes } from '../scripts/lista-planes.js';
+  document.querySelectorAll<HTMLElement>('[data-lp]').forEach((el) => montarListaPlanes(el));
+</script>
+
+<style>
+.lp { --lp-ink: var(--azul); --lp-muted: var(--gris); --lp-hair: var(--linea); --lp-paper: #fff; --lp-gold-ink: var(--dorado-texto);
+  width: 100%; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; font-family: var(--font); color: var(--lp-ink); text-align: left; }
+.lp * { box-sizing: border-box; }
+.lp p { margin: 0; font-family: inherit; }
+
+/* Barra de duración: píldora blanca con un resaltado azul que se desliza */
+.lp-seg { position: relative; align-self: center; width: 100%; max-width: 420px; display: flex; gap: 6px; background: var(--lp-paper); border: 1px solid var(--lp-hair); border-radius: 99px; padding: 4px; }
+.lp .lp-seg button { position: relative; z-index: 1; flex: 1; width: auto; margin: 0; border: 0; background: none; box-shadow: none; border-radius: 99px; padding: 9px 4px; min-height: 40px; font: 600 13.5px var(--font); letter-spacing: 0; text-transform: none; color: var(--lp-muted); cursor: pointer; transition: color .2s ease; }
+.lp .lp-seg button[aria-pressed="true"] { background: var(--lp-ink); color: #fff; }
+.lp .lp-seg button:focus-visible { outline: 3px solid var(--lp-gold-ink); outline-offset: 2px; }
+.lp-seg-ind { display: none; position: absolute; top: 4px; bottom: 4px; left: 0; border-radius: 99px; background: var(--lp-ink); transition: transform .28s cubic-bezier(.2, .8, .2, 1), width .28s cubic-bezier(.2, .8, .2, 1); }
+/* Con el script listo, el fondo azul lo pone el resaltado que se mueve y no cada botón. */
+.lp .lp-seg--lista .lp-seg-ind { display: block; }
+.lp .lp-seg--lista button[aria-pressed="true"] { background: none; }
+/* Aviso para lectores de pantalla: no se ve */
+.lp-aviso { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Filas con bolita */
+.lp-ops { display: grid; gap: 12px; }
+.lp .lp-k { font-size: 1.05rem; font-weight: 800; letter-spacing: -.02em; color: var(--lp-ink); line-height: 1.3; }
+.lp .lp-op, .lp .lp-fam { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0; background: var(--lp-paper); border: 1.5px solid var(--lp-hair); border-radius: 14px; padding: 13px 14px; min-height: 0; box-shadow: none; cursor: pointer; color: var(--lp-muted); text-align: left; font: inherit; letter-spacing: 0; text-transform: none; transition: border-color .28s cubic-bezier(.4,0,.2,1), box-shadow .28s cubic-bezier(.4,0,.2,1); }
+.lp .lp-op[hidden] { display: none; }
+.lp .lp-op input { appearance: none; -webkit-appearance: none; flex: none; width: 20px; height: 20px; margin: 0; padding: 0; border-radius: 50%; border: 2px solid #b9b2a0; background: #fff; transition: border-width .2s, border-color .2s; cursor: pointer; }
+.lp .lp-op input:checked { border: 6px solid var(--azul); }
+.lp .lp-op input:focus-visible, .lp .lp-fam:focus-visible { outline: 3px solid var(--lp-gold-ink); outline-offset: 2px; }
+.lp .lp-op:has(input:checked) { border-color: var(--azul); box-shadow: inset 0 0 0 1px var(--azul); }
+.lp-op-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35; }
+.lp-op-tx b { color: var(--azul); font-size: .98rem; font-weight: 700; }
+/* Precio a la derecha de cada fila, en negrita (mockup aprobado por Alejandro el 22-dic-2026). «al mes» o
+   «al mes, cada uno» va en una sola línea debajo. */
+.lp-nom { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.lp-pr { flex: none; display: flex; flex-direction: column; align-items: flex-end; text-align: right; line-height: 1.15; }
+.lp-pr strong { color: var(--azul); font-size: 1.12rem; font-weight: 800; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lp-pr .lp-num { font: inherit; color: inherit; }
+.lp-u { margin-top: 2px; font-size: .74rem; color: var(--lp-muted); white-space: nowrap; }
+.lp-op-tx small { font-size: .84rem; font-weight: 400; color: var(--lp-muted); font-variant-numeric: tabular-nums; }
+.lp-badge { flex: none; background: var(--boton); color: var(--boton-tinta); font-weight: 700; font-size: .68rem; line-height: 1.5; border-radius: 99px; padding: 3px 9px; white-space: nowrap; }
+.lp-op .lp-sinjs { flex-basis: 100%; }
+/* «Qué incluye» del plan marcado: enlace dorado que abre un recuadro. */
+.lp-det[hidden] { display: none; }
+.lp-det summary { list-style: none; cursor: pointer; display: inline-block; font-size: 14px; font-weight: 700; color: var(--lp-gold-ink); text-decoration: underline; text-underline-offset: 3px; padding: 6px 0; }
+.lp-det summary::-webkit-details-marker { display: none; }
+.lp-det summary:focus-visible { outline: 3px solid var(--lp-gold-ink); outline-offset: 2px; border-radius: 4px; }
+.lp-det summary i { display: inline-block; margin-left: 8px; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform .2s; }
+.lp-det[open] summary i { transform: translateY(2px) rotate(225deg); }
+.lp-det-in { margin-top: 8px; background: var(--lp-paper); border: 1.5px solid var(--lp-hair); border-radius: 14px; padding: 12px 16px; }
+.lp .lp-det-in p { margin: 0 0 8px; font-size: .88rem; line-height: 1.5; color: var(--lp-muted); }
+.lp .lp-det-in > p:last-child { margin-bottom: 0; }
+.lp-det-in b { color: var(--azul); }
+
+/* «Plan Parejas»: una fila que se abre hacia abajo (0fr → 1fr). Cerrado, `visibility` lo saca de Tab y de los lectores. */
+.lp-fl { flex: none; width: 9px; height: 9px; margin-right: 4px; border-right: 2.2px solid var(--lp-gold-ink); border-bottom: 2.2px solid var(--lp-gold-ink); transform: translateY(-3px) rotate(45deg); transition: transform .2s ease; }
+.lp-fam[aria-expanded="true"] .lp-fl { transform: translateY(2px) rotate(225deg); }
+.lp-famdet { display: grid; grid-template-rows: 0fr; visibility: hidden; margin-top: -12px; transition: grid-template-rows .24s cubic-bezier(.2, .8, .2, 1), margin-top .24s, visibility 0s linear .24s; }
+.lp-famdet.is-open { grid-template-rows: 1fr; visibility: visible; margin-top: 0; transition: grid-template-rows .24s cubic-bezier(.2, .8, .2, 1), margin-top .24s, visibility 0s; }
+.lp-famdet-in { overflow: hidden; min-height: 0; display: grid; gap: 12px; padding: 1px; margin: -1px; }
+.lp .lp-nota6 { font-size: 13.5px; color: var(--lp-muted); }
+.lp .lp-nota6[hidden] { display: none; }
+.lp-fam-pie { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
+.lp-fam-pie :global(.if-franja--solo) { margin: 0; text-align: left; }
+/* Ya abierto, la ventana de «Ver cómo funciona» puede salir del panel sin cortarse. */
+.lp-famdet.is-listo .lp-famdet-in { overflow: visible; }
+.lp-dudas { font-size: 13.5px; font-weight: 600; color: var(--lp-gold-ink); text-decoration: underline; text-underline-offset: 3px; padding: 4px 0; }
+.lp-dudas:focus-visible { outline: 3px solid var(--lp-gold-ink); outline-offset: 3px; }
+
+/* Botón: mismas clases que usa la medición (pbtn / pbtn--star) */
+.lp .pbtn { display: inline-flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; margin: 0; padding: 10px 14px; border-radius: 10px; font-family: var(--font); font-size: 15px; font-weight: 700; text-decoration: none; background: var(--boton); border: 1.5px solid var(--boton); color: var(--boton-tinta); }
+.lp .pbtn:focus-visible { outline: 3px solid var(--lp-gold-ink); outline-offset: 3px; }
+
+/* La evaluación, aparte */
+.lp-eval { background: #f3efe4; border-radius: 14px; padding: 14px 16px; text-align: left; }
+.lp .lp-eval-k { margin: 0 0 2px; font-size: .98rem; font-weight: 800; color: var(--azul); }
+.lp .lp-eval-tx { font-size: .86rem; line-height: 1.45; color: var(--lp-muted); }
+.lp-eval-tx b { font-weight: 600; color: var(--azul); }
+.lp .lp-eval-btn { display: inline-flex; align-items: center; justify-content: center; width: auto; margin: 10px 0 0; min-height: 44px; padding: 8px 18px; border-radius: 999px; border: 1.5px solid var(--azul); background: transparent; box-shadow: none; color: var(--azul); font: inherit; font-size: .9rem; font-weight: 700; letter-spacing: 0; text-transform: none; text-decoration: none; cursor: pointer; }
+.lp .lp-eval-btn:focus-visible { outline: 3px solid var(--lp-gold-ink); outline-offset: 2px; }
+.lp-eval :global(.if-franja--solo) { margin-top: 8px; text-align: left; }
+
+/* Computadora: la lista más ancha y con letra más grande (mockup aprobado por Alejandro el 22-dic-2026; con 560 px
+   y la letra del celular quedaba chica y con mucho espacio a los lados). */
+@media (min-width: 900px) {
+  .lp { max-width: 720px; gap: 22px; }
+  .lp .lp-k { font-size: 1.2rem; }
+  .lp .lp-op, .lp .lp-fam { padding: 17px 20px; gap: 16px; border-radius: 16px; }
+  .lp .lp-op input { width: 22px; height: 22px; }
+  .lp .lp-op input:checked { border-width: 7px; }
+  .lp-op-tx b { font-size: 1.12rem; }
+  .lp-op-tx small { font-size: .92rem; }
+  .lp-pr strong { font-size: 1.4rem; }
+  .lp-u { font-size: .84rem; }
+  .lp-badge { font-size: .74rem; padding: 3px 10px; }
+  .lp-seg { max-width: 480px; }
+  .lp .lp-seg button { font-size: 15px; padding-top: 11px; padding-bottom: 11px; }
+  .lp .pbtn { min-height: 54px; font-size: 1.05rem; }
+  .lp-det summary { font-size: 15px; }
+  .lp .lp-det-in p { font-size: .95rem; }
+  .lp-det-in { padding: 14px 20px; }
+}
+@media (prefers-reduced-motion: reduce) { .lp-op, .lp-op input, .lp-det summary i, .lp-seg-ind, .lp-famdet, .lp-famdet.is-open, .lp-fl { transition: none; } }
+</style>

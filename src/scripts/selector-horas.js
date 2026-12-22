@@ -28,14 +28,19 @@ function celdasDelMes(mes) {
 
 // bloqueMin (Plan Parejas): cada hora es el inicio de un bloque de esos minutos y se muestra como
 // rango («5:00 p. m. – 7:00 p. m.»). Sin él, la hora sola, como siempre.
-export function montarSelector(raiz, { producto, duracion, onElegir, urlHoras, modalidades = ['presencial', 'video'], onError, nutricionista = '', bloqueMin = null }) {
+// onMarcar (/reservar/, Alejandro, 22-dic-2026: al tocar la hora «de frente me está lanzando a la otra página»):
+// tocar una hora solo la marca y avisa con onMarcar(elección); otra la cambia, y cambiar de día, modalidad o
+// nutricionista la desmarca (onMarcar(null)). Quien llama aparta la hora con su propio «Continuar».
+// Sin onMarcar, tocar la hora la elige al momento con onElegir, como siempre (agenda y reubicar).
+export function montarSelector(raiz, { producto, duracion, onElegir, onMarcar = null, urlHoras, modalidades = ['presencial', 'video'], onError, nutricionista = '', bloqueMin = null }) {
   // Desde hoy: se puede reservar el mismo día (Alejandro, 2026-11-12; antes desde mañana).
   const inicio = hoyLima();
   const limite = sumarDias(inicio, DIAS_VENTANA);
   // Todos los meses entre hoy y el límite (seis semanas pueden tocar tres meses).
   const meses = [];
   for (let f = inicio; f <= limite; f = sumarDias(f, 1)) if (!meses.includes(f.slice(0, 7))) meses.push(f.slice(0, 7));
-  const estado = { modalidad: modalidades[0], nutricionista, mes: meses[0], fecha: null, datos: null, producto, duracion, bloqueMin };
+  const estado = { modalidad: modalidades[0], nutricionista, mes: meses[0], fecha: null, datos: null, producto, duracion, bloqueMin, marcada: null };
+  const desmarcar = () => { if (estado.marcada) { estado.marcada = null; onMarcar?.(null); } };
   raiz.innerHTML = `
     <div class="sel-filtros">
       <div class="sel-modalidad" role="group" aria-label="Modalidad"${modalidades.length < 2 ? ' hidden' : ''}>
@@ -62,6 +67,7 @@ export function montarSelector(raiz, { producto, duracion, onElegir, urlHoras, m
 
   async function cargar() {
     const carga = ++ultimaCarga;
+    desmarcar();
     $('.sel-dia').innerHTML = '<p class="sel-msg">Buscando horarios…</p>';
     const p = new URLSearchParams({ desde: inicio, dias: String(DIAS_VENTANA + 1), modalidad: estado.modalidad });
     if (estado.producto) { p.set('producto', estado.producto); p.set('duracion', String(estado.duracion)); }
@@ -89,7 +95,8 @@ export function montarSelector(raiz, { producto, duracion, onElegir, urlHoras, m
 
   function botonHora(h, equipo) {
     const n = equipo[h.nutricionista_id];
-    return `<button type="button" class="sel-hora" data-inicio="${esc(h.inicio)}" data-nutri="${esc(h.nutricionista_id)}" data-nombre="${esc(n?.nombre ?? '')}">`
+    const marcada = estado.marcada?.inicio === h.inicio && estado.marcada?.nutricionista === h.nutricionista_id;
+    return `<button type="button" class="sel-hora"${onMarcar ? ` aria-pressed="${marcada}"` : ''} data-inicio="${esc(h.inicio)}" data-nutri="${esc(h.nutricionista_id)}" data-nombre="${esc(n?.nombre ?? '')}">`
       + `<b>${estado.bloqueMin ? rango(h.hora, estado.bloqueMin) : hora12(h.hora)}</b><span>${n?.foto ? `<img src="${esc(n.foto)}" alt="">` : ''}${esc(n?.nombre ?? '')}</span></button>`;
   }
 
@@ -147,7 +154,11 @@ export function montarSelector(raiz, { producto, duracion, onElegir, urlHoras, m
   raiz.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b || b.disabled) return;
-    if (b.classList.contains('sel-hora')) {
+    if (b.classList.contains('sel-hora') && onMarcar) {
+      estado.marcada = { inicio: b.dataset.inicio, nutricionista: b.dataset.nutri, modalidad: estado.modalidad, nutricionistaNombre: b.dataset.nombre };
+      raiz.querySelectorAll('.sel-hora').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      onMarcar({ ...estado.marcada });
+    } else if (b.classList.contains('sel-hora')) {
       if (eligiendo) return;
       eligiendo = true;
       new Promise((ok) => ok(onElegir({ inicio: b.dataset.inicio, nutricionista: b.dataset.nutri, modalidad: estado.modalidad, nutricionistaNombre: b.dataset.nombre })))
@@ -159,6 +170,7 @@ export function montarSelector(raiz, { producto, duracion, onElegir, urlHoras, m
       // Tocar a la persona ya elegida quita el filtro y vuelve a mostrar a todas.
       estado.nutricionista = estado.nutricionista === b.dataset.filtro ? '' : b.dataset.filtro; cargar();
     } else if (b.dataset.fecha) {
+      if (b.dataset.fecha !== estado.fecha) desmarcar();
       estado.fecha = b.dataset.fecha; pintar();
     } else if (b.classList.contains('sel-prev')) {
       estado.mes = meses[Math.max(0, meses.indexOf(estado.mes) - 1)]; pintar();

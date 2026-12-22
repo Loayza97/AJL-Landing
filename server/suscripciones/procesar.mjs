@@ -4,7 +4,7 @@
 // (docs/superpowers/notas/2026-10-28-mp-suscripciones-prueba.md).
 import * as sus from './repo.mjs';
 import * as repo from '../reservas/repo.mjs';
-import { confirmarConPago } from '../reservas/confirmar.mjs';
+import { confirmarConPago, confirmarAutorizada } from '../reservas/confirmar.mjs';
 import { condicionesSuscripcion, esUltimoCobro, penalidadAlCancelar } from './calculo.mjs';
 import { correoRecibo, correoBaja, correoEquipoSuscripcion, correoPenalidadPendiente, correoRespaldo } from './correos.mjs';
 import { avisarFijas, avisarRespaldo } from '../reservas/aviso-equipo.mjs';
@@ -14,9 +14,12 @@ import { formatoSoles } from '../../src/data/duraciones.js';
 import { PREFIJO_PLAN } from '../reservas/mercadopago.mjs';
 import { esHechaAMano, registrarCobroExterno, avisarCobro } from './externas.mjs';
 import { conReintento, dormir, PAUSA_MS } from './reintento.mjs';
+import { marcarAutorizada, avisarSinCobro } from './sin-cobro.mjs';
 
 // authorized payment que Mercado Pago ya no reintentará.
 export const ESTADO_COBRO_FALLIDO = 'cancelled';
+// Estado del pago de un cobro que no entró (Mercado Pago puede reintentarlo después).
+const COBRO_RECHAZADO = new Set(['rejected', 'cancelled']);
 const remitente = (env) => env.NEWSLETTER_FROM || 'AJL Nutrición <hola@ajlnutricion.com>';
 const titulo = (s) => condicionesSuscripcion(s.producto, s.duracion_meses)?.titulo ?? s.producto;
 export const urlCancelar = (env, s) => `${siteUrl(env)}/suscripcion/cancelar/?s=${s.token}`;
@@ -84,6 +87,24 @@ async function desactivarPlanDe(deps, s) {
   } catch (e) {
     console.error('desactivar plan', s.id, s.mp_plan_id, e);
   }
+}
+
+// Pago mensual (spec 2026-12-16-confirmacion-sin-espera): la reserva se confirma cuando un preapproval de su
+// suscripción queda autorizado, sin esperar el primer cobro. Quien llama ya comprobó que `p` es de `s` (no de un
+// plan reemplazado ni de un link viejo). Idempotente: con la reserva ya confirmada o pagada sin hora no hace nada,
+// y la confirmación en la base la gana uno solo (el que manda los correos).
+const SIN_CONFIRMAR = new Set(['apartada', 'pagando', 'expirada']);
+export async function confirmarSiAutorizada(deps, env, s, p) {
+  if (p?.status !== 'authorized' || !s?.reserva_id) return null;
+  const actual = await sus.porId(deps.db, s.id);
+  // Con un cobro ya registrado, la reserva la confirma ese cobro: si sigue sin confirmar es porque el cobro no
+  // cuadró (monto distinto) y lo ve el equipo.
+  if (!actual || actual.estado !== 'pendiente' || actual.cobros_aprobados !== 0) return null;
+  const r = await repo.reservaPorId(deps.db, actual.reserva_id);
+  if (!r || r.forma_pago !== 'mensual' || !SIN_CONFIRMAR.has(r.estado)) return null;
+  // Desde aquí corre el plazo del aviso si el primer cobro no llega (sin-cobro.mjs).
+  await marcarAutorizada(deps.db, actual.id, deps.ahora());
+  return confirmarAutorizada(deps, env, r);
 }
 
 // Una suscripción con plan no sabe su preapproval hasta que el paciente autoriza: se reconoce por el plan
@@ -266,6 +287,9 @@ export async function procesarCobro(deps, env, authorizedId) {
     return { estado: 'aprobado', numero };
   }
 
+  // Primer cobro rechazado de una reserva ya confirmada al autorizar: aviso al equipo (una vez); la cita sigue.
+  if (COBRO_RECHAZADO.has(estado) && s.cobros_aprobados === 0) await avisarSinCobro(deps, env, s.id, { motivo: 'rechazado', detalle: pago?.status_detail ?? null });
+
   if (estado !== 'approved' && ap.status === ESTADO_COBRO_FALLIDO) {
     // Si el paciente canceló desde Mercado Pago, el cobro pendiente también queda cancelado:
     // eso es una baja del paciente, no un cobro fallido.
@@ -294,8 +318,11 @@ export async function procesarCobro(deps, env, authorizedId) {
   return { estado };
 }
 
-export async function procesarPreapproval(deps, env, preapprovalId) {
+// soloDe: id de la suscripción a la que tiene que pertenecer (lo usa la página de regreso, que recibe el
+// preapproval_id por la URL): si es de otra, no se toca nada.
+export async function procesarPreapproval(deps, env, preapprovalId, { soloDe = null } = {}) {
   const p = await deps.mp.obtenerSuscripcion(preapprovalId);
+  if (soloDe && !(await esDe(deps, soloDe, p))) return { estado: 'ajena' };
   const { s, reemplazado, delPlan, planViejo } = await suscripcionDe(deps, p);
   if (!s) return { estado: 'desconocido' };
   if (planViejo) return { estado: 'plan_viejo' };
@@ -310,20 +337,38 @@ export async function procesarPreapproval(deps, env, preapprovalId) {
   // del mismo plan (o lo reemplazó un reintento con referencia externa). No es una baja del paciente;
   // si sigue vivo, se cancela para que no cobre.
   if (id && id !== s.mp_preapproval_id) {
-    if (p.status !== 'cancelled' && otraTarjeta(s, id, delPlan)) return { estado: 'en_espera' };
+    if (p.status !== 'cancelled' && otraTarjeta(s, id, delPlan)) {
+      // Otra tarjeta autorizada en el mismo plan: la reserva se confirma igual (el cobro decide qué preapproval se queda).
+      await confirmarSiAutorizada(deps, env, s, p);
+      return { estado: 'en_espera' };
+    }
     if (p.status !== 'cancelled') await cancelarEnMp(deps, env, { ...s, mp_preapproval_id: id });
     return { estado: 'reemplazada' };
   }
-  if (p.status === 'authorized') await desactivarPlanDe(deps, s);
+  if (p.status === 'authorized') {
+    await desactivarPlanDe(deps, s);
+    await confirmarSiAutorizada(deps, env, s, p);
+  }
   if (p.status === 'cancelled') {
     const res = await sus.cancelar(deps.db, { id: s.id, motivo: 'paciente_mp', ahora: deps.ahora() });
     if (res.cambio) {
       const pagada = res.penalidad_estado === 'pagada';
       await avisarBaja(deps, env, s.id, { tipoEquipo: pagada ? 'cancelada_pagada' : 'cancelada_pendiente', penalidad: res.penalidad_centimos, penalidadPagada: pagada });
     }
+    // Cancelada antes del primer cobro con la cita ya confirmada al autorizar: aviso al equipo (una vez).
+    if (s.cobros_aprobados === 0) await avisarSinCobro(deps, env, s.id, { motivo: 'cancelada' });
     return { estado: 'cancelada' };
   }
   return { estado: p.status };
+}
+
+// Si el preapproval es de la suscripción `susId`: su preapproval guardado, uno de sus planes o su referencia externa.
+async function esDe(deps, susId, p) {
+  const s = await sus.porId(deps.db, susId);
+  if (!s || !p?.id) return false;
+  if (s.mp_preapproval_id === String(p.id) || p.external_reference === s.id) return true;
+  const dePlan = p.preapproval_plan_id ? await sus.suscripcionDePlan(deps.db, String(p.preapproval_plan_id)) : null;
+  return dePlan?.id === s.id;
 }
 
 // Revisa de nuevo todos los cobros de un preapproval (procesarCobro vuelve a pedir cada uno a Mercado Pago).
@@ -344,6 +389,10 @@ export async function sincronizarSuscripcion(deps, env, s) {
   const delPlan = pres.map((p) => String(p.id));
   const ids = [...new Set([...delPlan.filter((id) => id !== s.mp_preapproval_id), ...(s.mp_preapproval_id ? [s.mp_preapproval_id] : [])])];
   for (const id of ids) await sincronizarPreapproval(deps, env, id);
+  // Sin cobro todavía, un preapproval autorizado de este plan basta para confirmar la reserva (spec 2026-12-16),
+  // salvo que sea de un link viejo (esPlanViejo): ese no se asigna a nadie.
+  const autorizado = s.mp_plan_id ? pres.find((p) => p.status === 'authorized') : null;
+  if (autorizado && !(await esPlanViejo(deps, s, s.mp_plan_id, autorizado))) await confirmarSiAutorizada(deps, env, s, autorizado);
   return ids.length > 0;
 }
 

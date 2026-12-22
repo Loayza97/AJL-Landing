@@ -198,3 +198,16 @@ test('embudo de /reservar/ por día: la consulta de scripts/embudo-reserva.sql c
     { dia: '2026-12-20', paso1: 11, paso3: 6, hora: 3, paso4: 2, enviado: 1 },
   ]);
 });
+
+test('ab: el botón «Agendar» del menú cuenta aparte del botón de la portada (20-dic-2026)', async () => {
+  const deps = { db: d1DePrueba(), ahora: () => t0 };
+  // Con versión (pasó por la portada) y sin ella (entró directo a /testimonios/).
+  assert.equal((await handleAb(post({ experimento: 'menu_agendar', evento: 'click', variante: 'b' }), {}, deps)).status, 204);
+  assert.equal((await handleAb(post({ experimento: 'menu_agendar', evento: 'click', variante: '-' }), {}, deps)).status, 204);
+  assert.equal((await handleAb(post({ experimento: 'menu_agendar', evento: 'vista', variante: 'a' }), {}, deps)).status, 400);
+  const { results } = await deps.db.prepare('SELECT experimento, variante, evento FROM ab_eventos ORDER BY id').all();
+  assert.deepEqual(results, [
+    { experimento: 'menu_agendar', variante: 'b', evento: 'click' },
+    { experimento: 'menu_agendar', variante: '-', evento: 'click' },
+  ]);
+});
