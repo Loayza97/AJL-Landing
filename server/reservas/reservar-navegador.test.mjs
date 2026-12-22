@@ -540,7 +540,7 @@ test('paso 4: con cobro mensual disponible, viene marcado; al cambiar a «Todo a
   assert.equal(tomar('#p4-pagar').textContent, 'Pagar S/325 al mes con Mercado Pago', 'el cobro cada mes viene marcado');
   assert.equal(tomar('#l-acepto-sus').hidden, false);
   assert.match(tomar('#t-acepto-sus').textContent, /^Acepto 6 cobros mensuales automáticos de S\/325 /);
-  assert.equal(tomar('#p4-solo-tarjeta').hidden, false);
+  assert.equal(tomar('#p4-solo-tarjeta').hidden, true, 'la fila ya dice «solo con tarjeta»: el aviso no se repite');
   assert.equal(tomar('#p4-transferir').hidden, true, 'con cobro mensual no hay transferencia');
   assert.equal(tomar('#p4-yape').hidden, true);
 
@@ -588,6 +588,7 @@ test('paso 4: sin cobro mensual disponible, o con la forma ya fija, no se pregun
   assert.equal(fija.tomar('#p4-forma').hidden, true);
   assert.equal(fija.tomar('#p4-pagar').textContent, 'Pagar S/325 al mes con Mercado Pago');
   assert.equal(fija.tomar('#p4-transferir').hidden, true);
+  assert.equal(fija.tomar('#p4-solo-tarjeta').hidden, false, 'sin la pregunta, el aviso de solo tarjeta sí va');
 
   // Un servidor que todavía no manda `formas` (página nueva, función vieja): como antes.
   const vieja = await cargarReservar({ search: '?r=tok-v', responder: rutasForma(reservaApartada('tok-v'), []) });

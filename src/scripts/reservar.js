@@ -259,8 +259,9 @@ function pintarPago() {
   // Pago mensual: solo tarjeta, así que la nota de Yape no va (en pareja la cuota es de los dos).
   $('#p4-yape').hidden = mensual || reserva.monto_centimos <= 50000;
   $('#l-acepto-sus').hidden = !mensual;
-  // Pago mensual: solo tarjeta (Yape no permite cobros automáticos).
-  $('#p4-solo-tarjeta').hidden = !mensual;
+  // Pago mensual: solo tarjeta (Yape no permite cobros automáticos). Si arriba está «¿Cómo quieres pagar?», su
+  // fila ya dice «solo con tarjeta» y el aviso sobra.
+  $('#p4-solo-tarjeta').hidden = !mensual || estado.eligeForma;
   if (mensual) {
     $('#t-acepto-sus').textContent = reserva.cobros
       ? `Acepto ${reserva.cobros} cobros mensuales automáticos de ${soles(reserva.monto_centimos)} y que, si cancelo antes del último, pago la diferencia de los meses usados con el precio mes a mes${reserva.cobros === 6 ? ' (o con el paquete de 3 meses si ya usé 3)' : ''}.`
