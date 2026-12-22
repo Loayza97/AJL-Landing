@@ -2,6 +2,14 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## 2026-12-22 · publicado (perfil de la nutricionista en una hoja)
+
+Alejandro, 22-dic-2026: en el celular, al tocar la foto de una nutricionista, la tarjeta del perfil «llena toda la pantalla» y había que bajar para marcar la fecha. Probó cuatro versiones en el celular, eligió la B y pidió quitar «Ver perfil» bajo cada foto («ya no sería necesario»). Publicación: «deployea porfa».
+
+- Al tocar una foto (reserva, agenda y reubicar) ya no se abre la tarjeta grande: aparece una franja de una línea, «Horas de Nico», con su especialidad y «Ver perfil». El calendario queda a la vista (en un celular de 844 px pasa de empezar fuera de la pantalla a empezar cerca de la mitad).
+- «Ver perfil» abre el perfil completo en una hoja que sube desde abajo, con «Ver horas de Nico» y «Ver horas de todo el equipo». Se cierra con la ×, tocando afuera, con Esc o arrastrándola hacia abajo; el foco vuelve a «Ver perfil». Con movimiento reducido aparece sin animación.
+- Debajo de cada foto ya no dice «Ver perfil» ni «Elegido»: la elegida se reconoce por el aro dorado, la foto más grande y la franja.
+
 ## 2026-12-22 · publicado (web remasterizada, partes 1 a 7, y confirmación sin espera del pago mensual)
 
 Publicación aprobada por Alejandro el 22-dic-2026, por voz: «puedes hacer el branch, el merge y publicar y deployar la página web».

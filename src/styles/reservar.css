@@ -102,7 +102,7 @@
 /* Burbujas del equipo: laten suave hasta que eligen a alguien */
 .sel-nutris { display: flex; justify-content: flex-start; gap: 6px 14px; flex-wrap: nowrap; }
 @media (max-width: 480px) { .sel-nutris { justify-content: space-between; gap: 4px; } }
-.sel-nutris button { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 76px; flex-shrink: 0; min-height: 118px; justify-content: flex-start; border: 0; background: none; padding: 0; font: inherit; font-size: .85rem; cursor: pointer; color: var(--ink); }
+.sel-nutris button { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 76px; flex-shrink: 0; min-height: 100px; justify-content: flex-start; border: 0; background: none; padding: 0; font: inherit; font-size: .85rem; cursor: pointer; color: var(--ink); }
 .sel-nutris img { width: 64px; height: 64px; margin: 6px 0; border-radius: 50%; object-fit: cover; object-position: center 30%; border: 3px solid var(--paper); box-shadow: 0 0 0 1px var(--hair); transition: width .2s, height .2s, margin .2s, border-color .2s; }
 .sel-nutris button[aria-pressed=true] img { width: 76px; height: 76px; margin: 0; border-color: var(--gold-ink); box-shadow: none; }
 .sel-nutris button:focus-visible { outline: 2px solid var(--gold-ink); outline-offset: 4px; border-radius: 12px; }
@@ -113,15 +113,28 @@
 .sel-nutris button:nth-child(4) { animation-delay: 1.8s; }
 @media (prefers-reduced-motion: reduce) { .sel-nutris button { animation: none !important; } .sel-nutris img { transition: none; } }
 .sel-toca { margin: 0 0 4px; font-size: .9rem; font-weight: 700; color: var(--ink); }
-.sel-nutris small { font-size: .72rem; font-weight: 700; color: var(--gold-ink); text-decoration: underline; }
-.sel-nutris button[aria-pressed=true] small { text-decoration: none; }
-.sel-perfil--abierta { background: var(--gold-pale); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; max-width: 560px; }
-.sel-perfil-tarjeta { display: flex; gap: 12px; align-items: center; }
-.sel-perfil-tarjeta img { width: 96px; height: 96px; border-radius: 16px; object-fit: cover; object-position: center 30%; flex-shrink: 0; }
-.sel-perfil-tarjeta b { display: block; font-size: 1.15rem; }
-.sel-perfil-tarjeta small { display: block; margin-top: 2px; font-size: .8rem; font-weight: 700; color: var(--gold-ink); }
-.sel-perfil p { margin: 0; font-size: .92rem; line-height: 1.55; color: var(--gris); }
-.sel-todas { align-self: flex-start; min-height: 44px; border: 0; background: none; padding: 0; font: inherit; font-size: .88rem; font-weight: 700; color: var(--gold-ink); text-decoration: underline; cursor: pointer; }
+.sel-perfil:empty { display: none; }
+/* Franja de una línea al elegir (22-dic-2026): el calendario no se mueve; el perfil va en la hoja. */
+.sel-franja { display: flex; align-items: center; gap: 10px; max-width: 560px; background: var(--gold-pale); border-radius: 14px; padding: 10px 12px; }
+.sel-franja img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; object-position: center 30%; flex-shrink: 0; }
+.sel-franja div { flex: 1; min-width: 0; }
+.sel-franja b { display: block; font-size: .95rem; }
+.sel-franja small { display: block; font-size: .78rem; color: var(--gris); }
+.sel-ver-perfil { flex-shrink: 0; min-height: 44px; border: 0; background: none; padding: 0 2px; font: inherit; font-size: .85rem; font-weight: 700; color: var(--gold-ink); text-decoration: underline; cursor: pointer; }
+.sel-velo { position: fixed; inset: 0; z-index: 960; background: rgba(20, 24, 45, .45); opacity: 0; transition: opacity .28s; }
+.sel-velo.is-on { opacity: 1; }
+.sel-hoja { position: fixed; left: 0; right: 0; bottom: 0; z-index: 961; max-width: 560px; margin: 0 auto; max-height: 82vh; overflow: auto; overscroll-behavior: contain; background: #fff; border-radius: 22px 22px 0 0; padding: 10px 20px calc(20px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 30px rgba(0, 0, 0, .15); color: var(--ink); transform: translateY(100%); transition: transform .28s cubic-bezier(.2, .8, .2, 1); }
+.sel-hoja.is-on { transform: none; }
+.sel-hoja-asa { width: 40px; height: 5px; border-radius: 3px; background: #d9d4c7; margin: 0 auto 14px; }
+.sel-hoja-cerrar { position: absolute; right: 14px; top: 12px; width: 40px; height: 40px; border: 0; border-radius: 50%; background: #f2efe7; font-size: 22px; line-height: 1; color: var(--ink); cursor: pointer; }
+.sel-hoja-cab { display: flex; gap: 14px; align-items: center; padding-right: 44px; }
+.sel-hoja-cab img { width: 84px; height: 84px; border-radius: 16px; object-fit: cover; object-position: center 30%; flex-shrink: 0; }
+.sel-hoja h3 { margin: 0; font-size: 1.2rem; }
+.sel-hoja-cab small { display: block; margin-top: 2px; font-size: .82rem; font-weight: 700; color: var(--gold-ink); }
+.sel-hoja p { font-size: .95rem; line-height: 1.55; color: var(--gris); }
+.sel-hoja-listo { width: 100%; }
+.sel-hoja-todas { display: block; margin: 10px auto 0; min-height: 44px; border: 0; background: none; font: inherit; font-size: .88rem; font-weight: 700; color: var(--gold-ink); text-decoration: underline; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .sel-velo, .sel-hoja { transition: none; } }
 .sel-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; align-items: start; }
 .sel-cal-cab { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 1.05rem; }
 .sel-prev, .sel-next { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--hair); background: var(--paper); font-size: 1.2rem; cursor: pointer; color: var(--ink); }
