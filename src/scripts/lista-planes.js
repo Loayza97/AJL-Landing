@@ -73,21 +73,22 @@ export function montarListaPlanes(root) {
     if (nota6) nota6.hidden = MESES_PAREJA.includes(meses);
   }
 
-  // El detalle del primer beneficio («Sesiones uno a uno…») dice las sesiones del plan marcado y, después, el texto común.
-  const detalleSesiones = document.querySelector(`#${root.dataset.incluye}-0 p`);
-  function pintarSesiones() {
+  // «Qué incluye» muestra el detalle del plan para ti marcado; con una opción de Parejas se esconde (Parejas tiene
+  // su «Ver cómo funciona»).
+  const det = root.querySelector('[data-lp-det]');
+  function pintarDetalle() {
+    if (!det) return;
     const r = marcado();
-    if (!detalleSesiones) return;
-    detalleSesiones.dataset.comun ??= detalleSesiones.textContent;
-    if (!r?.dataset.sesiones) { detalleSesiones.textContent = detalleSesiones.dataset.comun; return; }
-    const b = document.createElement('b');
-    b.textContent = `Con ${r.dataset.pkg.toLowerCase()}: ${r.dataset.sesiones}. `;
-    detalleSesiones.replaceChildren(b, detalleSesiones.dataset.comun);
+    const individual = r?.dataset.tipo === 'individual';
+    det.hidden = !individual;
+    if (!individual) return;
+    det.querySelector('[data-lp-det-nom]').textContent = r.dataset.pkg;
+    det.querySelectorAll('[data-lp-det-plan]').forEach((d) => { d.hidden = d.dataset.lpDetPlan !== r.value; });
   }
 
   // El botón dice a dónde va: en la portada es un enlace con el plan y los meses.
   function pintarSeguir() {
-    pintarSesiones();
+    pintarDetalle();
     const r = marcado();
     if (!seguir || !r) return;
     const pareja = r.dataset.tipo === 'pareja';

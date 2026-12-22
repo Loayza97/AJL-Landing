@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { destinoLink, linkParejas } from '../../src/data/links-reserva.js';
 import { OPCIONES_PAREJA } from '../../src/data/pago-parejas.js';
-import { plans, planParejas, planesFamiliares, incluyenTodos } from '../../src/data/plans.js';
+import { plans, planParejas, planesFamiliares, incluyenTodos, monthlyPlans } from '../../src/data/plans.js';
 
 const leer = (ruta) => readFileSync(new URL(`../../${ruta}`, import.meta.url), 'utf8');
 // Lo que se ve: sin comentarios (// …, /* … */, <!-- … -->), que pueden nombrar lo que se quitó.
@@ -93,9 +93,12 @@ test('lo que incluyen: una sola lista con el detalle de cada beneficio, la misma
   // Lo propio de Parejas y de la evaluación va detrás de un enlace, sin repetir la lista.
   assert.equal((lista.match(/<IncluyenFranja soloBoton/g) || []).length, 2);
   assert.ok(lista.includes('detalle={planParejas.incluye}'));
-  // Al marcar un plan, el detalle del primer beneficio dice sus sesiones (antes lo decía la pantalla de duración).
-  assert.ok(lista.includes('data-sesiones={sesionesDe(p)}'));
-  assert.ok(listaJs.includes('`Con ${r.dataset.pkg.toLowerCase()}: ${r.dataset.sesiones}. `'));
+  // «Qué incluye» del plan marcado (22-dic-2026): los tres textos van en la página, empiezan por las sesiones
+  // del mes y el script muestra el del plan marcado.
+  assert.ok(lista.includes('<details class="lp-det" data-lp-det>'));
+  assert.match(lista, /<p><b>\{p\.incluyeMes\.total\}:<\/b> \{p\.incluyeMes\.desglose\}<\/p>/);
+  assert.ok(lista.includes('{p.firstMonthEval && <p><b>El primer mes, además:</b> {EVAL_PRIMER_MES}</p>}'));
+  assert.ok(listaJs.includes("d.hidden = d.dataset.lpDetPlan !== r.value"));
   // La flecha va pegada a la última palabra y cada línea abre su detalle.
   assert.match(il, /class="il-nw">\{ultima\}<i class="il-fl"/);
   assert.match(il, /aria-expanded="false" aria-controls=\{`\$\{id\}-\$\{i\}`\}/);
@@ -134,8 +137,8 @@ test('textos: sin comunidad ni «en la app» en lo que ve el paciente (las aseso
     const m = sinComentarios(leer(ruta)).match(prohibido);
     assert.ok(!m, `${ruta}: «${m?.[0]}»`);
   }
-  // Las sesiones de cada plan que la lista muestra en el detalle del primer beneficio salen de los datos de arriba.
-  assert.ok(lista.includes('...p.consultasMes,'));
+  // Lo que incluye cada plan sale de los datos de arriba.
+  assert.ok(lista.includes('p.incluyeMes.total'));
 });
 
 test('evaluación: ya no tiene sección en la portada y se sigue vendiendo en /reservar/', () => {
@@ -212,4 +215,17 @@ test('/reservar/: filas con bolita, un solo botón, y «¿Cómo quieres pagar?»
   assert.ok(!/12 cuotas/.test(pagina + js + lista), 'sin «hasta 12 cuotas» en /reservar/ (Alejandro, 21-dic-2026)');
   assert.ok(!js.includes('Si cancelas antes de terminar, pagas la diferencia'), 'las condiciones no se repiten en la forma de pago');
   assert.ok(!js.includes("$('#f-pac-correo')"), 'no se lee una caja que ya no existe');
+});
+
+test('qué incluye cada plan: empieza por las sesiones del mes, sin «atención prioritaria» (Alejandro, 22-dic-2026)', () => {
+  const porId = Object.fromEntries(monthlyPlans.map((p) => [p.id, p]));
+  assert.equal(porId.acompanamiento.incluyeMes.total, '1 sesión cada mes');
+  assert.equal(porId.constancia.incluyeMes.total, '2 sesiones cada mes');
+  assert.equal(porId.transformacion.incluyeMes.total, '4 sesiones cada mes');
+  for (const p of monthlyPlans) {
+    const n = Number(p.name.match(/^\d+/)[0]);
+    assert.ok(p.incluyeMes.total.startsWith(`${n} sesi`), `${p.name}: el total coincide con el nombre`);
+    if (n > 1) assert.match(p.incluyeMes.desglose, /donde ajustamos tu plan/, `${p.name}: los controles ajustan el plan`);
+  }
+  assert.ok(!/prioritaria/i.test(JSON.stringify(monthlyPlans)));
 });

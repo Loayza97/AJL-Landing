@@ -32,10 +32,9 @@ const etiquetaMeses = (m: number) => (m === 1 ? '1 mes' : `${m} meses`);
 const nombre = `lp-plan-${modo}`;
 // Las sesiones de cada plan, para el detalle del primer beneficio: al marcar un plan, ese detalle dice qué sesiones
 // trae cada mes (antes lo decía la pantalla «¿Por cuánto tiempo?», que ya no existe).
-const sesionesDe = (p) => [
-  ...p.consultasMes,
-  ...(p.checkoutSummary.includes('Atención prioritaria') ? ['atención prioritaria'] : []),
-].join('; ');
+// «Qué incluye» de cada plan: la evaluación del primer mes solo en los planes que la traen (firstMonthEval).
+const EVAL_PRIMER_MES = '1 evaluación al cierre del mes, donde medimos tu avance y decides cómo sigues.';
+const HORARIO_WA = 'Seguimiento diario por WhatsApp con el equipo de nutricionistas: de lunes a viernes de 9 a 18 h y sábados de 9 a 13 h.';
 const recomendado = monthlyPlans.find((p) => p.highlight) ?? monthlyPlans[0];
 const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planParejas.waMensaje)}`;
 ---
@@ -58,7 +57,7 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
       return (
         <label class="lp-op">
           <input type="radio" name={nombre} value={p.id} checked={p.id === recomendado.id} data-tipo="individual"
-            data-recomendado={p.id === recomendado.id ? 'si' : 'no'} data-pkg={p.name} data-sesiones={sesionesDe(p)} />
+            data-recomendado={p.id === recomendado.id ? 'si' : 'no'} data-pkg={p.name} />
           {/* El precio va a la derecha, en negrita: es lo que se compara (Alejandro, 22-dic-2026). */}
           <span class="lp-op-tx"><span class="lp-nom"><b>{p.name}</b>{p.id === recomendado.id && <span class="lp-badge">{p.badge}</span>}</span></span>
           <span class="lp-pr"><strong>S/<span class="lp-num" data-precios={MESES.map((m) => precios[m]).join(',')}>{precios[MESES_INICIAL]}</span></strong><span class="lp-u">al mes</span></span>
@@ -67,6 +66,20 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
         </label>
       );
     })}
+    {/* Lo que incluye el plan marcado (Alejandro, 22-dic-2026: «un detalle» por plan, opcional, para que esté escrito
+        en la web). Cerrado al entrar; los tres textos van en la página y se muestra el del plan marcado. */}
+    <details class="lp-det" data-lp-det>
+      <summary>Qué incluye <span data-lp-det-nom>{recomendado.name}</span><i aria-hidden="true"></i></summary>
+      <div class="lp-det-in">
+        {monthlyPlans.map((p) => (
+          <div data-lp-det-plan={p.id} hidden={p.id !== recomendado.id}>
+            <p><b>{p.incluyeMes.total}:</b> {p.incluyeMes.desglose}</p>
+            {p.firstMonthEval && <p><b>El primer mes, además:</b> {EVAL_PRIMER_MES}</p>}
+          </div>
+        ))}
+        <p>{HORARIO_WA}</p>
+      </div>
+    </details>
   </div>
 
   {conParejas && (
@@ -163,6 +176,17 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
 .lp-op-tx small { font-size: .84rem; font-weight: 400; color: var(--lp-muted); font-variant-numeric: tabular-nums; }
 .lp-badge { flex: none; background: var(--boton); color: var(--boton-tinta); font-weight: 700; font-size: .68rem; line-height: 1.5; border-radius: 99px; padding: 3px 9px; white-space: nowrap; }
 .lp-op .lp-sinjs { flex-basis: 100%; }
+/* «Qué incluye» del plan marcado: enlace dorado que abre un recuadro. */
+.lp-det[hidden] { display: none; }
+.lp-det summary { list-style: none; cursor: pointer; display: inline-block; font-size: 14px; font-weight: 700; color: var(--lp-gold-ink); text-decoration: underline; text-underline-offset: 3px; padding: 6px 0; }
+.lp-det summary::-webkit-details-marker { display: none; }
+.lp-det summary:focus-visible { outline: 3px solid var(--lp-gold-ink); outline-offset: 2px; border-radius: 4px; }
+.lp-det summary i { display: inline-block; margin-left: 8px; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform .2s; }
+.lp-det[open] summary i { transform: translateY(2px) rotate(225deg); }
+.lp-det-in { margin-top: 8px; background: var(--lp-paper); border: 1.5px solid var(--lp-hair); border-radius: 14px; padding: 12px 16px; }
+.lp .lp-det-in p { margin: 0 0 8px; font-size: .88rem; line-height: 1.5; color: var(--lp-muted); }
+.lp .lp-det-in > p:last-child { margin-bottom: 0; }
+.lp-det-in b { color: var(--azul); }
 
 /* «Plan Parejas»: una fila que se abre hacia abajo (0fr → 1fr). Cerrado, `visibility` lo saca de Tab y de los lectores. */
 .lp-fl { flex: none; width: 9px; height: 9px; margin-right: 4px; border-right: 2.2px solid var(--lp-gold-ink); border-bottom: 2.2px solid var(--lp-gold-ink); transform: translateY(-3px) rotate(45deg); transition: transform .2s ease; }
@@ -208,6 +232,9 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
   .lp-seg { max-width: 480px; }
   .lp .lp-seg button { font-size: 15px; padding-top: 11px; padding-bottom: 11px; }
   .lp .pbtn { min-height: 54px; font-size: 1.05rem; }
+  .lp-det summary { font-size: 15px; }
+  .lp .lp-det-in p { font-size: .95rem; }
+  .lp-det-in { padding: 14px 20px; }
 }
-@media (prefers-reduced-motion: reduce) { .lp-op, .lp-op input, .lp-seg-ind, .lp-famdet, .lp-famdet.is-open, .lp-fl { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .lp-op, .lp-op input, .lp-det summary i, .lp-seg-ind, .lp-famdet, .lp-famdet.is-open, .lp-fl { transition: none; } }
 </style>

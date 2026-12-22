@@ -44,9 +44,9 @@ test('planes: los precios y los textos no se escriben dentro del componente', ()
   assert.ok(!(planes + lista).includes('Sesiones uno a uno'), 'las ideas de la lista salen de plans.js');
 });
 
-test('planes: las filas no llevan la línea de sesiones y controles (va en el detalle del primer beneficio)', () => {
+test('planes: las filas no llevan la línea de sesiones y controles (va en «Qué incluye»)', () => {
   assert.ok(!planes.includes('consultasMes') && !planes.includes('p.checkoutSummary'));
-  assert.ok(!/<label class="lp-op">[\s\S]{0,600}consultasMes/.test(lista.replace('data-sesiones={sesionesDe(p)}', '')));
+  assert.ok(!/<label class="lp-op">[\s\S]{0,900}incluyeMes/.test(lista));
   // «Una sola sesión» salió del catálogo (Alejandro, 21-dic-2026), y con ella su globo «i».
   assert.ok(!(planes + lista).includes('singlePlan'));
 });

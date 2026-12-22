@@ -71,6 +71,9 @@ export const plans = {
       { label: '6 meses', months: 6, total: 'S/1.500', totalSoles: 1500 },
     ],
     consultasMes: ['1 sesión de 60 min · recibes o actualizas tu plan'],
+    // «Qué incluye» de la lista de planes: empieza por las sesiones que se prometen cada mes y luego las desglosa
+    // (Alejandro, 22-dic-2026). Los detalles de qué cambia en cada sesión van en las condiciones, punto 2.
+    incluyeMes: { total: '1 sesión cada mes', desglose: 'una sesión de 60 min, en Lince o por videollamada, donde recibes o actualizas tu plan alimenticio.' },
     // Lo que incluye: globo «i» de la tabla y resumen del checkout.
     // Fuente: PACK-KOC, handoff §14 (07-sep).
     checkoutSummary: [
@@ -97,6 +100,7 @@ export const plans = {
       { label: '6 meses', months: 6, total: 'S/1.950', totalSoles: 1950 },
     ],
     consultasMes: ['1ª sesión de 60 min · recibes o actualizas tu plan', '2ª control de 30 min'],
+    incluyeMes: { total: '2 sesiones cada mes', desglose: '1 sesión de 60 min, en Lince o por videollamada, donde recibes o actualizas tu plan alimenticio, y 1 control de 30 min por videollamada a mitad de mes, donde ajustamos tu plan.' },
     firstMonthEval: true,
     // Lo que incluye: globo «i» de la tabla y resumen del checkout.
     // Fuente: PACK-KOC, handoff §14 (07-sep).
@@ -125,6 +129,7 @@ export const plans = {
       { label: '6 meses', months: 6, total: 'S/2.808', totalSoles: 2808 },
     ],
     consultasMes: ['1ª y 3ª sesión de 60 min · recibes o actualizas tu plan', '2ª y 4ª control de 30 min'],
+    incluyeMes: { total: '4 sesiones cada mes', desglose: '2 sesiones de 60 min, en Lince o por videollamada, donde recibes o actualizas tu plan alimenticio, y 2 controles de 30 min por videollamada, donde ajustamos tu plan.' },
     firstMonthEval: true,
     // Lo que incluye: globo «i» de la tabla y resumen del checkout.
     // Fuente: PACK-KOC, handoff §14 (07-sep).
@@ -133,7 +138,6 @@ export const plans = {
       '2 controles virtuales de 30 min al mes',
       '2 planes nutricionales con tus comidas favoritas',
       'Equipo de nutricionistas por WhatsApp (L–V 9–18 h, S 9–13 h)',
-      'Atención prioritaria',
     ],
   },
 };
