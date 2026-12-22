@@ -6,7 +6,8 @@ Cambios visibles del sitio y de la reserva web, del más reciente al más antigu
 
 - Bajo los planes para ti, un enlace cerrado «Qué incluye 2 sesiones al mes» que sigue al plan marcado. Cada texto empieza por las sesiones que se prometen cada mes («4 sesiones cada mes: …») y luego las desglosa; los controles dicen «donde ajustamos tu plan». En 2 y 4 sesiones: «El primer mes, además: 1 evaluación al cierre del mes». Reemplaza la línea «Con 2 sesiones al mes: …» del primer beneficio.
 - Sale «Atención prioritaria» del plan de 4 sesiones.
-- Condiciones, punto 2 (versión 2026-12-22.2): qué cambia en el plan en cada sesión. Las de 60 min pueden cambiar la estrategia; los controles de 30 min ajustan alimentos sin cambiarla; las evaluaciones no cambian el plan.
+- Cada detalle termina con «Seguimiento diario con el equipo de nutricionistas: …por WhatsApp, y 2 asesorías grupales cada semana: …», y las sesiones dicen «presencial o por videollamada».
+- Condiciones, punto 2 (versión 2026-12-22.3): incluye las dos asesorías grupales por semana (su horario puede cambiar avisando). Versión 2026-12-22.2: qué cambia en el plan en cada sesión. Las de 60 min pueden cambiar la estrategia; los controles de 30 min ajustan alimentos sin cambiarla; las evaluaciones no cambian el plan.
 
 ## Pendiente de publicar
 

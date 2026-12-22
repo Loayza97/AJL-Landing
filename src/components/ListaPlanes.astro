@@ -34,7 +34,8 @@ const nombre = `lp-plan-${modo}`;
 // trae cada mes (antes lo decía la pantalla «¿Por cuánto tiempo?», que ya no existe).
 // «Qué incluye» de cada plan: la evaluación del primer mes solo en los planes que la traen (firstMonthEval).
 const EVAL_PRIMER_MES = '1 evaluación al cierre del mes, donde medimos tu avance y decides cómo sigues.';
-const HORARIO_WA = 'Seguimiento diario por WhatsApp con el equipo de nutricionistas: de lunes a viernes de 9 a 18 h y sábados de 9 a 13 h.';
+// Frase de Alejandro, 22-dic-2026 (seguimiento diario y grupales en una sola línea, igual en los tres planes).
+const SEGUIMIENTO = 'de lunes a viernes de 9 a. m. a 6 p. m. y los sábados de 9 a. m. a 1 p. m. por WhatsApp, y 2 asesorías grupales cada semana: los miércoles de 7 a 8 p. m. y los domingos de 8 a 9 p. m.';
 const recomendado = monthlyPlans.find((p) => p.highlight) ?? monthlyPlans[0];
 const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planParejas.waMensaje)}`;
 ---
@@ -77,7 +78,7 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
             {p.firstMonthEval && <p><b>El primer mes, además:</b> {EVAL_PRIMER_MES}</p>}
           </div>
         ))}
-        <p>{HORARIO_WA}</p>
+        <p><b>Seguimiento diario con el equipo de nutricionistas:</b> {SEGUIMIENTO}</p>
       </div>
     </details>
   </div>
