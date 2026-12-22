@@ -147,8 +147,8 @@ export const monthlyPlans = [
 
 
 // «Todos los planes incluyen» (web remasterizada, 20-dic-2026): tres ideas en la franja de la portada
-// y, en «Ver qué incluye», el detalle de cada una. Fuera por ahora: el recurso gratis y la sesión
-// grupal (Alejandro, 20-dic-2026). No decir «en la app».
+// y, al tocar cada una, su detalle. Fuera por ahora: el recurso gratis (Alejandro, 20-dic-2026). Las asesorías
+// grupales salieron el 20-dic-2026 y volvieron el 22-dic-2026, dentro del detalle del tercer beneficio. No decir «en la app».
 /** @typedef {{ idea: string, titulo: string, detalle: string }} IncluidoEnTodos */
 /** @type {IncluidoEnTodos[]} */
 export const incluyenTodos = [
@@ -165,12 +165,12 @@ export const incluyenTodos = [
     detalle: 'Todo el equipo lo arma con lo que conversamos en tu sesión: tu rutina y lo que te gusta comer, incluidas opciones para cuando comes en la calle. Cada comida tiene varias opciones, así no comes lo mismo todos los días.',
   },
   {
-    // Alejandro, 22-dic-2026: «más punche»; «como es seguimiento continuo ya no hay que especificar que es de lunes
-    // a sábado». El horario sigue en el detalle. Las asesorías grupales (miércoles y domingos) NO están aquí: las
-    // sacó el 20-dic-2026 y pidió volver a ponerlas el 22; espera su confirmación (también tocaría las condiciones).
-    idea: 'Seguimiento continuo entre sesiones',
-    titulo: 'Tu acompañamiento por WhatsApp',
-    detalle: 'Escríbenos cuando tengas cualquier duda: qué pedir en un restaurante, cómo hacer un reemplazo o qué hacer si te saliste del plan. Nuestro equipo de nutricionistas te atiende de lunes a viernes de 9 a. m. a 6 p. m. y los sábados de 9 a. m. a 1 p. m.',
+    // Alejandro, 22-dic-2026: «más punche»; «ya no hay que especificar que es de lunes a sábado»; luego, por voz,
+    // «pondría seguimiento diario, entre sesiones» y las asesorías grupales «dentro de la descripción». Con WhatsApp
+    // de lunes a sábado y la grupal del domingo, hay alguien del equipo todos los días.
+    idea: 'Seguimiento diario entre sesiones',
+    titulo: 'Tu seguimiento diario',
+    detalle: 'Escríbenos cuando tengas cualquier duda: qué pedir en un restaurante, cómo hacer un reemplazo o qué hacer si te saliste del plan. Nuestro equipo de nutricionistas te atiende por WhatsApp de lunes a viernes de 9 a. m. a 6 p. m. y los sábados de 9 a. m. a 1 p. m. Además, hay dos asesorías grupales cada semana: los miércoles de 7 a 8 p. m. y los domingos de 8 a 9 p. m.',
   },
 ];
 
@@ -202,7 +202,7 @@ export const planParejas = {
   // 1 mes, sin paquete.
   mesSuelto: { id: 'pareja_mes', internalName: 'Pareja 1 mes', sesiones: 3, detalle: 'Un mes de seguimiento', cadaUno: 420, losDos: 840 },
   // Lo que incluye (21-dic-2026): las mismas tres ideas de `incluyenTodos`, «para cada uno», y aquí el
-  // detalle de «Ver qué incluye», uno por idea y en el mismo orden. Sin sesión grupal ni «en la app».
+  // detalle de «Ver qué incluye», uno por idea y en el mismo orden. Las asesorías grupales, en el detalle del tercero (22-dic-2026). Sin «en la app».
   // Textos literales de Alejandro (21-dic-2026): tomarlas juntas es una recomendación, no una regla.
   incluye: [
     {
@@ -214,8 +214,8 @@ export const planParejas = {
       detalle: 'Cada uno tiene su propio plan, según su objetivo y lo que le gusta comer. Los armamos pensando también en lo que comparten: sus rutinas, las comidas juntos y los días que salen.',
     },
     {
-      titulo: 'Su acompañamiento por WhatsApp',
-      detalle: 'Cada uno con su chat con nuestro equipo, para dudas como qué pedir en un restaurante o qué hacer si se salieron del plan. De lunes a viernes de 9 a. m. a 6 p. m. y los sábados de 9 a. m. a 1 p. m.',
+      titulo: 'Su seguimiento diario',
+      detalle: 'Cada uno con su chat con nuestro equipo, para dudas como qué pedir en un restaurante o qué hacer si se salieron del plan. De lunes a viernes de 9 a. m. a 6 p. m. y los sábados de 9 a. m. a 1 p. m. Además, tienen dos asesorías grupales cada semana: los miércoles de 7 a 8 p. m. y los domingos de 8 a 9 p. m.',
     },
   ],
   // Mensaje del botón: «vengo de la web» es la marca de origen de todos los CTA

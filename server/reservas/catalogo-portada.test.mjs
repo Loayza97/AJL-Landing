@@ -102,8 +102,8 @@ test('/reservar/: el paso 1 ya no ofrece «Una sola sesión», pero los links vi
   assert.ok(Object.hasOwn(plans, 'basico'), 'el servidor sigue cotizando basico');
 });
 
-test('textos: sin sesión grupal, comunidad ni «en la app» en lo que ve el paciente', () => {
-  const prohibido = /grupal|en la app|comunidad|clases? en vivo/i;
+test('textos: sin comunidad ni «en la app» en lo que ve el paciente (las asesorías grupales volvieron el 22-dic-2026)', () => {
+  const prohibido = /en la app|comunidad|clases? en vivo/i;
   const datos = JSON.stringify({ plans, planParejas, planesFamiliares });
   assert.ok(!prohibido.test(datos), datos.match(prohibido)?.[0]);
   for (const ruta of ['src/components/Plans.astro', 'src/components/PlanParejas.astro', 'src/components/IncluyenFranja.astro', 'src/components/IncluyenLista.astro',

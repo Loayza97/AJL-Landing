@@ -11,16 +11,18 @@ test('planes: «Todos los planes incluyen», tres ideas letra por letra', () => 
   assert.deepEqual(incluyenTodos.map((x) => x.idea), [
     'Sesiones uno a uno con tu nutricionista',
     'Tu plan te dice qué pedir en la calle',
-    'Seguimiento continuo entre sesiones',
+    'Seguimiento diario entre sesiones',
   ]);
 });
 
 test('planes: «Ver qué incluye» tiene un detalle por idea, con su título', () => {
-  assert.deepEqual(incluyenTodos.map((x) => x.titulo), ['Tus sesiones', 'Tu plan', 'Tu acompañamiento por WhatsApp']);
+  assert.deepEqual(incluyenTodos.map((x) => x.titulo), ['Tus sesiones', 'Tu plan', 'Tu seguimiento diario']);
   for (const x of incluyenTodos) assert.ok(x.detalle.length > 60, x.titulo);
-  // Fuera de la web por ahora (Alejandro, 20-dic-2026): el recurso gratis y la sesión grupal.
+  // Fuera de la web por ahora (Alejandro, 20-dic-2026): el recurso gratis. Las asesorías grupales volvieron el
+  // 22-dic-2026, solo dentro del detalle del tercer beneficio y con sus dos horarios.
+  assert.match(incluyenTodos[2].detalle, /asesorías grupales.*miércoles de 7 a 8 p\. m\..*domingos de 8 a 9 p\. m\./);
   // «No decir en la app» (Alejandro, 20-dic-2026).
-  for (const x of incluyenTodos) assert.ok(!/grupal|recurso gratis|en la app/i.test(`${x.idea} ${x.detalle}`), x.titulo);
+  for (const x of incluyenTodos) assert.ok(!/recurso gratis|en la app/i.test(`${x.idea} ${x.detalle}`), x.titulo);
 });
 
 test('planes: una sola recomendada, con su cinta', () => {
