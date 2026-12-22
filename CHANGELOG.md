@@ -2,6 +2,15 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## 2026-12-22 · publicado (ahorro bajo el precio y «Recomendado» discreto)
+
+Alejandro, 22-dic-2026, por voz, relayado por el chat orquestador: pidió ver el ahorro («Sigo sin ver lo que me ahorro»); de las maquetas, «me gusta la sombra abajo del precio de cuánto ahorras», «ese recomendado está un poquito chillón», el tamaño del ahorro «muy grande con respecto al precio». Publicación, a las 16:59: «Sí, súbelo con el fondo, lo que acabas de recomendar» (tamaño «Chico», fondo crema y «Recomendado» discreto).
+
+- Bajo el precio de cada plan, «Ahorras S/…»: lo que se ahorra en toda la duración marcada frente a pagar mes a mes, con la misma cuenta del cobro. A 3 meses S/150, S/240 y S/270; a 6 meses S/420, S/690 y S/792. En 1 mes no aparece. Va en una píldora crema, más chica que el precio.
+- Bajo la barra de meses, una sola aclaración: «Ahorro por los N meses, frente a pagar mes a mes».
+- «Recomendado» pasa de amarillo sólido a azul con borde fino; el amarillo queda para el botón.
+- Igual en la portada y en el paso 1 de /reservar/ (es la misma lista).
+
 ## 2026-12-22 · publicado (cajas «Ver cómo funciona» y «Ver en qué consiste»)
 
 Alejandro, 22-dic-2026, por voz: la caja de «Ver cómo funciona» de Plan Parejas «es extremadamente delgadita y súper larga y llega … hasta el módulo de nos encontramos en Lince». Publicación, relayada por el chat orquestador: «Publica ese cambio.»
