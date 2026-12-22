@@ -58,11 +58,19 @@ test('portada: la fila familiar es un botón que despliega su panel, corto y sin
   assert.match(planes, /prefers-reduced-motion: reduce[\s\S]*\.ap-famdet/);
 });
 
-test('portada: las dos franjas usan el mismo componente con «Ver qué incluye»', () => {
-  assert.equal((planes.match(/<IncluyenFranja/g) || []).length, 2);
-  assert.ok(franja.includes('Todos los planes incluyen'));
-  assert.ok(franja.includes('Ver qué incluye'));
-  assert.ok(parejas.includes('<IncluyenFranja'), 'el paso de parejas de /reservar/ usa la misma franja');
+test('lo que incluyen: una sola lista con el detalle de cada beneficio, en portada, paso 2 y Parejas', () => {
+  const lista = leer('src/components/IncluyenLista.astro');
+  assert.ok(lista.includes('Todos los planes incluyen'));
+  assert.equal((planes.match(/<IncluyenLista/g) || []).length, 1, 'en la portada sale una sola vez');
+  assert.ok(planes.indexOf('<IncluyenLista') < planes.indexOf('class="ap-seg"'), 'bajo el título, antes del selector de meses');
+  // Los planes familiares no repiten la lista: solo el enlace a su detalle.
+  assert.equal((planes.match(/<IncluyenFranja soloBoton/g) || []).length, 1);
+  assert.ok(parejas.includes('<IncluyenLista'), 'el paso de parejas de /reservar/ usa la misma lista');
+  assert.ok(reservar.includes('<IncluyenLista'), 'el paso 2 de /reservar/ usa la misma lista');
+  // La flecha va pegada a la última palabra y cada línea abre su detalle.
+  assert.match(lista, /class="il-nw">\{ultima\}<i class="il-fl"/);
+  assert.match(lista, /aria-expanded="false" aria-controls=\{`\$\{id\}-\$\{i\}`\}/);
+  assert.ok(franja.includes('Ver qué incluye'), 'la franja queda para el enlace suelto');
 });
 
 test('portada: el «Continuar» de Parejas lleva a la reserva con su opción; WhatsApp queda para dudas', () => {
@@ -98,13 +106,13 @@ test('textos: sin sesión grupal, comunidad ni «en la app» en lo que ve el pac
   const prohibido = /grupal|en la app|comunidad|clases? en vivo/i;
   const datos = JSON.stringify({ plans, planParejas, planesFamiliares });
   assert.ok(!prohibido.test(datos), datos.match(prohibido)?.[0]);
-  for (const ruta of ['src/components/Plans.astro', 'src/components/PlanParejas.astro', 'src/components/IncluyenFranja.astro',
+  for (const ruta of ['src/components/Plans.astro', 'src/components/PlanParejas.astro', 'src/components/IncluyenFranja.astro', 'src/components/IncluyenLista.astro',
     'src/components/HowItWorks.astro', 'src/components/FAQ.astro']) {
     const m = sinComentarios(leer(ruta)).match(prohibido);
     assert.ok(!m, `${ruta}: «${m?.[0]}»`);
   }
-  // El recuadro «Incluye» de la pantalla 2 de /reservar/ (el resto de la página habla de la app del banco o de Yape).
-  const incluye = reservar.slice(reservar.indexOf('const incluyeDe'), reservar.indexOf('];', reservar.indexOf('const incluyeDe')));
+  // Las sesiones del plan en «Tu plan incluye» de la pantalla 2 de /reservar/ (el resto de la página habla de la app del banco o de Yape).
+  const incluye = reservar.slice(reservar.indexOf('const sesionesDe'), reservar.indexOf('];', reservar.indexOf('const sesionesDe')));
   assert.ok(incluye.length > 0 && !prohibido.test(incluye), incluye);
 });
 

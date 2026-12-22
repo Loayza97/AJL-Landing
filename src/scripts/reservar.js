@@ -192,10 +192,12 @@ function elegirProducto(id) {
     const marcada = filas.find((f) => f.querySelector('input').value === '3') ?? filas[0];
     marcada.querySelector('input').checked = true;
     elegirDuracion(Number(marcada.querySelector('input').value));
-    const caja = $('#p2-consultas');
-    const lista = h('ul', 'rs-incluye-lista');
-    lista.append(...plan.incluye.map((t) => h('li', null, t)));
-    caja.replaceChildren(h('b', null, 'Incluye:'), lista);
+    // El primer beneficio («Sesiones uno a uno…») muestra las sesiones de este plan y, debajo, el texto común.
+    const detalleSesiones = $('#p2-incluye-0 p');
+    if (detalleSesiones) {
+      detalleSesiones.dataset.comun ??= detalleSesiones.textContent;
+      detalleSesiones.replaceChildren(h('b', null, `En este plan, cada mes: ${plan.sesiones.join('; ')}. `), detalleSesiones.dataset.comun);
+    }
     irA('p2');
   } else {
     estado.duracion = 1;

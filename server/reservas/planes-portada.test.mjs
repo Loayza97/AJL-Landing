@@ -7,11 +7,11 @@ import { incluyenTodos, monthlyPlans, formasDePagoTexto } from '../../src/data/p
 const leer = (ruta) => readFileSync(new URL(`../../${ruta}`, import.meta.url), 'utf8');
 const planes = leer('src/components/Plans.astro');
 
-test('planes: la franja «Todos los planes incluyen», tres ideas letra por letra', () => {
+test('planes: «Todos los planes incluyen», tres ideas letra por letra', () => {
   assert.deepEqual(incluyenTodos.map((x) => x.idea), [
     'Sesiones uno a uno con tu nutricionista',
-    'Tu plan con tus comidas favoritas, y alternativas para cuando comes fuera',
-    'Acompañamiento por WhatsApp, de lunes a sábado',
+    'Tu plan te dice qué pedir en la calle',
+    'Seguimiento continuo entre sesiones',
   ]);
 });
 

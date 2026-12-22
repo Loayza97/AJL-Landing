@@ -64,13 +64,16 @@ test('bolitas: la pantalla de la transferencia es «Pago»', () => {
   assert.equal(bolitaDe('pt'), 4);
 });
 
-test('paso `pp`: «¿Cómo quieren pagar?» con las filas del paso 2, «Todo ahora» marcado y los montos de los datos', async () => {
+test('paso `pp`: «¿Cómo quieren pagar?» con las filas del paso 2, el cobro mensual primero y marcado, y los montos de los datos', async () => {
   const { lineasFormaPareja } = await import('../../src/data/pago-parejas.js');
   const pp = sinComentarios(leer('src/components/PlanParejas.astro'));
   assert.ok(!/rs-seg\b(?!uir)|rs-seg-op/.test(pp), 'sin el selector deslizante');
   assert.match(pp, /<h2 id="pp-forma-t">¿Cómo quieren pagar\?<\/h2>/);
-  assert.match(pp, /<label class="rs-op"><input type="radio" name="forma-pareja" id="pp-completo" value="completo" checked/);
-  assert.ok(pp.indexOf('id="pp-completo"') < pp.indexOf('id="pp-mensual"'), '«Todo ahora» primero');
+  assert.match(pp, /<label class="rs-op"><input type="radio" name="forma-pareja" id="pp-mensual" value="mensual" checked/);
+  assert.ok(pp.indexOf('id="pp-mensual"') < pp.indexOf('id="pp-completo"'), 'el cobro mensual primero (22-dic-2026)');
+  const p2 = sinComentarios(leer('src/pages/reservar/index.astro'));
+  assert.match(p2, /<input type="radio" name="forma" value="mensual" checked>/, 'paso 2: el cobro mensual marcado');
+  assert.ok(p2.indexOf('name="forma" value="mensual"') < p2.indexOf('name="forma" value="completo"'), 'paso 2: el cobro mensual primero');
   const constancia = OPCIONES_PAREJA.find((o) => o.id === 'pareja_constancia');
   assert.deepEqual(lineasFormaPareja(constancia), {
     completo: { titulo: 'Todo ahora', detalle: 'S/1.950 los dos · con transferencia, Yape o tarjeta' },

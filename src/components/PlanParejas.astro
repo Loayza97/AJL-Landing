@@ -19,7 +19,7 @@
 import { planParejas as pp, incluyenTodos, formasDePagoTexto } from '../data/plans.js';
 import { OPCIONES_PAREJA } from '../data/pago-parejas.js';
 import { formatoSoles } from '../data/duraciones.js';
-import IncluyenFranja from './IncluyenFranja.astro';
+import IncluyenLista from './IncluyenLista.astro';
 import { WA_NUMBER } from '../config.js';
 
 // `seccion` nombra el origen del toque a WhatsApp en la medición. Los de la portada (Plans.astro) usan 'parejas'.
@@ -44,6 +44,11 @@ const waHref = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(pp.waMensaj
     ))}
   </div>
 
+  <!-- Lo que incluye, como en la portada y en el paso 2 (22-dic-2026): misma lista, con el detalle de Parejas. -->
+  <div class="rs-incluye">
+    <IncluyenLista ideas={incluyenTodos.map((x) => x.idea)} detalle={pp.incluye} id="pp-incluye" titulo="Su plan incluye" nota="para cada uno" />
+  </div>
+
   <!-- Se abre con la fila marcada (reservar.js). -->
   <div class="rs-pac pp-pago" id="pp-pago" inert>
     <div class="rs-pac-in">
@@ -52,17 +57,15 @@ const waHref = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(pp.waMensaj
       <div class="rs-forma" id="pp-forma">
         <h2 id="pp-forma-t">¿Cómo quieren pagar?</h2>
         <div class="rs-ops" role="radiogroup" aria-labelledby="pp-forma-t">
-          <label class="rs-op"><input type="radio" name="forma-pareja" id="pp-completo" value="completo" checked aria-describedby="pp-total"><span class="rs-op-tx" id="pp-completo-tx"></span></label>
-          <label class="rs-op"><input type="radio" name="forma-pareja" id="pp-mensual" value="mensual" aria-describedby="pp-total"><span class="rs-op-tx" id="pp-mensual-tx"></span></label>
+          <!-- Mes a mes primero y ya marcado, como en el paso 2 (Alejandro, 22-dic-2026). -->
+          <label class="rs-op"><input type="radio" name="forma-pareja" id="pp-mensual" value="mensual" checked aria-describedby="pp-total"><span class="rs-op-tx" id="pp-mensual-tx"></span></label>
+          <label class="rs-op"><input type="radio" name="forma-pareja" id="pp-completo" value="completo" aria-describedby="pp-total"><span class="rs-op-tx" id="pp-completo-tx"></span></label>
         </div>
       </div>
       <p class="pp-total" id="pp-total" role="status"></p>
     </div>
   </div>
   <button type="button" class="rs-btn rs-seguir" id="pp-ir" data-pp-compra hidden>Continuar</button>
-
-  <IncluyenFranja soloBoton ideas={incluyenTodos.map((x) => x.idea)} detalle={pp.incluye} id="pp-incluye-detalle"
-    etiqueta={`Qué incluye el ${pp.name}`} />
 
   <a href={waHref} class="rs-btn pp-wa" data-pp-info data-wa-section={seccion} data-wa-pkg={pp.name} data-wa-msg={pp.waMensaje}
     target="_blank" rel="noopener noreferrer" aria-label="Quiero el Plan Parejas: escribir por WhatsApp">

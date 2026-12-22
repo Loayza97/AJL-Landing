@@ -10,8 +10,8 @@
 //   - Cada plan individual es una fila con un solo precio al mes; el selector «1 mes · 3 meses ·
 //     6 meses» cambia el de las tres a la vez. El precio sale de preciosAlMes() (src/data/duraciones.js),
 //     la misma cuenta que usa /reservar/ y el servidor.
-//   - Lo que incluyen todos va en la franja (IncluyenFranja.astro), no dentro de cada tarjeta; el
-//     detalle, solo detrás de «Ver qué incluye». Sin sesión grupal ni «en la app» (20-dic-2026).
+//   - Lo que incluyen todos va en la lista de arriba (IncluyenLista.astro, 22-dic-2026), no dentro de cada
+//     tarjeta; el detalle de cada beneficio se abre al tocarlo. Sin sesión grupal ni «en la app» (20-dic-2026).
 //   - Sin nombres de plan: se dicen por sesiones al mes.
 //   - La evaluación del primer mes (2 y 4 sesiones) ya no se anuncia en la web
 //     (Alejandro, 22-nov-2026); sigue existiendo y cuenta en la agenda (`firstMonthEval`).
@@ -31,6 +31,7 @@ import { preciosAlMes } from '../data/duraciones.js';
 import { linkParejas } from '../data/links-reserva.js';
 import { NAVIDAD, OFERTA_NAVIDAD } from '../data/temporada.js';
 import IncluyenFranja from './IncluyenFranja.astro';
+import IncluyenLista from './IncluyenLista.astro';
 import { WA_NUMBER } from '../config.js';
 
 // Duraciones del selector, y la que sale marcada al entrar (la más barata al mes).
@@ -57,14 +58,16 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
       </a>
     )}
 
+    {/* Lo que incluyen todos va bajo el título, antes del selector (22-dic-2026): así el selector de meses queda
+        pegado a los precios que cambia. Lista con el detalle de cada beneficio (IncluyenLista.astro, opción A). */}
+    <IncluyenLista ideas={ideas} detalle={incluyenTodos} id="ap-incluye" />
+
     <div class="ap-seg" role="group" aria-label="Duración del plan">
       <span class="ap-seg-ind" aria-hidden="true"></span>
       {MESES.map((m) => (
         <button type="button" data-meses={m} aria-pressed={m === MESES_INICIAL ? 'true' : 'false'}>{etiquetaMeses(m)}</button>
       ))}
     </div>
-
-    <IncluyenFranja ideas={ideas} detalle={incluyenTodos} id="ap-incluye-detalle" />
 
     <p class="ap-aviso" aria-live="polite" id="ap-aviso"></p>
     {/* Filas con bolita, como el paso 1 de /reservar/ (Alejandro, 21-dic-2026: la portada «sigue estando con la
@@ -113,7 +116,9 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
             {fam.opciones.map((o, i) => (
               <div class="ap-fam-op" data-fam-op={o.id} hidden={i > 0}>
                 <p class="ap-fam-intro">{o.intro}</p>
-                <IncluyenFranja ideas={ideas} detalle={o.incluye} id={`ap-incluye-${o.id}`} nota={o.nota}
+                {/* Sin repetir la lista de arriba (Alejandro, 22-dic-2026: «si va a salir exactamente lo mismo … no
+                    tiene sentido»): aquí solo el enlace al detalle propio de este plan. */}
+                <IncluyenFranja soloBoton ideas={[]} detalle={o.incluye} id={`ap-incluye-${o.id}`}
                   etiqueta={`Qué incluye el plan ${o.etiqueta}`} />
                 <div class="ap-ops" role="radiogroup" aria-label={`Opciones del ${planParejas.name}`}>
                   {o.tarjetas.map((t) => (

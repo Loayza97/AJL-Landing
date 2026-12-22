@@ -2,6 +2,7 @@
 import Layout from '../../layouts/Layout.astro';
 import { plans, monthlyPlans, planParejas, planParejasDesde, incluyenTodos } from '../../data/plans.js';
 import IncluyenFranja from '../../components/IncluyenFranja.astro';
+import IncluyenLista from '../../components/IncluyenLista.astro';
 import PlanParejas from '../../components/PlanParejas.astro';
 // Navidad 2026 (src/data/temporada.js): banda con nieve y cupón arriba, y la oferta en lugar del Plan Parejas.
 import { NAVIDAD, OFERTA_NAVIDAD } from '../../data/temporada.js';
@@ -20,12 +21,11 @@ import { NOVEDADES_TEXTO, RESUMEN_CONDICIONES, RESUMEN_PRIVACIDAD } from '../../
 import { transferencia, soloDigitos, HORAS_TRANSFERENCIA } from '../../data/transferencia.js';
 import '../../styles/reservar.css';
 
-// Todo lo que trae cada plan, para el recuadro «Incluye» de la pantalla 2: sus sesiones y las ideas 2 y 3
-// de la franja de la portada (20 y 21-dic-2026: sin sesión grupal, sin comunidad, sin «en la app»).
-const incluyeDe = (p) => [
+// Las sesiones de cada plan, para el detalle del primer beneficio de «Tu plan incluye» en la pantalla 2
+// (22-dic-2026: la lista es la misma de la portada, IncluyenLista.astro; lo propio del plan son sus sesiones).
+const sesionesDe = (p) => [
   ...p.consultasMes,
-  ...incluyenTodos.slice(1).map((x) => x.idea),
-  ...(p.checkoutSummary.includes('Atención prioritaria') ? ['Atención prioritaria'] : []),
+  ...(p.checkoutSummary.includes('Atención prioritaria') ? ['atención prioritaria'] : []),
 ];
 
 // Precio «desde» de cada plan (Joaquín, 2026-10-26): el mensual más bajo, el del paquete más largo.
@@ -33,7 +33,7 @@ const desdeMes = (id) => formatoSoles(Math.min(...duracionesDe(id).map((d) => d.
 
 const catalogo = {};
 for (const p of monthlyPlans) {
-  catalogo[p.id] = { nombre: p.name, mensual: true, incluye: incluyeDe(p),
+  catalogo[p.id] = { nombre: p.name, mensual: true, sesiones: sesionesDe(p),
     duraciones: duracionesDe(p.id).map((d) => ({ ...d, sus: condicionesSuscripcion(p.id, d.meses) })) };
 }
 // «Una sola sesión» ya no se ofrece en el paso 1 (Alejandro, 21-dic-2026), pero un link viejo a ?plan=basico sigue sirviendo.
@@ -133,14 +133,22 @@ const BLOQUES_PAREJA = [
       <p class="rs-lead" id="p2-plan"></p>
       <!-- Filas con bolita como el mockup del 20-dic-2026 (Alejandro, 21-dic-2026); las arma reservar.js. -->
       <div class="rs-ops" id="p2-opciones" role="radiogroup" aria-labelledby="p2-titulo"></div>
-      <div class="rs-consultas" id="p2-consultas"></div>
+      <!-- Lo que incluye, igual que en la portada y recogido (Alejandro, 22-dic-2026: «mucho texto», «debería quedar
+           igual acá»). El detalle del primer beneficio lo completa reservar.js con las sesiones del plan elegido. -->
+      <div class="rs-incluye" id="p2-consultas">
+        <IncluyenLista ideas={incluyenTodos.map((x) => x.idea)} detalle={incluyenTodos} id="p2-incluye" titulo="Tu plan incluye" />
+      </div>
       <!-- Solo en 3 y 6 meses con el cobro mensual abierto. Una línea por opción, sin las condiciones: están en las
            condiciones del servicio y se aceptan en el paso 4 (Alejandro, 21-dic-2026). Sin «hasta 12 cuotas». -->
       <div class="rs-forma" id="p2-forma" hidden>
         <h2 id="p2-forma-t">¿Cómo quieres pagar?</h2>
         <div class="rs-ops" role="radiogroup" aria-labelledby="p2-forma-t">
-          <label class="rs-op"><input type="radio" name="forma" value="completo" checked><span class="rs-op-tx" id="p2-completo"></span></label>
-          <label class="rs-op"><input type="radio" name="forma" value="mensual"><span class="rs-op-tx" id="p2-mensual"></span></label>
+          <!-- El cobro mes a mes va primero y ya marcado (Alejandro, 22-dic-2026: «me gustaría hacer que el default sea
+               pagar mes a mes como membresía»). Dato: de las 23 compras de 3 y 6 meses pagadas en la web hasta el
+               22-dic-2026, las 23 fueron con cobro mensual; con «Todo ahora» marcado, quien no miraba esta
+               pregunta seguía con el pago completo sin haberlo elegido. -->
+          <label class="rs-op"><input type="radio" name="forma" value="mensual" checked><span class="rs-op-tx" id="p2-mensual"></span></label>
+          <label class="rs-op"><input type="radio" name="forma" value="completo"><span class="rs-op-tx" id="p2-completo"></span></label>
         </div>
       </div>
       <button type="button" class="rs-btn rs-seguir" id="p2-seguir">Elegir mi primera sesión ›</button>

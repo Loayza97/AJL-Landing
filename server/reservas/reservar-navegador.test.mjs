@@ -487,7 +487,7 @@ test('venta de parejas abierta: el paso `pp` muestra los botones de compra y ocu
 
 test('paso `pp`: 3 meses pregunta cómo pagan con dos filas; «Todo ahora» viene marcado y se puede cambiar', async () => {
   const { tomar, llamadas } = await cargarReservar({ search: '?plan=parejas', responder: rutasPareja() });
-  // Sin nada marcado (no pasa en la página, que trae «Todo ahora» marcado), avisa y no sigue.
+  // Sin nada marcado (no pasa en la página, que trae el cobro mensual marcado), avisa y no sigue.
   tomar('#pp-pago').inert = true;
   await elegirTarjeta('pareja_constancia');
   assert.equal(tomar('#pp-pago').inert, false, 'se abre la forma de pago');

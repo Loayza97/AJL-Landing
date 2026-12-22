@@ -83,6 +83,9 @@
 .rs-ahorro { align-self: flex-start; font-size: .82rem; font-weight: 700; color: var(--gold-ink); background: var(--gold-pale); border-radius: 8px; padding: 4px 9px; }
 .rs-dur-cta { margin-top: auto; }
 
+/* «Tu plan incluye» (IncluyenLista.astro) dentro de la reserva: sin caja, al ancho de las filas. */
+.rs-incluye { max-width: 560px; margin-top: 18px; }
+.rs-incluye .il { margin-left: 0; }
 .rs-consultas { display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--hair); border-radius: 12px; padding: 16px 18px; margin-top: 16px; font-size: .92rem; }
 .rs-consultas > b { font-size: 1rem; }
 .rs-incluye-lista { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; }

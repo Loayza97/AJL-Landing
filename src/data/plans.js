@@ -158,12 +158,17 @@ export const incluyenTodos = [
     detalle: 'Alguien de nuestro equipo de nutricionistas conversa contigo a solas para entender tu vida: tu rutina, cómo comes hoy, lo que te gusta y tu objetivo.',
   },
   {
-    idea: 'Tu plan con tus comidas favoritas, y alternativas para cuando comes fuera',
+    // Alejandro, 22-dic-2026: «lo que la gente quiere saber es cómo manejar su dieta cuando están en la calle»;
+    // eligió «Tu plan te dice qué pedir en la calle» (242 px: entra en una línea en cualquier celular).
+    idea: 'Tu plan te dice qué pedir en la calle',
     titulo: 'Tu plan',
     detalle: 'Todo el equipo lo arma con lo que conversamos en tu sesión: tu rutina y lo que te gusta comer, incluidas opciones para cuando comes en la calle. Cada comida tiene varias opciones, así no comes lo mismo todos los días.',
   },
   {
-    idea: 'Acompañamiento por WhatsApp, de lunes a sábado',
+    // Alejandro, 22-dic-2026: «más punche»; «como es seguimiento continuo ya no hay que especificar que es de lunes
+    // a sábado». El horario sigue en el detalle. Las asesorías grupales (miércoles y domingos) NO están aquí: las
+    // sacó el 20-dic-2026 y pidió volver a ponerlas el 22; espera su confirmación (también tocaría las condiciones).
+    idea: 'Seguimiento continuo entre sesiones',
     titulo: 'Tu acompañamiento por WhatsApp',
     detalle: 'Escríbenos cuando tengas cualquier duda: qué pedir en un restaurante, cómo hacer un reemplazo o qué hacer si te saliste del plan. Nuestro equipo de nutricionistas te atiende de lunes a viernes de 9 a. m. a 6 p. m. y los sábados de 9 a. m. a 1 p. m.',
   },
