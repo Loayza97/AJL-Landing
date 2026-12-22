@@ -285,9 +285,9 @@ button.sel-d[aria-pressed=true] { background: var(--ink); color: #fff; }
 
 /* Pasos 1 y 2 como el mockup del 20-dic-2026 (Alejandro, 21-dic-2026): filas pequeñas con bolita a la izquierda y un
    solo botón al final. La bolita es el radio de verdad, con apariencia propia. Títulos de grupo grandes (su pedido del 21-dic). */
-.rs-ops { display: grid; gap: 9px; max-width: 560px; }
+.rs-ops { display: grid; gap: 12px; max-width: 560px; }
 .rs-ops > .rs-k { font-size: 1.18rem; letter-spacing: -.02em; text-transform: none; font-weight: 800; color: var(--azul); margin: 22px 0 3px; }
-.rs .rs-op { display: flex; align-items: center; gap: 12px; background: var(--paper); border: 1.5px solid var(--hair); border-radius: 14px; padding: 13px 14px; cursor: pointer; font-weight: 400; color: var(--muted); transition: border-color .28s cubic-bezier(.4,0,.2,1), box-shadow .28s cubic-bezier(.4,0,.2,1); }
+.rs .rs-op { margin: 0; display: flex; align-items: center; gap: 12px; background: var(--paper); border: 1.5px solid var(--hair); border-radius: 14px; padding: 13px 14px; cursor: pointer; font-weight: 400; color: var(--muted); transition: border-color .28s cubic-bezier(.4,0,.2,1), box-shadow .28s cubic-bezier(.4,0,.2,1); }
 .rs .rs-op input { appearance: none; -webkit-appearance: none; flex: none; width: 20px; height: 20px; margin: 0; border-radius: 50%; border: 2px solid #b9b2a0; background: #fff; transition: border-width .2s, border-color .2s; cursor: pointer; }
 .rs .rs-op input:checked { border: 6px solid var(--azul); }
 .rs .rs-op input:focus-visible { outline: 3px solid var(--dorado-texto, #8a6a1f); outline-offset: 2px; }
