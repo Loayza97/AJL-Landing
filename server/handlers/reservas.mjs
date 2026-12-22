@@ -1,7 +1,7 @@
 // ─── API de reservas y pago · AJL Nutrición ─────────────────────────────────
 // GET  /api/reservas/horas      horas libres de una semana
 // POST /api/reservas/apartar    aparta una hora 15 min
-// POST /api/reservas/pagar      guarda los datos y crea el pago en Mercado Pago
+// POST /api/reservas/pagar      guarda los datos y crea el pago en Mercado Pago (con `forma`, elige ahí cómo paga)
 // POST /api/reservas/transferencia  guarda los datos y guarda la hora 2 h para pagar por transferencia
 // GET  /api/reservas/estado     estado de la reserva (y respaldo del webhook)
 // POST /api/reservas/webhook-mp aviso firmado de Mercado Pago
@@ -117,10 +117,14 @@ export function eventoDe(r) {
 
 // pareja: las dos reservas del Plan Parejas en orden (r es la 1). La vista lleva el total de los dos
 // y, en `pareja`, las dos citas. Una individual no trae `pareja`.
-export function vista(r, deps, ultimo = null, pareja = null) {
+// formas: lo que cuesta la compra con cada forma de pago (formasDe). forma_fija: ya no se puede cambiar
+// de forma, porque la reserva (o alguna de las dos de la pareja) dejó de estar solo apartada.
+export function vista(r, deps, env, ultimo = null, pareja = null) {
   const precio = cotizar(r.producto, r.duracion_meses, r.forma_pago ?? 'completo');
   const n = deps.nutricionistas.find((x) => x.id === r.nutricionista_id);
-  const vencida = ['apartada', 'pagando'].includes(r.estado) && Date.parse(r.retencion_hasta) < deps.ahora().getTime();
+  const ahoraMs = deps.ahora().getTime();
+  const vencida = ['apartada', 'pagando'].includes(r.estado) && Date.parse(r.retencion_hasta) < ahoraMs;
+  const soloApartada = (x) => x.estado === 'apartada' && Date.parse(x.retencion_hasta) >= ahoraMs;
   const nutri = (id) => {
     const x = deps.nutricionistas.find((y) => y.id === id);
     return x ? { id: x.id, nombre: x.nombre } : null;
@@ -158,14 +162,16 @@ export function vista(r, deps, ultimo = null, pareja = null) {
     // Pago por transferencia: el código que el paciente manda con su comprobante y el equipo busca en el panel.
     ...(r.forma_pago === 'transferencia' ? { codigo: codigoReserva(r.pareja_id ?? r.id) } : {}),
     cobros: precio?.cobros ?? null,
+    formas: formasDe(env, r.producto, r.duracion_meses),
+    forma_fija: !(pareja ?? [r]).every(soloApartada),
     ...extra,
   };
 }
 
 // La vista de una reserva: si es de una pareja, con las dos.
-async function vistaDe(deps, r, ultimo = null) {
+async function vistaDe(deps, env, r, ultimo = null) {
   const pareja = r.pareja_id ? await repo.reservasDePareja(deps.db, r.pareja_id) : null;
-  return vista(r, deps, ultimo, pareja);
+  return vista(r, deps, env, ultimo, pareja);
 }
 
 // En una pareja, el pago y el estado son de la reserva 1: con el token de la 2 se trabaja con la 1.
@@ -207,6 +213,30 @@ export async function handleHoras(request, env, deps) {
 // Interruptor del pago mensual: apagado salvo que SUSCRIPCIONES_ABIERTAS sea exactamente "1".
 export const suscripcionesAbiertas = (env) => env?.SUSCRIPCIONES_ABIERTAS === '1';
 
+// Por qué una compra de esa duración no se puede pagar con un cobro cada mes (null si se puede).
+// Una sola regla para /apartar, /pagar y `formas`.
+function sinMensual(env, duracion) {
+  if (!suscripcionesAbiertas(env)) return 'El pago mensual todavía no está disponible.';
+  // El mes a mes se paga una sola vez: el cobro automático sin fin quedó fuera (Alejandro, 2026-11-06).
+  if (Number(duracion) === 1) return 'El plan de 1 mes se paga una sola vez, sin cobro automático.';
+  return null;
+}
+
+// Lo que cuesta la compra entera con cada forma de pago (en parejas, lo de los dos), para que el paso de
+// datos y pago pregunte «¿Cómo quieres pagar?» (Alejandro, 22-dic-2026). `mensual` es null si esa compra
+// no se puede pagar cada mes (1 mes, producto sin cobro mensual o pago mensual cerrado). null si el
+// producto no se vende en /reservar/.
+export function formasDe(env, producto, duracion) {
+  const completo = cotizar(producto, duracion, 'completo');
+  if (!completo) return null;
+  const m = sinMensual(env, duracion) ? null : cotizar(producto, duracion, 'mensual');
+  return {
+    completo: { monto_centimos: completo.monto_centimos },
+    mensual: m ? { monto_centimos: m.monto_centimos, cobros: m.cobros ?? null, precio_mes_centimos: m.precio_mes_centimos ?? null,
+      precio_3m_centimos: m.precio_3m_centimos ?? null } : null,
+  };
+}
+
 // Interruptor de la venta web del Plan Parejas: apagado salvo que PAREJAS_ABIERTAS sea exactamente "1". Apagado,
 // /reservar/?plan=parejas muestra el plan con el botón de WhatsApp y el servidor no aparta ni cobra parejas nuevas;
 // lo ya comprado (confirmar, reubicar, cancelar, links, panel) sigue igual.
@@ -230,9 +260,8 @@ export async function handleApartar(request, env, deps) {
   const d = await readJson(request);
   const forma = d.forma === 'mensual' ? 'mensual' : 'completo';
   if (esPareja(d.producto) && !parejasAbiertas(env)) return bad(400, MSJ_PAREJAS_CERRADO);
-  if (forma === 'mensual' && !suscripcionesAbiertas(env)) return bad(400, 'El pago mensual todavía no está disponible.');
-  // El mes a mes se paga una sola vez: el cobro automático sin fin quedó fuera (Alejandro, 2026-11-06).
-  if (forma === 'mensual' && Number(d.duracion) === 1) return bad(400, 'El plan de 1 mes se paga una sola vez, sin cobro automático.');
+  const motivo = forma === 'mensual' ? sinMensual(env, d.duracion) : null;
+  if (motivo) return bad(400, motivo);
   const precio = cotizar(d.producto, Number(d.duracion), forma);
   if (!precio || !MODALIDADES.has(d.modalidad) || !INICIO.test(d.inicio || '') || !nutriValida(deps, d.nutricionista)) return bad(400, 'Datos inválidos');
   // Los bloques de pareja empiezan siempre en punto.
@@ -243,7 +272,7 @@ export async function handleApartar(request, env, deps) {
     // Si eligió otra hora en la misma visita, primero se suelta la anterior.
     if (typeof d.liberar === 'string' && d.liberar) await repo.liberarRetencion(deps.db, d.liberar, ahora);
     const ctx = await contexto(deps, fecha, 1);
-    if (precio.pareja) return await apartarPareja(request, deps, { d, precio, forma, fecha, ctx, ahora });
+    if (precio.pareja) return await apartarPareja(request, env, deps, { d, precio, forma, fecha, ctx, ahora });
     const hora = libresDelDia(deps, ctx, { fecha, modalidad: d.modalidad, filtro: d.nutricionista }).find((h) => h.inicio === d.inicio);
     if (!hora) return bad(409, MSJ_OCUPADA, { motivo: 'ocupada' });
     const token = randomToken();
@@ -266,6 +295,8 @@ export async function handleApartar(request, env, deps) {
       requiere_dni: precio.requiereDni, inicio: hora.inicio, etiqueta: etiquetaLima(hora.inicio), modalidad: d.modalidad,
       nutricionista: { id: n.id, nombre: n.nombre },
       forma, precio_mes_centimos: precio.precio_mes_centimos ?? null, precio_3m_centimos: precio.precio_3m_centimos ?? null, cobros: precio.cobros ?? null,
+      // La forma se elige al pagar (22-dic-2026): lo que cuesta cada una; recién apartada, todavía se puede cambiar.
+      formas: formasDe(env, d.producto, precio.duracion_meses), forma_fija: false,
     });
   } catch (e) {
     console.error('apartar', e);
@@ -279,7 +310,7 @@ const MINUTOS_CADA_UNO_PAREJA = 60;
 // Plan Parejas: aparta las dos citas seguidas del bloque, enteras o ninguna
 // (repo.crearRetencionPareja). Cada fila guarda la mitad del monto; la
 // respuesta lleva el token de la reserva 1 y el monto de la pareja.
-async function apartarPareja(request, deps, { d, precio, forma, fecha, ctx, ahora }) {
+async function apartarPareja(request, env, deps, { d, precio, forma, fecha, ctx, ahora }) {
   const minutosCadaUno = MINUTOS_CADA_UNO_PAREJA;
   const hora = libresDeBloque(deps, ctx, { fecha, modalidad: d.modalidad, filtro: d.nutricionista, minutosCadaUno }).find((h) => h.inicio === d.inicio);
   if (!hora) return bad(409, MSJ_OCUPADA, { motivo: 'ocupada' });
@@ -306,11 +337,43 @@ async function apartarPareja(request, deps, { d, precio, forma, fecha, ctx, ahor
     por_persona_centimos: precio.por_persona_centimos, requiere_dni: precio.requiereDni, inicio: a.inicio_utc, inicio_segunda: b.inicio_utc,
     etiqueta: etiquetaLima(a.inicio_utc), modalidad: d.modalidad, nutricionista: { id: n.id, nombre: n.nombre },
     forma, precio_mes_centimos: precio.precio_mes_centimos ?? null, precio_3m_centimos: precio.precio_3m_centimos ?? null, cobros: precio.cobros ?? null,
+    formas: formasDe(env, d.producto, precio.duracion_meses), forma_fija: false,
   });
 }
 
 // Device ID del script de seguridad de Mercado Pago (MP_DEVICE_SESSION_ID): se pasa tal cual solo si parece uno.
 const idDispositivo = (v) => (typeof v === 'string' && /^[A-Za-z0-9.:_-]{8,200}$/.test(v) ? v : null);
+
+// ─── La forma de pago se elige al pagar (Alejandro, 22-dic-2026) ─────────────
+// «¿Cómo quieres pagar?» pasó al paso de datos y pago: /pagar recibe `forma` y, mientras la reserva siga
+// solo apartada, cambia la forma y el monto guardados (repo.fijarForma). Con el pago ya empezado («pagando»)
+// la forma queda fija: una preferencia o una suscripción de Mercado Pago abierta con el monto anterior
+// podría pagarse después (confirmar.mjs la marcaría `monto_invalido`). Sin `forma` (páginas en caché, que
+// la mandaron al apartar) se cobra lo guardado, como siempre.
+
+// La forma que piden /pagar y /transferencia: 'mensual' o 'completo'. Cualquier otra cosa es no pedir ninguna.
+const formaPedida = (v) => (v === 'mensual' || v === 'completo' ? v : null);
+// La forma guardada, para compararlas: la transferencia es el pago completo pagado de otra manera.
+const formaGuardada = (r) => (r.forma_pago === 'mensual' ? 'mensual' : 'completo');
+// Lo que guarda cada fila: en parejas, la mitad.
+const montoPorFila = (precio) => (precio.pareja ? precio.por_persona_centimos : precio.monto_centimos);
+const MSJ_FORMA_FIJA = 'Ya empezaste este pago. Para cambiar la forma de pago, vuelve a elegir tu hora.';
+const formaFija = () => bad(409, MSJ_FORMA_FIJA, { motivo: 'forma_fija' });
+// filas: la reserva, o las dos de la pareja. Basta con que una ya esté «pagando» y sin vencer.
+const pagoEmpezado = (filas, ahora) => filas.some((x) => x?.estado === 'pagando' && Date.parse(x.retencion_hasta) >= ahora.getTime());
+const filasDe = async (deps, r) => (r.pareja_id ? repo.reservasDePareja(deps.db, r.pareja_id) : [await repo.reservaPorId(deps.db, r.id)]);
+
+// Si esa compra no se puede pagar con la forma pedida, el mismo 400 que daría /apartar; null si se puede.
+function rechazoDeForma(env, r, forma) {
+  const motivo = forma === 'mensual' ? sinMensual(env, r.duracion_meses) : null;
+  if (motivo) return bad(400, motivo);
+  return cotizar(r.producto, r.duracion_meses, forma) ? null : bad(400, 'Datos inválidos');
+}
+
+// fijarForma no cambió nada: o el pago ya empezó (otro intento llegó antes) o la retención venció.
+async function rechazoSinFijar(deps, r, ahora) {
+  return pagoEmpezado(await filasDe(deps, r), ahora) ? formaFija() : bad(410, MSJ_VENCIDA, { motivo: 'vencida' });
+}
 
 export async function handlePagar(request, env, deps) {
   if (request.method !== 'POST') return bad(405, 'Método no permitido');
@@ -319,27 +382,41 @@ export async function handlePagar(request, env, deps) {
   if (!r) return bad(404, 'No encontramos tu reserva. Vuelve a elegir tu hora.');
   if (esPareja(r.producto) && !parejasAbiertas(env)) return bad(400, MSJ_PAREJAS_CERRADO);
   if (r.pareja_id) return pagarPareja(env, deps, d, r);
-  const precio = cotizar(r.producto, r.duracion_meses, r.forma_pago ?? 'completo');
+  const forma = formaPedida(d.forma) ?? formaGuardada(r);
+  const cambia = forma !== formaGuardada(r);
+  if (cambia) {
+    const rechazo = rechazoDeForma(env, r, forma);
+    if (rechazo) return rechazo;
+    if (pagoEmpezado([r], deps.ahora())) return formaFija();
+  }
+  const precio = cotizar(r.producto, r.duracion_meses, forma);
   const v = validarDatos(d, hoyEnLima(deps.ahora()));
   if (!v.ok) return bad(400, v.error);
   const { cliente, pagador, paraMi } = v;
-  if (r.forma_pago === 'mensual' && d.acepto_suscripcion !== true) return bad(400, MSJ_ACEPTA_COBROS);
+  if (forma === 'mensual' && d.acepto_suscripcion !== true) return bad(400, MSJ_ACEPTA_COBROS);
   // Una penalidad pendiente bloquea al paciente y también a quien paga (es quien asume los cobros).
   const bloqueo = await bloqueoPorDeuda(deps, env, [cliente.dni, pagador.documento]);
   if (bloqueo) return bloqueo;
 
   const ahora = deps.ahora();
+  if (cambia && !(await repo.fijarForma(deps.db, { ids: [r.id], forma, montoCentimos: montoPorFila(precio), ahora }))) {
+    return rechazoSinFijar(deps, r, ahora);
+  }
   const res = await repo.guardarDatosYPagar(deps.db, {
     reserva: r, cliente, pagador, paraMi,
     condicionesVersion: CONDICIONES_VERSION, novedades: d.novedades === true, ahora,
   });
   if (!res.ok) return bad(410, MSJ_VENCIDA, { motivo: 'vencida' });
+  // Ya «pagando», la forma no cambia más: se cobra lo que quedó guardado. Si otro intento a la vez dejó
+  // la otra forma, este no abre nada en Mercado Pago.
+  const actual = await repo.reservaPorId(deps.db, r.id);
+  if (formaGuardada(actual) !== forma) return formaFija();
   try {
-    if (r.forma_pago === 'mensual') {
+    if (forma === 'mensual') {
       return await iniciarMensual(env, deps, { reserva: r, pagador, titulo: precio.titulo, cobros: precio.cobros, ahora,
-        fila: { cuota_centimos: r.monto_centimos, precio_mes_centimos: precio.precio_mes_centimos, precio_3m_centimos: precio.precio_3m_centimos } });
+        fila: { cuota_centimos: actual.monto_centimos, precio_mes_centimos: precio.precio_mes_centimos, precio_3m_centimos: precio.precio_3m_centimos } });
     }
-    return await abrirPreferencia(env, deps, { reserva: r, titulo: precio.titulo, montoCentimos: r.monto_centimos, pagador,
+    return await abrirPreferencia(env, deps, { reserva: r, titulo: precio.titulo, montoCentimos: actual.monto_centimos, pagador,
       dispositivo: d.dispositivo, retencionHasta: res.retencion_hasta, ahora });
   } catch (e) {
     console.error('pagar', e);
@@ -351,31 +428,48 @@ export async function handlePagar(request, env, deps) {
 // Mercado Pago, pero sin Mercado Pago: la reserva queda «pagando» con forma_pago 'transferencia' y la hora
 // guardada 2 horas (RETENCION_TRANSFERENCIA_MIN) mientras llega el comprobante por WhatsApp. El equipo la
 // confirma en el panel (confirmarTransferencia) o la libera; si nadie hace nada, vence como cualquier retención.
-// Solo el pago completo: el cobro mensual es solo con tarjeta.
+// Solo el pago completo: el cobro mensual es solo con tarjeta. Con `forma: 'completo'` (22-dic-2026, la forma
+// se elige al pagar), una reserva que quedó apartada como mensual pasa a pago completo y sigue; con el pago
+// mensual ya empezado, no. Pedir `forma: 'mensual'` aquí se rechaza siempre.
 const MSJ_TRANSF_MENSUAL = 'El pago mensual es solo con tarjeta. Para transferir, elige pagar todo ahora.';
+
+// Deja en pago completo la reserva apartada como mensual (filas: ella, o las dos de la pareja). Devuelve el
+// rechazo si no se pudo (el pago mensual ya empezó, o la retención venció), o null.
+async function pasarACompleto(deps, filas, ahora) {
+  const precio = cotizar(filas[0].producto, filas[0].duracion_meses, 'completo');
+  if (!precio) return bad(400, 'Datos inválidos');
+  if (await repo.fijarForma(deps.db, { ids: filas.map((x) => x.id), forma: 'completo', montoCentimos: montoPorFila(precio), ahora })) return null;
+  const actuales = await filasDe(deps, filas[0]);
+  if (!pagoEmpezado(actuales, ahora)) return bad(410, MSJ_VENCIDA, { motivo: 'vencida' });
+  return actuales.some((x) => x.forma_pago === 'mensual') ? bad(400, MSJ_TRANSF_MENSUAL, { motivo: 'mensual' }) : null;
+}
 export async function handleTransferencia(request, env, deps) {
   if (request.method !== 'POST') return bad(405, 'Método no permitido');
   const d = await readJson(request);
   const r = await repo.reservaPorToken(deps.db, String(d.token || ''));
   if (!r) return bad(404, 'No encontramos tu reserva. Vuelve a elegir tu hora.');
   if (esPareja(r.producto) && !parejasAbiertas(env)) return bad(400, MSJ_PAREJAS_CERRADO);
-  if (r.forma_pago === 'mensual') return bad(400, MSJ_TRANSF_MENSUAL, { motivo: 'mensual' });
-  if (r.pareja_id) return transferenciaPareja(env, deps, d, r);
+  const aCompleto = r.forma_pago === 'mensual' && d.forma === 'completo' && r.estado === 'apartada';
+  if ((r.forma_pago === 'mensual' && !aCompleto) || d.forma === 'mensual') return bad(400, MSJ_TRANSF_MENSUAL, { motivo: 'mensual' });
+  if (r.pareja_id) return transferenciaPareja(env, deps, d, r, aCompleto);
   const v = validarDatos(d, hoyEnLima(deps.ahora()));
   if (!v.ok) return bad(400, v.error);
   const { cliente, pagador, paraMi } = v;
   const bloqueo = await bloqueoPorDeuda(deps, env, [cliente.dni, pagador.documento]);
   if (bloqueo) return bloqueo;
+  const ahora = deps.ahora();
+  const rechazo = aCompleto ? await pasarACompleto(deps, [r], ahora) : null;
+  if (rechazo) return rechazo;
   const res = await repo.guardarDatosYPagar(deps.db, {
     reserva: r, cliente, pagador, paraMi, transferencia: true,
-    condicionesVersion: CONDICIONES_VERSION, novedades: d.novedades === true, ahora: deps.ahora(),
+    condicionesVersion: CONDICIONES_VERSION, novedades: d.novedades === true, ahora,
   });
   if (!res.ok) return bad(410, MSJ_VENCIDA, { motivo: 'vencida' });
-  return json(200, await vistaDe(deps, await repo.reservaPorId(deps.db, r.id)));
+  return json(200, await vistaDe(deps, env, await repo.reservaPorId(deps.db, r.id)));
 }
 
 // Plan Parejas por transferencia: los datos de los dos, como pagarPareja, y el monto de los dos.
-async function transferenciaPareja(env, deps, d, r) {
+async function transferenciaPareja(env, deps, d, r, aCompleto) {
   const v = validarDatosPareja(d, hoyEnLima(deps.ahora()));
   if (!v.ok) return bad(400, v.error, v.campo ? { campo: v.campo } : {});
   const { pacientes, pagador, quienPaga } = v;
@@ -383,10 +477,13 @@ async function transferenciaPareja(env, deps, d, r) {
   if (!a || !b || a.pareja_orden !== 1 || b.pareja_orden !== 2) return bad(404, 'No encontramos tu reserva. Vuelve a elegir tu hora.');
   const bloqueo = await bloqueoPorDeuda(deps, env, [pacientes[0].dni, pacientes[1].dni, pagador.documento]);
   if (bloqueo) return bloqueo;
+  const ahora = deps.ahora();
+  const rechazo = aCompleto ? await pasarACompleto(deps, [a, b], ahora) : null;
+  if (rechazo) return rechazo;
   const guardado = await repo.guardarDatosPareja(deps.db, { a, b, pacientes, pagador, quienPaga, transferencia: true,
-    condicionesVersion: CONDICIONES_VERSION, novedades: d.novedades === true, ahora: deps.ahora() });
+    condicionesVersion: CONDICIONES_VERSION, novedades: d.novedades === true, ahora });
   if (!guardado) return bad(410, MSJ_VENCIDA, { motivo: 'vencida' });
-  return json(200, await vistaDe(deps, await repo.reservaPorId(deps.db, a.id)));
+  return json(200, await vistaDe(deps, env, await repo.reservaPorId(deps.db, a.id)));
 }
 
 const MSJ_ACEPTA_COBROS = 'Para continuar, acepta los cobros mensuales automáticos.';
@@ -479,11 +576,18 @@ async function abrirPreferencia(env, deps, { reserva: r, titulo, montoCentimos, 
 
 // Plan Parejas: datos de los dos pacientes (validarDatosPareja) y un solo pago, a nombre de la reserva 1:
 // una preferencia por el total de la pareja o una suscripción con la cuota de los dos (personas = 2).
+// Con `forma` distinta a la guardada, las dos filas cambian juntas (cada una con su mitad) o ninguna.
 async function pagarPareja(env, deps, d, r) {
+  const forma = formaPedida(d.forma) ?? formaGuardada(r);
+  const cambia = forma !== formaGuardada(r);
+  if (cambia) {
+    const rechazo = rechazoDeForma(env, r, forma);
+    if (rechazo) return rechazo;
+    if (pagoEmpezado(await filasDe(deps, r), deps.ahora())) return formaFija();
+  }
   const v = validarDatosPareja(d, hoyEnLima(deps.ahora()));
   if (!v.ok) return bad(400, v.error, v.campo ? { campo: v.campo } : {});
   const { pacientes, pagador, quienPaga } = v;
-  const forma = r.forma_pago ?? 'completo';
   if (forma === 'mensual' && d.acepto_suscripcion !== true) return bad(400, MSJ_ACEPTA_COBROS);
   const [a, b] = await repo.reservasDePareja(deps.db, r.pareja_id);
   if (!a || !b || a.pareja_orden !== 1 || b.pareja_orden !== 2) return bad(404, 'No encontramos tu reserva. Vuelve a elegir tu hora.');
@@ -492,18 +596,23 @@ async function pagarPareja(env, deps, d, r) {
   if (bloqueo) return bloqueo;
 
   const ahora = deps.ahora();
+  if (cambia && !(await repo.fijarForma(deps.db, { ids: [a.id, b.id], forma, montoCentimos: montoPorFila(precio), ahora }))) {
+    return rechazoSinFijar(deps, a, ahora);
+  }
   const guardado = await repo.guardarDatosPareja(deps.db, { a, b, pacientes, pagador, quienPaga,
     condicionesVersion: CONDICIONES_VERSION, novedades: d.novedades === true, ahora });
   if (!guardado) return bad(410, MSJ_VENCIDA, { motivo: 'vencida' });
+  // Ya «pagando», la forma no cambia más: se cobra lo que quedó guardado (ver handlePagar).
+  const [a2, b2] = await repo.reservasDePareja(deps.db, a.id);
+  if (formaGuardada(a2) !== forma || formaGuardada(b2) !== forma) return formaFija();
   try {
     if (forma === 'mensual') {
       const c = condicionesSuscripcion(a.producto, a.duracion_meses);
       return await iniciarMensual(env, deps, { reserva: a, pagador, titulo: precio.titulo, cobros: c.cobros, ahora,
         fila: { cuota_centimos: c.cuota_centimos, precio_mes_centimos: c.precio_mes_centimos, precio_3m_centimos: c.precio_3m_centimos, personas: 2 } });
     }
-    const actual = await repo.reservaPorId(deps.db, a.id);
-    return await abrirPreferencia(env, deps, { reserva: a, titulo: precio.titulo, montoCentimos: a.monto_centimos + b.monto_centimos, pagador,
-      dispositivo: d.dispositivo, retencionHasta: actual.retencion_hasta, ahora });
+    return await abrirPreferencia(env, deps, { reserva: a, titulo: precio.titulo, montoCentimos: a2.monto_centimos + b2.monto_centimos, pagador,
+      dispositivo: d.dispositivo, retencionHasta: a2.retencion_hasta, ahora });
   } catch (e) {
     console.error('pagar pareja', e);
     return bad(503, 'No pudimos abrir Mercado Pago. Intenta de nuevo.');
@@ -548,7 +657,7 @@ export async function handleEstado(request, env, deps) {
       console.error('estado/suscripción', e);
     }
   }
-  return json(200, await vistaDe(deps, r, await repo.ultimoPago(deps.db, r.id)));
+  return json(200, await vistaDe(deps, env, r, await repo.ultimoPago(deps.db, r.id)));
 }
 
 // Mercado Pago puede avisar un cobro un segundo antes de aprobarlo y no volver a avisar cuando se
@@ -637,7 +746,7 @@ export async function handleReubicar(request, env, deps) {
     if (!res.ok) return bad(409, res.motivo === 'tope' ? MSJ_TOPE : MSJ_OCUPADA, { motivo: res.motivo });
     const actual = await repo.reservaPorToken(deps.db, r.token);
     await finalizarConfirmacion(deps, env, actual);
-    return json(200, vista(await repo.reservaPorToken(deps.db, r.token), deps));
+    return json(200, vista(await repo.reservaPorToken(deps.db, r.token), deps, env));
   } catch (e) {
     console.error('reubicar', e);
     return bad(503, 'No pudimos guardar tu nueva hora. Intenta en un momento.');
@@ -664,7 +773,7 @@ async function reubicarBloque(env, deps, a, d, fecha) {
       await alertaEquipo(deps, env, 'Reserva confirmada sin aviso',
         `Reservas ${ca.id} y ${cb.id} (pareja) quedaron confirmadas en su nueva hora pero falló el aviso: ${e.message}. Revisa el calendario y escríbeles a los pacientes.`);
     }
-    return json(200, await vistaDe(deps, await repo.reservaPorId(deps.db, a.id)));
+    return json(200, await vistaDe(deps, env, await repo.reservaPorId(deps.db, a.id)));
   } catch (e) {
     console.error('reubicar pareja', e);
     return bad(503, 'No pudimos guardar tu nueva hora. Intenta en un momento.');

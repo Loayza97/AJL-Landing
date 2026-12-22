@@ -540,3 +540,202 @@ test('opciones: dice si la venta de parejas está abierta', async () => {
   assert.equal((await (await handleOpciones(get('/api/reservas/opciones'), { PAREJAS_ABIERTAS: '1' })).json()).parejas, true);
   for (const e of CERRADO) assert.equal((await (await handleOpciones(get('/api/reservas/opciones'), e)).json()).parejas, false);
 });
+
+// ─── La forma de pago se elige al pagar (Alejandro, 22-dic-2026) ─────────────
+// En el Plan Parejas los montos de `formas` son de la pareja (los dos) y cada fila guarda la mitad.
+import { handleEstado } from './reservas.mjs';
+
+const SIN_MENSUAL = { ...env, SUSCRIPCIONES_ABIERTAS: undefined };
+const estadoPareja = async (d, token, e = env) => (await handleEstado(get(`/api/reservas/estado?r=${token}`), e, d)).json();
+const cuotas = (monto) => ({ monto_centimos: monto, cobros: 3, precio_mes_centimos: 84000, precio_3m_centimos: null });
+// opción, meses, total de los dos pagando todo ahora y lo que pagan los dos cada mes (null: sin cobro mensual).
+const FORMAS_PAREJA = [
+  ['pareja_constancia', 3, 195000, cuotas(65000)],
+  ['pareja_acompanamiento', 3, 165000, cuotas(55000)],
+  ['pareja_mes', 1, 84000, null],
+];
+const formasFilas = async (d) => (await filas(d)).map((f) => [f.forma_pago, f.monto_centimos, f.estado]);
+
+test('apartar y estado de pareja: `formas` con el total de los dos en cada forma y `forma_fija` false', async () => {
+  for (const [producto, duracion, total, mensual] of FORMAS_PAREJA) {
+    const d = deps();
+    // El frente nuevo no manda forma.
+    const r = await apartarPareja(d, { producto, duracion, forma: undefined });
+    assert.equal(r.status, 200, producto);
+    const j = await r.json();
+    assert.deepEqual(j.formas, { completo: { monto_centimos: total }, mensual }, `apartar ${producto}`);
+    assert.equal(j.forma_fija, false);
+    assert.equal(j.forma, 'completo');
+    assert.equal(j.monto_centimos, total);
+    assert.deepEqual(await formasFilas(d), [['completo', total / 2, 'apartada'], ['completo', total / 2, 'apartada']]);
+    const v = await estadoPareja(d, j.token);
+    assert.deepEqual(v.formas, j.formas, `estado ${producto}`);
+    assert.equal(v.forma_fija, false);
+    assert.equal(v.monto_centimos, total);
+    // Con el pago mensual cerrado, solo queda pagar todo ahora.
+    const d2 = deps();
+    const j2 = await (await apartarPareja(d2, { producto, duracion, forma: undefined }, SIN_MENSUAL)).json();
+    assert.deepEqual(j2.formas, { completo: { monto_centimos: total }, mensual: null }, `cerrado ${producto}`);
+    assert.deepEqual((await estadoPareja(d2, j2.token, SIN_MENSUAL)).formas, j2.formas);
+  }
+});
+
+test('apartar pareja mandando forma mensual (página en caché): lo de hoy, y `formas` igual', async () => {
+  for (const [producto, duracion, total, mensual] of FORMAS_PAREJA.filter((f) => f[3])) {
+    const d = deps();
+    const j = await (await apartarPareja(d, { producto, duracion, forma: 'mensual' })).json();
+    assert.equal(j.forma, 'mensual');
+    assert.equal(j.monto_centimos, mensual.monto_centimos);
+    assert.deepEqual(j.formas, { completo: { monto_centimos: total }, mensual });
+    assert.equal(j.forma_fija, false);
+    const v = await estadoPareja(d, j.token);
+    assert.deepEqual(v.formas, j.formas);
+    assert.deepEqual([v.forma_pago, v.monto_centimos, v.forma_fija], ['mensual', mensual.monto_centimos, false]);
+  }
+});
+
+test('pareja apartada sin forma y pagada con forma mensual: cada fila con la mitad de la cuota y la suscripción por la cuota de los dos', async () => {
+  for (const [producto, duracion, , mensual] of FORMAS_PAREJA.filter((f) => f[3])) {
+    const d = depsMp();
+    const { token } = await (await apartarPareja(d, { producto, duracion, forma: undefined })).json();
+    // Sin aceptar los cobros automáticos no pasa, y nada cambia.
+    const sin = await pagarPareja(d, token, { forma: 'mensual' });
+    assert.equal(sin.status, 400);
+    assert.match((await sin.json()).error, /acepta los cobros mensuales/);
+    assert.deepEqual((await formasFilas(d)).map((f) => f[0]), ['completo', 'completo']);
+    const r = await pagarPareja(d, token, { forma: 'mensual', acepto_suscripcion: true });
+    assert.equal(r.status, 200, producto);
+    assert.equal((await r.json()).url, 'https://mp/sus');
+    const cuota = mensual.monto_centimos;
+    assert.deepEqual(await formasFilas(d), [['mensual', cuota / 2, 'pagando'], ['mensual', cuota / 2, 'pagando']]);
+    const [a] = await filas(d);
+    const s = await sus.porReserva(d.db, a.id);
+    assert.deepEqual([s.cuota_centimos, s.personas, s.precio_mes_centimos, s.precio_3m_centimos, s.producto], [cuota, 2, 84000, null, producto]);
+    assert.equal(d.creadas.length, 1);
+    assert.deepEqual([d.creadas[0].cuotaCentimos, d.creadas[0].cobros, d.creadas[0].suscripcionId], [cuota, 3, s.id]);
+    assert.equal(d.prefs.length, 0);
+    const v = await estadoPareja(d, token);
+    assert.deepEqual([v.forma_pago, v.monto_centimos, v.forma_fija], ['mensual', cuota, true]);
+  }
+});
+
+test('pareja apartada como mensual y pagada con forma completo: cada fila con la mitad del total y una preferencia por el total', async () => {
+  for (const [producto, duracion, total] of FORMAS_PAREJA.filter((f) => f[3])) {
+    const d = depsMp();
+    const { token } = await (await apartarPareja(d, { producto, duracion, forma: 'mensual' })).json();
+    assert.deepEqual((await formasFilas(d)).map((f) => f[0]), ['mensual', 'mensual']);
+    const r = await pagarPareja(d, token, { forma: 'completo' });
+    assert.equal(r.status, 200, producto);
+    assert.equal((await r.json()).url, 'https://mp/pagar');
+    assert.deepEqual(await formasFilas(d), [['completo', total / 2, 'pagando'], ['completo', total / 2, 'pagando']]);
+    const [a] = await filas(d);
+    assert.equal(d.prefs.length, 1);
+    assert.deepEqual([d.prefs[0].montoCentimos, d.prefs[0].reservaId], [total, a.id]);
+    assert.equal(d.creadas.length, 0);
+    assert.equal((await d.db.prepare('SELECT COUNT(*) AS n FROM suscripciones').first()).n, 0);
+    const v = await estadoPareja(d, token);
+    assert.deepEqual([v.forma_pago, v.monto_centimos, v.forma_fija], ['completo', total, true]);
+  }
+});
+
+test('pareja: otra forma con el pago ya empezado → 409 forma_fija y ninguna fila cambia', async () => {
+  const d = depsMp();
+  const { token } = await (await apartarPareja(d, { forma: undefined })).json();
+  assert.equal((await pagarPareja(d, token, { forma: 'completo' })).status, 200);
+  const antes = await filas(d);
+  const r = await pagarPareja(d, token, { forma: 'mensual', acepto_suscripcion: true });
+  assert.equal(r.status, 409);
+  assert.deepEqual(await r.json(), { ok: false, error: 'Ya empezaste este pago. Para cambiar la forma de pago, vuelve a elegir tu hora.', motivo: 'forma_fija' });
+  assert.deepEqual(await filas(d), antes);
+  assert.equal(d.creadas.length, 0);
+  assert.equal(d.prefs.length, 1);
+  // Al revés: empezó el mensual y pide pagar todo.
+  const d2 = depsMp();
+  const t2 = (await (await apartarPareja(d2, { forma: undefined })).json()).token;
+  assert.equal((await pagarPareja(d2, t2, { forma: 'mensual', acepto_suscripcion: true })).status, 200);
+  const antes2 = await filas(d2);
+  const r2 = await pagarPareja(d2, t2, { forma: 'completo' });
+  assert.equal(r2.status, 409);
+  assert.equal((await r2.json()).motivo, 'forma_fija');
+  assert.deepEqual(await filas(d2), antes2);
+  assert.equal(d2.prefs.length, 0);
+  // Basta con que una de las dos ya no esté apartada.
+  const d3 = depsMp();
+  const t3 = (await (await apartarPareja(d3, { forma: undefined })).json()).token;
+  const [, b3] = await filas(d3);
+  await d3.db.prepare(`UPDATE reservas SET estado = 'pagando' WHERE id = ?1`).bind(b3.id).run();
+  const antes3 = await filas(d3);
+  const r3 = await pagarPareja(d3, t3, { forma: 'mensual', acepto_suscripcion: true });
+  assert.equal(r3.status, 409);
+  assert.equal((await r3.json()).motivo, 'forma_fija');
+  assert.deepEqual(await filas(d3), antes3);
+  assert.equal((await estadoPareja(d3, t3)).forma_fija, true);
+});
+
+test('pareja: forma mensual cuando no se puede → 400 con los mensajes de /apartar y ninguna fila cambia', async () => {
+  // Pago mensual cerrado.
+  let d = depsMp();
+  let token = (await (await apartarPareja(d, { forma: undefined })).json()).token;
+  let antes = await filas(d);
+  let r = await handlePagar(post('/api/reservas/pagar', { ...CUERPO, token, forma: 'mensual', acepto_suscripcion: true }), SIN_MENSUAL, d);
+  assert.equal(r.status, 400);
+  assert.equal((await r.json()).error, 'El pago mensual todavía no está disponible.');
+  assert.deepEqual(await filas(d), antes);
+  // El mes suelto de pareja no tiene cobro mensual.
+  d = depsMp();
+  token = (await (await apartarPareja(d, { producto: 'pareja_mes', duracion: 1, forma: undefined })).json()).token;
+  antes = await filas(d);
+  r = await pagarPareja(d, token, { forma: 'mensual', acepto_suscripcion: true });
+  assert.equal(r.status, 400);
+  assert.equal((await r.json()).error, 'El plan de 1 mes se paga una sola vez, sin cobro automático.');
+  assert.deepEqual(await filas(d), antes);
+  assert.equal(d.creadas.length, 0);
+  // Con datos inválidos tampoco se cambia la forma.
+  d = depsMp();
+  token = (await (await apartarPareja(d, { forma: undefined })).json()).token;
+  antes = await filas(d);
+  r = await pagarPareja(d, token, { forma: 'mensual', acepto_suscripcion: true, p2: { ...P2, documento: '' } });
+  assert.equal(r.status, 400);
+  assert.deepEqual(await filas(d), antes);
+});
+
+test('pareja: pagar con la misma forma que la guardada o con un valor raro es lo de hoy', async () => {
+  for (const forma of ['completo', 'transferencia', 'cuotas', null]) {
+    const d = depsMp();
+    const { token } = await (await apartarPareja(d, { forma: undefined })).json();
+    assert.equal((await pagarPareja(d, token, { forma })).status, 200, String(forma));
+    assert.deepEqual(await formasFilas(d), [['completo', 97500, 'pagando'], ['completo', 97500, 'pagando']]);
+    assert.equal(d.prefs[0].montoCentimos, 195000);
+  }
+});
+
+test('pareja: pagar con otra forma con el token de la reserva 2 cambia las dos', async () => {
+  const d = depsMp();
+  await apartarPareja(d, { forma: undefined });
+  const [, b] = await filas(d);
+  const r = await pagarPareja(d, b.token, { forma: 'mensual', acepto_suscripcion: true });
+  assert.equal(r.status, 200);
+  assert.deepEqual(await formasFilas(d), [['mensual', 32500, 'pagando'], ['mensual', 32500, 'pagando']]);
+  assert.equal(d.creadas[0].cuotaCentimos, 65000);
+});
+
+test('pareja: dos pagos a la vez con formas distintas, el que llega tarde recibe 409 y no abre nada con otro monto', async () => {
+  const d = depsMp();
+  const { token } = await (await apartarPareja(d, { forma: undefined })).json();
+  // Justo antes de que este pago (completo) guarde los datos, otro pago de la misma pareja deja fijada la forma mensual.
+  const batch = d.db.batch;
+  let colado = false;
+  d.db.batch = async (s) => {
+    if (!colado) {
+      colado = true;
+      await d.db.prepare(`UPDATE reservas SET forma_pago = 'mensual', monto_centimos = 32500`).run();
+    }
+    return batch(s);
+  };
+  const r = await pagarPareja(d, token, { forma: 'completo' });
+  assert.equal(r.status, 409);
+  assert.equal((await r.json()).motivo, 'forma_fija');
+  assert.equal(d.prefs.length, 0);
+  assert.equal(d.creadas.length, 0);
+  assert.deepEqual((await formasFilas(d)).map((f) => [f[0], f[1]]), [['mensual', 32500], ['mensual', 32500]]);
+});

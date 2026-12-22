@@ -246,3 +246,127 @@ test('panel: confirmar la transferencia de una pareja confirma las dos citas con
   assert.equal(pago.monto_centimos, 195000);
   assert.equal(pago.reserva_id, lista.filas[0].id);
 });
+
+// ─── La forma de pago se elige al pagar (Alejandro, 22-dic-2026) ─────────────
+// /transferencia acepta `forma: 'completo'`: una reserva que quedó apartada como mensual (página en caché, o
+// el paciente cambió de idea) pasa a pago completo y sigue. Con el pago mensual ya empezado, el rechazo de siempre.
+
+test('transferencia con forma completo sobre una reserva apartada como mensual: pasa a pago completo con el total y espera la transferencia', async () => {
+  const d = deps();
+  const { token } = await apartar(d, { forma: 'mensual' });
+  const antes = await repo.reservaPorToken(d.db, token);
+  assert.deepEqual([antes.forma_pago, antes.monto_centimos], ['mensual', 36000]);
+  const res = await transferir(d, { ...datos, token, forma: 'completo' });
+  assert.equal(res.status, 200);
+  const v = await res.json();
+  const r = await repo.reservaPorToken(d.db, token);
+  assert.deepEqual([r.estado, r.forma_pago, r.monto_centimos], ['pagando', 'transferencia', 108000]);
+  assert.deepEqual([v.estado, v.forma_pago, v.monto_centimos, v.codigo, v.forma_fija], ['pagando', 'transferencia', 108000, codigoReserva(r.id), true]);
+  assert.equal(d.preferencias.length, 0);
+});
+
+test('transferencia con forma completo sobre una reserva ya completa: lo de hoy', async () => {
+  const d = deps();
+  const { token } = await apartar(d);
+  const res = await transferir(d, { ...datos, token, forma: 'completo' });
+  assert.equal(res.status, 200);
+  const r = await repo.reservaPorToken(d.db, token);
+  assert.deepEqual([r.estado, r.forma_pago, r.monto_centimos], ['pagando', 'transferencia', 108000]);
+});
+
+test('transferencia con forma completo cuando el pago mensual ya empezó: el rechazo de siempre y nada cambia', async () => {
+  const d = deps({ mp: { crearSuscripcion: async () => ({ planId: 'plan1', init_point: 'https://mp/sus' }), buscarSuscripcionDePlan: async () => null } });
+  const { token } = await apartar(d, { forma: 'mensual' });
+  assert.equal((await handlePagar(post('/api/reservas/pagar', { ...datos, token, acepto_suscripcion: true }), env, d)).status, 200);
+  const antes = await repo.reservaPorToken(d.db, token);
+  assert.deepEqual([antes.estado, antes.forma_pago], ['pagando', 'mensual']);
+  const res = await transferir(d, { ...datos, token, forma: 'completo' });
+  assert.equal(res.status, 400);
+  assert.deepEqual(await res.json(), { ok: false, error: 'El pago mensual es solo con tarjeta. Para transferir, elige pagar todo ahora.', motivo: 'mensual' });
+  assert.deepEqual(await repo.reservaPorToken(d.db, token), antes);
+});
+
+test('transferencia con forma completo y datos inválidos sobre una apartada mensual: 400 y la forma no cambia', async () => {
+  const d = deps();
+  const { token } = await apartar(d, { forma: 'mensual' });
+  const antes = await repo.reservaPorToken(d.db, token);
+  assert.equal((await transferir(d, { ...datos, token, forma: 'completo', email: 'malo' })).status, 400);
+  assert.deepEqual(await repo.reservaPorToken(d.db, token), antes);
+});
+
+test('transferencia con forma completo sobre una apartada mensual ya vencida: 410 y nada cambia', async () => {
+  const d = deps();
+  const { token } = await apartar(d, { forma: 'mensual' });
+  const antes = await repo.reservaPorToken(d.db, token);
+  d.mover(16);
+  const res = await transferir(d, { ...datos, token, forma: 'completo' });
+  assert.equal(res.status, 410);
+  assert.equal((await res.json()).motivo, 'vencida');
+  assert.deepEqual(await repo.reservaPorToken(d.db, token), antes);
+});
+
+test('transferencia pidiendo forma mensual: no hay transferencia del cobro mensual, aunque la reserva esté guardada como completa', async () => {
+  const d = deps();
+  const { token } = await apartar(d);
+  const antes = await repo.reservaPorToken(d.db, token);
+  const res = await transferir(d, { ...datos, token, forma: 'mensual' });
+  assert.equal(res.status, 400);
+  assert.equal((await res.json()).motivo, 'mensual');
+  assert.deepEqual(await repo.reservaPorToken(d.db, token), antes);
+});
+
+test('transferencia del Plan Parejas con forma completo sobre una pareja apartada como mensual: las dos pasan a completo con la mitad del total', async () => {
+  const d = deps();
+  const cuerpo = { p1: P1, p2: P2, quien_paga: 'p1', autorizo_p2: true, acepto: true, novedades: false };
+  const a = await apartar(d, { producto: 'pareja_constancia', inicio: '2026-10-06T19:00:00Z', forma: 'mensual' });
+  const leer = async () => (await d.db.prepare('SELECT estado, forma_pago, monto_centimos FROM reservas ORDER BY pareja_orden').all()).results.map((x) => [x.estado, x.forma_pago, x.monto_centimos]);
+  assert.deepEqual(await leer(), [['apartada', 'mensual', 32500], ['apartada', 'mensual', 32500]]);
+  // Sin forma, el rechazo de hoy.
+  const sin = await transferir(d, { token: a.token, ...cuerpo });
+  assert.equal(sin.status, 400);
+  assert.equal((await sin.json()).motivo, 'mensual');
+  assert.deepEqual(await leer(), [['apartada', 'mensual', 32500], ['apartada', 'mensual', 32500]]);
+  const res = await transferir(d, { token: a.token, ...cuerpo, forma: 'completo' });
+  assert.equal(res.status, 200);
+  const v = await res.json();
+  assert.deepEqual([v.monto_centimos, v.forma_pago, v.forma_fija], [195000, 'transferencia', true]);
+  assert.deepEqual(await leer(), [['pagando', 'transferencia', 97500], ['pagando', 'transferencia', 97500]]);
+  assert.equal(d.preferencias.length, 0);
+});
+
+test('después de una transferencia, pagar con Mercado Pago: forma completo sigue como hoy; forma mensual ya no se puede', async () => {
+  const d = deps();
+  const { token } = await apartar(d);
+  await transferir(d, { ...datos, token });
+  const mensual = await handlePagar(post('/api/reservas/pagar', { ...datos, token, forma: 'mensual', acepto_suscripcion: true }), env, d);
+  assert.equal(mensual.status, 409);
+  assert.equal((await mensual.json()).motivo, 'forma_fija');
+  assert.equal((await repo.reservaPorToken(d.db, token)).forma_pago, 'transferencia');
+  const completo = await handlePagar(post('/api/reservas/pagar', { ...datos, token, forma: 'completo' }), env, d);
+  assert.equal(completo.status, 200);
+  const r = await repo.reservaPorToken(d.db, token);
+  assert.deepEqual([r.forma_pago, r.monto_centimos], ['completo', 108000]);
+  assert.equal(d.preferencias[0].montoCentimos, 108000);
+});
+
+test('transferencia con forma completo y el pago mensual empieza justo antes: el rechazo del mensual, sin cambiar la forma', async () => {
+  const d = deps();
+  const { token } = await apartar(d, { forma: 'mensual' });
+  const prepare = d.db.prepare;
+  d.db.prepare = (sql) => {
+    if (/SET forma_pago = \?1, monto_centimos = \?2/.test(sql)) {
+      d.db.prepare = prepare;
+      const cambiar = prepare(sql);
+      return { bind: (...p) => ({ run: async () => {
+        await prepare(`UPDATE reservas SET estado = 'pagando' WHERE token = ?1`).bind(token).run();
+        return cambiar.bind(...p).run();
+      } }) };
+    }
+    return prepare(sql);
+  };
+  const res = await transferir(d, { ...datos, token, forma: 'completo' });
+  assert.equal(res.status, 400);
+  assert.equal((await res.json()).motivo, 'mensual');
+  const r = await repo.reservaPorToken(d.db, token);
+  assert.deepEqual([r.estado, r.forma_pago, r.monto_centimos], ['pagando', 'mensual', 36000]);
+});
