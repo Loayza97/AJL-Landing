@@ -46,8 +46,8 @@ import { WA_FALLBACK_URL } from '../config.js';
   color: #ffffff;
   padding: 0.875rem 1.25rem;
   border-radius: var(--pildora);
-  box-shadow: var(--sombra-boton-wa);
-  font-weight: 700;
+  box-shadow: var(--sombra-flotante);
+  font-weight: 600;
   font-size: var(--letra-apoyo);
   transition: transform var(--transition), box-shadow var(--transition);
   min-height: 52px;
@@ -67,7 +67,7 @@ import { WA_FALLBACK_URL } from '../config.js';
 
 .wa-float:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 28px rgba(37,211,102,0.5);
+  box-shadow: 0 10px 26px rgba(var(--azul-rgb), 0.28);
 }
 
 .wa-float:active {

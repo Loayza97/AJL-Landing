@@ -21,7 +21,6 @@ const nuevo = isPage ? testimonios.at(-1)?.slug : null;
   <div class="container">
     <div class="vt-head">
       <div>
-        <p class="label">Pacientes reales</p>
         <h2 class="title" style="margin-bottom: 0.75rem;">
           No te lo contamos nosotros.<br />Te lo cuentan ellos.
         </h2>
@@ -233,7 +232,7 @@ const nuevo = isPage ? testimonios.at(-1)?.slug : null;
   animation: vt-badge-brillo 3.2s ease-in-out infinite;
   color: var(--tinta-boton);
   font-size: var(--letra-legal);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.4px;
   text-transform: uppercase;
   box-shadow: 0 2px 8px rgba(0,0,0,0.3);
@@ -250,7 +249,7 @@ const nuevo = isPage ? testimonios.at(-1)?.slug : null;
 }
 
 .vt-cap { display: flex; flex-direction: column; text-align: center; }
-.vt-name { font-size: var(--letra-lectura); font-weight: 800; color: var(--black); letter-spacing: -0.2px; }
+.vt-name { font-size: var(--letra-lectura); font-weight: var(--peso-fuerte); color: var(--black); letter-spacing: -0.2px; }
 .vt-role { font-size: var(--letra-legal); color: var(--gray-mid); margin-top: 0.1rem; }
 
 .vt-hint {
@@ -273,7 +272,7 @@ const nuevo = isPage ? testimonios.at(-1)?.slug : null;
 }
 
 /* Acceso a la cuadrícula completa (escritorio; en móvil está .vt-mobile__cta) */
-.vt-all { display: flex; justify-content: center; margin-top: 1.25rem; }
+.vt-all { display: flex; justify-content: flex-start; margin-top: 1.25rem; }
 
 /* Bloque compacto para móvil (solo en la landing) */
 .vt-mobile { display: none; }
@@ -295,7 +294,7 @@ const nuevo = isPage ? testimonios.at(-1)?.slug : null;
 }
 .vt-mobile__more {
   font-family: var(--font-head);
-  font-weight: 700;
+  font-weight: 600;
   font-size: 1.5rem;
   color: var(--verde-osc);
   margin-left: 0.25rem;
@@ -328,6 +327,9 @@ const nuevo = isPage ? testimonios.at(-1)?.slug : null;
 @media (max-width: 700px) {
   .vt--page .vt-scroller { grid-template-columns: repeat(2, 1fr); gap: 1rem; }
 }
+
+/* Con el carrusel a la vista, la nota sigue el borde izquierdo (en celular va centrada bajo el botón ancho). */
+@media (min-width: 701px) { .t-disclaimer { text-align: left; } }
 </style>
 
 <script>

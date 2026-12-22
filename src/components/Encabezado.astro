@@ -51,13 +51,13 @@ const enlaces = [
 
 @media (min-width: 769px) {
   .enc__in { justify-content: space-between; padding-block: 16px; }
-  .enc__menu { display: flex; align-items: center; gap: 28px; font-weight: 600; font-size: var(--letra-apoyo); }
+  .enc__menu { display: flex; align-items: center; gap: 28px; font-weight: 500; font-size: var(--letra-apoyo); }
   .enc__menu a { color: var(--gris); }
   /* «Agendar» no entra aquí: su movimiento lo pone botones.css y esta regla se lo pisaría. */
   .enc__menu a:not(.enc__agendar) { transition: color var(--transition, 220ms ease); }
   .enc__menu a:hover { color: var(--azul); }
   .enc__menu .enc__agendar {
-    background: var(--boton); color: var(--boton-tinta); font-weight: 800; border-radius: var(--pildora); padding: 9px 22px;
+    background: var(--boton); color: var(--boton-tinta); font-weight: var(--peso-fuerte); border-radius: var(--pildora); padding: 9px 22px;
   }
   .enc__menu .enc__agendar:hover { background: var(--boton-osc); color: var(--boton-tinta); }
 }

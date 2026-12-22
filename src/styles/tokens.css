@@ -31,6 +31,7 @@
   --linea-campo:   #cfc8b6;   /* borde de los campos de un formulario */
   --gris:          #585d70;   /* texto secundario */
   --gris-suave:    #8a8f9f;   /* ayudas y notas */
+  --texto-sobre-azul: #d9dcea;   /* texto secundario sobre el azul (contraste 10:1) */
   --tinta-boton:   #14182b;   /* texto sobre dorado */
   /* Botones principales en amarillo cálido (Alejandro, 21-dic-2026: «el amarillo cálido también para los colores de botón»). */
   --boton:         #ffcc4d;
@@ -79,14 +80,26 @@
   --esquina-marco: 18px;    /* fotos, videos y el mapa */
   --pildora:       999px;
 
-  /* Sombras: una para lo grande, una para lo chico y la de los botones (dorada o verde, según el botón). */
+  /* Sombras: una para lo grande, una para lo chico y una para lo que flota. Los botones no llevan. */
   --sombra-marco: 0 10px 30px rgba(var(--azul-rgb), 0.10);
   --sombra-chica: 0 4px 14px rgba(var(--azul-rgb), 0.12);
-  --sombra-boton: 0 8px 22px rgba(var(--dorado-rgb), 0.35);
-  --sombra-boton-wa: 0 8px 22px rgba(37, 211, 102, 0.35);   /* el botón verde de WhatsApp */
+  --sombra-boton: none;      /* los botones van planos: el color ya los separa del fondo */
+  --sombra-boton-wa: none;
+  --sombra-flotante: 0 6px 20px rgba(var(--azul-rgb), 0.22);   /* lo que flota sobre la página (el botón de WhatsApp) */
 
   /* Alto de un botón principal. */
   --alto-boton: 56px;
+
+  /* Grosor de la letra: tres papeles. Antes, más de la mitad de los textos de la portada iba en 700 u 800
+     y nada destacaba; ahora lo más grueso de cada fila es el precio. */
+  --peso-titulo: 600;   /* títulos de portada, de sección y de grupo */
+  --peso-fuerte: 600;   /* nombres, botones, preguntas y enlaces */
+  --peso-precio: 700;   /* el precio */
+
+  /* Secciones de dos columnas en computadora: texto a la izquierda, lo que se usa a la derecha
+     (video, planes, preguntas y mapa comparten las mismas dos columnas). */
+  --dos-columnas: minmax(0, 1fr) minmax(0, 1.45fr);
+  --dos-columnas-gap: clamp(2rem, 4vw, 3.5rem);
 }
 @media (min-width: 900px) {
   :root { --letra-bajada: 1.125rem; --letra-grupo: 1.25rem; --letra-destacado: 1.5rem; }

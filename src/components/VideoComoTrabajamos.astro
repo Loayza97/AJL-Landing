@@ -24,7 +24,6 @@ const DURACION = '1:24';
 <section id="section-video" class="section vct" aria-labelledby="vct-titulo">
   <div class="container vct__inner">
     <div class="vct__texto">
-      <p class="label vct__label">Cómo trabajamos</p>
       <h2 class="title vct__titulo" id="vct-titulo">Mira cómo te acompañamos</h2>
       <p class="vct__bajada">
         En poco más de un minuto, de la primera sesión al acompañamiento de cada semana.
@@ -137,7 +136,6 @@ const DURACION = '1:24';
 .vct__texto { display: contents; }
 /* La etiqueta se oculta en el celular: la portada ya dice qué es y así el play
    queda por encima del botón flotante de WhatsApp en 390 × 620. */
-.vct__label  { order: 1; display: none; }
 /* En una línea a 390 px: con dos, el play de la portada se corta en 390 × 620. */
 .vct__titulo { order: 2; margin-bottom: 0.9rem; font-size: var(--letra-titulo); }
 .vct__marco  { order: 3; }
@@ -191,7 +189,7 @@ const DURACION = '1:24';
 
 .vct__portada-titulo {
   font-family: var(--font-head);
-  font-weight: 700;
+  font-weight: 600;
   font-size: var(--letra-destacado);
   line-height: 1.15;
   letter-spacing: -0.01em;
@@ -200,7 +198,7 @@ const DURACION = '1:24';
 
 .vct__portada-bajada {
   font-size: clamp(0.875rem, 1.6vw, 1rem);
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.35;
   color: rgba(255, 255, 255, 0.92);
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.35);
@@ -228,7 +226,7 @@ const DURACION = '1:24';
   border-radius: var(--pildora);
   background: rgba(0, 0, 0, 0.55);
   font-size: var(--letra-apoyo);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.3px;
   font-variant-numeric: tabular-nums;
 }
@@ -241,12 +239,11 @@ const DURACION = '1:24';
 @media (min-width: 900px) {
   .vct__inner {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
+    grid-template-columns: var(--dos-columnas);
     align-items: center;
-    gap: clamp(2rem, 4vw, 3.5rem);
+    gap: var(--dos-columnas-gap);
   }
   .vct__texto { display: block; }
-  .vct__label { display: block; margin-bottom: 0.75rem; }
   .vct__titulo { margin-bottom: 0.75rem; }
   .vct__bajada { margin-top: 0; }
   .vct__cta { margin-top: 1.5rem; }

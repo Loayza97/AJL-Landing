@@ -43,6 +43,9 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
 <div class="lp" data-lp data-modo={modo} data-meses-inicial={MESES_INICIAL} data-incluye={`lp-incluye-${modo}`}>
   <IncluyenLista ideas={incluyenTodos.map((x) => x.idea)} detalle={incluyenTodos} id={`lp-incluye-${modo}`} />
 
+  {/* La parte de elegir. En celular y en la reserva sus piezas siguen el orden de la lista; en la portada, desde
+      1000 px de ancho, es la columna derecha y «Todos los planes incluyen» queda a la izquierda, a la vista. */}
+  <div class="lp-accion">
   <div class="lp-seg" role="group" aria-label="Duración del plan">
     <span class="lp-seg-ind" aria-hidden="true"></span>
     {MESES.map((m) => (
@@ -131,6 +134,7 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
       : <a class="lp-eval-btn" href="/reservar/?plan=evaluacion" data-section="paquetes" data-pkg={plans.evaluacion.name}>Elegir la evaluación</a>}
     <IncluyenFranja soloBoton boton="Ver en qué consiste" ideas={[]} detalle={plans.evaluacion.detalle} id={`${nombre}-eval-detalle`} etiqueta="En qué consiste la evaluación" />
   </aside>
+  </div>
 </div>
 
 <script>
@@ -146,7 +150,7 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
 
 /* Barra de duración: píldora blanca con un resaltado azul que se desliza */
 .lp-seg { position: relative; align-self: center; width: 100%; max-width: 420px; display: flex; gap: 6px; background: var(--lp-paper); border: 1px solid var(--lp-hair); border-radius: var(--pildora); padding: 4px; }
-.lp .lp-seg button { position: relative; z-index: 1; flex: 1; width: auto; margin: 0; border: 0; background: none; box-shadow: none; border-radius: var(--pildora); padding: 9px 4px; min-height: 40px; font: 600 var(--letra-apoyo) var(--font); letter-spacing: 0; text-transform: none; color: var(--lp-muted); cursor: pointer; transition: color .2s ease; }
+.lp .lp-seg button { position: relative; z-index: 1; flex: 1; width: auto; margin: 0; border: 0; background: none; box-shadow: none; border-radius: var(--pildora); padding: 9px 4px; min-height: 40px; font: 500 var(--letra-apoyo) var(--font); letter-spacing: 0; text-transform: none; color: var(--lp-muted); cursor: pointer; transition: color .2s ease; }
 .lp .lp-seg button[aria-pressed="true"] { background: var(--lp-ink); color: #fff; }
 .lp .lp-seg button:focus-visible { outline: 3px solid var(--lp-gold-ink); outline-offset: 2px; }
 .lp-seg-ind { display: none; position: absolute; top: 4px; bottom: 4px; left: 0; border-radius: var(--pildora); background: var(--lp-ink); transition: transform .28s cubic-bezier(.2, .8, .2, 1), width .28s cubic-bezier(.2, .8, .2, 1); }
@@ -158,7 +162,7 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
 
 /* Filas con bolita */
 .lp-ops { display: grid; gap: 12px; }
-.lp .lp-k { font-size: var(--letra-grupo); font-weight: 800; letter-spacing: -.02em; color: var(--lp-ink); line-height: 1.3; }
+.lp .lp-k { font-size: var(--letra-grupo); font-weight: var(--peso-titulo); letter-spacing: -.02em; color: var(--lp-ink); line-height: 1.3; }
 .lp .lp-op, .lp .lp-fam { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0; background: var(--lp-paper); border: 1.5px solid var(--lp-hair); border-radius: var(--esquina); padding: 13px 14px; min-height: 0; box-shadow: none; cursor: pointer; color: var(--lp-muted); text-align: left; font: inherit; letter-spacing: 0; text-transform: none; transition: border-color .28s cubic-bezier(.4,0,.2,1), box-shadow .28s cubic-bezier(.4,0,.2,1); }
 .lp .lp-op[hidden] { display: none; }
 .lp .lp-op input { appearance: none; -webkit-appearance: none; flex: none; width: 20px; height: 20px; margin: 0; padding: 0; border-radius: 50%; border: 2px solid #b9b2a0; background: #fff; transition: border-width .2s, border-color .2s; cursor: pointer; }
@@ -166,20 +170,20 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
 .lp .lp-op input:focus-visible, .lp .lp-fam:focus-visible { outline: 3px solid var(--lp-gold-ink); outline-offset: 2px; }
 .lp .lp-op:has(input:checked) { border-color: var(--azul); box-shadow: inset 0 0 0 1px var(--azul); }
 .lp-op-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35; }
-.lp-op-tx b { color: var(--azul); font-size: var(--letra-bajada); font-weight: 700; }
+.lp-op-tx b { color: var(--azul); font-size: var(--letra-bajada); font-weight: var(--peso-fuerte); }
 /* Precio a la derecha de cada fila, en negrita (mockup aprobado por Alejandro el 22-dic-2026). «al mes» o
    «al mes, cada uno» va en una sola línea debajo. */
 .lp-nom { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
 .lp-pr { flex: none; display: flex; flex-direction: column; align-items: flex-end; text-align: right; line-height: 1.15; }
-.lp-pr strong { color: var(--azul); font-size: var(--letra-destacado); font-weight: 800; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lp-pr strong { color: var(--azul); font-size: var(--letra-destacado); font-weight: var(--peso-precio); letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lp-pr .lp-num { font: inherit; color: inherit; }
 .lp-u { margin-top: 2px; font-size: var(--letra-legal); color: var(--lp-muted); white-space: nowrap; }
 .lp-op-tx small { font-size: var(--letra-apoyo); font-weight: 400; color: var(--lp-muted); font-variant-numeric: tabular-nums; }
-.lp-badge { flex: none; background: var(--boton); color: var(--boton-tinta); font-weight: 700; font-size: var(--letra-legal); line-height: 1.5; border-radius: var(--pildora); padding: 3px 9px; white-space: nowrap; }
+.lp-badge { flex: none; background: var(--boton); color: var(--boton-tinta); font-weight: 600; font-size: var(--letra-legal); line-height: 1.5; border-radius: var(--pildora); padding: 3px 9px; white-space: nowrap; }
 .lp-op .lp-sinjs { flex-basis: 100%; }
 /* «Qué incluye» del plan marcado: enlace dorado que abre un recuadro. */
 .lp-det[hidden] { display: none; }
-.lp-det summary { list-style: none; cursor: pointer; display: inline-block; font-size: var(--letra-apoyo); font-weight: 700; color: var(--lp-gold-ink); text-decoration: underline; text-underline-offset: 3px; padding: 6px 0; }
+.lp-det summary { list-style: none; cursor: pointer; display: inline-block; font-size: var(--letra-apoyo); font-weight: 600; color: var(--lp-gold-ink); text-decoration: underline; text-underline-offset: 3px; padding: 6px 0; }
 .lp-det summary::-webkit-details-marker { display: none; }
 .lp-det summary:focus-visible { outline: 3px solid var(--lp-gold-ink); outline-offset: 2px; border-radius: 4px; }
 .lp-det summary i { display: inline-block; margin-left: 8px; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform .2s; }
@@ -205,15 +209,15 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
 .lp-dudas:focus-visible { outline: 3px solid var(--lp-gold-ink); outline-offset: 3px; }
 
 /* Botón: mismas clases que usa la medición (pbtn / pbtn--star) */
-.lp .pbtn { display: inline-flex; align-items: center; justify-content: center; width: 100%; min-height: var(--alto-boton); margin: 0; padding: 10px 14px; border-radius: var(--esquina); font-family: var(--font); font-size: var(--letra-lectura); font-weight: 700; text-decoration: none; background: var(--boton); border: 1.5px solid var(--boton); color: var(--boton-tinta); }
+.lp .pbtn { display: inline-flex; align-items: center; justify-content: center; width: 100%; min-height: var(--alto-boton); margin: 0; padding: 10px 14px; border-radius: var(--pildora); font-family: var(--font); font-size: var(--letra-lectura); font-weight: var(--peso-fuerte); text-decoration: none; background: var(--boton); border: 1.5px solid var(--boton); color: var(--boton-tinta); }
 .lp .pbtn:focus-visible { outline: 3px solid var(--lp-gold-ink); outline-offset: 3px; }
 
 /* La evaluación, aparte */
 .lp-eval { background: #f3efe4; border-radius: var(--esquina); padding: 14px 16px; text-align: left; }
-.lp .lp-eval-k { margin: 0 0 2px; font-size: var(--letra-lectura); font-weight: 800; color: var(--azul); }
+.lp .lp-eval-k { margin: 0 0 2px; font-size: var(--letra-lectura); font-weight: var(--peso-fuerte); color: var(--azul); }
 .lp .lp-eval-tx { font-size: var(--letra-apoyo); line-height: 1.45; color: var(--lp-muted); }
 .lp-eval-tx b { font-weight: 600; color: var(--azul); }
-.lp .lp-eval-btn { display: inline-flex; align-items: center; justify-content: center; width: auto; margin: 10px 0 0; min-height: 44px; padding: 8px 18px; border-radius: var(--pildora); border: 1.5px solid var(--azul); background: transparent; box-shadow: none; color: var(--azul); font: inherit; font-size: var(--letra-apoyo); font-weight: 700; letter-spacing: 0; text-transform: none; text-decoration: none; cursor: pointer; }
+.lp .lp-eval-btn { display: inline-flex; align-items: center; justify-content: center; width: auto; margin: 10px 0 0; min-height: 44px; padding: 8px 18px; border-radius: var(--pildora); border: 1.5px solid var(--azul); background: transparent; box-shadow: none; color: var(--azul); font: inherit; font-size: var(--letra-apoyo); font-weight: 600; letter-spacing: 0; text-transform: none; text-decoration: none; cursor: pointer; }
 .lp .lp-eval-btn:focus-visible { outline: 3px solid var(--lp-gold-ink); outline-offset: 2px; }
 .lp-eval :global(.if-franja--solo) { margin-top: 8px; text-align: left; }
 
@@ -234,4 +238,18 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
   .lp-det-in { padding: 14px 20px; }
 }
 @media (prefers-reduced-motion: reduce) { .lp-op, .lp-op input, .lp-det summary i, .lp-seg-ind, .lp-famdet, .lp-famdet.is-open, .lp-fl { transition: none; } }
+
+/* La parte de elegir: sus piezas se comportan como hijas directas de la lista… */
+.lp-accion { display: contents; }
+/* …salvo en la portada, en computadora: dos columnas. A la izquierda queda «Todos los planes incluyen», que
+   acompaña al bajar para que lo que incluye esté siempre al lado del precio; a la derecha, la barra, los planes,
+   el botón y la evaluación. */
+.lp[data-modo="portada"] { margin-inline: 0; max-width: 720px; }
+.lp[data-modo="portada"] .lp-seg { max-width: none; }
+@media (min-width: 1000px) {
+  .lp[data-modo="portada"] { max-width: none; display: grid; grid-template-columns: var(--dos-columnas); column-gap: var(--dos-columnas-gap); align-items: start; }
+  .lp[data-modo="portada"] .lp-accion { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+  .lp[data-modo="portada"] > :global(.il) { position: sticky; top: 2rem; }
+  .lp[data-modo="portada"] > :global(.il .il-t) { font-size: var(--letra-grupo); margin-bottom: 0.5rem; }
+}
 </style>
