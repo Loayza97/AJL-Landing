@@ -2,6 +2,10 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## Parte 7 · Texto de «Tus sesiones» (22-dic-2026)
+
+- En «Todos los planes incluyen» (portada y reserva), el detalle de «Sesiones uno a uno con tu nutricionista» dice «Un nutricionista de nuestro equipo tendrá una sesión uno a uno contigo para entender tu vida: …» en lugar de «Alguien de nuestro equipo de nutricionistas conversa contigo a solas…».
+
 ## Parte 7 · «Continuar» en el horario (22-dic-2026)
 
 - En /reservar/, tocar una hora ya no salta a los datos: la marca (en azul) y enciende «Continuar», que aparta la hora y abre los datos. En celular, si el botón queda fuera de la pantalla, sale abajo la misma barra amarilla «Continuar» que al elegir un plan. Cambiar de día, modalidad o nutricionista desmarca la hora y apaga el botón. Agenda con link y reubicar siguen eligiendo con un toque.
