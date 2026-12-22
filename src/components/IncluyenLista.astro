@@ -46,15 +46,16 @@ const partes = (frase: string) => {
             <svg class="il-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="11" /><path d="M6.5 11.4l3 3 6-6.2" /></svg>
             <span>{inicio}{inicio && ' '}<span class="il-nw">{ultima}<i class="il-fl" aria-hidden="true"></i></span></span>
           </button>
-          <div class="il-d" id={`${id}-${i}`}><div><p>{detalle[i]?.detalle}</p></div></div>
+          <div class="desp il-d" id={`${id}-${i}`}><div><p>{detalle[i]?.detalle}</p></div></div>
         </li>
       );
     })}
   </ul>
-  <noscript><style is:inline>.il-d{grid-template-rows:1fr!important;visibility:visible!important}.il-fl{display:none!important}</style></noscript>
+  <noscript><style is:inline>.desp{grid-template-rows:1fr!important;visibility:visible!important}.il-fl{display:none!important}</style></noscript>
 </div>
 
 <script>
+  import { sostener } from '../scripts/despliegue.js';
   // Cada idea aparece con su check, una tras otra, al llegar a la lista. Con «menos movimiento» ya están puestos.
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window) {
     const marcar = new IntersectionObserver((lista) => lista.forEach((q) => {
@@ -73,6 +74,7 @@ const partes = (frase: string) => {
     };
     botones.forEach((b) => b.addEventListener('click', () => {
       const abrir = b.getAttribute('aria-expanded') !== 'true';
+      sostener(b); // si se cierra uno de arriba, la línea tocada no sube
       botones.forEach((x) => poner(x, false));
       if (abrir) poner(b, true);
     }));
@@ -93,12 +95,9 @@ const partes = (frase: string) => {
 .il-check path { fill: none; stroke: var(--il-gold-ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 16; stroke-dashoffset: 0; }
 .il-nw { white-space: nowrap; }
 /* La flecha, pegada a la última palabra: apunta abajo y gira al abrir. */
-.il-fl { display: inline-block; width: 9px; height: 9px; margin-left: 7px; border-right: 2.2px solid var(--il-gold-ink); border-bottom: 2.2px solid var(--il-gold-ink); transform: translateY(-3px) rotate(45deg); transition: transform .2s ease; }
+.il-fl { display: inline-block; width: 9px; height: 9px; margin-left: 7px; border-right: 2.2px solid var(--il-gold-ink); border-bottom: 2.2px solid var(--il-gold-ink); transform: translateY(-3px) rotate(45deg); transition: transform var(--desp-abrir) var(--desp-curva); }
 .il-b[aria-expanded="true"] .il-fl { transform: translateY(1px) rotate(225deg); }
 /* El detalle crece desde su línea (0fr → 1fr). Cerrado, `visibility` lo saca de los lectores de pantalla. */
-.il-d { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .28s cubic-bezier(.2, .8, .2, 1), visibility 0s linear .28s; }
-.il-d.is-on { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows .28s cubic-bezier(.2, .8, .2, 1), visibility 0s; }
-.il-d > div { overflow: hidden; min-height: 0; }
 .il .il-d p { margin: 0 0 12px 29px; font-family: inherit; font-size: var(--letra-apoyo); font-weight: 400; line-height: 1.5; color: var(--il-muted); text-align: left; }
 .il .il-d p :global(b) { color: var(--il-ink); font-weight: 600; }
 
@@ -117,6 +116,6 @@ const partes = (frase: string) => {
   .il .il-b { font-size: var(--letra-lectura); padding: 13px 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .il-fl, .il-d, .il-d.is-on { transition: none; }
+  .il-fl { transition: none; }
 }
 </style>

@@ -78,7 +78,7 @@ test('lista de planes: el Plan Parejas es una fila recogida que se abre, corta y
   assert.ok(lista.includes('desde {formatoSoles(planParejasDesde())} al mes cada uno'));
   assert.ok(lista.includes('OPCIONES_PAREJA.map'), 'las filas salen de los datos');
   assert.match(lista, /hidden=\{o\.meses !== 3\}/, 'al abrirse muestra las de 3 meses');
-  assert.match(lista, /grid-template-rows \.24s/);
+  assert.ok(lista.includes('class="desp lp-famdet"'), 'se abre con el desplegable común (global.css)');
   assert.match(lista, /prefers-reduced-motion: reduce[\s\S]*\.lp-famdet/);
   // Parejas existe en 1 y 3 meses: con 6 marcado, al abrirlo la barra pasa a 3.
   assert.match(listaJs, /const MESES_PAREJA = \[1, 3\];/);
@@ -95,7 +95,7 @@ test('lo que incluyen: una sola lista con el detalle de cada beneficio, la misma
   assert.ok(lista.includes('detalle={planParejas.incluye}'));
   // «Qué incluye» del plan marcado (22-dic-2026): los tres textos van en la página, empiezan por las sesiones
   // del mes y el script muestra el del plan marcado.
-  assert.ok(lista.includes('<details class="lp-det" data-lp-det>'));
+  assert.ok(lista.includes('<div class="desp is-on lp-det-zona" data-lp-det>'));
   assert.match(lista, /<p><b>\{p\.incluyeMes\.total\}:<\/b> \{p\.incluyeMes\.desglose\}<\/p>/);
   assert.ok(lista.includes('{p.firstMonthEval && <p><b>El primer mes, además:</b> {EVAL_PRIMER_MES}</p>}'));
   assert.ok(listaJs.includes("d.hidden = d.dataset.lpDetPlan !== r.value"));
@@ -228,4 +228,22 @@ test('qué incluye cada plan: empieza por las sesiones del mes, sin «atención 
     if (n > 1) assert.match(p.incluyeMes.desglose, /donde ajustamos tu plan/, `${p.name}: los controles ajustan el plan`);
   }
   assert.ok(!/prioritaria/i.test(JSON.stringify(monthlyPlans)));
+});
+
+test('desplegables: los tres usan el mismo comportamiento, definido una vez', () => {
+  const glob = leer('src/styles/global.css');
+  const tok = leer('src/styles/tokens.css');
+  const il = leer('src/components/IncluyenLista.astro');
+  const desp = leer('src/scripts/despliegue.js');
+  assert.match(tok, /--desp-abrir: \.28s;/);
+  assert.match(tok, /--desp-cerrar: \.2s;/, 'cerrar es más corto que abrir');
+  assert.match(glob, /\.desp \{ display: grid; grid-template-rows: 0fr; visibility: hidden;/);
+  assert.match(glob, /prefers-reduced-motion: reduce\) \{ \.desp, \.desp\.is-on \{ transition: none; \} \}/);
+  assert.ok(il.includes('class="desp il-d"') && lista.includes('class="desp lp-famdet"') && lista.includes('data-lp-det-panel'));
+  assert.ok(!/<details/.test(lista), '«Qué incluye» ya no es un <details> que salta');
+  // Lo tocado no se mueve: al abrir Parejas, «Qué incluye» se recoge arriba y la página compensa.
+  assert.match(listaJs, /fam\?\.addEventListener\('click', \(\) => \{ sostener\(fam\); abrirParejas/);
+  assert.match(listaJs, /det\.classList\.toggle\('is-on', individual\)/);
+  assert.ok(il.includes('sostener(b)'));
+  assert.match(desp, /export function sostener/);
 });

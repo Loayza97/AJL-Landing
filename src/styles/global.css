@@ -14,6 +14,17 @@
   --transition:        220ms ease;
 }
 
+/* ─── Desplegable ──────────────────────────────────────────────────────────────
+   Uno solo para «Qué incluye», el Plan Parejas y «Todos los planes incluyen»: crece hacia abajo desde su
+   botón (0fr → 1fr). Cerrado, `visibility` lo saca de Tab y de los lectores. El script solo pone `is-on`
+   (src/scripts/despliegue.js) y sostiene en su sitio el botón tocado si algo de arriba cambia de alto. */
+.desp { display: grid; grid-template-rows: 0fr; visibility: hidden;
+  transition: grid-template-rows var(--desp-cerrar) var(--desp-curva), visibility 0s linear var(--desp-cerrar); }
+.desp.is-on { grid-template-rows: 1fr; visibility: visible;
+  transition: grid-template-rows var(--desp-abrir) var(--desp-curva), visibility 0s; }
+.desp > * { overflow: hidden; min-height: 0; }
+@media (prefers-reduced-motion: reduce) { .desp, .desp.is-on { transition: none; } }
+
 /* ─── Reset ─────────────────────────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html  { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
