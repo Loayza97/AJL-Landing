@@ -195,6 +195,24 @@ const FORMA_AL_PAGAR = (f) => `forma_pago = CASE WHEN ${f} = 1 THEN 'transferenc
 // La transferencia es solo del pago completo: una reserva mensual no pasa.
 const NO_MENSUAL_SI_TRANSF = (f, col = 'forma_pago') => `(${f} = 0 OR COALESCE(${col}, 'completo') <> 'mensual')`;
 
+// La forma de pago se elige al pagar (Alejandro, 22-dic-2026): mientras la reserva sigue solo apartada se
+// puede cambiar entre 'completo' y 'mensual', con su monto. ids: la reserva, o las dos de una pareja (cada
+// fila con su mitad); cambian todas o ninguna. Con el pago ya empezado («pagando») no cambia nada: una
+// preferencia o una suscripción de Mercado Pago abierta con el monto anterior podría pagarse después.
+// Devuelve si cambió.
+export async function fijarForma(db, { ids, forma, montoCentimos, ahora }) {
+  if (!Array.isArray(ids) || !ids.length || !['completo', 'mensual'].includes(forma) || !Number.isInteger(montoCentimos) || montoCentimos <= 0) {
+    throw new Error('fijarForma: reservas, forma o monto inválidos');
+  }
+  const marcas = ids.map((_, i) => `?${i + 4}`).join(', ');
+  const res = await db.prepare(
+    `UPDATE reservas SET forma_pago = ?1, monto_centimos = ?2, actualizado_en = ?3
+     WHERE id IN (${marcas})
+       AND (SELECT COUNT(*) FROM reservas WHERE id IN (${marcas}) AND estado = 'apartada' AND retencion_hasta >= ?3) = ${ids.length}`,
+  ).bind(forma, montoCentimos, ahora.toISOString(), ...ids).run();
+  return res.meta.changes === ids.length;
+}
+
 // pagador: quien paga (va a Mercado Pago); paraMi: es el mismo paciente. Sin pagador (llamadas viejas), quien paga es el paciente.
 // transferencia: en vez de Mercado Pago, paga por transferencia y manda el comprobante (forma_pago 'transferencia').
 export async function guardarDatosYPagar(db, { reserva, cliente, pagador = null, paraMi = true, condicionesVersion, novedades, ahora, transferencia = false }) {

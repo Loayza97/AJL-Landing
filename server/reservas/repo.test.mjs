@@ -525,3 +525,65 @@ test('sin el tope por nutri no se escribe nada', async () => {
   const { n: filas } = await db.prepare('SELECT COUNT(*) AS n FROM reservas').first();
   assert.equal(filas, 0);
 });
+
+// ─── La forma de pago se elige al pagar (22-dic-2026): fijarForma ────────────
+
+test('fijarForma: una reserva apartada cambia de forma y de monto', async () => {
+  const db = d1DePrueba();
+  await ret(db, { id: 'f1', token: 'tf1' });
+  assert.equal(await repo.fijarForma(db, { ids: ['f1'], forma: 'mensual', montoCentimos: 36000, ahora: mas(5) }), true);
+  let r = await repo.reservaPorId(db, 'f1');
+  assert.deepEqual([r.forma_pago, r.monto_centimos, r.estado, r.actualizado_en], ['mensual', 36000, 'apartada', mas(5).toISOString()]);
+  // Y de vuelta, mientras siga apartada.
+  assert.equal(await repo.fijarForma(db, { ids: ['f1'], forma: 'completo', montoCentimos: 108000, ahora: mas(6) }), true);
+  r = await repo.reservaPorId(db, 'f1');
+  assert.deepEqual([r.forma_pago, r.monto_centimos], ['completo', 108000]);
+});
+
+test('fijarForma: con el pago ya empezado («pagando») no cambia nada', async () => {
+  const db = d1DePrueba();
+  await ret(db, { id: 'f2', token: 'tf2' });
+  await repo.guardarDatosYPagar(db, { reserva: await repo.reservaPorId(db, 'f2'), cliente, condicionesVersion: 'v', novedades: false, ahora: t0 });
+  const antes = await repo.reservaPorId(db, 'f2');
+  assert.equal(antes.estado, 'pagando');
+  assert.equal(await repo.fijarForma(db, { ids: ['f2'], forma: 'mensual', montoCentimos: 36000, ahora: mas(1) }), false);
+  assert.deepEqual(await repo.reservaPorId(db, 'f2'), antes);
+});
+
+test('fijarForma: una retención vencida, confirmada o inexistente no cambia', async () => {
+  const db = d1DePrueba();
+  await ret(db, { id: 'f3', token: 'tf3' });
+  assert.equal(await repo.fijarForma(db, { ids: ['f3'], forma: 'mensual', montoCentimos: 36000, ahora: mas(16) }), false);
+  assert.equal((await repo.reservaPorId(db, 'f3')).forma_pago, 'completo');
+  await db.prepare(`UPDATE reservas SET estado = 'confirmada' WHERE id = 'f3'`).run();
+  assert.equal(await repo.fijarForma(db, { ids: ['f3'], forma: 'mensual', montoCentimos: 36000, ahora: t0 }), false);
+  assert.equal(await repo.fijarForma(db, { ids: ['no-existe'], forma: 'mensual', montoCentimos: 36000, ahora: t0 }), false);
+  const r = await repo.reservaPorId(db, 'f3');
+  assert.deepEqual([r.forma_pago, r.monto_centimos], ['completo', 108000]);
+});
+
+test('fijarForma en una pareja: las dos filas o ninguna', async () => {
+  const db = d1DePrueba();
+  const fila = (id, orden, inicio) => ({ id, token: `t${id}`, producto: 'pareja_constancia', duracion_meses: 3, monto_centimos: 97500, peso_tope: 1,
+    nutricionista_id: 'nico', inicio_utc: inicio, fecha_lima: '2026-10-06', modalidad: 'presencial', duracion_min: 60, pareja_id: 'pa', pareja_orden: orden });
+  const res = await repo.crearRetencionPareja(db, { a: fila('pa', 1, '2026-10-06T19:00:00Z'), b: fila('pb', 2, '2026-10-06T20:00:00Z'),
+    minutosBloque: 120, ahora: t0, tope: 9999, topeNutri: 9999 });
+  assert.equal(res.ok, true);
+  const montos = async () => (await repo.reservasDePareja(db, 'pa')).map((x) => [x.forma_pago, x.monto_centimos]);
+  assert.equal(await repo.fijarForma(db, { ids: ['pa', 'pb'], forma: 'mensual', montoCentimos: 32500, ahora: mas(1) }), true);
+  assert.deepEqual(await montos(), [['mensual', 32500], ['mensual', 32500]]);
+  // Si una de las dos ya no está apartada, ninguna cambia.
+  await db.prepare(`UPDATE reservas SET estado = 'pagando' WHERE id = 'pb'`).run();
+  assert.equal(await repo.fijarForma(db, { ids: ['pa', 'pb'], forma: 'completo', montoCentimos: 97500, ahora: mas(2) }), false);
+  assert.deepEqual(await montos(), [['mensual', 32500], ['mensual', 32500]]);
+});
+
+test('fijarForma: solo «completo» o «mensual», con un monto entero mayor que cero y al menos una reserva', async () => {
+  const db = d1DePrueba();
+  await ret(db, { id: 'f5', token: 'tf5' });
+  for (const malo of [{ forma: 'transferencia' }, { forma: 'cuotas' }, { montoCentimos: 0 }, { montoCentimos: 360.5 }, { montoCentimos: null }, { ids: [] }]) {
+    await assert.rejects(repo.fijarForma(db, { ids: ['f5'], forma: 'mensual', montoCentimos: 36000, ahora: t0, ...malo }), /fijarForma/, JSON.stringify(malo));
+  }
+  const r = await repo.reservaPorId(db, 'f5');
+  assert.deepEqual([r.forma_pago, r.monto_centimos], ['completo', 108000]);
+});
