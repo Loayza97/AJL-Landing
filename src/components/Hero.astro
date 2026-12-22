@@ -85,7 +85,7 @@ import CuponLinea from './navidad/CuponLinea.astro';
 }
 .hero__inner { display: grid; gap: 1.25rem; }
 .hero__title {
-  font-size: clamp(2.25rem, 9.6vw, 3.75rem);
+  font-size: var(--letra-portada);
   font-weight: 800;
   line-height: 1.08;
   letter-spacing: -0.02em;
@@ -94,11 +94,11 @@ import CuponLinea from './navidad/CuponLinea.astro';
 .hero__accent { color: var(--dorado-texto); }
 /* «dietas» va tachado con una línea dorada gruesa. */
 .hero__tachar { text-decoration: line-through; text-decoration-thickness: 4px; text-decoration-color: var(--dorado); }
-.hero__sub { color: var(--gris); font-size: clamp(1rem, 2vw, 1.0625rem); margin: 0 0 1rem; max-width: 34rem; }
+.hero__sub { color: var(--gris); font-size: var(--letra-bajada); margin: 0 0 1rem; max-width: 34rem; }
 .hero__cta-group { display: flex; flex-direction: column; align-items: stretch; }
-.hero .btn-primary { width: 100%; padding-block: 1.05rem; }
-.hero__confianza { font-size: 0.8125rem; font-weight: 600; color: var(--gris); text-align: center; margin-top: 0.65rem; }
-.hero__foto img { width: 100%; height: auto; border-radius: 18px; }
+.hero .btn-primary { width: 100%; }
+.hero__confianza { font-size: var(--letra-apoyo); font-weight: 600; color: var(--gris); text-align: center; margin-top: 0.65rem; }
+.hero__foto img { width: 100%; height: auto; border-radius: var(--esquina-marco); }
 
 /* El título aparece subiendo en medio segundo; después, el texto y el botón. */
 @keyframes hero-sube { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }

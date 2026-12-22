@@ -29,7 +29,7 @@
   background: var(--verde-osc);
   color: var(--white);
   border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 14px;
+  border-radius: var(--esquina);
   padding: 1.25rem 1.5rem;
   z-index: 999;
   flex-direction: row;
@@ -39,7 +39,7 @@
 }
 
 .cookie-banner__text {
-  font-size: 0.82rem;
+  font-size: var(--letra-apoyo);
   color: #aaaaaa;
   line-height: 1.55;
   flex: 1;
@@ -60,7 +60,7 @@
 /* Mismo tamaño y prominencia en ambos: un "Rechazar" empequeñecido
    convierte la elección en decorativa y anula el consentimiento. */
 .cookie-banner__btn {
-  font-size: 0.85rem;
+  font-size: var(--letra-apoyo);
   padding: 0.625rem 1.25rem;
   min-height: 44px;
   flex: 1;
@@ -79,12 +79,11 @@
     align-items: stretch;
     gap: 0.6rem;
     padding: 0.8rem 0.95rem;
-    border-radius: 12px;
   }
 
-  .cookie-banner__text { font-size: 0.72rem; line-height: 1.42; }
+  .cookie-banner__text { font-size: var(--letra-legal); line-height: 1.42; }
   .cookie-banner__acciones { width: 100%; gap: 0.5rem; }
-  .cookie-banner__btn { padding: 0.5rem 1rem; font-size: 0.82rem; }
+  .cookie-banner__btn { padding: 0.5rem 1rem; }
 }
 /* Sobre el azul del aviso, «Rechazar» va en el dorado claro: tiene que leerse igual de bien que «Aceptar». */
 .cookie-banner .btn-outline { color: var(--dorado); border-color: var(--dorado); }

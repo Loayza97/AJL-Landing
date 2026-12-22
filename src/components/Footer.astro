@@ -55,19 +55,19 @@ import { contacto } from '../data/contacto.js';
 }
 
 .footer__logo {
-  font-size: 1.2rem;
+  font-size: var(--letra-grupo);
   font-weight: 800;
   color: var(--dorado-texto);
   letter-spacing: -0.3px;
 }
 
 .footer__tagline {
-  font-size: 0.85rem;
+  font-size: var(--letra-apoyo);
   color: var(--gris);
 }
 
 .footer__location {
-  font-size: 0.75rem;
+  font-size: var(--letra-legal);
   color: var(--gris);
   letter-spacing: 0.5px;
 }
@@ -91,12 +91,12 @@ import { contacto } from '../data/contacto.js';
 }
 
 .footer__copy {
-  font-size: 0.78rem;
+  font-size: var(--letra-legal);
   color: var(--gris);
 }
 
 .footer__privacy {
-  font-size: 0.78rem;
+  font-size: var(--letra-legal);
   color: var(--gris);
   display: flex;
   flex-wrap: wrap;
@@ -120,18 +120,18 @@ import { contacto } from '../data/contacto.js';
   margin-top: 0.25rem;
   padding: 0.4rem 0.85rem;
   border: 1px solid var(--linea);
-  border-radius: 999px;
-  font-size: 0.78rem;
+  border-radius: var(--pildora);
+  font-size: var(--letra-legal);
   font-weight: 700;
   color: var(--gris);
   transition: border-color var(--transition), color var(--transition);
 }
 
 .footer__reclamaciones:hover { border-color: var(--dorado-texto); color: var(--dorado-texto); }
-.footer__reclamaciones-icon { font-size: 0.95rem; }
+.footer__reclamaciones-icon { font-size: var(--letra-lectura); }
 
 .footer__disclaimer {
-  font-size: 0.7rem;
+  font-size: var(--letra-legal);
   color: var(--gris);
   line-height: 1.5;
   max-width: 280px;

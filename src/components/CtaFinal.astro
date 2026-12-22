@@ -34,16 +34,16 @@ import { WA_FALLBACK_URL } from '../config.js';
 }
 
 .cta-final__title {
-  font-size: clamp(1.8rem, 5vw, 2.7rem);
+  font-size: var(--letra-titulo);
   font-weight: 800;
-  line-height: 1.14;
+  line-height: 1.12;
   color: var(--azul);
   max-width: 720px;
   margin: 0 auto 1rem;
 }
 
 .cta-final__sub {
-  font-size: clamp(1rem, 2.2vw, 1.15rem);
+  font-size: var(--letra-bajada);
   color: var(--gris);
   max-width: 600px;
   margin: 0 auto 2rem;
@@ -61,13 +61,13 @@ import { WA_FALLBACK_URL } from '../config.js';
   color: #0d1020;
   font-weight: 800;
   letter-spacing: 0;
-  font-size: 1.05rem;
+  font-size: var(--letra-lectura);
   white-space: nowrap;
   max-width: 100%;
-  padding: 1rem 2.25rem;
-  border-radius: 999px;
-  min-height: 54px;
-  box-shadow: 0 8px 22px rgba(37, 211, 102, 0.35);
+  padding: 0.75rem 2.25rem;
+  border-radius: var(--pildora);
+  min-height: var(--alto-boton);
+  box-shadow: var(--sombra-boton-wa);
   transition: transform var(--transition), box-shadow var(--transition);
 }
 
@@ -77,6 +77,6 @@ import { WA_FALLBACK_URL } from '../config.js';
 }
 
 @media (max-width: 420px) {
-  .cta-final__btn { font-size: 1rem; padding-inline: 1.5rem; gap: 0.5rem; }
+  .cta-final__btn { padding-inline: 1.5rem; gap: 0.5rem; }
 }
 </style>

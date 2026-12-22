@@ -58,3 +58,36 @@
   --font:      'Poppins', 'Poppins reserva', system-ui, sans-serif;
   --font-head: var(--font);
 }
+
+/* ─── Medidas (pulido del 22-dic-2026) ──────────────────────────────────────────────────────────
+   Una sola escala para la portada y para la lista de planes. Antes cada pieza traía su número:
+   27 tamaños de letra en celular y 29 en computadora, 8 a 10 esquinas distintas y 7 a 8 sombras.
+   En código nuevo se usa uno de estos nombres; no se escribe un tamaño suelto. */
+:root {
+  /* Letra: ocho pasos. Los tres del medio crecen un paso desde 900 px de ancho. */
+  --letra-legal:     0.75rem;    /* 12 · avisos legales, etiquetas, unidad del precio */
+  --letra-apoyo:     0.875rem;   /* 14 · texto de apoyo */
+  --letra-lectura:   1rem;       /* 16 · texto para leer y botones */
+  --letra-bajada:    1rem;       /* 16 → 18 · bajada de una sección, nombre de un plan, pregunta */
+  --letra-grupo:     1.125rem;   /* 18 → 20 · título de un grupo */
+  --letra-destacado: 1.125rem;   /* 18 → 24 · el precio de una fila */
+  --letra-titulo:    clamp(1.75rem, 4.5vw, 2.875rem);   /* 28 → 46 · título de sección */
+  --letra-portada:   clamp(2.25rem, 9.6vw, 3.75rem);    /* 36 → 60 · título de la portada */
+
+  /* Esquinas: dos, más la píldora. Lo redondo de verdad (fotos de perfil, botón de play) va en 50 %. */
+  --esquina:       14px;    /* filas, cajas y botones rectos */
+  --esquina-marco: 18px;    /* fotos, videos y el mapa */
+  --pildora:       999px;
+
+  /* Sombras: una para lo grande, una para lo chico y la de los botones (dorada o verde, según el botón). */
+  --sombra-marco: 0 10px 30px rgba(var(--azul-rgb), 0.10);
+  --sombra-chica: 0 4px 14px rgba(var(--azul-rgb), 0.12);
+  --sombra-boton: 0 8px 22px rgba(var(--dorado-rgb), 0.35);
+  --sombra-boton-wa: 0 8px 22px rgba(37, 211, 102, 0.35);   /* el botón verde de WhatsApp */
+
+  /* Alto de un botón principal. */
+  --alto-boton: 56px;
+}
+@media (min-width: 900px) {
+  :root { --letra-bajada: 1.125rem; --letra-grupo: 1.25rem; --letra-destacado: 1.5rem; }
+}
