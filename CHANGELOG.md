@@ -2,6 +2,15 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## 2026-12-22 · desplegables de la lista de planes (sin publicar todavía)
+
+Alejandro, 22-dic-2026, por voz, relayado por el chat orquestador: «cuando le doy clic a que incluye dos sesiones, hay como que un desplegado tosco»; al abrir Plan Parejas con «Qué incluye» abierto, «de golpe se cierra». Comparó en vivo «a la vez» con «en secuencia» y descartó la secuencia («se ve un poco raro»).
+
+- «Qué incluye», Plan Parejas y «Todos los planes incluyen» se abren igual: crecen desde su botón en 0,28 s y se cierran en 0,2 s, con la misma curva.
+- Al abrir Plan Parejas, «Qué incluye» se recoge (antes desaparecía de golpe) y el botón tocado se queda en su sitio (antes subía hasta 391 px en celular).
+- En «Todos los planes incluyen», abrir una línea con otra abierta ya no hace saltar la que tocaste.
+- Con «menos movimiento» no se anima; sin JavaScript, los tres quedan abiertos. «Qué incluye» pasa a ser un botón accesible, como los otros dos.
+
 ## 2026-12-22 · publicado (orden visual: contraste, esquinas, sombras y letra a la escala)
 
 Alejandro, 22-dic-2026, por voz, relayado por el chat orquestador, tras revisar lado a lado cada cambio (del 5.1 al 5.8): «Sí, esos 5 ajustes están bien. Publica.» (18:41). Antes: «Sí, la web pasa a ser la oficial» (17:00), y el subtítulo del video se queda.
