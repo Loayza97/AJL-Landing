@@ -104,7 +104,10 @@ const { ideas, detalle, id, nota, etiqueta = 'Qué incluyen todos los planes', b
   text-align: left; font-family: var(--font); color: var(--if-ink);
 }
 .if-franja--solo { border: 0; background: none; padding: 0; margin-top: 16px; text-align: center; }
-.if-franja--solo .if-ventana { text-align: left; left: 50%; margin-left: calc(min(340px, 100% - 24px) / -2); top: calc(100% + 8px); }
+/* La evaluación abre su detalle en el lugar, a todo el ancho de su caja, y empuja lo de abajo. Antes flotaba en
+   340 px y su texto largo bajaba hasta la sección siguiente (Alejandro, 22-dic-2026: «extremadamente delgadita y
+   súper larga y llega … hasta el módulo de nos encontramos en Lince»). */
+.if-franja--solo .if-ventana { position: relative; top: auto; left: auto; width: 100%; margin: 10px 0 0; text-align: left; box-shadow: none; }
 .if-franja * { box-sizing: border-box; }
 .if-franja .if-t { margin: 0 0 6px; font-family: inherit; font-size: var(--letra-apoyo); font-weight: 600; letter-spacing: 0; line-height: 1.35; color: inherit; }
 .if-nota { font-weight: 500; font-size: var(--letra-legal); color: var(--if-muted); }

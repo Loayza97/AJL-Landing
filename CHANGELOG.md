@@ -2,6 +2,12 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## 2026-12-22 · publicado (cajas «Ver cómo funciona» y «Ver en qué consiste»)
+
+Alejandro, 22-dic-2026, por voz: la caja de «Ver cómo funciona» de Plan Parejas «es extremadamente delgadita y súper larga y llega … hasta el módulo de nos encontramos en Lince». Publicación, relayada por el chat orquestador: «Publica ese cambio.»
+
+- «Ver cómo funciona» de Plan Parejas y «Ver en qué consiste» de la evaluación se abren en su lugar, a todo el ancho de su caja, y empujan lo de abajo. Antes la de Parejas medía 111 px de ancho y 2.535 px de alto y bajaba más de 2.000 px fuera de los planes.
+
 ## 2026-12-22 · publicado (pulido de la portada, propuesta B)
 
 Alejandro, 22-dic-2026, después de comparar en vivo la versión publicada con las propuestas A y B: «si me gustaria optar por la opcion mas delgada» (la B). Publicación: «hazlo», en respuesta a «¿Publico la B ya?». Reemplaza la lista de planes centrada de 720 px en computadora (arreglo del 22-dic, «Sí, ármalo») por dos columnas desde 1.000 px; se le avisó antes de elegir.
