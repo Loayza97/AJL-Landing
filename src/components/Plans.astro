@@ -301,6 +301,8 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
 .ap-op .ap-cu { font-size: inherit; }
 .ap-op .ap-sinjs { flex-basis: 100%; }
 .ap-seguir { margin-top: 4px; }
+/* La sección es crema: el círculo del check va blanco para que se vea (en /reservar/ el fondo es más claro). */
+.ajl-planes :global(.il-check circle) { fill: var(--paper); }
 @media (min-width: 720px) { .ap-ops, .ap-seguir { max-width: 560px; width: 100%; margin-left: auto; margin-right: auto; } }
 @media (prefers-reduced-motion: reduce) { .ap-op, .ap-op input { transition: none; } }
 

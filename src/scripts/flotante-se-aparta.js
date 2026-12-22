@@ -8,6 +8,7 @@ export const SELECTORES_QUE_NO_SE_TAPAN = [
   '.rs-btn',
   'button[type="submit"]',
   '.btn-primary',
+  '.ap-seguir', // «Continuar» de los planes de la portada (22-dic-2026: el flotante lo tapaba)
   '.cta-final__btn',
   'footer',
 ].join(', ');
