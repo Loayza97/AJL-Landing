@@ -44,7 +44,7 @@ const faqSchema = {
   <div class="container">
     <p class="label">Preguntas frecuentes</p>
     <h2 class="title" style="margin-bottom: 3rem;">
-      Resuelve tus dudas antes<br />de escribirnos.
+      Resuelve tus dudas antes<br class="faq-corte" /> de escribirnos.
     </h2>
 
     <div class="faq-list" role="list">
@@ -119,4 +119,7 @@ const faqSchema = {
   line-height: 1.65;
   max-width: 65ch;
 }
+
+/* El corte a mano del título es para pantallas anchas: en un celular caía a mitad de renglón y dejaba «antes» solo. */
+@media (max-width: 768px) { .faq-corte { display: none; } }
 </style>
