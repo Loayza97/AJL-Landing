@@ -350,7 +350,7 @@ button.sel-d[aria-pressed=true] { background: var(--ink); color: #fff; }
 #p4-transferir { margin-top: 10px; }
 
 /* La evaluación aparte, debajo de «Continuar» (21-dic-2026, opción C). Caja apagada y botón de borde: segundo nivel. */
-.rs-eval { max-width: 560px; margin-top: 22px; background: var(--crema); border-radius: var(--esquina); padding: 14px 16px; text-align: left; }
+.rs-eval { max-width: 560px; margin-top: 22px; background: var(--crema-hondo); border-radius: var(--esquina); padding: 14px 16px; text-align: left; }
 .rs-eval-k { margin: 0 0 2px; font-size: var(--letra-lectura); font-weight: var(--peso-titulo); color: var(--azul); }
 .rs-eval-tx { margin: 0; font-size: var(--letra-apoyo); line-height: 1.45; color: var(--muted); }
 .rs-eval-tx b { font-weight: 600; color: var(--azul); }
