@@ -25,7 +25,7 @@ const waHref = `https://wa.me/${contacto.whatsappNumber}?text=${encodeURICompone
     <div class="nv-tabla" role="table" aria-label="Precios con la oferta de Navidad">
       {filas.map((f) => (
         <div class:list={['nv-fila', { 'nv-fila--star': f.star }]} role="row">
-          <div class="nv-plan" role="rowheader">{f.star && <em>✦ El que recomendamos</em>}<strong>{f.n}</strong></div>
+          <div class="nv-plan" role="rowheader">{f.star && <em>✦ Recomendado</em>}<strong>{f.n}</strong></div>
           <div class="nv-antes" role="cell"><span class="nv-lab">Precio de 1 mes</span>{soles(f.base)}</div>
           <div class="nv-ahora" role="cell"><span class="nv-lab">Con la oferta</span><span class="nv-p"><span class="nv-cu">S/</span>{f.oferta}</span><span class="nv-e">al mes</span></div>
           <div class="nv-tot" role="cell"><span class="nv-lab">Total</span>3 meses <b>{soles(f.oferta * 3)}</b><br />6 meses <b>{soles(f.oferta * 6)}</b></div>

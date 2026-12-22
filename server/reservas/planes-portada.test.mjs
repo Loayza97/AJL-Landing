@@ -24,7 +24,7 @@ test('planes: «Ver qué incluye» tiene un detalle por idea, con su título', (
 });
 
 test('planes: una sola recomendada, con su cinta', () => {
-  assert.deepEqual(monthlyPlans.filter((p) => p.highlight).map((p) => [p.id, p.badge]), [['constancia', 'El que recomendamos']]);
+  assert.deepEqual(monthlyPlans.filter((p) => p.highlight).map((p) => [p.id, p.badge]), [['constancia', 'Recomendado']]);
 });
 
 test('planes: los precios y los textos no se escriben dentro del componente', () => {

@@ -33,7 +33,7 @@ test('familiares: Parejas en tres tarjetas, con los precios de planParejas y una
   assert.deepEqual(op.tarjetas.map((t) => t.unidad), ['cada uno', 'al mes, cada uno', 'al mes, cada uno']);
   assert.deepEqual(op.tarjetas.map((t) => t.unidadLosDos), ['los dos', 'al mes los dos', 'al mes los dos']);
   assert.deepEqual(op.tarjetas.filter((t) => t.highlight).map((t) => t.id), ['pareja_constancia']);
-  assert.equal(op.badge, 'El que recomendamos');
+  assert.equal(op.badge, 'Recomendado');
 });
 
 test('familiares: la misma franja de tres ideas, «para cada uno», con su propio detalle', () => {

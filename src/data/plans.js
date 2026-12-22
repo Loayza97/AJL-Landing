@@ -90,7 +90,7 @@ export const plans = {
     culqiLink: 'https://express.culqi.com/pago/D4E12ED399',
     sessionsPerMonth: 2,
     single: false,
-    badge: 'El que recomendamos',
+    badge: 'Recomendado',
     highlight: true,
     programs: [
       { label: '3 meses', months: 3, total: 'S/1.080', totalSoles: 1080 },
@@ -193,7 +193,7 @@ export const planParejas = {
     { id: 'pareja_constancia', internalName: 'Pareja Constancia', sesiones: 7, frecuencia: ['3 el primer mes,', 'luego cada 15 días'], cadaUno: 325, losDos: 650, totalLosDos: 1950, highlight: true },
   ],
   // Igual que en los planes individuales: un solo catálogo (21-dic-2026). Antes, «★ Recomendado» del banner.
-  badgeRecomendado: 'El que recomendamos',
+  badgeRecomendado: 'Recomendado',
   // 1 mes, sin paquete.
   mesSuelto: { id: 'pareja_mes', internalName: 'Pareja 1 mes', sesiones: 3, detalle: 'Un mes de seguimiento', cadaUno: 420, losDos: 840 },
   // Lo que incluye (21-dic-2026): las mismas tres ideas de `incluyenTodos`, «para cada uno», y aquí el
