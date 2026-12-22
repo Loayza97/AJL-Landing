@@ -7,7 +7,8 @@
 
 export const BOLITAS = Object.freeze(['Plan', 'Horario', 'Datos', 'Pago']);
 
-// Elegir el plan (p1), ver el Plan Parejas (pp) y elegir la duración (p2) son una sola bolita: «Plan».
+// Elegir el plan y los meses (p1) es la bolita «Plan». Hasta el 22-dic-2026 también lo eran la pantalla del Plan
+// Parejas (pp) y la de duración (p2), que ya no existen; siguen en el mapa por si una página en caché las pide.
 // «Pago» (4) ocurre en Mercado Pago, salvo con transferencia (21-dic-2026): su pantalla «Transfiere…» (pt) es la 4.
 const BOLITA_POR_PASO = new Map([['p1', 1], ['pp', 1], ['p2', 1], ['p3', 2], ['p4', 3], ['pt', 4]]);
 

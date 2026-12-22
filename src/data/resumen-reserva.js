@@ -47,7 +47,7 @@ export function textoBotonPago(r) {
 
 /**
  * Título del Plan Parejas con sus sesiones (Alejandro, 21-dic-2026: el resumen de los planes mensuales dice cuántas
- * sesiones son): «Plan Parejas · 7 sesiones · 3 meses», con los nombres de las filas del paso `pp`. Las sesiones son
+ * sesiones son): «Plan Parejas · 7 sesiones · 3 meses», con los nombres de OPCIONES_PAREJA. Las sesiones son
  * de cada uno. Si el producto no es de parejas, null.
  * @param {string} producto
  * @param {{ id: string, nombre: string }[]} opciones  OPCIONES_PAREJA (src/data/pago-parejas.js)
@@ -55,4 +55,34 @@ export function textoBotonPago(r) {
 export function tituloPareja(producto, opciones) {
   const o = opciones.find((x) => x.id === producto);
   return o ? `Plan Parejas · ${o.nombre}` : null;
+}
+
+/**
+ * La reserva tal como se pagaría con una forma (22-dic-2026: la forma se elige en el paso 4, después de apartar la
+ * hora): la misma reserva con esa forma y el monto que el servidor cotizó para ella en `formas`. Si el servidor no
+ * ofrece esa forma, devuelve la reserva tal cual.
+ * @param {ReservaApartada & { formas?: { completo?: { monto_centimos: number }, mensual?: { monto_centimos: number, cobros?: number } | null } }} r
+ * @param {'mensual' | 'completo'} forma
+ */
+export function reservaConForma(r, forma) {
+  const f = r.formas?.[forma];
+  if (!f) return r;
+  return { ...r, forma, forma_pago: forma, monto_centimos: f.monto_centimos, cobros: forma === 'mensual' ? f.cobros ?? null : null };
+}
+
+/**
+ * Las dos filas de «¿Cómo quieres pagar?» del paso 4, con los montos que cotizó el servidor (textos aprobados por
+ * Alejandro el 21-dic-2026: una línea por opción, sin condiciones ni cuotas): «Un cobro cada mes · S/325 al mes,
+ * durante 6 meses · solo con tarjeta» y «Todo ahora · S/1.950 · con transferencia, Yape o tarjeta». En el Plan
+ * Parejas los montos son de los dos y lo dicen.
+ * @param {{ completo: { monto_centimos: number }, mensual: { monto_centimos: number, cobros: number } }} formas
+ * @param {{ pareja?: boolean }} [extra]
+ */
+export function lineasForma(formas, { pareja = false } = {}) {
+  const { completo, mensual } = formas;
+  return {
+    mensual: { titulo: 'Un cobro cada mes',
+      detalle: `${soles(mensual.monto_centimos)} al mes${pareja ? ', los dos' : ''}, durante ${mensual.cobros} meses · solo con tarjeta` },
+    completo: { titulo: 'Todo ahora', detalle: `${soles(completo.monto_centimos)}${pareja ? ' los dos' : ''} · con transferencia, Yape o tarjeta` },
+  };
 }

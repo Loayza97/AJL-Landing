@@ -41,7 +41,8 @@ test('bolitas: las anteriores quedan hechas, la del paso es la actual y el resto
 
 test('bolitas: cada paso de /reservar/ lleva su barra', () => {
   const pagina = leer('src/pages/reservar/index.astro');
-  for (const paso of ['p1', 'pp', 'p2', 'p3', 'p4']) assert.ok(pagina.includes(`<Bolitas paso="${paso}" />`), paso);
+  // Desde el 22-dic-2026 no hay pantalla de duración (p2) ni pantalla propia de Parejas (pp).
+  for (const paso of ['p1', 'p3', 'p4']) assert.ok(pagina.includes(`<Bolitas paso="${paso}" />`), paso);
   assert.ok(!/Paso \d de 4/.test(pagina), 'ya no se dice «Paso n de 4»');
 });
 

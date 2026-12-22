@@ -1,19 +1,21 @@
-// Controlador del flujo /reservar/: P1 acompañamiento → P2 duración → P3 hora
-// → P4 datos → Mercado Pago, o pantalla «Transfiere…» (pt) si paga por transferencia. Montos, disponibilidad y vencimientos los decide
-// el servidor; esta página solo guía.
+// Controlador del flujo /reservar/: P1 plan y meses (ListaPlanes.astro) → P3 hora → P4 datos y forma de pago
+// → Mercado Pago, o pantalla «Transfiere…» (pt) si paga por transferencia. Desde el 22-dic-2026 no hay pantalla de
+// duración (p2) ni pantalla propia del Plan Parejas (pp), y «¿Cómo quieres pagar?» se pregunta en el paso 4.
+// Montos, disponibilidad y vencimientos los decide el servidor; esta página solo guía.
 import { NOMBRE_MODALIDAD, nodoDonde } from './donde.js';
 import { montarSelector } from './selector-horas.js';
-import { formatoSoles, ordenDuraciones } from '../data/duraciones.js';
+import { formatoSoles } from '../data/duraciones.js';
 import { validarDatos, validarDatosPareja, validarPacientePareja, hoyEnLima, pideConsentimientoTutor } from '../data/validar-datos.js';
 import { telefonoCompleto, placeholderTelefono, whatsappCompleto } from '../data/telefono.js';
 import { destinoLink } from '../data/links-reserva.js';
-import { resumenReserva, textoBotonPago, esMensual, esPareja, tituloPareja } from '../data/resumen-reserva.js';
+import { resumenReserva, textoBotonPago, esMensual, esPareja, tituloPareja, lineasForma, reservaConForma } from '../data/resumen-reserva.js';
 import { nodoResumen } from './resumen.js';
 import { vigilarCampos } from './campos.js';
 import { armarFecha } from '../data/fecha-nacimiento.js';
 import { mejorarFechas } from './fecha-nacimiento.js';
 import { datosParaQuien } from '../data/para-quien.js';
-import { OPCIONES_PAREJA, FALTA_FORMA, preguntaForma, totalPareja, lineasFormaPareja } from '../data/pago-parejas.js';
+import { OPCIONES_PAREJA } from '../data/pago-parejas.js';
+import { montarListaPlanes } from './lista-planes.js';
 import { mejorarDesplegables } from './desplegable.js';
 import { enlaceComprobante, horaLimite } from '../data/transferencia.js';
 
@@ -23,10 +25,11 @@ const soles = (c) => formatoSoles(Math.round(c / 100));
 // ¿Está abierto el pago mensual (SUSCRIPCIONES_ABIERTAS) y la venta web del Plan Parejas (PAREJAS_ABIERTAS)? Lo decide
 // el servidor; si no se puede saber, se asume que no.
 const opcionesServidor = fetch('/api/reservas/opciones', { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
-const suscripcionesAbiertas = opcionesServidor.then((d) => d?.suscripciones === true);
 const parejasAbiertas = opcionesServidor.then((d) => d?.parejas === true);
-// pareja: la compra es del Plan Parejas (bloque de 2 h y formulario de dos).
-const estado = { producto: null, duracion: null, forma: 'completo', pareja: false, reserva: null, reloj: null, selector: null };
+// pareja: la compra es del Plan Parejas (bloque de 2 h y formulario de dos). forma: la que se ve marcada en el paso 4;
+// eligeForma: en el paso 4 hay dos formas para elegir (si no, la forma es la de la reserva); formaElegida: la que la
+// persona marcó, para que siga marcada si cambia de hora.
+const estado = { producto: null, duracion: null, forma: 'completo', eligeForma: false, formaElegida: null, pareja: false, reserva: null, reloj: null, selector: null };
 // Plan Parejas: cada persona tiene su cita de 60 min, una tras otra; el bloque es de 2 h.
 const BLOQUE_PAREJA_MIN = 120;
 // Hora en Lima («5:00 p. m.») de un inicio en UTC, para el resumen del bloque.
@@ -42,24 +45,6 @@ const h = (tag, cls, texto) => {
   return e;
 };
 
-// Una fila con bolita por duración (mockup del 20-dic-2026, Alejandro 21-dic-2026): nombre, una línea y el precio al mes.
-function filaDuracion(o) {
-  const fila = h('label', 'rs-op');
-  const r = h('input');
-  r.type = 'radio';
-  r.name = 'dur';
-  r.value = String(o.meses);
-  const tx = h('span', 'rs-op-tx');
-  tx.append(h('b', null, o.meses === 1 ? 'Mes a mes' : `${o.meses} meses`),
-    h('small', null, o.meses === 1 ? 'Pagas cada mes, sin compromiso'
-      // Solo el ahorro, como el mockup: el total ya sale en «Todo ahora» (Alejandro, 21-dic-2026: «para la 3 me gusta la decisión A»).
-      : o.ahorro ? `Ahorras ${formatoSoles(o.ahorro)}` : `${formatoSoles(o.total)} en total`));
-  const p = h('strong', 'rs-op-p', formatoSoles(o.porMes));
-  p.append(' ', h('small', null, 'al mes'));
-  fila.append(r, tx, p);
-  return fila;
-}
-
 function irA(paso) {
   document.querySelectorAll('.rs-paso').forEach((s) => { s.hidden = s.dataset.paso !== paso; });
   // El paso actual queda en <body data-rs-paso>: lo lee el botón de WhatsApp (WhatsAppDudas.astro).
@@ -70,13 +55,13 @@ function irA(paso) {
 
 // La barra de direcciones lleva el producto y la duración elegidos, así el link se
 // puede copiar y abre en el mismo paso (Joaquín, 2026-10-26). Los demás parámetros (utm…) quedan.
-function marcarUrl(plan, meses, forma) {
+function marcarUrl(plan, meses, opcion) {
   try {
     const u = new URL(location.href);
-    u.searchParams.delete('opcion'); // la tarjeta de Parejas elegida en la portada, solo al entrar
     if (plan) u.searchParams.set('plan', plan); else u.searchParams.delete('plan');
     if (meses) u.searchParams.set('meses', String(meses)); else u.searchParams.delete('meses');
-    if (forma === 'mensual') u.searchParams.set('forma', 'mensual'); else u.searchParams.delete('forma');
+    if (opcion) u.searchParams.set('opcion', opcion); else u.searchParams.delete('opcion'); // la opción del Plan Parejas
+    u.searchParams.delete('forma'); // la forma de pago ya no viaja en el link: se elige en el paso 4
     history.replaceState(history.state, '', u);
   } catch {}
 }
@@ -122,119 +107,37 @@ function medirPaso(experimento) {
   contarUnaVez(`ajl_paso:${experimento}`, experimento);
 }
 
-// Plan Parejas («Elegir horario» del paso `pp`): al calendario de bloques con la opción y la forma de pago elegidas.
-// El mensual solo si el servidor lo tiene abierto.
-async function elegirPareja(id, { duracion, forma }) {
-  if (!(await parejasAbiertas)) return; // venta cerrada: los botones de compra ni se muestran
+// La lista de planes del paso 1 (la misma de la portada). «Continuar» trae lo marcado: un plan con sus meses, o una
+// opción del Plan Parejas (que ya dice sus meses).
+const lista = montarListaPlanes(document.querySelector('[data-lp][data-modo="reserva"]'));
+const PLAN_PAREJAS = 'parejas';
+async function seguirConEleccion({ tipo, id, meses }) {
+  if (tipo === 'pareja') {
+    // Venta web de Parejas cerrada: se compra por WhatsApp (el enlace de dudas del grupo ya lleva el mensaje).
+    if (!(await parejasAbiertas)) { document.querySelector('[data-lp][data-modo="reserva"] .lp-dudas')?.click(); return; }
+    marcarUrl(PLAN_PAREJAS, null, id);
+  } else {
+    marcarUrl(id, meses);
+  }
   estado.producto = id;
-  estado.pareja = true;
-  estado.duracion = Number(duracion) || 1;
-  estado.forma = forma === 'mensual' && estado.duracion > 1 && (await suscripcionesAbiertas) ? 'mensual' : 'completo';
+  estado.pareja = tipo === 'pareja';
+  estado.duracion = Number(meses) || 1;
   abrirP3();
 }
+lista?.alSeguir(seguirConEleccion);
 
-// Paso `pp` (filas con bolita desde el 21-dic-2026): la fila elegida marca su bolita (data-pp-elegir) y se abre
-// «¿Cómo quieren pagar?», que con una sola forma de pago muestra solo el total. `enPp.forma` es null mientras
-// falte elegirla. mover: false al abrir el paso con la recomendada ya marcada (no se baja la página).
-const enPp = { opcion: null, forma: null };
-async function elegirTarjetaPareja(id, { mover = true } = {}) {
-  const opcion = OPCIONES_PAREJA.find((o) => o.id === id);
-  if (!opcion || !$('#pp-pago') || !(await parejasAbiertas)) return; // con la oferta de Navidad el paso no tiene filas
-  const pregunta = preguntaForma(opcion, await suscripcionesAbiertas);
-  const otra = enPp.opcion?.id !== id;
-  enPp.opcion = opcion;
-  document.querySelectorAll('[data-pp-op]').forEach((t) => t.classList.toggle('pp-op--elegida', t.dataset.ppOp === id));
-  document.querySelectorAll('[data-pp-elegir]').forEach((b) => { b.checked = b.dataset.ppElegir === id; });
-  $('#pp-forma').hidden = !pregunta;
-  // Las dos filas con los montos de esta opción (1 mes, o el mensual cerrado: la pregunta ni se muestra).
-  const lineas = lineasFormaPareja(opcion);
-  const linea = (l) => (l ? [h('b', null, l.titulo), h('small', null, l.detalle)] : []);
-  $('#pp-completo-tx').replaceChildren(...linea(lineas.completo));
-  $('#pp-mensual-tx').replaceChildren(...linea(lineas.mensual));
-  pintarFormaPareja();
-  const caja = $('#pp-pago');
-  abrirBloque(caja, true);
-  // Baja hasta «Continuar» cuando la caja terminó de abrirse; si ya se ve entero, no se mueve.
-  if (mover && otra) setTimeout(() => $('#pp-ir').scrollIntoView({ behavior: menosMovimiento() ? 'auto' : 'smooth', block: 'nearest' }), menosMovimiento() ? 0 : 430);
-}
-function pintarFormaPareja() {
-  const { opcion } = enPp;
-  if (!opcion) return;
-  const marcada = $('#pp-mensual').checked ? 'mensual' : $('#pp-completo').checked ? 'completo' : null;
-  enPp.forma = $('#pp-forma').hidden ? 'completo' : marcada;
-  $('#pp-total').classList.remove('pp-total--falta');
-  $('#pp-total').textContent = totalPareja(opcion, enPp.forma);
-}
-function seguirConPareja() {
-  const { opcion, forma } = enPp;
-  if (!opcion) return;
-  if (!forma) {
-    $('#pp-total').classList.add('pp-total--falta');
-    $('#pp-total').textContent = FALTA_FORMA;
-    $('#pp-mensual').focus();
-    return;
-  }
-  elegirPareja(opcion.id, { duracion: opcion.meses, forma });
-}
-
+// Productos sin duración (la evaluación; «Una sola sesión» por un link viejo): directo al calendario.
 function elegirProducto(id) {
   estado.producto = id;
   estado.pareja = false;
-  estado.forma = 'completo';
-  $('#p2-forma').hidden = true;
+  estado.duracion = 1;
   marcarUrl(id);
-  const plan = catalogo[id];
-  if (plan.mensual) {
-    $('#p2-plan').textContent = `${plan.nombre}, con tu plan y tu seguimiento entre sesiones.`;
-    // De la más barata al mes a la más cara (Alejandro, 23-nov-2026); ya marcada la de 3 meses, como el mockup.
-    const filas = ordenDuraciones(plan.duraciones).map(filaDuracion);
-    $('#p2-opciones').replaceChildren(...filas);
-    const marcada = filas.find((f) => f.querySelector('input').value === '3') ?? filas[0];
-    marcada.querySelector('input').checked = true;
-    elegirDuracion(Number(marcada.querySelector('input').value));
-    // El primer beneficio («Sesiones uno a uno…») muestra las sesiones de este plan y, debajo, el texto común.
-    const detalleSesiones = $('#p2-incluye-0 p');
-    if (detalleSesiones) {
-      detalleSesiones.dataset.comun ??= detalleSesiones.textContent;
-      detalleSesiones.replaceChildren(h('b', null, `En este plan, cada mes: ${plan.sesiones.join('; ')}. `), detalleSesiones.dataset.comun);
-    }
-    irA('p2');
-  } else {
-    estado.duracion = 1;
-    abrirP3();
-  }
-}
-
-// La duración marcada en el paso 2. «¿Cómo quieres pagar?» sale solo en 3 y 6 meses con el cobro mensual abierto;
-// el mes a mes se paga una sola vez, sin cobro automático (Alejandro, 2026-11-06).
-function elegirDuracion(meses) {
-  estado.duracion = meses;
-  const d = catalogo[estado.producto].duraciones.find((x) => x.meses === meses);
-  estado.forma = 'completo';
-  $('#p2-forma').hidden = true;
-  suscripcionesAbiertas.then((abiertas) => {
-    if (estado.duracion !== d.meses) return; // eligió otra mientras tanto
-    if (abiertas && d.meses > 1) opcionesForma(d);
-  });
-}
-
-// «¿Cómo quieres pagar?» (mockup del 20-dic-2026; Alejandro, 21-dic-2026): una línea por opción, sin condiciones ni cuotas.
-// Todo ahora: transferencia, Yape o tarjeta (transferencia desde el 21-dic-2026). Cada mes: solo tarjeta.
-function opcionesForma(d) {
-  const linea = (titulo, detalle) => [h('b', null, titulo), h('small', null, detalle)];
-  $('#p2-completo').replaceChildren(...linea('Todo ahora', `${soles(d.total * 100)} · con transferencia, Yape o tarjeta`));
-  // Alejandro, 21-dic-2026: «más simple, es como que 375 al mes, durante 3 meses, eh, se paga solo con tarjeta».
-  $('#p2-mensual').replaceChildren(...linea('Un cobro cada mes',
-    `${soles(d.sus.cuota_centimos)} al mes, durante ${d.meses} meses · solo con tarjeta`));
-  const marcada = document.querySelector('[name=forma]:checked');
-  estado.forma = marcada ? marcada.value : 'completo';
-  $('#p2-forma').hidden = false;
+  abrirP3();
 }
 
 function abrirP3(mensaje = '') {
   $('#p3-error').textContent = mensaje;
-  // En pareja: «Volver» regresa al Plan Parejas y el título habla del bloque de los dos.
-  $('#p3-volver').dataset.volver = estado.pareja ? 'pp' : 'p1';
+  // En pareja el título habla del bloque de los dos.
   $('#p3-titulo').textContent = estado.pareja ? 'Elige el bloque de los dos' : 'Elige tu primera sesión';
   $('#p3-pareja').hidden = !estado.pareja;
   irA('p3');
@@ -267,7 +170,8 @@ async function apartar(eleccion) {
   try {
     const r = await fetch('/api/reservas/apartar', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ producto: estado.producto, duracion: estado.duracion, forma: estado.forma, ...eleccion, liberar: horaApartada(), variante: varianteHero() }),
+      // Sin forma de pago: se elige en el paso 4 y el servidor la fija al pagar (22-dic-2026).
+      body: JSON.stringify({ producto: estado.producto, duracion: estado.duracion, ...eleccion, liberar: horaApartada(), variante: varianteHero() }),
     });
     const d = await r.json();
     if (!r.ok) { $('#p3-error').textContent = d.error || 'Esa hora ya no está disponible.'; estado.selector.recargar(); return; }
@@ -288,13 +192,12 @@ function abrirP4(reserva) {
   estado.reserva = reserva;
   // Una reserva de pareja: `pareja: true` al apartar, o la lista de las dos citas al retomarla (?r=).
   estado.pareja = esPareja(reserva);
-  const mensual = esMensual(reserva);
-  estado.forma = mensual ? 'mensual' : 'completo';
-  // Arriba, el resumen: plan y duración, día y hora, nutricionista y precio (todo del servidor).
-  const segunda = estado.pareja ? reserva.inicio_segunda ?? reserva.pareja?.find((x) => x.orden === 2)?.inicio : null;
-  $('#p4-resumen').replaceChildren(nodoResumen(resumenReserva(reserva, { segundaHora: segunda ? horaLima(segunda) : '', titulo: tituloDe(reserva) })));
+  // ¿Se puede elegir cómo pagar? Solo si el servidor ofrece el cobro mensual para esta compra (3 y 6 meses, con el
+  // cobro mensual abierto) y la forma todavía no quedó fija (queda fija al tocar «Pagar» por primera vez).
+  estado.eligeForma = Boolean(reserva.formas?.mensual && reserva.formas?.completo && !reserva.forma_fija);
+  // El cobro cada mes viene marcado (Alejandro, 22-dic-2026); si la persona ya había elegido, se respeta.
+  estado.forma = estado.eligeForma ? (estado.formaElegida ?? 'mensual') : (esMensual(reserva) ? 'mensual' : 'completo');
   if (estado.pareja) {
-    if (segunda) $('#p4-resumen').append(h('p', 'rs-nota', 'Primero va tu sesión y después la de tu pareja.'));
     $('#p4-guardamos').textContent = 'Guardamos su horario por';
     $('#f-b3-final').append($('#p4-final'));
     abrirBloquePareja(primeroPendiente(), { mover: false });
@@ -305,31 +208,20 @@ function abrirP4(reserva) {
   $('#f-individual').hidden = estado.pareja;
   $('#f-pareja').hidden = !estado.pareja;
   $('#p4-titulo').textContent = estado.pareja ? 'Datos de los dos' : 'Tus datos';
-  $('#p4-resumen').append(nodoDonde(reserva.modalidad));
-  // Pago mensual: solo tarjeta, así que la nota de Yape no va (en pareja la cuota es de los dos).
-  $('#p4-yape').hidden = mensual || reserva.monto_centimos <= 50000;
-  $('#l-acepto-sus').hidden = !mensual;
-  // Pago mensual: solo tarjeta (Yape no permite cobros automáticos).
-  $('#p4-solo-tarjeta').hidden = !mensual;
-  $('#f-acepto-sus').checked = false;
-  if (mensual) {
-    $('#t-acepto-sus').textContent = reserva.cobros
-      ? `Acepto ${reserva.cobros} cobros mensuales automáticos de ${soles(reserva.monto_centimos)} y que, si cancelo antes del último, pago la diferencia de los meses usados con el precio mes a mes${reserva.cobros === 6 ? ' (o con el paquete de 3 meses si ya usé 3)' : ''}.`
-      : `Acepto el cobro mensual automático de ${soles(reserva.monto_centimos)} hasta que cancele.`;
-    // En pareja la cuota es de los dos y la penalidad es por persona que sale (condiciones, Plan Parejas).
-    if (estado.pareja) {
-      const cuota = soles(reserva.monto_centimos);
-      const suya = soles(reserva.monto_centimos / 2);
-      $('#t-acepto-sus').textContent = `Acepto ${reserva.cobros ?? 3} cobros mensuales automáticos de ${cuota} por los dos. Si cancelo el plan de una persona o el de las dos antes del último cobro, asumo la penalidad de cada persona que salga: la diferencia entre su cuota (${suya}) y el mes suelto (S/420) por cada mes pagado.`;
-    }
+  $('#p4-forma').hidden = !estado.eligeForma;
+  if (estado.eligeForma) {
+    $('#p4-forma-t').textContent = estado.pareja ? '¿Cómo quieren pagar?' : '¿Cómo quieres pagar?';
+    const lineas = lineasForma(reserva.formas, { pareja: estado.pareja });
+    const linea = (l) => [h('b', null, l.titulo), h('small', null, l.detalle)];
+    $('#p4-mensual').replaceChildren(...linea(lineas.mensual));
+    $('#p4-completo').replaceChildren(...linea(lineas.completo));
+    document.querySelectorAll('#p4-forma [name=forma]').forEach((r) => { r.checked = r.value === estado.forma; });
   }
-  // El botón dice cuánto se paga ahora (lo cotiza el servidor; aquí solo se muestra). En pareja es el total de los dos.
-  $('#p4-pagar').textContent = textoBotonPago(reserva);
+  $('#f-acepto-sus').checked = false;
+  pintarPago();
   // Al entrar al paso 4, «Pagar» siempre activo: tras un 410 (hora vencida) quedaba
   // desactivado y no respondía hasta recargar (auditoría 23-nov-2026).
   $('#p4-pagar').disabled = false;
-  // Pagar por transferencia: solo en pago completo (el cobro mensual es solo con tarjeta).
-  $('#p4-transferir').hidden = mensual;
   $('#p4-transferir').disabled = false;
   $('#p4-error').textContent = '';
   clearInterval(estado.reloj);
@@ -344,10 +236,46 @@ function abrirP4(reserva) {
   estado.reloj = setInterval(tick, 1000);
   irA('p4');
   medirPaso4('reservar_p4');
+  const vista = reservaVista();
   medir({ ga: 'begin_checkout', meta: 'InitiateCheckout' }, {
-    ga: { currency: 'PEN', value: reserva.monto_centimos / 100, items: [{ item_name: reserva.titulo }] },
-    meta: { currency: 'PEN', value: reserva.monto_centimos / 100, content_name: reserva.titulo },
+    ga: { currency: 'PEN', value: vista.monto_centimos / 100, items: [{ item_name: vista.titulo }] },
+    meta: { currency: 'PEN', value: vista.monto_centimos / 100, content_name: vista.titulo },
   });
+}
+
+// La reserva tal como se va a pagar: con la forma marcada en el paso 4 y el monto que el servidor cotizó para ella.
+const reservaVista = () => (estado.eligeForma ? reservaConForma(estado.reserva, estado.forma) : estado.reserva);
+
+// Todo lo del paso 4 que depende de la forma de pago: el resumen de arriba, la casilla de los cobros mensuales, los
+// avisos de tarjeta y Yape, el texto del botón y el botón de transferencia. Se repinta al cambiar la forma.
+function pintarPago() {
+  const reserva = reservaVista();
+  const mensual = esMensual(reserva);
+  // Arriba, el resumen: plan y duración, día y hora, nutricionista y precio (todo del servidor).
+  const segunda = estado.pareja ? reserva.inicio_segunda ?? reserva.pareja?.find((x) => x.orden === 2)?.inicio : null;
+  $('#p4-resumen').replaceChildren(nodoResumen(resumenReserva(reserva, { segundaHora: segunda ? horaLima(segunda) : '', titulo: tituloDe(reserva) })));
+  if (estado.pareja && segunda) $('#p4-resumen').append(h('p', 'rs-nota', 'Primero va tu sesión y después la de tu pareja.'));
+  $('#p4-resumen').append(nodoDonde(reserva.modalidad));
+  // Pago mensual: solo tarjeta, así que la nota de Yape no va (en pareja la cuota es de los dos).
+  $('#p4-yape').hidden = mensual || reserva.monto_centimos <= 50000;
+  $('#l-acepto-sus').hidden = !mensual;
+  // Pago mensual: solo tarjeta (Yape no permite cobros automáticos).
+  $('#p4-solo-tarjeta').hidden = !mensual;
+  if (mensual) {
+    $('#t-acepto-sus').textContent = reserva.cobros
+      ? `Acepto ${reserva.cobros} cobros mensuales automáticos de ${soles(reserva.monto_centimos)} y que, si cancelo antes del último, pago la diferencia de los meses usados con el precio mes a mes${reserva.cobros === 6 ? ' (o con el paquete de 3 meses si ya usé 3)' : ''}.`
+      : `Acepto el cobro mensual automático de ${soles(reserva.monto_centimos)} hasta que cancele.`;
+    // En pareja la cuota es de los dos y la penalidad es por persona que sale (condiciones, Plan Parejas).
+    if (estado.pareja) {
+      const cuota = soles(reserva.monto_centimos);
+      const suya = soles(reserva.monto_centimos / 2);
+      $('#t-acepto-sus').textContent = `Acepto ${reserva.cobros ?? 3} cobros mensuales automáticos de ${cuota} por los dos. Si cancelo el plan de una persona o el de las dos antes del último cobro, asumo la penalidad de cada persona que salga: la diferencia entre su cuota (${suya}) y el mes suelto (S/420) por cada mes pagado.`;
+    }
+  }
+  // El botón dice cuánto se paga ahora (lo cotiza el servidor; aquí solo se muestra). En pareja es el total de los dos.
+  $('#p4-pagar').textContent = textoBotonPago(reserva);
+  // Pagar por transferencia: solo en pago completo (el cobro mensual es solo con tarjeta).
+  $('#p4-transferir').hidden = mensual;
 }
 
 for (const pre of ['#f', '#f-p1', '#f-p2', '#f-pg']) {
@@ -440,15 +368,6 @@ for (const id of ['#f-para-yo', '#f-para-otra']) $(id).addEventListener('change'
 // El navegador puede restaurar la elección al recargar o volver: los campos la siguen.
 sincronizarParaQuien();
 window.addEventListener('pageshow', sincronizarParaQuien);
-
-// Entrada al Plan Parejas por un link. La opción elegida en la portada entra ya elegida; con la venta cerrada no
-// hay nada que elegir (se compra por WhatsApp).
-function abrirParejas({ opcion }) {
-  irA('pp');
-  // Sin opción en el link, la recomendada (ya marcada en la página) abre su forma de pago.
-  if (opcion) elegirTarjetaPareja(opcion);
-  else elegirTarjetaPareja(OPCIONES_PAREJA.find((o) => o.recomendada)?.id, { mover: false });
-}
 
 // Datos de una persona del formulario de pareja: `pre` es '#f-p1', '#f-p2' o '#f-pg' (quien paga, sin casilla de tutor).
 function datosPersona(pre) {
@@ -633,7 +552,9 @@ async function pagar(e, { transferencia = false } = {}) {
 async function enviarPago(datos, validar, { boton = $('#p4-pagar'), transferencia = false } = {}) {
   const previa = validar(datos, hoyEnLima(new Date()));
   if (!previa.ok) { boton.disabled = false; mostrarError(previa); return; }
-  if (estado.forma === 'mensual' && !datos.acepto_suscripcion) {
+  // La forma marcada viaja con el pago: el servidor fija ahí la forma y el monto (por transferencia, siempre completo).
+  if (estado.eligeForma) datos = { ...datos, forma: transferencia ? 'completo' : estado.forma };
+  if (estado.forma === 'mensual' && !transferencia && !datos.acepto_suscripcion) {
     $('#p4-error').textContent = 'Para continuar, acepta los cobros mensuales automáticos.';
     boton.disabled = false;
     return;
@@ -712,14 +633,9 @@ document.addEventListener('click', (e) => {
   if (cabecera) { irABloque(Number(cabecera.dataset.bloque)); return; }
   const copiar = e.target.closest('[data-copiar]');
   if (copiar) { copiarDato(copiar); return; }
-  const tarjeta = e.target.closest('[data-pp-op]');
-  if (tarjeta) { elegirTarjetaPareja(tarjeta.dataset.ppOp); return; }
-  if (e.target.closest('#pp-ir')) { seguirConPareja(); return; }
-  const b = e.target.closest('button[data-producto],button[data-volver],button[data-ver]');
+  const b = e.target.closest('button[data-producto],button[data-volver]');
   if (!b) return;
   if (b.dataset.producto) elegirProducto(b.dataset.producto);
-  // Detalle del Plan Parejas: la barra de direcciones queda con ?plan=parejas, para poder compartirlo.
-  else if (b.dataset.ver) { marcarUrl(b.dataset.plan); irA(b.dataset.ver); }
   else if (b.dataset.volver) {
     if (b.dataset.volver === 'p1') marcarUrl(null);
     irA(b.dataset.volver);
@@ -727,26 +643,14 @@ document.addEventListener('click', (e) => {
 });
 $('#p4-form').addEventListener('submit', pagar);
 $('#p4-transferir').addEventListener('click', (e) => pagar(e, { transferencia: true }));
+// «¿Cómo quieres pagar?» del paso 4: al cambiar, se repinta lo que depende de la forma.
 document.addEventListener('change', (e) => {
-  if (e.target.name === 'forma-pareja') pintarFormaPareja();
-  if (e.target.name === 'pp-plan') { elegirTarjetaPareja(e.target.value); return; }
-  if (e.target.name === 'dur') { elegirDuracion(Number(e.target.value)); return; }
-  if (e.target.name !== 'forma') return;
-  estado.forma = e.target.value;
-});
-// Plan Parejas: con la venta abierta, el paso `pp` pasa de «Quiero el Plan Parejas» (WhatsApp) a los botones de compra.
-parejasAbiertas.then((abiertas) => {
-  if (!abiertas) return;
-  document.querySelectorAll('[data-pp-compra]').forEach((e) => { e.hidden = false; });
-  document.querySelectorAll('[data-pp-info]').forEach((e) => { e.hidden = true; });
-});
-$('#p2-seguir').addEventListener('click', () => { marcarUrl(estado.producto, estado.duracion, estado.forma); abrirP3(); });
-// Paso 1: «Continuar» con la fila marcada. Parejas abre su detalle; lo demás, su duración o su calendario.
-$('#p1-seguir').addEventListener('click', () => {
-  const r = document.querySelector('[name=p1-plan]:checked');
-  if (!r) return;
-  if (r.dataset.ver) { marcarUrl(r.value); irA(r.dataset.ver); return; }
-  elegirProducto(r.value);
+  if (e.target.name !== 'forma' || !estado.eligeForma) return;
+  estado.forma = e.target.value === 'mensual' ? 'mensual' : 'completo';
+  estado.formaElegida = estado.forma;
+  $('#f-acepto-sus').checked = false;
+  $('#p4-error').textContent = '';
+  pintarPago();
 });
 
 // Retomar una reserva apartada (volver desde Mercado Pago tras un rechazo).
@@ -779,11 +683,19 @@ function leerGuardado(clave) {
 (async () => {
   const token = params.get('r') || leerGuardado('ajl_reserva_r');
   if (token && await retomar(token)) return;
-  // ?plan=constancia abre las duraciones; con &meses=3, directo al calendario.
+  // ?plan=constancia abre el paso 1 con ese plan marcado; con &meses=3, directo al calendario. Una opción del Plan
+  // Parejas (?plan=parejas&opcion=…), directo a su calendario; ?plan=parejas solo, el paso 1 con Parejas abierto.
   const d = destinoLink(params.get('plan'), params.get('meses'), params.get('forma'), params.get('opcion'));
-  if (d.forma === 'mensual' && !(await suscripcionesAbiertas)) d.forma = 'completo'; // apagado: se ignora &forma=mensual
-  if (d.paso === 'pp') { abrirParejas(d); return; }
-  if (!d.plan || !catalogo[d.plan]) { irA('p1'); return; }
-  elegirProducto(d.plan);
-  if (d.meses) { estado.duracion = d.meses; estado.forma = d.forma ?? 'completo'; marcarUrl(d.plan, d.meses, estado.forma); abrirP3(); }
+  if (d.paso === 'p3' && d.pareja) {
+    lista?.elegir({ plan: d.plan }); // si vuelve al paso 1, encuentra su opción marcada
+    if (await parejasAbiertas) { seguirConEleccion({ tipo: 'pareja', id: d.plan, meses: d.meses }); return; }
+    irA('p1'); // venta cerrada: queda en el paso 1, con la opción a la vista
+    return;
+  }
+  if (d.paso === 'p3' && catalogo[d.plan]) {
+    if (d.meses) { lista?.elegir({ plan: d.plan, meses: d.meses }); seguirConEleccion({ tipo: 'individual', id: d.plan, meses: d.meses }); } else elegirProducto(d.plan);
+    return;
+  }
+  lista?.elegir({ plan: d.plan, parejas: d.parejas === true });
+  irA('p1');
 })();

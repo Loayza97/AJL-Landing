@@ -11,19 +11,22 @@ export const linkReserva = (plan, n, forma) => `/reservar/?plan=${plan}${n ? `&m
 const OPCIONES_PAREJAS = [...planParejas.paquetes, planParejas.mesSuelto].map((o) => o.id);
 export const linkParejas = (opcion) => `/reservar/?plan=${planParejas.id}&opcion=${opcion}`;
 
-// Qué paso abre un link: duración válida → calendario; plan mensual sin ella → duraciones;
-// plan de pago único → calendario (siempre pago completo); plan desconocido → paso 1.
-// El Plan Parejas abre su detalle (paso `pp`), donde se elige opción y forma de pago; con `opcion` (los «Quiero este» de
-// la portada) esa tarjeta sale ya elegida.
-export function destinoLink(plan, n, forma, opcion) {
-  if (plan === planParejas.id && OPCIONES_PAREJAS.includes(opcion)) return { paso: 'pp', opcion };
-  if (plan === planParejas.id || plan === 'navidad') return { paso: 'pp' }; // ?plan=navidad abre la oferta de Navidad (dic-2026)
+// Qué paso abre un link (22-dic-2026: ya no hay pantalla de duración ni pantalla propia del Plan Parejas, y la forma
+// de pago se elige en el paso 4, así que `&forma=` de un link viejo se ignora):
+//   - plan mensual con duración válida → calendario; sin ella → paso 1 con ese plan marcado;
+//   - plan de pago único (la evaluación) → calendario;
+//   - Plan Parejas con `opcion` (lo que manda «Continuar» de la portada) → calendario de esa opción, que ya dice sus
+//     meses; sin opción (o ?plan=navidad, la oferta que terminó) → paso 1 con el grupo de Parejas abierto;
+//   - plan desconocido → paso 1.
+const MESES_PAREJA = { [planParejas.mesSuelto.id]: 1 };
+export function destinoLink(plan, n, _forma, opcion) {
+  if (plan === planParejas.id && OPCIONES_PAREJAS.includes(opcion)) return { paso: 'p3', plan: opcion, pareja: true, meses: MESES_PAREJA[opcion] ?? 3 };
+  if (plan === planParejas.id || plan === 'navidad') return { paso: 'p1', parejas: true };
   if (!plan || !Object.hasOwn(plans, plan)) return { paso: 'p1' };
   const durs = duracionesDe(plan);
-  if (!durs) return { paso: 'p3', plan, forma: 'completo' };
+  if (!durs) return { paso: 'p3', plan };
   const d = durs.find((x) => String(x.meses) === String(n));
-  // El mes a mes no tiene pago mensual automático: un link con &forma=mensual abre el pago único (2026-11-06).
-  return d ? { paso: 'p3', plan, meses: d.meses, forma: forma === 'mensual' && d.meses > 1 ? 'mensual' : 'completo' } : { paso: 'p2', plan };
+  return d ? { paso: 'p3', plan, meses: d.meses } : { paso: 'p1', plan };
 }
 
 export const LINKS_RESERVA = [

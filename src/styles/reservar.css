@@ -310,7 +310,10 @@ button.sel-d[aria-pressed=true] { background: var(--ink); color: #fff; }
 .rs-op-p small { font-size: .72rem; font-weight: 500; color: var(--muted); }
 .rs-ops .if-boton, .rs-ops details { margin-top: 2px; }
 .rs-seguir { max-width: 560px; margin-top: 22px; }
-#p2-forma .rs-ops { margin-top: 0; }
+#p4-forma .rs-ops { margin-top: 0; }
+/* La lista de planes del paso 1 (ListaPlanes.astro): a la izquierda, como el resto del paso, y separada del video. */
+.rs .lp { margin: 22px 0 0; }
+.rs .lp .rs-nota { margin: -6px 0 0; }
 .rs-error--campo { margin: 6px 0 0; }
 @media (prefers-reduced-motion: reduce) { .rs .rs-op, .rs .rs-op input { transition: none; } }
 

@@ -1,39 +1,22 @@
 ---
 import Layout from '../../layouts/Layout.astro';
-import { plans, monthlyPlans, planParejas, planParejasDesde, incluyenTodos } from '../../data/plans.js';
-import IncluyenFranja from '../../components/IncluyenFranja.astro';
-import IncluyenLista from '../../components/IncluyenLista.astro';
-import PlanParejas from '../../components/PlanParejas.astro';
-// Navidad 2026 (src/data/temporada.js): banda con nieve y cupón arriba, y la oferta en lugar del Plan Parejas.
-import { NAVIDAD, OFERTA_NAVIDAD } from '../../data/temporada.js';
-import OfertaNavidad from '../../components/navidad/Oferta.astro';
-import Cupon from '../../components/navidad/Cupon.astro';
-import Nieve from '../../components/navidad/Nieve.astro';
+import { plans, monthlyPlans } from '../../data/plans.js';
+import ListaPlanes from '../../components/ListaPlanes.astro';
 import VideoPaso1 from '../../components/VideoPaso1.astro';
 import WhatsAppDudas from '../../components/WhatsAppDudas.astro';
 import Bolitas from '../../components/reserva/Bolitas.astro';
 import Campo from '../../components/reserva/Campo.astro';
 import ListaPais from '../../components/reserva/ListaPais.astro';
 import FechaNacimiento from '../../components/reserva/FechaNacimiento.astro';
-import { duracionesDe, formatoSoles } from '../../data/duraciones.js';
+import { duracionesDe } from '../../data/duraciones.js';
 import { condicionesSuscripcion } from '../../../server/suscripciones/calculo.mjs';
 import { NOVEDADES_TEXTO, RESUMEN_CONDICIONES, RESUMEN_PRIVACIDAD } from '../../data/condiciones.js';
 import { transferencia, soloDigitos, HORAS_TRANSFERENCIA } from '../../data/transferencia.js';
 import '../../styles/reservar.css';
 
-// Las sesiones de cada plan, para el detalle del primer beneficio de «Tu plan incluye» en la pantalla 2
-// (22-dic-2026: la lista es la misma de la portada, IncluyenLista.astro; lo propio del plan son sus sesiones).
-const sesionesDe = (p) => [
-  ...p.consultasMes,
-  ...(p.checkoutSummary.includes('Atención prioritaria') ? ['atención prioritaria'] : []),
-];
-
-// Precio «desde» de cada plan (Joaquín, 2026-10-26): el mensual más bajo, el del paquete más largo.
-const desdeMes = (id) => formatoSoles(Math.min(...duracionesDe(id).map((d) => d.porMes)));
-
 const catalogo = {};
 for (const p of monthlyPlans) {
-  catalogo[p.id] = { nombre: p.name, mensual: true, sesiones: sesionesDe(p),
+  catalogo[p.id] = { nombre: p.name, mensual: true,
     duraciones: duracionesDe(p.id).map((d) => ({ ...d, sus: condicionesSuscripcion(p.id, d.meses) })) };
 }
 // «Una sola sesión» ya no se ofrece en el paso 1 (Alejandro, 21-dic-2026), pero un link viejo a ?plan=basico sigue sirviendo.
@@ -57,102 +40,16 @@ const BLOQUES_PAREJA = [
 
     <section class="rs-paso" data-paso="p1" hidden>
       <Bolitas paso="p1" />
-      {NAVIDAD ? (
-        <div class="nv-banda">
-          <Nieve densidad={32} />
-          <div class="nv-banda__in">
-            <h1><span class="nv-gorrito">¿<svg aria-hidden="true" viewBox="0 0 220 130"><use href="#nv-gorro" /></svg></span>Cómo quieres que te acompañemos?</h1>
-            <p class="rs-lead">Elige cada cuánto te vemos. Entre sesión y sesión, nunca te quedas solo.</p>
-            <Cupon ver="pp" />
-          </div>
-        </div>
-      ) : (
-        <Fragment>
-          <h1>¿Cómo quieres que te acompañemos?</h1>
-          <p class="rs-lead">Elige cada cuánto te vemos. Entre sesión y sesión, nunca te quedas solo.</p>
-        </Fragment>
-      )}
+      <h1>¿Cómo quieres que te acompañemos?</h1>
+      <p class="rs-lead">Elige cada cuánto te vemos. Entre sesión y sesión, nunca te quedas solo.</p>
       <!-- Sin fondo ni tarjetas alrededor (Alejandro, 29-nov-2026): las únicas cajas son las opciones que se eligen. -->
       <VideoPaso1 />
-      <!-- Paso 1 como el mockup del 20-dic-2026 (Alejandro, 21-dic-2026: «Bolita a la izquierda y filas pequeñas»): una fila
-           con bolita por opción, ya marcado el recomendado, y un solo «Continuar» al final. Lo mueve reservar.js (#p1-seguir). -->
-      <div class="rs-ops" role="radiogroup" aria-labelledby="p1-k-mes">
-        <p class="rs-k" id="p1-k-mes">Planes para ti</p>
-        {monthlyPlans.map((p) => (
-          <label class="rs-op">
-            <input type="radio" name="p1-plan" value={p.id} checked={p.highlight} />
-            <span class="rs-op-tx"><b>{p.name}</b><small>desde {desdeMes(p.id)} al mes</small></span>
-            {p.highlight && <span class="rs-badge">Recomendado</span>}
-          </label>
-        ))}
-      </div>
-      <!-- Plan Parejas: abre su detalle (paso `pp`), donde se eligen la opción y la forma de pago (dic-2026).
-           Va antes de la evaluación (Alejandro, 29-nov-2026). -->
-      {NAVIDAD ? (
-        <Fragment>
-          <p class="rs-k nv-k">Navidad · hasta el {OFERTA_NAVIDAD.finTexto}</p>
-          <button type="button" class="rs-suelta nv-card" data-ver="pp" data-plan="navidad">
-            <span class="nv-card__pct" aria-hidden="true">40<i>%</i></span>
-            <span class="nv-card__tx"><b>{OFERTA_NAVIDAD.nombre}</b><small>Tú pagas tu membresía. Quien traes paga 40&nbsp;% menos que el precio de 1 mes.</small></span>
-            <span class="rs-ir"><span class="rs-pp-desde"><small>desde</small><b>S/192</b><small>al mes</small></span>Ver ›</span>
-          </button>
-        </Fragment>
-      ) : (
-        <div class="rs-ops" role="radiogroup" aria-labelledby="p1-k-dos">
-          <p class="rs-k" id="p1-k-dos">Planes para venir de a dos</p>
-          <label class="rs-op">
-            <input type="radio" name="p1-plan" value={planParejas.id} data-ver="pp" />
-            <span class="rs-op-tx"><b>{planParejas.name}</b><small>desde {formatoSoles(planParejasDesde())} al mes, cada uno</small></span>
-            <span class="rs-badge">{planParejas.badge}</span>
-          </label>
-        </div>
-      )}
-      <button type="button" class="rs-btn rs-seguir" id="p1-seguir">Continuar</button>
-      <!-- La evaluación, aparte y debajo de «Continuar» (Alejandro, 21-dic-2026, opción C: «vamos a ir con la C por
-           ahora»). Es para quien todavía tiene dudas: no compite con los planes y explica en una línea qué es. -->
-      <aside class="rs-eval" aria-labelledby="p1-eval-k">
-        <p class="rs-eval-k" id="p1-eval-k">¿Solo quieres una evaluación?</p>
-        <p class="rs-eval-tx"><b id="p1-eval-t">Evaluación · 30 minutos</b> · No incluye plan de alimentación · {formatoSoles(plans.evaluacion.price)}</p>
-        <button type="button" class="rs-eval-btn" data-producto="evaluacion">Elegir la evaluación</button>
-        <IncluyenFranja soloBoton boton="Ver en qué consiste" ideas={[]} detalle={plans.evaluacion.detalle} id="p1-eval-detalle" etiqueta="En qué consiste la evaluación" />
-      </aside>
-    </section>
-
-    <section class="rs-paso" data-paso="pp" hidden>
-      <button type="button" class="rs-volver" data-volver="p1">‹ Volver a los planes</button>
-      <Bolitas paso="pp" />
-      <!-- Con la venta abierta se elige plan y forma de pago, y WhatsApp queda para dudas. Con PAREJAS_ABIERTAS apagado,
-           «Quiero el Plan Parejas» por WhatsApp: reservar.js decide. -->
-      {NAVIDAD ? <OfertaNavidad seccion="reservar_navidad" /> : <PlanParejas seccion="reservar_parejas" />}
-    </section>
-
-    <section class="rs-paso" data-paso="p2" hidden>
-      <button type="button" class="rs-volver" data-volver="p1">‹ Cambiar acompañamiento</button>
-      <Bolitas paso="p2" />
-      <h1 id="p2-titulo">¿Por cuánto tiempo?</h1>
-      <p class="rs-lead" id="p2-plan"></p>
-      <!-- Filas con bolita como el mockup del 20-dic-2026 (Alejandro, 21-dic-2026); las arma reservar.js. -->
-      <div class="rs-ops" id="p2-opciones" role="radiogroup" aria-labelledby="p2-titulo"></div>
-      <!-- Lo que incluye, igual que en la portada y recogido (Alejandro, 22-dic-2026: «mucho texto», «debería quedar
-           igual acá»). El detalle del primer beneficio lo completa reservar.js con las sesiones del plan elegido. -->
-      <div class="rs-incluye" id="p2-consultas">
-        <IncluyenLista ideas={incluyenTodos.map((x) => x.idea)} detalle={incluyenTodos} id="p2-incluye" titulo="Tu plan incluye" />
-      </div>
-      <!-- Solo en 3 y 6 meses con el cobro mensual abierto. Una línea por opción, sin las condiciones: están en las
-           condiciones del servicio y se aceptan en el paso 4 (Alejandro, 21-dic-2026). Sin «hasta 12 cuotas». -->
-      <div class="rs-forma" id="p2-forma" hidden>
-        <h2 id="p2-forma-t">¿Cómo quieres pagar?</h2>
-        <div class="rs-ops" role="radiogroup" aria-labelledby="p2-forma-t">
-          <!-- El cobro mes a mes va primero y ya marcado (Alejandro, 22-dic-2026: «me gustaría hacer que el default sea
-               pagar mes a mes como membresía»). Dato: de las 23 compras de 3 y 6 meses pagadas en la web hasta el
-               22-dic-2026, las 23 fueron con cobro mensual; con «Todo ahora» marcado, quien no miraba esta
-               pregunta seguía con el pago completo sin haberlo elegido. -->
-          <label class="rs-op"><input type="radio" name="forma" value="mensual" checked><span class="rs-op-tx" id="p2-mensual"></span></label>
-          <label class="rs-op"><input type="radio" name="forma" value="completo"><span class="rs-op-tx" id="p2-completo"></span></label>
-        </div>
-      </div>
-      <button type="button" class="rs-btn rs-seguir" id="p2-seguir">Elegir mi primera sesión ›</button>
-      <p class="rs-nota">Tu plazo empieza cuando recibes tu plan, no cuando pagas. No necesitas agendar todo ahora: eliges la primera cita y las demás las coordinas con tu nutricionista.</p>
+      <!-- Un solo paso para plan y meses, igual que en la portada (ListaPlanes.astro; Alejandro, 22-dic-2026, mockup C2):
+           ya no hay pantalla «¿Por cuánto tiempo?» ni pantalla propia del Plan Parejas, y «¿Cómo quieres pagar?» se
+           pregunta en el paso de datos y pago. Lo mueven lista-planes.js y reservar.js. -->
+      <ListaPlanes modo="reserva">
+        <p slot="nota" class="rs-nota">Tu plazo empieza cuando recibes tu plan, no cuando pagas. No necesitas agendar todo ahora: eliges la primera cita y las demás las coordinas con tu nutricionista.</p>
+      </ListaPlanes>
     </section>
 
     <section class="rs-paso" data-paso="p3" hidden>
@@ -300,6 +197,17 @@ const BLOQUES_PAREJA = [
 
         <!-- Condiciones, avisos y pago: los mismos para uno y para dos. En pareja van dentro del bloque «¿Quién paga?». -->
         <div id="p4-final">
+        <!-- «¿Cómo quieres pagar?» va aquí, al final (Alejandro, 22-dic-2026: «me imagino que debería salir en la tab de
+             pago»). Solo en 3 y 6 meses con el cobro mensual abierto; el cobro mes a mes viene marcado (de las 23
+             compras de 3 y 6 meses pagadas en la web hasta el 22-dic-2026, las 23 fueron con cobro mensual). El
+             servidor fija la forma y el monto al pagar, no al apartar la hora. Lo pinta reservar.js. -->
+        <div class="rs-forma" id="p4-forma" hidden>
+          <h2 id="p4-forma-t">¿Cómo quieres pagar?</h2>
+          <div class="rs-ops" role="radiogroup" aria-labelledby="p4-forma-t">
+            <label class="rs-op"><input type="radio" name="forma" value="mensual"><span class="rs-op-tx" id="p4-mensual"></span></label>
+            <label class="rs-op"><input type="radio" name="forma" value="completo"><span class="rs-op-tx" id="p4-completo"></span></label>
+          </div>
+        </div>
         <label class="rs-check" id="l-acepto-sus" hidden><input type="checkbox" id="f-acepto-sus"> <span id="t-acepto-sus"></span></label>
         <label class="rs-check"><input type="checkbox" id="f-acepto" required> <span>Acepto las <button type="button" class="rs-link" data-ventana="condiciones">condiciones del servicio</button> y he leído la <button type="button" class="rs-link" data-ventana="privacidad">política de privacidad</button>.</span></label>
         <label class="rs-check"><input type="checkbox" id="f-novedades"> <span>{NOVEDADES_TEXTO.replace(/ \(v[\d-]+\)$/, '')} (opcional)</span></label>
@@ -355,32 +263,4 @@ const BLOQUES_PAREJA = [
   montarContinuarFijo();
 </script>
 
-{NAVIDAD && (
-  <Fragment>
-    <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="nv-r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E5433A"/><stop offset=".55" stop-color="#C6211F"/><stop offset="1" stop-color="#8F130F"/></linearGradient><g id="nv-gorro"><path d="M30 100 C34 52 74 14 122 16 C158 18 182 42 190 76 C178 60 164 52 150 54 C162 70 168 86 170 100 Z" fill="url(#nv-r)"/><ellipse cx="100" cy="104" rx="80" ry="19" fill="#fff"/><circle cx="190" cy="82" r="15" fill="#fff"/></g></defs></svg>
-    <style is:global>
-      .nv-banda { position: relative; overflow: hidden; background: #173C2C; color: #fff; border-radius: 20px; padding: 26px 28px; margin-bottom: 22px; }
-      .nv-banda__in { position: relative; z-index: 2; }
-      .nv-banda h1 { color: #fff !important; margin-top: 18px !important; }
-      .nv-banda .rs-lead { color: #E4EEE8 !important; }
-      .nv-gorrito { position: relative; display: inline-block; }
-      .nv-gorrito svg { position: absolute; width: 1.15em; height: .68em; left: -.32em; top: -.42em; transform: rotate(-14deg); pointer-events: none; }
-      .nv-banda .nv-ticket-wrap { margin-top: 18px; }
-      .nv-k { color: #A81C1C !important; }
-      .nv-card { border: 1.5px solid #A81C1C !important; background: #FFF6F3 !important; display: flex !important; align-items: center; gap: 16px; }
-      .nv-card__pct { flex: none; background: #A81C1C; color: #fff; border-radius: 12px; width: 74px; height: 64px; display: flex; align-items: center; justify-content: center; font-family: var(--font-head, Georgia), serif; font-weight: 900; font-size: 30px; letter-spacing: -.03em; }
-      .nv-card__pct i { font-style: normal; font-size: .5em; vertical-align: .6em; }
-      .nv-card__tx { flex: 1; display: flex; flex-direction: column; gap: 2px; text-align: left; }
-      .nv-card__tx small { line-height: 1.35; }
-      .nv-card .rs-ir { color: #A81C1C; }
-      @media (max-width: 640px) {
-        .nv-banda { padding: 20px 18px; border-radius: 16px; margin-inline: -4px; }
-        .nv-card { flex-wrap: wrap; }
-        .nv-card__pct { width: 58px; height: 52px; font-size: 24px; }
-        .nv-card__tx { min-width: 0; flex: 1 1 60%; }
-        .nv-card .rs-ir { width: 100%; justify-content: space-between; }
-      }
-    </style>
-  </Fragment>
-)}
 </Layout>

@@ -3,7 +3,7 @@
 // En celular, apenas la persona toca una opción del paso visible (plan, duración o Parejas), aparece una barra con
 // «Continuar» pegada al borde inferior. Se esconde mientras el botón de la página está a la vista y al cambiar de
 // paso. Tocarla es tocar el botón de la página: misma lógica, misma medición.
-const SEGUIR = '.rs-paso:not([hidden]) .rs-seguir:not([hidden])';
+const SEGUIR = '.rs-paso:not([hidden]) .rs-seguir:not([hidden]), .rs-paso:not([hidden]) .lp-seguir';
 
 export function montarContinuarFijo() {
   if (!('IntersectionObserver' in window)) return;
@@ -25,6 +25,7 @@ export function montarContinuarFijo() {
 
   function pintar() {
     const on = celular.matches && tocado && real && !realVisible;
+    if (on) btn.textContent = real.textContent; // el botón de la lista de planes cambia de texto con Parejas
     barra.classList.toggle('is-on', on);
   }
   function seguirPaso() {
@@ -40,7 +41,7 @@ export function montarContinuarFijo() {
 
   btn.addEventListener('click', () => { barra.classList.remove('is-on'); real?.click(); });
   document.addEventListener('change', (e) => {
-    if (!e.target.closest?.('.rs-paso:not([hidden]) .rs-ops, .rs-paso:not([hidden]) .rs-op')) return;
+    if (!e.target.closest?.('.rs-paso:not([hidden]) .rs-ops, .rs-paso:not([hidden]) .rs-op, .rs-paso:not([hidden]) .lp-op')) return;
     seguirPaso();
     tocado = true;
     pintar();
