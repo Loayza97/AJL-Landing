@@ -9,6 +9,7 @@ Alejandro, 22-dic-2026: en el celular, al tocar la foto de una nutricionista, la
 - Al tocar una foto (reserva, agenda y reubicar) ya no se abre la tarjeta grande: aparece una franja de una línea, «Horas de Nico», con su especialidad y «Ver perfil». El calendario queda a la vista (en un celular de 844 px pasa de empezar fuera de la pantalla a empezar cerca de la mitad).
 - «Ver perfil» abre el perfil completo en una hoja que sube desde abajo, con «Ver horas de Nico» y «Ver horas de todo el equipo». Se cierra con la ×, tocando afuera, con Esc o arrastrándola hacia abajo; el foco vuelve a «Ver perfil». Con movimiento reducido aparece sin animación.
 - Debajo de cada foto ya no dice «Ver perfil» ni «Elegido»: la elegida se reconoce por el aro dorado, la foto más grande y la franja.
+- La frase sobre las fotos dice «Toca una foto para ver sus horas y su perfil» en lugar de «Toca una foto para conocer a cada nutricionista», que ya no describía lo que pasa (Alejandro, 22-dic-2026: «correcto»).
 
 ## 2026-12-22 · publicado (web remasterizada, partes 1 a 7, y confirmación sin espera del pago mensual)
 
