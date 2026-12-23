@@ -152,3 +152,11 @@ h1, h2, h3,
 
 /* Lo que se selecciona con el cursor, en los colores de la casa. */
 ::selection { background: var(--boton); color: var(--boton-tinta); }
+
+/* ─── Aviso de cookies abierto, en celular (23-dic-2026) ─────────────────────────────────────────────────────
+   El aviso va pegado abajo (CookieBanner.astro) y el WhatsApp flotante (portada y /reservar/) sube por encima mientras
+   la persona decide, en vez de quedar encima del aviso o desaparecer. Layout.astro pone la clase y mide el alto. */
+@media (max-width: 600px) {
+  html.con-aviso-cookies .wa-float,
+  html.con-aviso-cookies .wd { bottom: calc(var(--aviso-alto, 0px) + 0.75rem); }
+}

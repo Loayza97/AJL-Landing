@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { PACIENTES_ATENDIDOS, LINEA_CONFIANZA } from '../../src/data/confianza.js';
+import { PACIENTES_ATENDIDOS, PACIENTES_NUMERO, LINEA_CONFIANZA } from '../../src/data/confianza.js';
 
 const leer = (ruta) => readFileSync(new URL(`../../${ruta}`, import.meta.url), 'utf8');
 const hero = leer('src/components/Hero.astro');
@@ -12,14 +12,17 @@ const encabezado = leer('src/components/Encabezado.astro');
 test('portada: la línea de confianza aprobada, letra por letra', () => {
   // Espacio que no se parte entre el 1 y los ceros.
   assert.equal(PACIENTES_ATENDIDOS, '+1\u00a0000');
-  assert.equal(LINEA_CONFIANZA, '+1\u00a0000 pacientes atendidos · Nutricionistas en Lince, presencial y virtual');
+  assert.equal(LINEA_CONFIANZA, '+1\u00a0000 pacientes atendidos');
+  assert.equal(PACIENTES_NUMERO, 1000, 'el contador termina en la misma cifra que se escribe');
+  assert.equal(PACIENTES_ATENDIDOS.replace(/\D/g, ''), String(PACIENTES_NUMERO));
 });
 
 test('portada: la cifra de pacientes se escribe en un solo lugar', () => {
   for (const f of ['src/components/Hero.astro', 'src/components/Testimonials.astro', 'src/pages/testimonios/index.astro', 'src/layouts/Layout.astro']) {
     assert.ok(!/\+\s?(800|1[\s\u00a0.]?000)\s+pacientes/.test(leer(f)), `${f} trae la cifra escrita a mano`);
   }
-  assert.ok(hero.includes('{LINEA_CONFIANZA}'));
+  assert.ok(hero.includes('<span class="sr-only">{LINEA_CONFIANZA}</span>'), 'los lectores de pantalla leen la cifra final');
+  assert.ok(hero.includes('data-hasta={PACIENTES_NUMERO}>{PACIENTES_ATENDIDOS}</span>'), 'el HTML trae la cifra final, no 0');
   assert.ok(leer('src/components/Testimonials.astro').includes('{PACIENTES_ATENDIDOS}'));
 });
 
@@ -47,4 +50,10 @@ test('portada: la foto del equipo va como imagen, en los tamaños en que se mues
   for (const f of ['equipo-portada-720.webp', 'equipo-portada-1200.webp', 'equipo-portada-1200.jpg']) {
     assert.ok(hero.includes(`/${f}`) && existsSync(new URL(`../../public/${f}`, import.meta.url)), f);
   }
+});
+
+test('portada: la bajada bajo el título (23-dic-2026) y el contador respeta «menos movimiento»', () => {
+  assert.ok(hero.includes('<p class="hero__sub">Asesoría nutricional presencial o virtual</p>'));
+  assert.ok(!hero.includes('Te mostramos cuánto cuesta'));
+  assert.ok(hero.includes("matchMedia('(prefers-reduced-motion: reduce)').matches"));
 });

@@ -2,6 +2,16 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## 2026-12-23 · portada: bajada nueva, contador de pacientes y aviso de cookies pequeño (publicado el 23-dic-2026)
+
+Alejandro, 23-dic-2026, por voz, relayado por el chat orquestador: quiere borrar «Te mostramos cuánto cuesta y cómo te acompañamos, sin compromiso», que la cifra de pacientes sea «una animación de contador que vaya subiendo» y que la bajada sea «asesoría nutricional presencial o virtual».
+
+- Bajo el título: «Asesoría nutricional presencial o virtual», con la letra, el color y el espacio del texto anterior.
+- Bajo el botón: solo «+1 000 pacientes atendidos». Sale «Nutricionistas en Lince, presencial y virtual»; «Lince» sigue en el título de la página, la descripción, los datos estructurados, «Nos encontramos en Lince» y el pie.
+- El número cuenta de 0 a 1 000 una vez, en 1,1 s, con la curva del precio de los planes (`src/data/conteo.js`). El HTML trae la cifra final; con «menos movimiento» no se anima; el ancho queda fijo para que la frase no se mueva.
+- Aviso de cookies: «Rechazar» vuelve a leerse. Desde el 21-dic-2026 (d757898, todos los botones en amarillo, publicado con el remaster el 22-dic) quedaba en letra dorada sobre relleno amarillo (contraste 1,5). Ahora lleva el mismo relleno amarillo y la misma letra oscura que «Aceptar» (contraste 12,6), como decidió Alejandro el 21-dic («Los botones también deberían ser amarillos homogéneamente»), y los dos botones miden lo mismo también en computadora (antes 111 y 97 px).
+- Aviso de cookies más pequeño. Alejandro, 23-dic-2026, por voz: «podemos hacer que ese anuncio sea más chiquito […] se ve todo grande y tosco y como que tapa». Texto corto (propuesto por la IA): «Usamos cookies para medir la web y los anuncios, y para grabar cómo la recorres. Solo si aceptas. Ver detalle» (enlace a la sección 9 de la política, donde siguen los mapas de calor y cómo cambiar de opinión desde el pie). Botones de 36 px a la vista y 44 de zona táctil. Celular: franja pegada abajo y el WhatsApp sube por encima mientras está abierta (97 px de alto en 390 × 844, antes 183; 113 en 360 × 640, antes 200). Computadora: tarjeta baja abajo a la izquierda (76 px, antes 237).
+
 ## 2026-12-22 · desplegables y Plan Parejas en la lista de planes (publicado el 23-dic-2026)
 
 Alejandro, 22-dic-2026, por voz, relayado por el chat orquestador: «cuando le doy clic a que incluye dos sesiones, hay como que un desplegado tosco»; al abrir Plan Parejas con «Qué incluye» abierto, «de golpe se cierra». Comparó en vivo «a la vez» con «en secuencia» y descartó la secuencia («se ve un poco raro»). Después pidió resolver lo que se abre fuera de la vista y la jerarquía de Plan Parejas.
