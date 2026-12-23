@@ -1,5 +1,6 @@
 // «Rechazar» del aviso de cookies tiene que leerse igual de bien que «Aceptar» (23-dic-2026: quedó dorado sobre
-// amarillo, casi ilegible). Mide el contraste con los colores reales de tokens.css.
+// amarillo, casi ilegible). Mide el contraste con los colores reales de tokens.css. Los dos van en amarillo con letra
+// oscura (decisión de Alejandro del 21-dic-2026).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -28,14 +29,19 @@ const regla = (sel) => {
 };
 const color = (v) => token(v.match(/^var\(--([\w-]+)\)$/)[1]);
 
-test('cookies: «Rechazar» es de contorno, sin relleno, y su letra contrasta con el azul del aviso', () => {
-  const fondo = color(regla('.cookie-banner')['background']);
+const global = leer('src/styles/global.css');
+const primario = Object.fromEntries(global.match(/\.btn-primary \{([^}]*)\}/)[1].split(';')
+  .map((d) => d.split(':').map((x) => x.trim())).filter((d) => d[0] && d[1]));
+
+test('cookies: «Rechazar» lleva el mismo relleno y la misma letra que «Aceptar» (.btn-primary), y se lee', () => {
   const r = regla('.cookie-banner .btn-outline');
-  assert.equal(r.background, 'transparent');
-  assert.ok(contraste(color(r.color), fondo) >= 4.5, `contraste ${contraste(color(r.color), fondo).toFixed(2)} < 4.5`);
+  assert.equal(r.background, primario.background);
+  assert.equal(r.color, primario.color);
+  assert.equal(r['border-color'], r.background, 'el borde no se distingue del relleno: mismo tamaño visual');
+  assert.ok(contraste(color(r.color), color(r.background)) >= 4.5, `contraste ${contraste(color(r.color), color(r.background)).toFixed(2)} < 4.5`);
 });
 
-test('cookies: al pasar el cursor, «Rechazar» se rellena y su letra sigue legible', () => {
+test('cookies: al pasar el cursor, «Rechazar» sigue legible', () => {
   const r = regla('.cookie-banner .btn-outline:hover');
   assert.ok(contraste(color(r.color), color(r.background)) >= 4.5);
 });

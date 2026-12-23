@@ -88,9 +88,9 @@
   .cookie-banner__acciones { width: 100%; gap: 0.5rem; }
   .cookie-banner__btn { padding: 0.5rem 1rem; }
 }
-/* Sobre el azul del aviso, «Rechazar» va de contorno, sin relleno: letra y borde en el amarillo de los botones
-   (contraste de sobra contra el azul) y el mismo tamaño que «Aceptar». Desde el 21-dic-2026 .btn-outline lleva
-   relleno amarillo y aquí solo se cambiaba la letra: quedaba dorado sobre amarillo y casi no se leía (23-dic-2026). */
-.cookie-banner .btn-outline { background: transparent; color: var(--boton); border-color: var(--boton); }
-.cookie-banner .btn-outline:hover { background: var(--boton); border-color: var(--boton); color: var(--boton-tinta); }
+/* «Rechazar» igual que «Aceptar»: relleno amarillo y letra oscura, por la decisión de Alejandro del 21-dic-2026
+   («Los botones también deberían ser amarillos homogéneamente»). Hasta el 23-dic-2026 aquí solo se cambiaba la letra
+   a dorado y quedaba dorado sobre amarillo, casi ilegible. Mismo relleno y letra que .btn-primary (global.css). */
+.cookie-banner .btn-outline { background: var(--boton); color: var(--boton-tinta); border-color: var(--boton); }
+.cookie-banner .btn-outline:hover { background: var(--boton-osc); border-color: var(--boton-osc); color: var(--boton-tinta); }
 </style>
