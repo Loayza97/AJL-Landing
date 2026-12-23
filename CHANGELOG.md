@@ -2,7 +2,7 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
-## 2026-12-23 · portada: bajada nueva y contador de pacientes (sin publicar todavía)
+## 2026-12-23 · portada: bajada nueva, contador de pacientes y aviso de cookies pequeño (publicado el 23-dic-2026)
 
 Alejandro, 23-dic-2026, por voz, relayado por el chat orquestador: quiere borrar «Te mostramos cuánto cuesta y cómo te acompañamos, sin compromiso», que la cifra de pacientes sea «una animación de contador que vaya subiendo» y que la bajada sea «asesoría nutricional presencial o virtual».
 
