@@ -58,7 +58,7 @@ test('Parejas en la lista de planes: filas con bolita como las demás, sin preci
   assert.ok(!lista.includes('>Elegir<'));
   assert.equal((lista.match(/data-lp-seguir/g) || []).length, 1, 'un solo botón para toda la lista');
   assert.equal(OPCIONES_PAREJA.filter((o) => o.recomendada).length, 1, 'una sola marcada al abrir el grupo');
-  assert.equal(OPCIONES_PAREJA[0].fila, '7 sesiones en 3 meses');
+  assert.equal(OPCIONES_PAREJA[0].fila, '7 sesiones en 3\u00a0meses');
   assert.equal(OPCIONES_PAREJA[0].nombre, '7 sesiones · 3 meses', 'el resumen del paso 4 sigue diciendo cuántas sesiones son');
 });
 
