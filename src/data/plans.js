@@ -201,8 +201,8 @@ export const planParejas = {
   // La versión corta, bajo el título de la pantalla del Plan Parejas de /reservar/ (aprobada el 21-dic-2026; esa pantalla salió el 22-dic-2026).
   bajada: 'Un plan pensado para la vida en pareja.',
   // 3 meses, en cuotas mensuales. `cadaUno` y `losDos` son la cuota de cada mes.
-  // `alMes`: sesiones al mes después del primero (que trae 3). Con eso se nombran en la lista de planes como los
-  // individuales, «Parejas · 2 sesiones al mes» (22-dic-2026).
+  // `alMes`: sesiones al mes después del primero (que trae 3). La lista de planes las nombra por el total,
+  // «7 sesiones en 3 meses», con «3 el primer mes, luego 2 al mes» debajo (pago-parejas.js, 22-dic-2026).
   paquetes: [
     { id: 'pareja_acompanamiento', internalName: 'Pareja Acompañamiento', alMes: 1, sesiones: 5, frecuencia: ['3 el primer mes,', 'luego 1 al mes'], cadaUno: 275, losDos: 550, totalLosDos: 1650, highlight: false },
     { id: 'pareja_constancia', internalName: 'Pareja Constancia', alMes: 2, sesiones: 7, frecuencia: ['3 el primer mes,', 'luego cada 15 días'], cadaUno: 325, losDos: 650, totalLosDos: 1950, highlight: true },

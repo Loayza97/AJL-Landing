@@ -86,6 +86,10 @@
   --sombra-chica: 0 4px 14px rgba(var(--azul-rgb), 0.12);
   --sombra-boton: none;      /* los botones van planos: el color ya los separa del fondo */
   --sombra-boton-wa: none;
+  /* Desplegables (22-dic-2026): los tres de la lista de planes se abren igual. Cerrar es algo más corto que abrir. */
+  --desp-abrir: .28s;
+  --desp-cerrar: .2s;
+  --desp-curva: cubic-bezier(.2, .8, .2, 1);
   --sombra-flotante: 0 6px 20px rgba(var(--azul-rgb), 0.22);   /* lo que flota sobre la página (el botón de WhatsApp) */
 
   /* Alto de un botón principal. */

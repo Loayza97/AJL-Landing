@@ -1,3 +1,4 @@
+import { poner, mover, duracion } from './despliegue.js';
 // Lista de planes (ListaPlanes.astro): la misma en la portada y en el paso 1 de /reservar/ (Alejandro, 22-dic-2026).
 // Una sola barra «1 mes · 3 meses · 6 meses» cambia el precio de todas las filas; «Planes para venir de a dos» es una
 // fila que se abre y muestra las opciones de Parejas de esa duración. Un solo «Continuar» para lo marcado.
@@ -83,13 +84,17 @@ export function montarListaPlanes(root) {
 
   // «Qué incluye» muestra el detalle del plan para ti marcado; con una opción de Parejas se esconde (Parejas tiene
   // su «Ver cómo funciona»).
+  // La zona entera se recoge (no desaparece de golpe) y, al recogerse, también se cierra su detalle.
   const det = root.querySelector('[data-lp-det]');
+  const detBoton = det?.querySelector('.lp-det-b');
+  const detPanel = det?.querySelector('[data-lp-det-panel]');
+  detBoton?.addEventListener('click', () => mover(detBoton, detPanel, () => poner(detPanel, detBoton.getAttribute('aria-expanded') !== 'true', detBoton)));
   function pintarDetalle() {
     if (!det) return;
     const r = marcado();
     const individual = r?.dataset.tipo === 'individual';
-    det.hidden = !individual;
-    if (!individual) return;
+    det.classList.toggle('is-on', individual);
+    if (!individual) { poner(detPanel, false, detBoton); return; }
     det.querySelector('[data-lp-det-nom]').textContent = r.dataset.pkg;
     det.querySelectorAll('[data-lp-det-plan]').forEach((d) => { d.hidden = d.dataset.lpDetPlan !== r.value; });
   }
@@ -126,12 +131,11 @@ export function montarListaPlanes(root) {
 
   function abrirParejas(abrir, { marcar = true } = {}) {
     if (!fam || !panel) return;
-    fam.setAttribute('aria-expanded', String(abrir));
-    panel.classList.toggle('is-open', abrir);
+    poner(panel, abrir, fam);
     clearTimeout(listo);
     panel.classList.remove('is-listo');
     if (abrir) {
-      listo = setTimeout(() => panel.classList.add('is-listo'), quieto.matches ? 0 : 260);
+      listo = setTimeout(() => panel.classList.add('is-listo'), duracion(true));
       if (!MESES_PAREJA.includes(meses)) ponerMeses(3);
       const filas = parejaDe(meses);
       if (marcar && filas.length) (filas.find((x) => x.dataset.recomendado === 'si') ?? filas[0]).checked = true;
@@ -145,7 +149,8 @@ export function montarListaPlanes(root) {
     const b = e.target.closest('button[data-lp-meses]');
     if (b) ponerMeses(Number(b.dataset.lpMeses));
   });
-  fam?.addEventListener('click', () => abrirParejas(!abierto()));
+  // Al tocarlo, «Qué incluye» (arriba) se recoge o vuelve: el botón tocado se queda donde estaba.
+  fam?.addEventListener('click', () => mover(fam, panel, () => abrirParejas(!abierto())));
   root.addEventListener('change', (e) => { if (e.target.matches?.('input[type=radio][data-tipo]')) pintarSeguir(); });
   seguir?.addEventListener('click', (e) => {
     if (!alSeguir) return; // portada: el enlace navega

@@ -80,9 +80,10 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
     })}
     {/* Lo que incluye el plan marcado (Alejandro, 22-dic-2026: «un detalle» por plan, opcional, para que esté escrito
         en la web). Cerrado al entrar; los tres textos van en la página y se muestra el del plan marcado. */}
-    <details class="lp-det" data-lp-det>
-      <summary>Qué incluye <span data-lp-det-nom>{recomendado.name}</span><i aria-hidden="true"></i></summary>
-      <div class="lp-det-in">
+    {/* Desplegable común (global.css `.desp`, 22-dic-2026). La zona entera se recoge al marcar Parejas. */}
+    <div class="desp is-on lp-det-zona" data-lp-det><div>
+      <button type="button" class="lp-det-b" aria-expanded="false" aria-controls={`${nombre}-incluye`}>Qué incluye <span data-lp-det-nom>{recomendado.name}</span><i aria-hidden="true"></i></button>
+      <div class="desp" id={`${nombre}-incluye`} data-lp-det-panel><div><div class="lp-det-in">
         {monthlyPlans.map((p) => (
           <div data-lp-det-plan={p.id} hidden={p.id !== recomendado.id}>
             <p><b>{p.incluyeMes.total}:</b> {p.incluyeMes.desglose}</p>
@@ -90,19 +91,21 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
           </div>
         ))}
         <p><b>Seguimiento diario con el equipo de nutricionistas:</b> {SEGUIMIENTO}</p>
-      </div>
-    </details>
+      </div></div></div>
+    </div></div>
+    <noscript><style is:inline>.desp{grid-template-rows:1fr!important;visibility:visible!important}</style></noscript>
   </div>
 
   {conParejas && (
     <div class="lp-ops lp-dos" id={modo === 'portada' ? 'section-familiares' : undefined}>
       <p class="lp-k" id={`${nombre}-k2`}>Planes para venir de a dos</p>
+      <div class="lp-caja">
       <button type="button" class="lp-fam" data-lp-fam aria-expanded="false" aria-controls={`${nombre}-parejas`}
         data-section="paquetes" data-pkg={planParejas.name}>
         <span class="lp-op-tx"><b>{planParejas.name}</b><small>desde {formatoSoles(planParejasDesde())} al mes cada uno</small></span>
         <i class="lp-fl" aria-hidden="true"></i>
       </button>
-      <div class="lp-famdet" id={`${nombre}-parejas`} data-lp-famdet>
+      <div class="desp lp-famdet" id={`${nombre}-parejas`} data-lp-famdet>
         <div class="lp-famdet-in" role="radiogroup" aria-labelledby={`${nombre}-k2`}>
           {OPCIONES_PAREJA.map((o) => (
             <label class="lp-op" hidden={o.meses !== 3}>
@@ -123,8 +126,9 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
           </div>
         </div>
       </div>
+      </div>
       {/* Sin JavaScript la fila no se despliega: el panel queda abierto con todas las opciones. */}
-      <noscript><style is:inline>.lp-famdet{grid-template-rows:1fr!important;visibility:visible!important}.lp-famdet .lp-op[hidden]{display:flex!important}</style></noscript>
+      <noscript><style is:inline>.lp-famdet{grid-template-rows:1fr!important;visibility:visible!important;margin-top:0!important}.lp-famdet .lp-op[hidden]{display:flex!important}</style></noscript>
     </div>
   )}
 
@@ -197,23 +201,34 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
 .lp-badge { flex: none; background: transparent; color: var(--lp-ink); box-shadow: inset 0 0 0 1px var(--lp-hair); font-weight: 600; font-size: var(--letra-legal); line-height: 1.5; border-radius: var(--pildora); padding: 3px 9px; white-space: nowrap; }
 .lp-op .lp-sinjs { flex-basis: 100%; }
 /* «Qué incluye» del plan marcado: enlace dorado que abre un recuadro. */
-.lp-det[hidden] { display: none; }
-.lp-det summary { list-style: none; cursor: pointer; display: inline-block; font-size: var(--letra-apoyo); font-weight: 600; color: var(--lp-gold-ink); text-decoration: underline; text-underline-offset: 3px; padding: 6px 0; }
-.lp-det summary::-webkit-details-marker { display: none; }
-.lp-det summary:focus-visible { outline: 3px solid var(--lp-gold-ink); outline-offset: 2px; border-radius: 4px; }
-.lp-det summary i { display: inline-block; margin-left: 8px; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform .2s; }
-.lp-det[open] summary i { transform: translateY(2px) rotate(225deg); }
+/* El borde de enfoque del botón no se corta dentro de la zona que se recoge. */
+.lp-det-zona > div { padding: 4px; margin: -4px; }
+.lp-det-b { appearance: none; -webkit-appearance: none; border: 0; background: none; padding: 0; margin: 0; cursor: pointer; display: inline-block; font: inherit; font-size: var(--letra-apoyo); font-weight: 600; color: var(--lp-gold-ink); text-decoration: underline; text-underline-offset: 3px; text-align: left; }
+.lp-det-b:focus-visible { outline: 3px solid var(--lp-gold-ink); outline-offset: 2px; border-radius: 4px; }
+.lp-det-b i { display: inline-block; margin-left: 8px; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform var(--desp-abrir) var(--desp-curva); }
+.lp-det-b[aria-expanded="true"] i { transform: translateY(2px) rotate(225deg); }
 .lp-det-in { margin-top: 8px; background: var(--lp-paper); border: 1.5px solid var(--lp-hair); border-radius: var(--esquina); padding: 12px 16px; }
 .lp .lp-det-in p { margin: 0 0 8px; font-size: var(--letra-apoyo); line-height: 1.5; color: var(--lp-muted); }
 .lp .lp-det-in > p:last-child { margin-bottom: 0; }
 .lp-det-in b { color: var(--azul); }
 
 /* «Plan Parejas»: una fila que se abre hacia abajo (0fr → 1fr). Cerrado, `visibility` lo saca de Tab y de los lectores. */
-.lp-fl { flex: none; width: 9px; height: 9px; margin-right: 4px; border-right: 2.2px solid var(--lp-gold-ink); border-bottom: 2.2px solid var(--lp-gold-ink); transform: translateY(-3px) rotate(45deg); transition: transform .2s ease; }
+.lp-fl { flex: none; width: 9px; height: 9px; margin-right: 4px; border-right: 2.2px solid var(--lp-gold-ink); border-bottom: 2.2px solid var(--lp-gold-ink); transform: translateY(-3px) rotate(45deg); transition: transform var(--desp-abrir) var(--desp-curva); }
 .lp-fam[aria-expanded="true"] .lp-fl { transform: translateY(2px) rotate(225deg); }
-.lp-famdet { display: grid; grid-template-rows: 0fr; visibility: hidden; margin-top: -12px; transition: grid-template-rows .24s cubic-bezier(.2, .8, .2, 1), margin-top .24s, visibility 0s linear .24s; }
-.lp-famdet.is-open { grid-template-rows: 1fr; visibility: visible; margin-top: 0; transition: grid-template-rows .24s cubic-bezier(.2, .8, .2, 1), margin-top .24s, visibility 0s; }
-.lp-famdet-in { overflow: hidden; min-height: 0; display: grid; gap: 12px; padding: 1px; margin: -1px; }
+.lp-famdet { margin-top: -12px; transition: grid-template-rows var(--desp-cerrar) var(--desp-curva), margin-top var(--desp-cerrar) var(--desp-curva), visibility 0s linear var(--desp-cerrar); }
+.lp-famdet.is-on { margin-top: 0; transition: grid-template-rows var(--desp-abrir) var(--desp-curva), margin-top var(--desp-abrir) var(--desp-curva), visibility 0s; }
+.lp-famdet-in { display: grid; gap: 12px; padding: 1px; margin: -1px; }
+/* Plan Parejas y sus opciones van en una sola caja, con las opciones como filas internas (22-dic-2026: «no se nota que
+   estos 2 son un ejemplo de plan parejas»). La caja no tiene hueco interno: el panel no necesita el margen negativo. */
+.lp-caja { display: grid; background: var(--lp-paper); border: 1.5px solid var(--lp-hair); border-radius: var(--esquina); }
+.lp-caja:has(.lp-fam[aria-expanded="true"]) { border-color: #cfc6b0; }
+.lp .lp-caja .lp-fam { border: 0; background: transparent; }
+.lp-caja .lp-famdet, .lp-caja .lp-famdet.is-on { margin-top: 0; }
+.lp-caja .lp-famdet-in { gap: 8px; padding: 0 12px 14px; margin: 0; }
+.lp .lp-caja .lp-op { background: #fff; border-width: 1px; padding: 11px 12px; gap: 10px; }
+.lp .lp-caja .lp-op:has(input:checked) { border-width: 1.5px; }
+.lp-caja .lp-fam-pie { padding: 4px 2px 0; }
+
 .lp .lp-nota6 { font-size: var(--letra-apoyo); color: var(--lp-muted); }
 .lp .lp-nota6[hidden] { display: none; }
 .lp-fam-pie { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
@@ -248,11 +263,11 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
   .lp-badge { padding: 3px 10px; }
   .lp-seg { max-width: 480px; }
   .lp .lp-seg button { font-size: var(--letra-lectura); padding-top: 11px; padding-bottom: 11px; }
-  .lp-det summary { font-size: var(--letra-lectura); }
+  .lp-det-b { font-size: var(--letra-lectura); }
   .lp .lp-det-in p { font-size: var(--letra-lectura); }
   .lp-det-in { padding: 14px 20px; }
 }
-@media (prefers-reduced-motion: reduce) { .lp-op, .lp-op input, .lp-det summary i, .lp-seg-ind, .lp-famdet, .lp-famdet.is-open, .lp-fl { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .lp-op, .lp-op input, .lp-det-b i, .lp-seg-ind, .lp-famdet, .lp-famdet.is-on, .lp-fl { transition: none; } }
 
 /* La parte de elegir: sus piezas se comportan como hijas directas de la lista… */
 .lp-accion { display: contents; }

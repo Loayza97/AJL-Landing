@@ -2,6 +2,17 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## 2026-12-22 · desplegables y Plan Parejas en la lista de planes (publicado el 23-dic-2026)
+
+Alejandro, 22-dic-2026, por voz, relayado por el chat orquestador: «cuando le doy clic a que incluye dos sesiones, hay como que un desplegado tosco»; al abrir Plan Parejas con «Qué incluye» abierto, «de golpe se cierra». Comparó en vivo «a la vez» con «en secuencia» y descartó la secuencia («se ve un poco raro»). Después pidió resolver lo que se abre fuera de la vista y la jerarquía de Plan Parejas.
+
+- «Qué incluye», Plan Parejas y «Todos los planes incluyen» se abren igual: crecen desde su botón en 0,28 s y se cierran en 0,2 s, con la misma curva.
+- Al abrir Plan Parejas, «Qué incluye» se recoge (antes desaparecía de golpe) y el botón tocado se queda en su sitio (antes subía hasta 391 px en celular).
+- En «Todos los planes incluyen», abrir una línea con otra abierta ya no hace saltar la que tocaste.
+- Con «menos movimiento» no se anima; sin JavaScript, los tres quedan abiertos. «Qué incluye» pasa a ser un botón accesible, como los otros dos.
+- Si lo que se abre queda bajo el borde de la pantalla, la página sube un poco mientras se abre, lo justo para que asome (Alejandro eligió «Asoma» entre tres, 22-dic-2026). Se detiene si la persona toca o desliza; descuenta el botón de WhatsApp y la barra del navegador.
+- Plan Parejas y sus opciones van en una sola caja. Las opciones se llaman «7 sesiones en 3 meses» y «5 sesiones en 3 meses» (antes «Parejas · 2 sesiones al mes» y «Parejas · 1 sesión al mes», que escondían la tercera sesión del primer mes), con «3 el primer mes, luego 2 al mes» o «luego 1 al mes» debajo; la de un mes, «3 sesiones en 1 mes». Alejandro, 22-dic-2026: «si» a la A con «7 sesiones en 3 meses». Precios e identificadores, sin cambio.
+
 ## 2026-12-22 · publicado (orden visual: contraste, esquinas, sombras y letra a la escala)
 
 Alejandro, 22-dic-2026, por voz, relayado por el chat orquestador, tras revisar lado a lado cada cambio (del 5.1 al 5.8): «Sí, esos 5 ajustes están bien. Publica.» (18:41). Antes: «Sí, la web pasa a ser la oficial» (17:00), y el subtítulo del video se queda.
