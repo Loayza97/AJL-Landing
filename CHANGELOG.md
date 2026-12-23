@@ -2,7 +2,7 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
-## 2026-12-22 · desplegables y Plan Parejas en la lista de planes (sin publicar todavía)
+## 2026-12-22 · desplegables y Plan Parejas en la lista de planes (publicado el 23-dic-2026)
 
 Alejandro, 22-dic-2026, por voz, relayado por el chat orquestador: «cuando le doy clic a que incluye dos sesiones, hay como que un desplegado tosco»; al abrir Plan Parejas con «Qué incluye» abierto, «de golpe se cierra». Comparó en vivo «a la vez» con «en secuencia» y descartó la secuencia («se ve un poco raro»). Después pidió resolver lo que se abre fuera de la vista y la jerarquía de Plan Parejas.
 
