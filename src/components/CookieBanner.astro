@@ -51,8 +51,11 @@
   text-underline-offset: 2px;
 }
 
+/* Dos columnas iguales: los dos botones miden lo mismo aunque «Rechazar» sea más largo (en computadora
+   «Rechazar» medía 111 px y «Aceptar» 97; 23-dic-2026). */
 .cookie-banner__acciones {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 0.625rem;
   flex-shrink: 0;
 }
@@ -85,7 +88,9 @@
   .cookie-banner__acciones { width: 100%; gap: 0.5rem; }
   .cookie-banner__btn { padding: 0.5rem 1rem; }
 }
-/* Sobre el azul del aviso, «Rechazar» va en el dorado claro: tiene que leerse igual de bien que «Aceptar». */
-.cookie-banner .btn-outline { color: var(--dorado); border-color: var(--dorado); }
-.cookie-banner .btn-outline:hover { color: var(--tinta-boton); }
+/* Sobre el azul del aviso, «Rechazar» va de contorno, sin relleno: letra y borde en el amarillo de los botones
+   (contraste de sobra contra el azul) y el mismo tamaño que «Aceptar». Desde el 21-dic-2026 .btn-outline lleva
+   relleno amarillo y aquí solo se cambiaba la letra: quedaba dorado sobre amarillo y casi no se leía (23-dic-2026). */
+.cookie-banner .btn-outline { background: transparent; color: var(--boton); border-color: var(--boton); }
+.cookie-banner .btn-outline:hover { background: var(--boton); border-color: var(--boton); color: var(--boton-tinta); }
 </style>

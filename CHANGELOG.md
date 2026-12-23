@@ -9,6 +9,7 @@ Alejandro, 23-dic-2026, por voz, relayado por el chat orquestador: quiere borrar
 - Bajo el título: «Asesoría nutricional presencial o virtual», con la letra, el color y el espacio del texto anterior.
 - Bajo el botón: solo «+1 000 pacientes atendidos». Sale «Nutricionistas en Lince, presencial y virtual»; «Lince» sigue en el título de la página, la descripción, los datos estructurados, «Nos encontramos en Lince» y el pie.
 - El número cuenta de 0 a 1 000 una vez, en 1,1 s, con la curva del precio de los planes (`src/data/conteo.js`). El HTML trae la cifra final; con «menos movimiento» no se anima; el ancho queda fijo para que la frase no se mueva.
+- Aviso de cookies: «Rechazar» vuelve a leerse. Desde el 21-dic-2026 (d757898, todos los botones en amarillo, publicado con el remaster el 22-dic) quedaba en letra dorada sobre relleno amarillo (contraste 1,5). Ahora va de contorno, sin relleno, en el amarillo de los botones sobre el azul del aviso (contraste 9,3), y los dos botones miden lo mismo también en computadora (antes 111 y 97 px).
 
 ## 2026-12-22 · desplegables y Plan Parejas en la lista de planes (publicado el 23-dic-2026)
 
