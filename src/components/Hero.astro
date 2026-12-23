@@ -1,5 +1,5 @@
 ---
-import { LINEA_CONFIANZA } from '../data/confianza.js';
+import { LINEA_CONFIANZA, PACIENTES_ATENDIDOS, PACIENTES_NUMERO } from '../data/confianza.js';
 import { NAVIDAD } from '../data/temporada.js';
 import CuponLinea from './navidad/CuponLinea.astro';
 
@@ -17,7 +17,7 @@ import CuponLinea from './navidad/CuponLinea.astro';
         <span class="hero__accent">Aprende a comer.</span>
       </h1>
 
-      <p class="hero__sub">Te mostramos cuánto cuesta y cómo te acompañamos, sin compromiso.</p>
+      <p class="hero__sub">Asesoría nutricional presencial o virtual</p>
 
       {NAVIDAD && <CuponLinea href="#section-navidad" />}
 
@@ -66,7 +66,9 @@ import CuponLinea from './navidad/CuponLinea.astro';
             if (cupon) cupon.addEventListener('click', function () { enviar('click', 'hero_navidad'); });
           })();
         </script>
-        <p class="hero__confianza">{LINEA_CONFIANZA}</p>
+        <!-- La cifra cuenta de 0 a su valor una vez, al cargar (23-dic-2026). El HTML ya trae el valor final: buscadores,
+             lectores de pantalla (leen la copia .sr-only) y quien no tiene JavaScript ven «+1 000». -->
+        <p class="hero__confianza"><span class="sr-only">{LINEA_CONFIANZA}</span><span aria-hidden="true"><span class="hero__cuenta" data-hasta={PACIENTES_NUMERO}>{PACIENTES_ATENDIDOS}</span> pacientes atendidos</span></p>
       </div>
     </div>
 
@@ -98,6 +100,8 @@ import CuponLinea from './navidad/CuponLinea.astro';
 .hero__cta-group { display: flex; flex-direction: column; align-items: stretch; }
 .hero .btn-primary { width: 100%; }
 .hero__confianza { font-size: var(--letra-apoyo); font-weight: 500; color: var(--gris); text-align: center; margin-top: 0.65rem; }
+/* Ancho fijo mientras cuenta (lo pone el script): la frase no se mueve. Cifras del mismo ancho. */
+.hero__cuenta { display: inline-block; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .hero__foto img { width: 100%; height: auto; border-radius: var(--esquina-marco); }
 
 /* El título aparece subiendo en medio segundo; después, el texto y el botón. */
@@ -117,3 +121,31 @@ import CuponLinea from './navidad/CuponLinea.astro';
   .hero__confianza { text-align: left; }
 }
 </style>
+
+<script>
+  // Contador de pacientes (23-dic-2026, pedido de Alejandro). Una sola vez, al cargar, si la cifra está a la vista;
+  // con «menos movimiento», o si la página abrió más abajo, se queda quieta en su valor. Usa la misma curva que el
+  // precio de los planes (src/data/conteo.js): rápido al inicio y frenando al llegar.
+  import { valorEnConteo } from '../data/conteo.js';
+  const DURACION_MS = 1100;
+  const el = document.querySelector<HTMLElement>('.hero__cuenta');
+  const fin = Number(el?.dataset.hasta);
+  const r = el?.getBoundingClientRect();
+  if (el && r && Number.isFinite(fin) && r.top < innerHeight && r.bottom > 0
+      && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const final = el.textContent ?? '';
+    const cifra = (n: number) => '+' + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
+    el.style.width = `${r.width}px`;
+    el.textContent = cifra(0);
+    // Empieza cuando el botón ya entró (su animación termina a los 0,72 s).
+    setTimeout(() => {
+      const t0 = performance.now();
+      const paso = (t: number) => {
+        const avance = (t - t0) / DURACION_MS;
+        el.textContent = avance < 1 ? cifra(valorEnConteo(0, fin, avance)) : final;
+        if (avance < 1) requestAnimationFrame(paso);
+      };
+      requestAnimationFrame(paso);
+    }, 450);
+  }
+</script>
