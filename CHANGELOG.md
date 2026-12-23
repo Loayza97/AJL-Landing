@@ -2,6 +2,14 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## 2026-12-23 · portada: enlace «Mira sus testimonios» junto a la cifra de pacientes (publicado el 23-dic-2026)
+
+Alejandro, 23-dic-2026, por voz, relayado por el chat orquestador: quería «meter algo de social proof» junto a los +1 000 pacientes, «un botón de mira los testimonios aquí». Entre un enlace de texto (A) y tres caras de pacientes con el enlace (B) eligió la A: «Estoy de acuerdo en que usemos la opción A, enlace de texto».
+
+- **Enlace de texto, no botón.** «Mira sus testimonios», subrayado en dorado, baja a la sección de testimonios de la portada. El único botón de la primera pantalla sigue siendo «Mira nuestros planes».
+- **Computadora:** en la misma línea que la cifra, «+1 000 pacientes atendidos · Mira sus testimonios». **Celular:** no cabe al lado, así que va en su propia línea; la foto del equipo baja 31 px.
+- **Clics contados** en `/api/ab`, experimento nuevo `hero_testimonios` (solo «click», con la versión de portada de la persona), para saber en una o dos semanas si alguien lo usa.
+
 ## 2026-12-23 · portada: bajada nueva, contador de pacientes y aviso de cookies pequeño (publicado el 23-dic-2026)
 
 Alejandro, 23-dic-2026, por voz, relayado por el chat orquestador: quiere borrar «Te mostramos cuánto cuesta y cómo te acompañamos, sin compromiso», que la cifra de pacientes sea «una animación de contador que vaya subiendo» y que la bajada sea «asesoría nutricional presencial o virtual».

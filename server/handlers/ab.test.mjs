@@ -211,3 +211,12 @@ test('ab: el botón «Agendar» del menú cuenta aparte del botón de la portada
     { experimento: 'menu_agendar', variante: '-', evento: 'click' },
   ]);
 });
+
+test('ab: el enlace a testimonios de la portada cuenta su clic (23-dic-2026)', async () => {
+  const deps = { db: d1DePrueba(), ahora: () => t0 };
+  assert.equal((await handleAb(post({ experimento: 'hero_testimonios', evento: 'click', variante: 'a' }), {}, deps)).status, 204);
+  assert.equal((await handleAb(post({ experimento: 'hero_testimonios', evento: 'vista', variante: 'a' }), {}, deps)).status, 400);
+  assert.equal((await handleAb(post({ experimento: 'hero_testimonios', evento: 'click', variante: '-' }), {}, deps)).status, 400);
+  const { results } = await deps.db.prepare('SELECT experimento, variante, evento FROM ab_eventos ORDER BY id').all();
+  assert.deepEqual(results, [{ experimento: 'hero_testimonios', variante: 'a', evento: 'click' }]);
+});
