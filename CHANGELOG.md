@@ -2,7 +2,7 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
-## 2026-12-23 · portada: enlace «Mira sus testimonios» junto a la cifra de pacientes (sin publicar todavía)
+## 2026-12-23 · portada: enlace «Mira sus testimonios» junto a la cifra de pacientes (publicado el 23-dic-2026)
 
 Alejandro, 23-dic-2026, por voz, relayado por el chat orquestador: quería «meter algo de social proof» junto a los +1 000 pacientes, «un botón de mira los testimonios aquí». Entre un enlace de texto (A) y tres caras de pacientes con el enlace (B) eligió la A: «Estoy de acuerdo en que usemos la opción A, enlace de texto».
 
