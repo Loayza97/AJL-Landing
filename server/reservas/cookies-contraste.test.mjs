@@ -51,3 +51,23 @@ test('cookies: los dos botones van en dos columnas iguales (mismo ancho)', () =>
   assert.equal(r.display, 'grid');
   assert.equal(r['grid-template-columns'], '1fr 1fr');
 });
+
+test('cookies: el aviso corto sigue nombrando lo que exige el consentimiento y enlaza al detalle', () => {
+  const texto = banner.match(/<p class="cookie-banner__text">([\s\S]*?)<\/p>/)[1].replace(/\s+/g, ' ');
+  for (const palabra of ['cookies', 'anuncios', 'grabar', 'Solo si aceptas']) assert.ok(texto.includes(palabra), `falta «${palabra}»`);
+  assert.match(texto, /href="\/privacidad\/#s9"/);
+  // Lo que salió del aviso sigue en la política: mapas de calor y cómo cambiar de opinión desde el pie.
+  const politica = leer('src/pages/privacidad.astro');
+  assert.ok(politica.includes('id="s9"'));
+  assert.ok(politica.includes('9.4. Mapas de calor y grabación de sesiones'));
+  assert.ok(politica.includes('9.5. Cómo controlar las cookies y revocar tu consentimiento'));
+});
+
+test('cookies: botones bajos con 44 px de zona táctil, y en celular el WhatsApp sube sobre el aviso', () => {
+  assert.equal(regla('.cookie-banner__btn')['min-height'], '36px');
+  assert.equal(regla('.cookie-banner__btn::after').inset, '-4px 0');
+  const layout = leer('src/layouts/Layout.astro');
+  assert.ok(layout.includes("raiz.classList.toggle('con-aviso-cookies', abierto)"));
+  assert.ok(!/banner\.style\.display = '(flex|none)'/.test(layout.replace("banner.style.display = abierto ? 'flex' : 'none'", '')), 'todo pasa por mostrarAviso()');
+  assert.ok(leer('src/styles/global.css').includes('html.con-aviso-cookies .wa-float'));
+});

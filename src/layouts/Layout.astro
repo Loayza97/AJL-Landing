@@ -475,6 +475,20 @@ const businessSchema = {
     }
 
     // ── Banner de consentimiento ───────────────────────────────────────────────
+    // Mostrar u ocultar el aviso. Mientras está abierto, <html> lleva la clase `con-aviso-cookies` y la variable
+    // --aviso-alto: en celular el aviso va pegado abajo y el WhatsApp flotante sube por encima (global.css).
+    let avisoMedido = null;
+    function mostrarAviso(banner, abierto) {
+      banner.style.display = abierto ? 'flex' : 'none';
+      const raiz = document.documentElement;
+      raiz.classList.toggle('con-aviso-cookies', abierto);
+      const medir = () => raiz.style.setProperty('--aviso-alto', `${banner.offsetHeight}px`);
+      if (abierto) {
+        medir();
+        if (!avisoMedido && 'ResizeObserver' in window) { avisoMedido = new ResizeObserver(medir); avisoMedido.observe(banner); }
+      }
+    }
+
     function initCookieBanner() {
       const banner = document.getElementById('cookie-banner');
       if (!banner) return;
@@ -482,14 +496,14 @@ const businessSchema = {
       // No se usa remove(): el enlace del footer necesita poder reabrirlo.
       const decidir = (valor) => {
         guardarConsentimiento(valor);
-        banner.style.display = 'none';
+        mostrarAviso(banner, false);
         if (valor === 'granted') aplicarConsentimiento();
       };
 
       document.getElementById('cookie-accept')?.addEventListener('click', () => decidir('granted'));
       document.getElementById('cookie-reject')?.addEventListener('click', () => decidir('denied'));
 
-      if (!leerConsentimiento()) banner.style.display = 'flex';
+      if (!leerConsentimiento()) mostrarAviso(banner, true);
     }
 
     // ── Revocación desde el footer ─────────────────────────────────────────────
@@ -504,7 +518,7 @@ const businessSchema = {
       enlace.addEventListener('click', (e) => {
         e.preventDefault();
         olvidarConsentimiento();
-        banner.style.display = 'flex';
+        mostrarAviso(banner, true);
         banner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       });
     }
