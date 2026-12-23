@@ -64,11 +64,16 @@ import CuponLinea from './navidad/CuponLinea.astro';
             // botón se iba al cupón o se iba de la página.
             var cupon = document.querySelector('#section-hero [data-cta="hero_navidad"]');
             if (cupon) cupon.addEventListener('click', function () { enviar('click', 'hero_navidad'); });
+            // Enlace a los testimonios junto a la cifra (propuesta del 23-dic-2026). Está más abajo en el HTML que este
+            // script, así que se escucha en el documento.
+            document.addEventListener('click', function (e) {
+              if (e.target instanceof Element && e.target.closest('[data-cta="hero_testimonios"]')) enviar('click', 'hero_testimonios');
+            });
           })();
         </script>
         <!-- La cifra cuenta de 0 a su valor una vez, al cargar (23-dic-2026). El HTML ya trae el valor final: buscadores,
              lectores de pantalla (leen la copia .sr-only) y quien no tiene JavaScript ven «+1 000». -->
-        <p class="hero__confianza"><span class="sr-only">{LINEA_CONFIANZA}</span><span aria-hidden="true"><span class="hero__cuenta" data-hasta={PACIENTES_NUMERO}>{PACIENTES_ATENDIDOS}</span> pacientes atendidos</span></p>
+        <p class="hero__confianza"><span class="sr-only">{LINEA_CONFIANZA}</span><span aria-hidden="true"><span class="hero__cuenta" data-hasta={PACIENTES_NUMERO}>{PACIENTES_ATENDIDOS}</span> pacientes atendidos</span><span class="hero__sep" aria-hidden="true"> · </span><a class="hero__testimonios" href="#section-testimonials" data-cta="hero_testimonios">Mira sus testimonios</a></p>
       </div>
     </div>
 
@@ -102,6 +107,14 @@ import CuponLinea from './navidad/CuponLinea.astro';
 .hero__confianza { font-size: var(--letra-apoyo); font-weight: 500; color: var(--gris); text-align: center; margin-top: 0.65rem; }
 /* Ancho fijo mientras cuenta (lo pone el script): la frase no se mueve. Cifras del mismo ancho. */
 .hero__cuenta { display: inline-block; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Enlace de texto y no botón: el único botón de la portada sigue siendo «Mira nuestros planes» (propuesta, 23-dic-2026).
+   En celular no cabe en una línea con la cifra: baja a la siguiente, sin el punto medio. */
+.hero__testimonios { color: var(--azul); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--boton); white-space: nowrap; }
+.hero__testimonios:hover { text-decoration-color: currentColor; }
+@media (max-width: 600px) {
+  .hero__sep { display: none; }
+  .hero__testimonios { display: block; margin-top: 0.15rem; padding-block: 0.35rem; }
+}
 .hero__foto img { width: 100%; height: auto; border-radius: var(--esquina-marco); }
 
 /* El título aparece subiendo en medio segundo; después, el texto y el botón. */

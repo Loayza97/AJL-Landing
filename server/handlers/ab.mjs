@@ -6,6 +6,8 @@
 //   Clic al cupón de Navidad de la portada, para compararlo con los clics al botón.
 // POST /api/ab  { experimento: 'menu_agendar', evento: 'click', variante: 'a' | 'b' | '-' }
 //   El botón «Agendar» del menú; «-» es quien no pasó por la portada.
+// POST /api/ab  { experimento: 'hero_testimonios', evento: 'click', variante: 'a' | 'b' }
+//   El enlace «Mira sus testimonios» junto a la cifra de pacientes de la portada.
 // POST /api/ab  { experimento: 'video_como_trabajamos', evento: 'play' | 'p50' | 'p100', variante: 'a' | 'b' }
 //   Cuenta cuántas veces se da play al video «cómo trabajamos» de la portada y
 //   cuántas llegan a la mitad y al final. La variante es la del botón que vio
@@ -28,6 +30,8 @@ const EXPERIMENTOS = {
   // Botón «Agendar» del menú (20-dic-2026): solo el clic. En computadora compite con el botón de la portada;
   // se cuenta aparte para que el clic/vista de hero_cta se siga pudiendo comparar con lo anterior.
   menu_agendar: new Set(['click']),
+  // Enlace «Mira sus testimonios» junto a la cifra de pacientes de la portada (propuesta, 23-dic-2026): solo el clic.
+  hero_testimonios: new Set(['click']),
   video_como_trabajamos: new Set(['play', 'p50', 'p100']),
   // Video del paso 1 de /reservar/ (29-nov-2026). Arranca solo y en silencio, así que «play» es quien activó el sonido.
   video_reservar: new Set(['vista', 'play', 'p50', 'p100']),
