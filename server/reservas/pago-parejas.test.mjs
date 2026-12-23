@@ -14,10 +14,10 @@ test('las opciones: 2 sesiones al mes primero (la recomendada), luego 1 al mes y
 });
 
 // Alejandro, 22-dic-2026 (mockup C2): las filas de Parejas se nombran como los planes individuales, por sesiones al mes.
-test('las filas de la lista de planes se nombran por sesiones al mes, y debajo dicen cuántas sesiones son', () => {
-  assert.deepEqual(OPCIONES_PAREJA.map((o) => o.fila), ['Parejas · 2 sesiones al mes', 'Parejas · 1 sesión al mes', 'Parejas · 3 sesiones en el mes']);
+test('las filas de la lista de planes se nombran por el total de sesiones, y debajo dicen cómo se reparten', () => {
+  assert.deepEqual(OPCIONES_PAREJA.map((o) => o.fila), ['7 sesiones en 3 meses', '5 sesiones en 3 meses', '3 sesiones en 1 mes']);
   assert.deepEqual(OPCIONES_PAREJA.map((o) => o.filaDetalle),
-    ['7 sesiones: 3 el primer mes, luego cada 15 días', '5 sesiones: 3 el primer mes, luego 1 al mes', 'Un mes de seguimiento']);
+    ['3 el primer mes, luego 2 al mes', '3 el primer mes, luego 1 al mes', 'Un mes de seguimiento']);
   assert.deepEqual(OPCIONES_PAREJA.map((o) => o.meses), [3, 3, 1]);
 });
 

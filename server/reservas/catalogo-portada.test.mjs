@@ -242,8 +242,8 @@ test('desplegables: los tres usan el mismo comportamiento, definido una vez', ()
   assert.ok(il.includes('class="desp il-d"') && lista.includes('class="desp lp-famdet"') && lista.includes('data-lp-det-panel'));
   assert.ok(!/<details/.test(lista), '«Qué incluye» ya no es un <details> que salta');
   // Lo tocado no se mueve: al abrir Parejas, «Qué incluye» se recoge arriba y la página compensa.
-  assert.match(listaJs, /fam\?\.addEventListener\('click', \(\) => \{ sostener\(fam\); abrirParejas/);
+  assert.match(listaJs, /fam\?\.addEventListener\('click', \(\) => mover\(fam, panel/);
   assert.match(listaJs, /det\.classList\.toggle\('is-on', individual\)/);
-  assert.ok(il.includes('sostener(b)'));
-  assert.match(desp, /export function sostener/);
+  assert.ok(il.includes('mover(b, '));
+  assert.match(desp, /export function mover/);
 });

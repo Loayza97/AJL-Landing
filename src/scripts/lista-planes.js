@@ -1,4 +1,4 @@
-import { poner, sostener, duracion } from './despliegue.js';
+import { poner, mover, duracion } from './despliegue.js';
 // Lista de planes (ListaPlanes.astro): la misma en la portada y en el paso 1 de /reservar/ (Alejandro, 22-dic-2026).
 // Una sola barra «1 mes · 3 meses · 6 meses» cambia el precio de todas las filas; «Planes para venir de a dos» es una
 // fila que se abre y muestra las opciones de Parejas de esa duración. Un solo «Continuar» para lo marcado.
@@ -88,7 +88,7 @@ export function montarListaPlanes(root) {
   const det = root.querySelector('[data-lp-det]');
   const detBoton = det?.querySelector('.lp-det-b');
   const detPanel = det?.querySelector('[data-lp-det-panel]');
-  detBoton?.addEventListener('click', () => poner(detPanel, detBoton.getAttribute('aria-expanded') !== 'true', detBoton));
+  detBoton?.addEventListener('click', () => mover(detBoton, detPanel, () => poner(detPanel, detBoton.getAttribute('aria-expanded') !== 'true', detBoton)));
   function pintarDetalle() {
     if (!det) return;
     const r = marcado();
@@ -150,7 +150,7 @@ export function montarListaPlanes(root) {
     if (b) ponerMeses(Number(b.dataset.lpMeses));
   });
   // Al tocarlo, «Qué incluye» (arriba) se recoge o vuelve: el botón tocado se queda donde estaba.
-  fam?.addEventListener('click', () => { sostener(fam); abrirParejas(!abierto()); });
+  fam?.addEventListener('click', () => mover(fam, panel, () => abrirParejas(!abierto())));
   root.addEventListener('change', (e) => { if (e.target.matches?.('input[type=radio][data-tipo]')) pintarSeguir(); });
   seguir?.addEventListener('click', (e) => {
     if (!alSeguir) return; // portada: el enlace navega

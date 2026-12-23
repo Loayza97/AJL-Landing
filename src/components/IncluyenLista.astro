@@ -55,7 +55,7 @@ const partes = (frase: string) => {
 </div>
 
 <script>
-  import { sostener } from '../scripts/despliegue.js';
+  import { mover } from '../scripts/despliegue.js';
   // Cada idea aparece con su check, una tras otra, al llegar a la lista. Con «menos movimiento» ya están puestos.
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window) {
     const marcar = new IntersectionObserver((lista) => lista.forEach((q) => {
@@ -74,9 +74,11 @@ const partes = (frase: string) => {
     };
     botones.forEach((b) => b.addEventListener('click', () => {
       const abrir = b.getAttribute('aria-expanded') !== 'true';
-      sostener(b); // si se cierra uno de arriba, la línea tocada no sube
-      botones.forEach((x) => poner(x, false));
-      if (abrir) poner(b, true);
+      // Si se cierra uno de arriba, la línea tocada no sube; si abre cerca del borde, la página la acompaña.
+      mover(b, document.getElementById(b.getAttribute('aria-controls')!), () => {
+        botones.forEach((x) => poner(x, false));
+        if (abrir) poner(b, true);
+      });
     }));
   });
 </script>

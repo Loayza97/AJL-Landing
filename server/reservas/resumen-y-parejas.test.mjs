@@ -50,7 +50,7 @@ test('resumen Plan Parejas: dice las sesiones; todo ahora el total de los dos, m
 test('Parejas en la lista de planes: filas con bolita como las demás, sin precio grande ni botón por fila', () => {
   const lista = sinComentarios(leer('src/components/ListaPlanes.astro'));
   assert.match(lista, /<input type="radio" name=\{nombre\} value=\{o\.id\} data-tipo="pareja" data-meses=\{o\.meses\}/);
-  assert.match(lista, /<span class="lp-op-tx"><b>\{o\.fila\}<\/b><small>\{o\.filaDetalle\}<\/small><\/span>/);
+  assert.match(lista, /<span class="lp-op-tx"><b[^>]*>\{o\.fila\}<\/b><small[^>]*>\{o\.filaDetalle\}<\/small><\/span>/);
   // El precio a la derecha, con su unidad entera en una línea («al mes, cada uno»; 22-dic-2026).
   assert.match(lista, /<span class="lp-pr"><strong>\{formatoSoles\(o\.precio\)\}<\/strong><span class="lp-u">\{o\.unidad\}<\/span><\/span>/);
   // Y en los planes para ti: el número que cambia con la barra de meses va dentro del precio de la derecha.
@@ -58,7 +58,7 @@ test('Parejas en la lista de planes: filas con bolita como las demás, sin preci
   assert.ok(!lista.includes('>Elegir<'));
   assert.equal((lista.match(/data-lp-seguir/g) || []).length, 1, 'un solo botón para toda la lista');
   assert.equal(OPCIONES_PAREJA.filter((o) => o.recomendada).length, 1, 'una sola marcada al abrir el grupo');
-  assert.equal(OPCIONES_PAREJA[0].fila, 'Parejas · 2 sesiones al mes');
+  assert.equal(OPCIONES_PAREJA[0].fila, '7 sesiones en 3 meses');
   assert.equal(OPCIONES_PAREJA[0].nombre, '7 sesiones · 3 meses', 'el resumen del paso 4 sigue diciendo cuántas sesiones son');
 });
 

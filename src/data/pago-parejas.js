@@ -7,8 +7,9 @@ import { planParejas } from './plans.js';
 const { paquetes, mesSuelto: mes } = planParejas;
 const deTresMeses = (o) => ({
   id: o.id, meses: 3, nombre: `${o.sesiones} sesiones · 3 meses`, detalle: o.frecuencia.join(' '),
-  // Fila de la lista de planes (22-dic-2026): se nombra por sesiones al mes, como los individuales.
-  fila: `Parejas · ${o.alMes === 1 ? '1 sesión' : `${o.alMes} sesiones`} al mes`, filaDetalle: `${o.sesiones} sesiones: ${o.frecuencia.join(' ')}`,
+  // Fila de la lista de planes. Se nombra por el total: «2 sesiones al mes» escondía la tercera del primer mes, y «7 sesiones»
+  // a secas junto a «S/325 al mes» se leía como siete cada mes (Alejandro, 22-dic-2026: «7 sesiones en 3 meses»).
+  fila: `${o.sesiones} sesiones en 3 meses`, filaDetalle: `3 el primer mes, luego ${o.alMes} al mes`,
   precio: o.cadaUno, unidad: 'al mes, cada uno', cuota: o.losDos, total: o.totalLosDos, recomendada: o.highlight,
 });
 
@@ -16,6 +17,6 @@ const deTresMeses = (o) => ({
 export const OPCIONES_PAREJA = [
   ...[...paquetes].sort((a, b) => Number(b.highlight) - Number(a.highlight)).map(deTresMeses),
   { id: mes.id, meses: 1, nombre: `${mes.sesiones} sesiones · 1 mes`, detalle: mes.detalle,
-    fila: `Parejas · ${mes.sesiones} sesiones en el mes`, filaDetalle: mes.detalle,
+    fila: `${mes.sesiones} sesiones en 1 mes`, filaDetalle: mes.detalle,
     precio: mes.cadaUno, unidad: 'cada uno', cuota: null, total: mes.losDos, recomendada: false },
 ];

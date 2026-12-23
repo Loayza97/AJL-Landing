@@ -99,6 +99,7 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
   {conParejas && (
     <div class="lp-ops lp-dos" id={modo === 'portada' ? 'section-familiares' : undefined}>
       <p class="lp-k" id={`${nombre}-k2`}>Planes para venir de a dos</p>
+      <div class="lp-caja">
       <button type="button" class="lp-fam" data-lp-fam aria-expanded="false" aria-controls={`${nombre}-parejas`}
         data-section="paquetes" data-pkg={planParejas.name}>
         <span class="lp-op-tx"><b>{planParejas.name}</b><small>desde {formatoSoles(planParejasDesde())} al mes cada uno</small></span>
@@ -124,6 +125,7 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
             data-wa-msg={planParejas.waMensaje} target="_blank" rel="noopener noreferrer">¿Dudas? Escríbenos</a>
           </div>
         </div>
+      </div>
       </div>
       {/* Sin JavaScript la fila no se despliega: el panel queda abierto con todas las opciones. */}
       <noscript><style is:inline>.lp-famdet{grid-template-rows:1fr!important;visibility:visible!important;margin-top:0!important}.lp-famdet .lp-op[hidden]{display:flex!important}</style></noscript>
@@ -216,6 +218,17 @@ const waParejas = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(planPare
 .lp-famdet { margin-top: -12px; transition: grid-template-rows var(--desp-cerrar) var(--desp-curva), margin-top var(--desp-cerrar) var(--desp-curva), visibility 0s linear var(--desp-cerrar); }
 .lp-famdet.is-on { margin-top: 0; transition: grid-template-rows var(--desp-abrir) var(--desp-curva), margin-top var(--desp-abrir) var(--desp-curva), visibility 0s; }
 .lp-famdet-in { display: grid; gap: 12px; padding: 1px; margin: -1px; }
+/* Plan Parejas y sus opciones van en una sola caja, con las opciones como filas internas (22-dic-2026: «no se nota que
+   estos 2 son un ejemplo de plan parejas»). La caja no tiene hueco interno: el panel no necesita el margen negativo. */
+.lp-caja { display: grid; background: var(--lp-paper); border: 1.5px solid var(--lp-hair); border-radius: var(--esquina); }
+.lp-caja:has(.lp-fam[aria-expanded="true"]) { border-color: #cfc6b0; }
+.lp .lp-caja .lp-fam { border: 0; background: transparent; }
+.lp-caja .lp-famdet, .lp-caja .lp-famdet.is-on { margin-top: 0; }
+.lp-caja .lp-famdet-in { gap: 8px; padding: 0 12px 14px; margin: 0; }
+.lp .lp-caja .lp-op { background: #fff; border-width: 1px; padding: 11px 12px; gap: 10px; }
+.lp .lp-caja .lp-op:has(input:checked) { border-width: 1.5px; }
+.lp-caja .lp-fam-pie { padding: 4px 2px 0; }
+
 .lp .lp-nota6 { font-size: var(--letra-apoyo); color: var(--lp-muted); }
 .lp .lp-nota6[hidden] { display: none; }
 .lp-fam-pie { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
