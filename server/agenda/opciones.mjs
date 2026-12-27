@@ -5,6 +5,7 @@
 // número de cita (`2`); la etiqueta se arma aquí.
 import { plans, planParejas } from '../../src/data/plans.js';
 import { duracionesDe } from '../../src/data/duraciones.js';
+import { COMPLETA_SEIS, completaDe } from '../../src/data/completa-seis.js';
 
 const meses = (n) => (n === 1 ? '1 mes' : `${n} meses`);
 
@@ -18,6 +19,8 @@ export const PRODUCTOS = [
   { id: 'constancia', etiqueta: plans.constancia.internalName },
   { id: 'renovacion_constancia', etiqueta: 'Renovación Constancia' },
   { id: 'transformacion', etiqueta: plans.transformacion.internalName },
+  // «Completa tus 6 meses» (27-dic-2026): 3 meses más a quien tiene suscripción de 3; sin la evaluación del primer mes.
+  ...COMPLETA_SEIS.map((c) => ({ id: c.id, etiqueta: c.internalName })),
   // Plan Parejas: los nombres internos y las sesiones salen de planParejas (sesiones por persona).
   ...[...planParejas.paquetes, planParejas.mesSuelto].map((o) => ({ id: o.id, etiqueta: o.internalName })),
 ];
@@ -30,11 +33,13 @@ const parejaLuego = (o) => (o.sesiones - PAREJA_PRIMER_MES) / (PAREJA_MESES - 1)
 const COMO = { control_acompanamiento: 'acompanamiento' };
 const base = (producto) => COMO[producto] ?? producto;
 
+const COMPLETA_CON_CONTROL = COMPLETA_SEIS.filter((c) => c.plan !== 'acompanamiento').map((c) => c.id);
+
 // Productos que ofrece cada tarjeta de link (Joaquín, 2026-10-26): los controles de
 // 30 min no son evaluación, básico ni acompañamiento.
 const POR_TIPO = {
-  c30v: ['constancia', 'renovacion_constancia', 'transformacion', ...PAREJA.keys()],
-  c30p: ['constancia', 'renovacion_constancia', 'transformacion', ...PAREJA.keys()],
+  c30v: ['constancia', 'renovacion_constancia', 'transformacion', ...COMPLETA_CON_CONTROL, ...PAREJA.keys()],
+  c30p: ['constancia', 'renovacion_constancia', 'transformacion', ...COMPLETA_CON_CONTROL, ...PAREJA.keys()],
   s60: PRODUCTOS.map((p) => p.id),
 };
 export const productosDeTipo = (tipo) => (Object.hasOwn(POR_TIPO, tipo) ? PRODUCTOS.filter((p) => POR_TIPO[tipo].includes(p.id)) : []);
@@ -49,6 +54,8 @@ export function duracionesDeProducto(producto) {
   if (UNICO.has(producto)) return [{ id: PAGO_UNICO, etiqueta: 'Pago único' }];
   if (!PRODUCTOS.some((p) => p.id === producto)) return [];
   if (PAREJA.has(producto)) return [{ id: String(PAREJA_MESES), etiqueta: meses(PAREJA_MESES) }];
+  const completa = completaDe(producto);
+  if (completa) return [{ id: String(completa.meses), etiqueta: meses(completa.meses) }];
   return duracionesDe(base(producto)).map((d) => ({ id: String(d.meses), etiqueta: meses(d.meses) }));
 }
 
@@ -60,6 +67,7 @@ export const clavePlan = (producto, duracion) => (duracion === PAGO_UNICO ? prod
 // mes (la evaluación sin costo de plans.js, `firstMonthEval`).
 const citasTotales = (producto, duracion) => (duracion === PAGO_UNICO ? CITAS_UNICO[producto]
   : PAREJA.has(producto) ? PAREJA.get(producto).sesiones
+  : completaDe(producto) ? completaDe(producto).sesiones
   : plans[base(producto)].sessionsPerMonth * Number(duracion) + (plans[base(producto)].firstMonthEval ? 1 : 0));
 const PLAN = new Map(PRODUCTOS.flatMap((p) => duracionesDeProducto(p.id).map((d) => [clavePlan(p.id, d.id),
   { etiqueta: d.id === PAGO_UNICO ? p.etiqueta : `${p.etiqueta}, ${d.etiqueta}`, total: citasTotales(p.id, d.id) }])));
@@ -74,6 +82,8 @@ export function citasDeCobros(plan, cobros, citasPorCobro = null) {
   if (producto === planParejas.mesSuelto.id) return cobros > 0 ? CITAS_UNICO[producto] : 0; // pago único: un solo cobro
   if (!duracion) return null;
   if (PAREJA.has(producto)) return cobros > 0 ? PAREJA_PRIMER_MES + (cobros - 1) * parejaLuego(PAREJA.get(producto)) : 0;
+  const completa = completaDe(producto);
+  if (completa) return cobros * (completa.sesiones / completa.meses);
   const p = plans[base(producto)];
   return cobros * p.sessionsPerMonth + (cobros > 0 && p.firstMonthEval ? 1 : 0);
 }

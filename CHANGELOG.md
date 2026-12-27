@@ -2,6 +2,14 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## Pendiente de publicar · panel: links del Plan Parejas y de la renovación de 3 a 6 meses
+
+Alejandro, 27-dic-2026: no tenía cómo enviar un link del Plan Parejas, y pidió agregar al panel la renovación de 3 a 6 meses.
+
+- **Plan Parejas** en «Generar link de reserva», con sus tres opciones. El link abre el calendario de bloques de 2 horas; ahí llenan los datos de los dos y pagan. La compra es la que ya estaba publicada.
+- **Renovación de 3 a 6 meses** en «Duración»: 3 cobros de S/230, S/290 o S/426 según el plan, para quien ya tiene una suscripción de 3 meses. Link de un solo uso, a nombre del paciente. El primer cobro es el día que la activa. /reservar/ no la ofrece.
+- En «Por agendar», la renovación cuenta solo las sesiones del mes: no repite la evaluación del primer mes.
+
 ## 2026-12-23 · portada: enlace «Mira sus testimonios» junto a la cifra de pacientes (publicado el 23-dic-2026)
 
 Alejandro, 23-dic-2026, por voz, relayado por el chat orquestador: quería «meter algo de social proof» junto a los +1 000 pacientes, «un botón de mira los testimonios aquí». Entre un enlace de texto (A) y tres caras de pacientes con el enlace (B) eligió la A: «Estoy de acuerdo en que usemos la opción A, enlace de texto».
