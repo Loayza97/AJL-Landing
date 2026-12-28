@@ -20,7 +20,7 @@ export const plans = {
     // equipo a mano. Reemplaza la regla del 29-nov-2026 (la evaluación no se descuenta de ningún plan).
     detalle: [
       { titulo: 'En qué consiste', detalle: 'Revisamos tus hábitos, tu composición corporal y lo que ya probaste antes. Te decimos qué cambiar, por dónde empezar y qué acompañamiento te conviene.' },
-      { titulo: 'Si te suscribes al terminar', detalle: 'Si eliges cualquier suscripción de 3 o 6 meses al terminar la evaluación, se te devuelven los S/80. Cuando acaban los 30 minutos de evaluación, ahí mismo eliges tu acompañamiento y confirmas tu reserva. Después seguimos con la entrevista a profundidad que necesitamos para armar tu plan de alimentación.' },
+      { titulo: 'Si te suscribes al terminar', detalle: 'Si eliges cualquier suscripción de 3 o 6 meses al terminar la evaluación, se te devuelven los S/80. Cuando acaban los 30 minutos de evaluación, ahí mismo puedes elegir la membresía que más te acomode y confirmas tu reserva. Después seguimos con la entrevista a profundidad que necesitamos para armar tu plan de alimentación.' },
     ],
   },
   // ─── Modelo C (18-sep-2026) ─────────────────────────────────────────────────
