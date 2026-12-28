@@ -2,6 +2,13 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## 2026-12-28 · la devolución de los S/80 vale para cualquier suscripción de 3 o 6 meses (publicado el 28-dic-2026)
+
+Alejandro, 28-dic-2026, por escrito: «si te suscribes en cualquier suscripcion de 3 o 6 meses al terminar la evaluacion, se te devuelven los 80 soles», «ahi mismo puedes elegir la membresia que mas te acomode y confirmas tu reserva» y «en las politicas debe especificarse que eso se logra en cualquier suscripcion de 3 o 6 meses».
+
+- **Tarjeta de la evaluación** («Ver en qué consiste», en `/reservar/`): las dos primeras frases de «Si te suscribes al terminar».
+- **Condiciones, su resumen y la pregunta frecuente:** «cualquier suscripción de 3 o 6 meses». Los límites no cambian. Versión de condiciones `2026-12-28`.
+
 ## 2026-12-23 · portada: enlace «Mira sus testimonios» junto a la cifra de pacientes (publicado el 23-dic-2026)
 
 Alejandro, 23-dic-2026, por voz, relayado por el chat orquestador: quería «meter algo de social proof» junto a los +1 000 pacientes, «un botón de mira los testimonios aquí». Entre un enlace de texto (A) y tres caras de pacientes con el enlace (B) eligió la A: «Estoy de acuerdo en que usemos la opción A, enlace de texto».
