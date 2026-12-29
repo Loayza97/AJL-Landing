@@ -1,0 +1,103 @@
+// ─── Pago con Culqi · AJL Nutrición ─────────────────────────────────────────
+// POST /api/reservas/cobrar-culqi   cobra una reserva con el token que dio la ventana de Culqi
+// A diferencia de Mercado Pago, aquí cobra nuestro servidor. Para no cobrar dos veces, la reserva se marca
+// (`cobro_en`) en un solo paso antes de cobrar, y la marca solo se quita cuando Culqi dijo claramente que no
+// cobró. Si no se sabe, se queda: se busca el cobro y, si no aparece, lo ve el equipo.
+import { json, readJson } from '../http.mjs';
+import * as repo from '../reservas/repo.mjs';
+import { cotizar } from '../reservas/catalogo.mjs';
+import { alertaEquipo, procesarPago } from '../reservas/confirmar.mjs';
+import { culqiAbierto } from '../pagos/culqi.mjs';
+
+const bad = (status, error, extra = {}) => json(status, { ok: false, error, ...extra });
+// Lo que entrega la ventana de Culqi: token de tarjeta o de Yape. Nunca se guarda ni se registra.
+const ORIGEN = /^(tkn|ype)_(test|live)_[A-Za-z0-9]{8,64}$/;
+const PAGADA = ['confirmada', 'pagada_sin_hora'];
+const MARGEN_BUSQUEDA_MS = 5 * 60000; // el reloj de Culqi puede ir distinto al nuestro
+export const MSJ_EN_CURSO = 'Estamos revisando tu pago. No pagues de nuevo: te escribimos apenas se confirme.';
+export const enCurso = () => bad(409, MSJ_EN_CURSO, { motivo: 'en_curso' });
+
+// La reserva que se paga: en una pareja, la 1, con la suma de las dos.
+async function reservaYMonto(deps, r) {
+  if (!r.pareja_id) return { r, monto: r.monto_centimos };
+  const filas = await repo.reservasDePareja(deps.db, r.pareja_id);
+  if (filas.length !== 2) throw new Error(`pareja ${r.pareja_id}: falta una reserva`);
+  return { r: filas[0], monto: filas[0].monto_centimos + filas[1].monto_centimos };
+}
+
+const pagadorDe = (r) => ({ nombres: r.pagador_nombres, whatsapp: r.pagador_whatsapp,
+  apellidos: [r.pagador_apellido_paterno, r.pagador_apellido_materno].filter(Boolean).join(' ') });
+
+// Busca en Culqi el cobro de una reserva marcada y, si existe, la confirma. true si quedó pagada.
+export async function revisarCobro(deps, env, reserva) {
+  const { r, monto } = await reservaYMonto(deps, reserva);
+  if (!r.cobro_en || PAGADA.includes(r.estado)) return PAGADA.includes(r.estado);
+  const pago = await deps.culqi.buscarCargo({ reservaId: r.id, email: r.pagador_email, montoCentimos: monto,
+    desde: new Date(Date.parse(r.cobro_en) - MARGEN_BUSQUEDA_MS) });
+  if (!pago) return false;
+  return PAGADA.includes((await procesarPago(deps, env, pago.id, { reservaId: r.id, pago })).estado);
+}
+
+async function enRevision(deps, env, r, motivo) {
+  try {
+    await alertaEquipo(deps, env, 'Pago con Culqi por revisar',
+      `Reserva ${r.id}: ${r.pagador_nombres ?? r.nombre} (${r.pagador_whatsapp ?? r.whatsapp}). ${motivo} Búscalo en CulqiPanel, en Ventas, por el correo ${r.pagador_email}. La web lo sigue buscando 24 horas y no deja pagar esa reserva de nuevo.`);
+  } catch (e) {
+    console.error('cobrar-culqi/alerta', e);
+  }
+  return json(202, { ok: true, estado: 'revisando' });
+}
+
+export async function handleCobrarCulqi(request, env, deps) {
+  if (request.method !== 'POST') return bad(405, 'Método no permitido');
+  const d = await readJson(request);
+  const leida = await repo.reservaPorToken(deps.db, String(d.token || ''));
+  if (!leida) return bad(404, 'No encontramos tu reserva. Vuelve a elegir tu hora.');
+  if (!culqiAbierto(env)) return bad(503, 'El pago con este link no está disponible por ahora. Escríbenos por WhatsApp.');
+  const { r, monto } = await reservaYMonto(deps, leida);
+  if (r.pasarela !== 'culqi' || typeof d.origen !== 'string' || !ORIGEN.test(d.origen)) return bad(400, 'Datos inválidos');
+  if (PAGADA.includes(r.estado)) return json(200, { ok: true, estado: r.estado });
+  if (r.cobro_en) return enCurso();
+  if (r.estado === 'apartada' || r.forma_pago !== 'completo') return bad(400, 'Vuelve a tocar «Pagar» para continuar.');
+
+  const ahora = deps.ahora();
+  if (!(await repo.marcarCobro(deps.db, r.id, ahora))) {
+    // Otro pedido ganó la marca, o la hora venció. En ninguno de los dos casos se cobra.
+    const actual = await repo.reservaPorId(deps.db, r.id);
+    return actual.cobro_en ? enCurso() : bad(410, 'Se venció el tiempo para pagar. Elige tu hora de nuevo.', { motivo: 'vencida' });
+  }
+  const cuotas = Number(d.cuotas);
+  const res = await deps.culqi.cobrar({
+    reservaId: r.id, montoCentimos: monto, titulo: cotizar(r.producto, r.duracion_meses)?.titulo ?? 'AJL Nutrición',
+    email: r.pagador_email, pagador: pagadorDe(r), origen: d.origen,
+    dispositivo: typeof d.dispositivo === 'string' ? d.dispositivo.slice(0, 200) : null,
+    tds: d.tds && typeof d.tds === 'object' ? d.tds : null,
+    cuotas: Number.isInteger(cuotas) && cuotas > 0 && cuotas <= 48 ? cuotas : 0,
+  });
+  if (res.tipo === '3ds') {
+    await repo.soltarCobro(deps.db, r.id);
+    return json(200, { ok: true, requiere_3ds: true });
+  }
+  if (res.tipo === 'rechazado') {
+    await repo.soltarCobro(deps.db, r.id);
+    if (res.cargoId) {
+      await repo.registrarPago(deps.db, { reserva_id: r.id, mp_payment_id: res.cargoId, estado: 'rejected', monto_centimos: monto,
+        metodo: null, detalle: res.codigo, ahora: deps.ahora() }).catch((e) => console.error('cobrar-culqi/registrar rechazo', e));
+    }
+    return bad(402, res.mensaje, { motivo: 'rechazado' });
+  }
+  try {
+    if (res.tipo === 'aprobado') {
+      const { estado } = await procesarPago(deps, env, res.pago.id, { reservaId: r.id, pago: res.pago });
+      if (PAGADA.includes(estado)) return json(200, { ok: true, estado });
+      return enRevision(deps, env, r, `Culqi cobró (${res.pago.id}), pero la cita no quedó confirmada.`);
+    }
+    if (await revisarCobro(deps, env, await repo.reservaPorId(deps.db, r.id))) {
+      return json(200, { ok: true, estado: (await repo.reservaPorId(deps.db, r.id)).estado });
+    }
+  } catch (e) {
+    console.error('cobrar-culqi', e);
+    if (res.tipo === 'aprobado') return enRevision(deps, env, r, `Culqi cobró (${res.pago.id}), pero falló la confirmación de la cita.`);
+  }
+  return enRevision(deps, env, r, 'Culqi no respondió y no sabemos si se cobró.');
+}

@@ -7,6 +7,7 @@ import { horasLibres } from './disponibilidad.mjs';
 import { resolverDia } from './config-disponibilidad.mjs';
 import { cargarConfig } from './repo-disponibilidad.mjs';
 import { cotizar } from './catalogo.mjs';
+import { nombrePasarela } from '../pagos/culqi.mjs';
 import { etiquetaLima, finDeReserva, inicioUtc, sumarDias } from './tiempo.mjs';
 import { correoConfirmacion, correoEquipoConfirmada, correoSinHora, correoEquipoAlerta, correoCompraPareja } from './correos.mjs';
 import { siteUrl } from '../http.mjs';
@@ -110,7 +111,7 @@ export async function confirmarConPago(deps, env, reserva, pago) {
     const otro = await repo.otroPagoAprobado(deps.db, r.id, String(pago.id));
     if (otro) {
       await alertaEquipo(deps, env, 'Pago duplicado: devolver',
-        `${r.nombre} (${r.whatsapp}) pagó dos veces la reserva ${r.id}: pagos ${otro.mp_payment_id} y ${pago.id}. Devuelve uno desde Mercado Pago.`);
+        `${r.nombre} (${r.whatsapp}) pagó dos veces la reserva ${r.id}: pagos ${otro.mp_payment_id} y ${pago.id}. Devuelve uno desde ${nombrePasarela(r)}.`);
     }
     return { estado: r.estado };
   }
@@ -120,7 +121,7 @@ export async function confirmarConPago(deps, env, reserva, pago) {
   const esperado = pareja ? pareja[0].monto_centimos + pareja[1].monto_centimos : r.monto_centimos;
   if (pago.currency_id !== 'PEN' || montoPagado !== esperado) {
     await alertaEquipo(deps, env, 'Pago con monto distinto',
-      `Reserva ${r.id}: Mercado Pago cobró ${pago.transaction_amount} ${pago.currency_id}; se esperaba ${esperado / 100} PEN. Pago ${pago.id}.`);
+      `Reserva ${r.id}: ${nombrePasarela(r)} cobró ${pago.transaction_amount} ${pago.currency_id}; se esperaba ${esperado / 100} PEN. Pago ${pago.id}.`);
     return { estado: 'monto_invalido' };
   }
   return confirmarHora(deps, env, r, pareja);
@@ -334,13 +335,13 @@ async function cancelarPorDevolucion(deps, env, r, pago) {
   const ids = r.pareja_id ? (await repo.reservasDePareja(deps.db, r.pareja_id)).map((x) => x.id) : [r.id];
   const canceladas = [];
   for (const id of ids) {
-    const hecho = await repo.cancelarCita(deps.db, { id, por: 'Mercado Pago (devolución)', ahora: deps.ahora(),
+    const hecho = await repo.cancelarCita(deps.db, { id, por: `${nombrePasarela(r)} (devolución)`, ahora: deps.ahora(),
       cambios: 'Cancelada por devolución' });
     if (hecho) canceladas.push(await repo.reservaPorId(deps.db, id));
   }
   if (!canceladas.length) return;
   for (const c of canceladas) await borrarEventoCancelado(deps, env, c);
   await avisarEquipo(deps, env, { tipo: 'cancelada', r: canceladas[0], pareja: canceladas[1] ?? null,
-    motivo: `Motivo: devolución del pago en Mercado Pago (pago ${pago.id}). ${canceladas.length === 2
+    motivo: `Motivo: devolución del pago en ${nombrePasarela(r)} (pago ${pago.id}). ${canceladas.length === 2
       ? 'Las dos citas se cancelaron solas y las horas quedaron libres.' : 'La cita se canceló sola y la hora quedó libre.'}` });
 }

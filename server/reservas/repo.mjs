@@ -229,7 +229,7 @@ export async function guardarDatosYPagar(db, { reserva, cliente, pagador = null,
   // La ficha solo se escribe si la reserva todavía se puede pagar (la misma
   // condición que el UPDATE de abajo): con el token de una cita confirmada o
   // vencida no se reescriben los datos del paciente.
-  const pagable = `EXISTS (SELECT 1 FROM reservas WHERE id = ?12 AND estado IN ('apartada', 'pagando') AND retencion_hasta >= ?11)`;
+  const pagable = `EXISTS (SELECT 1 FROM reservas WHERE id = ?12 AND estado IN ('apartada', 'pagando') AND retencion_hasta >= ?11 AND cobro_en IS NULL)`;
   const guardarCliente = reserva.cliente_id
     ? db.prepare(`UPDATE clientes SET nombre = ?2, whatsapp = ?3, email = ?4, dni = ?5, nombres = ?6,
         apellido_paterno = ?7, apellido_materno = ?8, fecha_nacimiento = ?9, tipo_documento = ?10, paciente_es_pagador = ?13,
@@ -244,7 +244,7 @@ export async function guardarDatosYPagar(db, { reserva, cliente, pagador = null,
   const actualizar = db.prepare(
     `UPDATE reservas SET cliente_id = ?1, estado = 'pagando', retencion_hasta = ?2,
        acepto_condiciones_version = ?3, novedades_optin = ?4, actualizado_en = ?5, ${FORMA_AL_PAGAR('?7')}
-     WHERE id = ?6 AND estado IN ('apartada', 'pagando') AND retencion_hasta >= ?5 AND ${NO_MENSUAL_SI_TRANSF('?7')}`,
+     WHERE id = ?6 AND estado IN ('apartada', 'pagando') AND retencion_hasta >= ?5 AND cobro_en IS NULL AND ${NO_MENSUAL_SI_TRANSF('?7')}`,
   ).bind(clienteId, hasta, condicionesVersion, novedades ? 1 : 0, ahoraIso, reserva.id, transferencia ? 1 : 0);
   const [, res] = await db.batch([guardarCliente, actualizar]);
   if (res.meta.changes === 0) return { ok: false, motivo: 'vencida' };
@@ -270,7 +270,7 @@ export async function guardarDatosPareja(db, { a, b, pacientes, pagador, quienPa
   const g = pagador;
   const ids = [a.cliente_id || crypto.randomUUID(), b.cliente_id || crypto.randomUUID()];
   // ?1 a.id, ?2 b.id, ?3 ahora: las dos en ('apartada', 'pagando') y sin vencer.
-  const pagables = `(SELECT COUNT(*) FROM reservas WHERE id IN (?1, ?2) AND estado IN ('apartada', 'pagando') AND retencion_hasta >= ?3) = 2`;
+  const pagables = `(SELECT COUNT(*) FROM reservas WHERE id IN (?1, ?2) AND estado IN ('apartada', 'pagando') AND retencion_hasta >= ?3 AND cobro_en IS NULL) = 2`;
   const guardarCliente = (reserva, clienteId, c, esPagador) => {
     const valores = [a.id, b.id, ahoraIso, clienteId, c.nombre ?? null, c.whatsapp ?? null, c.email ?? null, c.dni ?? null, c.nombres ?? null,
       c.apellido_paterno ?? null, c.apellido_materno ?? null, c.fecha_nacimiento ?? null, c.tipo_documento ?? null, esPagador ? 1 : 0,
@@ -301,6 +301,18 @@ export async function guardarDatosPareja(db, { a, b, pacientes, pagador, quienPa
   ]);
   return res.meta.changes === 2;
 }
+
+// Culqi: antes de cobrar, la reserva se marca en un solo paso. Solo un pedido se la lleva; false si otro ya está
+// cobrando, si la hora venció o si ya no se paga así. En una pareja se marca la reserva 1.
+export async function marcarCobro(db, id, ahora) {
+  const r = await db.prepare(
+    `UPDATE reservas SET cobro_en = ?2, actualizado_en = ?2 WHERE id = ?1 AND pasarela = 'culqi' AND estado = 'pagando'
+       AND forma_pago = 'completo' AND retencion_hasta >= ?2 AND cobro_en IS NULL`,
+  ).bind(id, ahora.toISOString()).run();
+  return r.meta.changes === 1;
+}
+// Solo cuando Culqi dijo que no cobró (rechazo o falta el 3DS).
+export const soltarCobro = (db, id) => db.prepare('UPDATE reservas SET cobro_en = NULL WHERE id = ?1').bind(id).run();
 
 export const guardarPreferencia = (db, id, pref, ahora) => db.prepare(
   'UPDATE reservas SET mp_preference_id = ?2, actualizado_en = ?3 WHERE id = ?1',
