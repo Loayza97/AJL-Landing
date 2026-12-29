@@ -11,6 +11,10 @@ import { clientIp } from '../http.mjs';
 
 export const TOPE_EVENTOS = 10000;
 export const TOPE_REGISTROS = 1000;
+// Las llegadas desde un correo y los toques a botones (29-dic-2026) salen del mismo cupo de eventos, pero solo hasta aquí:
+// lo que queda se reserva para las visitas y para las respuestas de «Quiero mi plan», que sin cupo no se pueden guardar.
+// El peor día no cambia: el tope total de eventos es el mismo. Cada una escribe 4 filas.
+export const TOPE_MEDICION = 6000;
 export const COOKIE_EQUIPO = 'ajl_equipo_guia';
 const PRODUCCION = new Set(['www.ajlnutricion.com', 'ajlnutricion.com']);
 const ROBOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|headless|curl|wget/i;
@@ -89,9 +93,9 @@ export async function reservarAviso(db, request, ahora, secreto) {
 const corto = (s, n) => (typeof s === 'string' && s ? s.slice(0, n) : null);
 
 // Anota un evento si hay cupo. Nunca lanza: medir no puede romper la página.
-export async function anotarEvento(db, request, ahora, { visita, evento, origen, guia_id, pagina, detalle }) {
+export async function anotarEvento(db, request, ahora, { visita, evento, origen, guia_id, pagina, detalle }, tope = TOPE_EVENTOS) {
   try {
-    if (!(await reservarCupo(db, diaUtc(ahora), 'eventos', TOPE_EVENTOS))) return false;
+    if (!(await reservarCupo(db, diaUtc(ahora), 'eventos', tope))) return false;
     await db.prepare(
       `INSERT INTO rastreo_eventos (creado_en, visita, evento, origen, guia_id, pagina, detalle, prueba)
        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`,

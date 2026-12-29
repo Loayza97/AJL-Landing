@@ -7,6 +7,7 @@ import { REMITENTE, RESPONDER_A, SITIO, claveDeEnvio } from './correos.mjs';
 import { ENLACE_DE_CAPTURA } from './llamada.mjs';
 import { primerNombre } from '../../src/data/plan-dos-dias.js';
 import { AGENDA, cuandoLegible, TAREA_PREVIA } from '../../src/data/videollamada.js';
+import { marcarEnlaces } from '../../src/data/medicion-funnel.js';
 import { enlaceGoogleCalendar } from '../reservas/ics.mjs';
 
 export function modoVideollamada(env = {}) {
@@ -84,7 +85,7 @@ export function armarCorreoVideollamada(tipo, { nombre, inicio, fin, enlace: e, 
     },
   }[tipo];
   if (!textos) return null;
-  return { asunto: textos.asunto, html: envolver(textos.asunto, textos.cuerpo) };
+  return { asunto: textos.asunto, html: marcarEnlaces(envolver(textos.asunto, textos.cuerpo), `vl-${tipo}`, sitio) };
 }
 
 // Aviso interno de cada videollamada agendada, cambiada o cancelada. Le llega a UNA sola persona. El destinatario sale del secreto

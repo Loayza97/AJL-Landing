@@ -4,6 +4,7 @@
 // Las comidas entran con «aparecer al bajar» del Layout (mira lo que se agrega); con «menos movimiento», quietas.
 import { formatoMiles, gramos } from '../data/plan-dos-dias.js';
 import { vigilarSugerencia } from './sugerencia-correo.js';
+import { anotarBoton } from './anotar.js';
 
 // Sin enlace o con uno que no existe: «Te reenviamos el enlace a tu correo» (25-dic-2026).
 function mostrarReenvio(enlace) {
@@ -123,6 +124,7 @@ async function iniciar() {
     pintarDia('Día 2 · En la calle', 'Para cuando comes fuera', d.calle),
   );
   $('[data-quiero-plan]').href = `/quiero-mi-plan/?${new URLSearchParams({ e: enlace, desde: 'mis-2-dias' })}`;
+  $('[data-quiero-plan]').addEventListener('click', () => anotarBoton('quiero-mi-plan'));
   $('#mis-plan').hidden = false;
 }
 

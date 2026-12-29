@@ -43,6 +43,8 @@
     .ld-tabla th { font-size: var(--letra-legal); color: var(--muted); }
     .ld-tabla .ld-n { text-align: right; }
     .ld-video { overflow-wrap: anywhere; }
+    .ld-tabla .ld-grupo th { font-size: var(--letra-apoyo); color: var(--ink); padding-top: 14px; }
+    .ld-pie { margin: 0; padding: 10px 8px; font-size: .8rem; color: var(--muted); }
     .ld-revisar { border-top: 1px solid var(--hair); margin: 0; padding: 12px 14px 12px 30px; font-size: .85rem; display: flex; flex-direction: column; gap: 8px; overflow-wrap: anywhere; }
     #app { display: flex; flex-direction: column; gap: 10px; }
   </style>
@@ -63,6 +65,26 @@
             <thead><tr><th>Día</th><th>Video</th><th class="ld-n">Visitas</th><th class="ld-n">Empezó</th><th class="ld-n">Plan</th></tr></thead>
             <tbody id="resumen-filas"></tbody>
           </table>
+        </div>
+      </details>
+      <details class="ld-lead">
+        <summary><span class="ld-arriba">Dónde se queda la gente</span><span class="ld-chico" id="funnel-total"></span></summary>
+        <div class="ld-tabla">
+          <table>
+            <thead><tr><th>Paso</th><th class="ld-n">Cuántos</th><th class="ld-n">Del paso anterior</th></tr></thead>
+            <tbody id="funnel-filas"></tbody>
+          </table>
+          <p class="ld-pie">Se cuentan pestañas, no personas. En «Preguntas», cada vez que alguien las empieza.</p>
+        </div>
+      </details>
+      <details class="ld-lead">
+        <summary><span class="ld-arriba">Visitas desde los correos</span><span class="ld-chico" id="correos-total"></span></summary>
+        <div class="ld-tabla">
+          <table>
+            <thead><tr><th>Correo</th><th class="ld-n">Enviados</th><th class="ld-n">Visitas</th></tr></thead>
+            <tbody id="correos-filas"></tbody>
+          </table>
+          <p class="ld-pie">Una visita es una pestaña abierta desde un enlace del correo. La misma persona puede sumar más de una.</p>
         </div>
       </details>
       <details class="ld-lead" id="revisar" hidden>

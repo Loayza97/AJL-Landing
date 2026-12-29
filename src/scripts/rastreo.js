@@ -3,7 +3,13 @@
 // Layout en sessionStorage 'ajl_origen'):
 // - anota la llegada, una vez por visita (en /guia/ y /plan-2-dias/ la anota su propio servidor);
 // - anota cada toque a un botón de WhatsApp, con la sección del botón.
+// Y siempre, con o sin origen (29-dic-2026, src/data/medicion-funnel.js):
+// - desde qué correo llegó, una vez por pestaña y correo (la marca la guarda el <head> en 'ajl_correo');
+// - el toque a WhatsApp en /dia/, adonde llevan los correos.
 // No manda nada que identifique a nadie. Nunca rompe la página.
+import { correoValido, paginaDelFunnel } from '../data/medicion-funnel.js';
+import { enviar, primeraVez } from './anotar.js';
+import { codigoDeVisita } from './visita.js';
 
 function origenDeLaPestana() {
   try {
@@ -12,14 +18,6 @@ function origenDeLaPestana() {
   } catch {
     return null;
   }
-}
-
-function enviar(datos) {
-  try {
-    const cuerpo = new Blob([JSON.stringify(datos)], { type: 'text/plain' });
-    if (navigator.sendBeacon?.('/api/rastreo', cuerpo)) return;
-    fetch('/api/rastreo', { method: 'POST', body: cuerpo, keepalive: true }).catch(() => {});
-  } catch {}
 }
 
 const pagina = location.pathname;
@@ -37,11 +35,19 @@ if (actual && pagina.startsWith('/plan-2-dias')) {
   }
 }
 
+let correo = null;
+try { correo = correoValido(sessionStorage.getItem('ajl_correo')); } catch {}
+if (correo && paginaDelFunnel(pagina) && primeraVez(`correo_${correo}`)) {
+  enviar({ visita: codigoDeVisita(), evento: 'correo', correo, pagina: paginaDelFunnel(pagina) });
+}
+
 // Un solo escuchador para toda la página: sirve también para los botones que
 // aparecen después (la pantalla final de /guia/, por ejemplo).
 document.addEventListener('click', (e) => {
   const boton = e.target instanceof Element ? e.target.closest('[data-wa-section]') : null;
   const ahora = origenDeLaPestana();
-  if (!boton || !ahora) return;
-  enviar({ visita: ahora.v, evento: 'whatsapp', origen: ahora.o, pagina, detalle: boton.dataset.waSection || null });
+  const enDia = pagina.startsWith('/dia/');
+  if (!boton || (!ahora && !enDia)) return;
+  if (enDia && !ahora?.o && !primeraVez(`wa_${boton.dataset.waSection}`)) return;
+  enviar({ visita: ahora?.v ?? codigoDeVisita(), evento: 'whatsapp', origen: ahora?.o, pagina, detalle: boton.dataset.waSection || null });
 }, { capture: true });

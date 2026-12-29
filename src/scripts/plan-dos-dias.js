@@ -10,6 +10,7 @@ import { mejorarFechas, fechaDe } from './fecha-nacimiento.js';
 import { vigilarCampos } from './campos.js';
 import { vigilarSugerencia } from './sugerencia-correo.js';
 import { codigoDeVisita } from './visita.js';
+import { anotarBoton } from './anotar.js';
 import { memoriaDeLaPestana, olvidar } from './memoria-plan.js';
 import { calcular, primerNombre, nombreValido, emailValido, whatsappValido, AVISO_YA_PIDIO, EN_ESTE_CELULAR, TUS_DATOS } from '../data/plan-dos-dias.js';
 
@@ -149,6 +150,7 @@ async function alEnviarPaso(ev) {
     error(form, '');
     guardar({ nombre: primerNombre(v), nombreCompleto: v });
     nombres(leer().nombre);
+    anotarBoton('empezar');
     mostrarPaso('email');
     return;
   } else if (p === 'email') {

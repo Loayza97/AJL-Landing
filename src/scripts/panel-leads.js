@@ -65,6 +65,29 @@ function pintarResumen(filas) {
   $('#resumen-total').textContent = `30 días: ${suma('visitas')} visitas · ${suma('empezaron')} empezaron · ${suma('planes')} recibieron plan`;
 }
 
+// Por página, cuántos llegan a cada paso; y qué correo trae visitas. Los dos cuentan desde que se empezó a medir (`desde`).
+function pintarFunnel(f) {
+  const sinDatos = 'Se empieza a contar con la primera visita desde un correo o el primer toque a un botón';
+  const desde = f && `Desde el ${new Date(f.desde).toLocaleDateString('es-PE', { timeZone: 'America/Lima', day: '2-digit', month: '2-digit', year: 'numeric' })}`;
+  $('#funnel-total').textContent = desde ? `${desde} · por página, cuántos llegan a cada paso` : sinDatos;
+  $('#correos-total').textContent = desde ? `${desde} · ${f.correos.reduce((s, c) => s + c.visitas, 0)} visitas` : sinDatos;
+  const fila = (...celdas) => { const tr = document.createElement('tr'); tr.append(...celdas); return tr; };
+  $('#funnel-filas').replaceChildren(...(f?.pasos ?? []).flatMap(({ pagina, pasos }) => {
+    const titulo = nodo('th', '', pagina);
+    titulo.colSpan = 3;
+    const cab = fila(titulo);
+    cab.className = 'ld-grupo';
+    return [cab, ...pasos.map((p, i) => {
+      const antes = pasos[i - 1]?.n;
+      // Más que el paso anterior no es un avance: volvieron otro día (su plan se cuenta solo la primera vez que lo abren).
+      return fila(nodo('td', '', p.paso), nodo('td', 'ld-n', String(p.n)),
+        nodo('td', 'ld-n', i && antes && p.n <= antes ? `${Math.round((p.n / antes) * 100)} %` : ''));
+    })];
+  }));
+  $('#correos-filas').replaceChildren(...(f?.correos ?? []).map((c) => fila(nodo('td', '', c.nombre),
+    nodo('td', 'ld-n', c.enviados == null ? 'sin dato' : String(c.enviados)), nodo('td', 'ld-n', String(c.visitas)))));
+}
+
 // Pasadas cuyo contacto es de otra ficha: no se unen solas.
 function pintarRevisar(casos) {
   $('#revisar').hidden = !casos.length;
@@ -95,6 +118,7 @@ async function cargar() {
   $('#quien').textContent = `Entraste como ${d.email}`;
   leads = d.leads;
   pintarResumen(d.resumen || []);
+  pintarFunnel(d.funnel);
   pintarRevisar(d.revisar || []);
   pintar();
 }

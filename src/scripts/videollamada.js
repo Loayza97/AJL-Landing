@@ -9,6 +9,7 @@ import { mensajeWhatsapp, yaLoIntento, soloViendo, PREGUNTAS, PLANES_EN_CALENDAR
 import { mejorarPais } from './desplegable-pais.js';
 import { vigilarSugerencia } from './sugerencia-correo.js';
 import { codigoDeVisita } from './visita.js';
+import { anotarBoton } from './anotar.js';
 
 const API = '/api/videollamada';
 const PRECAL = 'ajl_precal';
@@ -170,6 +171,7 @@ function marcarDia(f, { abrir = false } = {}) {
       b.setAttribute('aria-pressed', 'false');
       b.addEventListener('click', () => {
         agenda.inicio = h.inicio;
+        if (!cambiando) anotarBoton('elegir-hora');
         $$('.sel-hora', caja).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
         $('[data-confirmar]').disabled = false;
         barra(`${conMayuscula(diaCorto(f))} ${Number(f.slice(8))}\n${h.hora}`);

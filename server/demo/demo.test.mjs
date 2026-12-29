@@ -48,7 +48,7 @@ test('demo encendido: siembra a las personas de ejemplo y cada correo de la chec
     assert.match(ver, /http:\/\/127\.0\.0\.1:8790\//, `los enlaces de ${correo} abren el demo`);
     // F78/F79: la franja del demo deja aire arriba (22 px) para no quedar pegada al borde redondeado del celular.
     assert.match(ver, /id="demo-correo" style="[^"]*padding:22px 22px 14px/, correo);
-    if (correo === 'confirmacion') assert.match(ver, /href="http:\/\/127\.0\.0\.1:8790\/reservar\/"/, 'F73: enlace a los planes');
+    if (correo === 'confirmacion') assert.match(ver, /href="http:\/\/127\.0\.0\.1:8790\/reservar\/\?correo=vl-confirmacion"/, 'F73: enlace a los planes');
   }
   assert.equal(enviados.length, 0, 'nada pasó por el envío real');
   const a = await (await llamar('preparar', { persona: 'fio', estado: 'agendada' })).json();

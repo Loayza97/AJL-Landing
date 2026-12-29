@@ -5,6 +5,7 @@
 import { json } from '../http.mjs';
 import { esPrueba } from '../rastreo/topes.mjs';
 import { contactosDeOtraFicha } from '../recursos/leads.mjs';
+import { pasosDelFunnel, visitasPorCorreo, desdeCuando } from '../rastreo/funnel.mjs';
 import { preguntaDe } from '../../src/data/precalificacion.js';
 import { RECURSO_ID, RETOS, ACTIVIDADES } from '../../src/data/plan-dos-dias.js';
 
@@ -137,6 +138,8 @@ export async function handleLeads(request, env, deps) {
   const acceso = await deps.acceso(request, env);
   if (!acceso.ok) return json(401, { ok: false, error: 'Necesitas entrar con un correo autorizado del equipo.' });
   const prueba = esPrueba(request);
+  const desde = await desdeCuando(deps.db, { conPruebas: prueba, ahora: deps.ahora() });
   return json(200, { ok: true, email: acceso.email, prueba, maximo: MAXIMO, leads: await leads(deps.db, { conPruebas: prueba }),
-    resumen: await resumen(deps.db, { conPruebas: prueba, ahora: deps.ahora() }), revisar: await paraRevisar(deps.db, { conPruebas: prueba }) });
+    resumen: await resumen(deps.db, { conPruebas: prueba, ahora: deps.ahora() }), revisar: await paraRevisar(deps.db, { conPruebas: prueba }),
+    funnel: desde && { desde, pasos: await pasosDelFunnel(deps.db, { conPruebas: prueba, desde }), correos: await visitasPorCorreo(deps.db, { conPruebas: prueba, desde }) } });
 }
