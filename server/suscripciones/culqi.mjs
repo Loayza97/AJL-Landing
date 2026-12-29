@@ -75,7 +75,7 @@ export async function suscribirConCulqi(deps, env, s, { origen, tds = null }) {
     tarjeta = await mensual.guardarTarjeta({ email: s.email, nombre: s.nombre, whatsapp: s.whatsapp, origen, tds });
     if (tarjeta.tipo !== 'lista') return tarjeta;
     const c = condicionesSuscripcion(s.producto, s.duracion_meses);
-    planId = await mensual.crearPlan({ suscripcionId: s.id, numeroPlan: await sus.contarPlanes(deps.db, s.id), titulo: c.titulo, cuotaCentimos: s.cuota_centimos, cobros: c.cobros });
+    planId = await mensual.crearPlan({ suscripcionId: s.id, intento: Math.floor(deps.ahora().getTime() / 1000) + await sus.contarPlanes(deps.db, s.id), titulo: c.titulo, cuotaCentimos: s.cuota_centimos, cobros: c.cobros });
     // Guardado antes de suscribir: si después se corta todo, por este plan se encuentra lo que haya quedado.
     await sus.guardarPlan(deps.db, s.id, planId, deps.ahora());
   } catch (e) {

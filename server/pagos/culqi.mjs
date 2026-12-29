@@ -63,7 +63,7 @@ export function crearCulqi(env, fetchImpl = fetch) {
     const cuerpo = {
       amount: montoCentimos, currency_code: 'PEN', capture: true, email, source_id: origen, description: String(titulo).slice(0, 80),
       installments: cuotas, metadata: { reserva_id: reservaId },
-      antifraud_details: { ...(pagador.nombres ? { first_name: pagador.nombres } : {}), ...(pagador.apellidos ? { last_name: pagador.apellidos } : {}),
+      antifraud_details: { ...(pagador.nombres?.length > 1 ? { first_name: pagador.nombres } : {}), ...(pagador.apellidos?.length > 1 ? { last_name: pagador.apellidos } : {}),
         ...(tel ? { phone_number: tel } : {}), ...(dispositivo ? { device_finger_print_id: dispositivo } : {}) },
       ...(tds ? { authentication_3DS: datos3ds(tds) } : {}),
     };

@@ -9,6 +9,7 @@ export function culqiMensualFalso(o = {}) {
   const creadas = [];
   const pagos = {};
   const planes = {};
+  const clientes = [];
   let n = 0;
   const nuevo = (x, estado) => {
     const id = `chr_test_${String(++n).padStart(8, '0')}`;
@@ -21,7 +22,13 @@ export function culqiMensualFalso(o = {}) {
   // Las rutas de Culqi que usa el cliente de verdad: así la traducción (comoMp) también se prueba.
   const responder = (status, d) => ({ status, json: async () => d });
   const pedir = async (ruta, cuerpo, metodo = cuerpo ? 'POST' : 'GET') => {
-    if (ruta === '/customers') return responder(201, { id: 'cus_test_1' });
+    // Como Culqi: el mismo cliente no se puede crear dos veces.
+    if (ruta.startsWith('/customers?')) return responder(200, { data: clientes });
+    if (ruta === '/customers') {
+      if (clientes.some((c) => c.email === cuerpo.email)) return responder(429, { object: 'error', code: 'CNP0389' });
+      clientes.push({ id: 'cus_test_1', email: cuerpo.email });
+      return responder(201, { id: 'cus_test_1' });
+    }
     if (ruta === '/cards') {
       if (o.tarjeta instanceof Error) throw o.tarjeta;
       if (o.tarjeta?.tipo === '3ds') return responder(200, { action_code: 'REVIEW' });
@@ -29,6 +36,8 @@ export function culqiMensualFalso(o = {}) {
       return responder(201, { id: 'crd_test_1' });
     }
     if (ruta === '/recurrent/plans/create') {
+      // Como Culqi: solo letras, números y espacios, y ningún nombre repetido.
+      if (![cuerpo.name, cuerpo.description].every((x) => /^[\p{L}\d ]{5,250}$/u.test(x)) || Object.values(planes).some((p) => p.name === cuerpo.name)) return responder(400, { object: 'error', param: 'name' });
       const id = `pln_test_${++n}`;
       planes[id] = cuerpo;
       return responder(201, { id });

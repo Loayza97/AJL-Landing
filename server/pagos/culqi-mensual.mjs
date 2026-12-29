@@ -6,6 +6,9 @@ const CANCELADA = 4;
 const COBRADO = 1;
 const RUTA = '/recurrent/subscriptions';
 const MSJ_TARJETA = 'No pudimos registrar esa tarjeta. Prueba con otra o escríbenos por WhatsApp.';
+// Los nombres de un plan: solo letras, números y espacios. Los de una persona: letras latinas, de 2 a 50.
+const deplan = (v) => String(v).replace(/[^\p{L}\d]+/gu, ' ').trim();
+const deGente = (v) => { const x = String(v ?? '').normalize('NFKC').replace(/[^\p{Script=Latin}'. -]+/gu, '').trim().slice(0, 50); return x.length > 1 ? x : ''; };
 const iso = (s) => (Number(s) > 0 ? new Date(Number(s) * 1000).toISOString() : null);
 
 // El id de nuestra suscripción viaja en el short_name del plan, y Culqi lo repite en la descripción de cada cobro.
@@ -22,16 +25,23 @@ export function crearMensual({ pedir, obtenerCargo, telefono, datos3ds }) {
     return d;
   }
 
-  // Culqi admite un solo cliente por correo. Pide una dirección y la web no la tiene.
+  // Culqi admite un solo cliente por correo y bloquea un rato el pedido repetido (429): primero se busca, y solo si no
+  // está se crea. Pide una dirección y la web no la tiene.
+  async function buscarCliente(email) {
+    const { data } = await exigir(`/customers?${new URLSearchParams({ email, limit: '10' })}`);
+    return data?.find((c) => c.email?.toLowerCase() === email.toLowerCase())?.id ?? null;
+  }
   async function cliente({ email, nombre, whatsapp }) {
-    const [first, ...resto] = String(nombre ?? '').trim().split(/\s+/);
-    const { status, d } = await json('/customers', { cuerpo: { first_name: first.slice(0, 50), last_name: (resto.join(' ') || first).slice(0, 50), email,
+    const ya = await buscarCliente(email);
+    if (ya) return ya;
+    const [primero, ...resto] = String(nombre ?? '').trim().split(/\s+/);
+    const first = deGente(primero) || 'Paciente';
+    const { status, d } = await json('/customers', { cuerpo: { first_name: first, last_name: deGente(resto.join(' ')) || first, email,
       address: 'Sin dirección', address_city: 'Lima', country_code: 'PE', phone_number: telefono(whatsapp) } });
     if (status === 201 && d?.id) return d.id;
-    if (status === 400 && d?.param === 'email') {
-      const lista = await exigir(`/customers?${new URLSearchParams({ email, limit: '1' })}`);
-      if (lista?.data?.[0]?.id) return lista.data[0].id;
-    }
+    // Otro pedido pudo crearlo entre la búsqueda y ahora.
+    const creado = status === 429 || d?.param === 'email' ? await buscarCliente(email) : null;
+    if (creado) return creado;
     throw new Error(`Culqi ${status} al crear el cliente: ${d?.param ?? d?.type ?? ''}`);
   }
 
@@ -48,10 +58,11 @@ export function crearMensual({ pedir, obtenerCargo, telefono, datos3ds }) {
     throw new Error(`Culqi ${status} al guardar la tarjeta`);
   }
 
-  // Un plan por intento, como con Mercado Pago: así una suscripción sin respuesta se encuentra por su plan.
-  async function crearPlan({ suscripcionId, numeroPlan, titulo, cuotaCentimos, cobros }) {
-    const d = await exigir('/recurrent/plans/create', { cuerpo: { name: `AJL ${titulo}`.slice(0, 50), short_name: `${suscripcionId}-${numeroPlan}`,
-      description: `AJL Nutrición · ${titulo}`.slice(0, 250), amount: cuotaCentimos, currency: 'PEN', interval_unit_time: MES, interval_count: cobros ?? 0,
+  // Un plan por intento, como con Mercado Pago: así una suscripción sin respuesta se encuentra por su plan. Culqi no
+  // admite dos planes con el mismo nombre, así que el nombre termina con la suscripción y el intento (un entero).
+  async function crearPlan({ suscripcionId, intento, titulo, cuotaCentimos, cobros }) {
+    const d = await exigir('/recurrent/plans/create', { cuerpo: { name: `${deplan(`AJL ${titulo}`).slice(0, 30).trim()} ${suscripcionId.slice(0, 8)} ${intento}`, short_name: `${suscripcionId}-${intento}`,
+      description: deplan(`AJL Nutrición ${titulo}`).slice(0, 250), amount: cuotaCentimos, currency: 'PEN', interval_unit_time: MES, interval_count: cobros ?? 0,
       initial_cycles: { count: 0, has_initial_charge: false, amount: 0, interval_unit_time: 1 }, metadata: { suscripcion_id: suscripcionId } } });
     if (!d?.id) throw new Error('Culqi: plan sin id');
     return d.id;
@@ -79,15 +90,17 @@ export function crearMensual({ pedir, obtenerCargo, telefono, datos3ds }) {
   }
   const porPlan = async (planId) => (await exigir(`${RUTA}?${new URLSearchParams({ plan_id: planId, limit: '10' })}`)).data?.[0]?.id ?? null;
 
-  // Lanza si no quedó cancelada. Cancelar una ya cancelada da error en Culqi: se mira cómo quedó.
+  // Lanza si no quedó cancelada. Una ya cancelada, o que terminó sus cobros, da error en Culqi: también vale.
   async function cancelar(id) {
     let status = 0;
+    let d = null;
     try {
-      ({ status } = await json(`${RUTA}/${encodeURIComponent(id)}`, { metodo: 'DELETE' }));
+      ({ status, d } = await json(`${RUTA}/${encodeURIComponent(id)}`, { metodo: 'DELETE' }));
     } catch (e) {
       console.error('culqi cancelar: sin respuesta', e?.name);
     }
-    if (status !== 200 && (await leer(id)).viva) throw new Error(`Culqi ${status} al cancelar`);
+    if (status === 200 || /cancelada o finalizada/i.test(d?.merchant_message ?? '')) return;
+    if ((await leer(id)).viva) throw new Error(`Culqi ${status} al cancelar`);
   }
 
   // La parte del cliente de Mercado Pago que usan procesar.mjs, las bajas y el traspaso, hablando con Culqi.

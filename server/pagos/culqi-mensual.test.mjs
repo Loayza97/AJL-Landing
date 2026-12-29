@@ -11,7 +11,8 @@ const leida = (o = {}, cargo = {}) => ({ id: SXN, status: 3, creation_date: 1798
   plan: { plan_id: PLN, name: 'AJL', amount: 36000, currency: 'PEN', interval_unit_time: 3 },
   periods: [{ period: 1, status: 1, charges: [{ charge_id: CHR, charger_status: 1, charge_day: 1798583178, error: '', amount: 36000, currency: 'PEN', ...cargo }] }], ...o });
 
-function con(rutas) {
+function con(preparadas) {
+  const rutas = { 'GET /customers?': [200, { data: [] }], ...preparadas };
   const pedidos = [];
   const c = crearCulqi({ CULQI_SECRET_KEY: 'sk_test_x' }, async (url, init) => {
     const ruta = `${init.method} ${url.replace('https://api.culqi.com/v2', '')}`;
@@ -28,16 +29,30 @@ const persona = { email: 'ana@x.pe', nombre: 'Ana Pérez Ríos', whatsapp: '+519
 test('guardarTarjeta: crea el cliente y la tarjeta', async () => {
   const { m, pedidos } = con({ 'POST /customers': [201, { id: 'cus_test_1' }], 'POST /cards': [201, { object: 'card', id: 'crd_test_1' }] });
   assert.deepEqual(await m.guardarTarjeta(persona), { tipo: 'lista', tarjetaId: 'crd_test_1' });
-  const c = pedidos[0].cuerpo;
+  const c = pedidos[1].cuerpo;
   assert.deepEqual([c.first_name, c.last_name, c.phone_number, c.email], ['Ana', 'Pérez Ríos', '987654321', 'ana@x.pe']);
   assert.ok(c.address.length > 5);
-  assert.deepEqual(pedidos[1].cuerpo, { customer_id: 'cus_test_1', token_id: 'tkn_test_abcdefgh' });
+  assert.deepEqual(pedidos[2].cuerpo, { customer_id: 'cus_test_1', token_id: 'tkn_test_abcdefgh' });
 });
-test('guardarTarjeta: con el correo ya registrado usa el cliente que existe', async () => {
-  const { m, pedidos } = con({ 'POST /customers': [400, { object: 'error', param: 'email', merchant_message: 'Un cliente está registrado actualmente con este email.' }],
-    'GET /customers?': [200, { data: [{ id: 'cus_test_9', email: 'ana@x.pe' }] }], 'POST /cards': [201, { object: 'card', id: 'crd_test_1' }] });
+test('guardarTarjeta: si el cliente ya existe lo usa sin volver a crearlo (Culqi responde 429 a un pedido repetido)', async () => {
+  const { m, pedidos } = con({ 'GET /customers?': [200, { data: [{ id: 'cus_test_8', email: 'otra@x.pe' }, { id: 'cus_test_9', email: 'ANA@x.pe' }] }], 'POST /cards': [201, { object: 'card', id: 'crd_test_1' }] });
   assert.equal((await m.guardarTarjeta(persona)).tipo, 'lista');
   assert.equal(pedidos.at(-1).cuerpo.customer_id, 'cus_test_9');
+});
+test('guardarTarjeta: otro pedido lo creó en el medio (429 o correo repetido): lo busca otra vez', async () => {
+  for (const mal of [[429, { object: 'error', code: 'CNP0389' }], [400, { object: 'error', param: 'email' }]]) {
+    let n = 0;
+    const { m, pedidos } = con({ 'GET /customers?': () => [200, { data: n++ ? [{ id: 'cus_test_9', email: 'ana@x.pe' }] : [] }], 'POST /customers': mal, 'POST /cards': [201, { object: 'card', id: 'crd_test_1' }] });
+    assert.equal((await m.guardarTarjeta(persona)).tipo, 'lista');
+    assert.equal(pedidos.at(-1).cuerpo.customer_id, 'cus_test_9');
+  }
+});
+test('guardarTarjeta: nombres que Culqi rechaza tal cual (Mª, una letra, otro alfabeto)', async () => {
+  for (const [nombre, first, last] of [['Mª José Ñahui', 'Ma', 'José Ñahui'], ["Ana D'Angelo", 'Ana', "D'Angelo"], ['A B', 'Paciente', 'Paciente'], ['Ana 山田', 'Ana', 'Ana'], ['', 'Paciente', 'Paciente']]) {
+    const { m, pedidos } = con({ 'POST /customers': [201, { id: 'cus_test_1' }], 'POST /cards': [201, { object: 'card', id: 'crd_test_1' }] });
+    await m.guardarTarjeta({ ...persona, nombre });
+    assert.deepEqual([pedidos[1].cuerpo.first_name, pedidos[1].cuerpo.last_name], [first, last]);
+  }
 });
 test('guardarTarjeta: 3DS, rechazo y sin red', async () => {
   const cliente = { 'POST /customers': [201, { id: 'cus_test_1' }] };
@@ -47,14 +62,16 @@ test('guardarTarjeta: 3DS, rechazo y sin red', async () => {
   await assert.rejects(con({ ...cliente, 'POST /cards': () => { throw new Error('red'); } }).m.guardarTarjeta(persona));
   const { m, pedidos } = con({ ...cliente, 'POST /cards': [201, { object: 'card', id: 'crd_test_1' }] });
   await m.guardarTarjeta({ ...persona, tds: { eci: '05', xid: 'x', otro: 'no' } });
-  assert.deepEqual(pedidos[1].cuerpo.authentication_3DS, { eci: '05', xid: 'x' });
+  assert.deepEqual(pedidos[2].cuerpo.authentication_3DS, { eci: '05', xid: 'x' });
 });
 test('crearPlan: mensual, con sus cobros contados y el id de la suscripción en short_name', async () => {
   const { m, pedidos } = con({ 'POST /recurrent/plans/create': [201, { id: PLN, slug: 'x' }] });
-  assert.equal(await m.crearPlan({ suscripcionId: SUS, numeroPlan: 2, titulo: 'Constancia · 3 meses · pago mensual', cuotaCentimos: 36000, cobros: 3 }), PLN);
+  assert.equal(await m.crearPlan({ suscripcionId: SUS, intento: 1798583173, titulo: 'Constancia · 3 meses · pago mensual', cuotaCentimos: 36000, cobros: 3 }), PLN);
   const c = pedidos[0].cuerpo;
-  assert.deepEqual([c.amount, c.currency, c.interval_unit_time, c.interval_count, c.short_name], [36000, 'PEN', 3, 3, `${SUS}-2`]);
-  assert.ok(c.name.length <= 50);
+  assert.deepEqual([c.amount, c.currency, c.interval_unit_time, c.interval_count, c.short_name], [36000, 'PEN', 3, 3, `${SUS}-1798583173`]);
+  // Culqi rechaza «·» y comas, y no admite dos planes con el mismo nombre.
+  for (const x of [c.name, c.description]) assert.match(x, /^[\p{L}\d ]{5,50}$/u);
+  assert.match(c.name, / 11111111 1798583173$/);
 });
 test('crear: creada, rechazada o incierta', async () => {
   const a = { tarjetaId: 'crd_test_1', planId: PLN, suscripcionId: SUS };
@@ -80,6 +97,8 @@ test('porPlan: el id de la suscripción de ese plan, o null', async () => {
 test('cancelar: vale también si ya estaba cancelada; otro error lanza', async () => {
   await con({ 'DELETE /recurrent/subscriptions/': [200, { deleted: true }] }).m.cancelar(SXN);
   await con({ 'DELETE /recurrent/subscriptions/': [400, { object: 'error' }], 'GET /recurrent/subscriptions/': [200, leida({ status: 4 })] }).m.cancelar(SXN);
+  // Terminó sus cobros: su estado ya no es «cancelada», pero no queda nada por cancelar.
+  await con({ 'DELETE /recurrent/subscriptions/': [400, { object: 'error', merchant_message: 'La suscripción ya se encuentra en estado cancelada o finalizada.' }], 'GET /recurrent/subscriptions/': [200, leida({ status: 5 })] }).m.cancelar(SXN);
   await assert.rejects(con({ 'DELETE /recurrent/subscriptions/': [500, {}], 'GET /recurrent/subscriptions/': [200, leida()] }).m.cancelar(SXN));
 });
 test('comoMp: un cobro y su suscripción con la forma que lee procesar.mjs', async () => {
