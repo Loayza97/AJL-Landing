@@ -15,7 +15,7 @@ import { etiquetaPlan, etiquetaCita, planValido, citaValida, productoDeTipo, cit
 import { filaPorClave } from '../suscripciones/citas.mjs';
 import { etiquetaLima, fechaLima } from '../reservas/tiempo.mjs';
 import { celda, lima } from './equipo.mjs';
-import { nombrePasarela } from '../pagos/culqi.mjs';
+import { nombrePasarela } from '../../src/data/pasarelas.js';
 import { cotizar } from '../reservas/catalogo.mjs';
 import { resolverRevision, reservasDePareja } from '../reservas/repo.mjs';
 import { paisDeTelefono } from '../../src/data/telefono.js';

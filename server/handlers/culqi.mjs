@@ -16,6 +16,8 @@ const ORIGEN = /^(tkn|ype)_(test|live)_[A-Za-z0-9]{8,64}$/;
 const PAGADA = ['confirmada', 'pagada_sin_hora'];
 const MARGEN_BUSQUEDA_MS = 5 * 60000; // el reloj de Culqi puede ir distinto al nuestro
 export const MSJ_EN_CURSO = 'Estamos revisando tu pago. No pagues de nuevo: te escribimos apenas se confirme.';
+// ¿Alguna de estas filas (la reserva, o las dos de una pareja) tiene un cobro sin resolver?
+export const cobroPendiente = (filas) => filas.some((x) => x.cobro_en && ![...PAGADA, 'cancelada'].includes(x.estado));
 export const enCurso = () => bad(409, MSJ_EN_CURSO, { motivo: 'en_curso' });
 
 // La reserva que se paga: en una pareja, la 1, con la suma de las dos.

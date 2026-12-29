@@ -10,8 +10,6 @@ const MSJ_RECHAZO = 'No pudimos cobrar con esa tarjeta. Prueba con otra o escrí
 // Interruptor: apagado salvo que CULQI_ABIERTO sea exactamente "1" y estén las dos llaves.
 export const culqiAbierto = (env) => env?.CULQI_ABIERTO === '1' && Boolean(env.CULQI_PUBLIC_KEY && env.CULQI_SECRET_KEY);
 
-export const nombrePasarela = (r) => (r?.pasarela === 'culqi' ? 'Culqi' : 'Mercado Pago');
-
 const resultadoDe = (c) => c?.outcome?.type ?? c?.response_code ?? null;
 
 export function comoPago(c) {

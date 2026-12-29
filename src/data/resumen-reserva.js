@@ -1,6 +1,7 @@
 // El resumen que va arriba del formulario de datos y el texto del botón de pago (20-dic-2026).
 // Todo sale de lo que responde el servidor al apartar la hora: aquí no hay precios, fechas ni nombres.
 import { formatoSoles } from './duraciones.js';
+import { culqiConYape, esCulqi } from './pasarelas.js';
 
 const NOMBRE_MODALIDAD = { presencial: 'Presencial', video: 'Virtual' };
 const soles = (centimos) => formatoSoles(Math.round(centimos / 100));
@@ -43,7 +44,7 @@ export function resumenReserva(r, { segundaHora = '', titulo = r.titulo } = {}) 
  * @param {ReservaApartada} r
  */
 export function textoBotonPago(r) {
-  if (r.pasarela === 'culqi') return `Pagar ${soles(r.monto_centimos)} con tarjeta${r.monto_centimos <= 200000 ? ' o Yape' : ''}`;
+  if (esCulqi(r)) return `Pagar ${soles(r.monto_centimos)} con tarjeta${culqiConYape(r.monto_centimos) ? ' o Yape' : ''}`;
   return `Pagar ${soles(r.monto_centimos)}${esMensual(r) ? ' al mes' : ''} con Mercado Pago`;
 }
 

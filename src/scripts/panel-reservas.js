@@ -7,6 +7,7 @@ import { filaMaestra } from './fila-maestra.js';
 import { mostrarLogin } from './panel-links.js';
 import { nutricionistas } from '../data/nutricionistas.js';
 import { motivoEquipo } from '../data/motivos-pago.js';
+import { nombrePasarela } from '../data/pasarelas.js';
 import { abrirLinkPareja } from './panel-link-pareja.js';
 import { chipPareja, planDeLinkPareja } from '../../server/suscripciones/vista-parejas.mjs';
 
@@ -247,7 +248,7 @@ function intento(f) {
     : m.accion;
   if (accion) celda.append(Object.assign(document.createElement('small'), { className: 'lk-sub', textContent: accion }));
   // El código tal cual lo da Mercado Pago (status_detail): es lo que pide su soporte.
-  if (f.intento_detalle) celda.append(Object.assign(document.createElement('small'), { className: 'lk-sub', textContent: `Código de ${f.pasarela === 'culqi' ? 'Culqi' : 'Mercado Pago'}: ${f.intento_detalle}` }));
+  if (f.intento_detalle) celda.append(Object.assign(document.createElement('small'), { className: 'lk-sub', textContent: `Código de ${nombrePasarela(f)}: ${f.intento_detalle}` }));
   if (f.intento_id && /^(\d+|chr_\w+)$/.test(f.intento_id)) {
     const b = Object.assign(document.createElement('button'), { type: 'button', className: 'lk-btn lk-btn--borde lk-btn--mini', textContent: `N.º ${f.intento_id} · Copiar` });
     b.addEventListener('click', async () => {

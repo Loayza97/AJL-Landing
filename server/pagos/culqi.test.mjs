@@ -1,7 +1,8 @@
+import { nombrePasarela } from '../../src/data/pasarelas.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { comoPago, crearCulqi, culqiAbierto, nombrePasarela } from './culqi.mjs';
+import { comoPago, crearCulqi, culqiAbierto } from './culqi.mjs';
 
 const EJ = JSON.parse(readFileSync(new URL('./ejemplos-culqi.json', import.meta.url), 'utf8'));
 const env = { CULQI_ABIERTO: '1', CULQI_PUBLIC_KEY: 'pk_test_x', CULQI_SECRET_KEY: 'sk_test_x' };

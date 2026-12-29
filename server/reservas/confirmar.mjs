@@ -7,7 +7,7 @@ import { horasLibres } from './disponibilidad.mjs';
 import { resolverDia } from './config-disponibilidad.mjs';
 import { cargarConfig } from './repo-disponibilidad.mjs';
 import { cotizar } from './catalogo.mjs';
-import { nombrePasarela } from '../pagos/culqi.mjs';
+import { nombrePasarela } from '../../src/data/pasarelas.js';
 import { etiquetaLima, finDeReserva, inicioUtc, sumarDias } from './tiempo.mjs';
 import { correoConfirmacion, correoEquipoConfirmada, correoSinHora, correoEquipoAlerta, correoCompraPareja } from './correos.mjs';
 import { siteUrl } from '../http.mjs';

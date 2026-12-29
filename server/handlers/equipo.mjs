@@ -5,7 +5,7 @@
 // Todas exigen sesión del equipo (server/equipo/acceso.mjs) antes de leer nada.
 import { json, readJson } from '../http.mjs';
 import { cotizar } from '../reservas/catalogo.mjs';
-import { nombrePasarela } from '../pagos/culqi.mjs';
+import { nombrePasarela } from '../../src/data/pasarelas.js';
 import { COBRO_POR_REVISAR } from '../reservas/repo.mjs';
 import { etiquetaLima, fechaLima } from '../reservas/tiempo.mjs';
 

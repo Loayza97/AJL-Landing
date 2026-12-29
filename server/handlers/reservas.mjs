@@ -19,7 +19,8 @@ import { cargarConfig } from '../reservas/repo-disponibilidad.mjs';
 import { cotizar } from '../reservas/catalogo.mjs';
 import { culqiAbierto } from '../pagos/culqi.mjs';
 import { leerLinkPago } from '../pagos/links.mjs';
-import { enCurso, revisarCobro } from './culqi.mjs';
+import { cobroPendiente, enCurso, revisarCobro } from './culqi.mjs';
+import { culqiConYape, esCulqi } from '../../src/data/pasarelas.js';
 import { esPareja, inicioSegunda } from '../reservas/pareja.mjs';
 import { tipoDeReserva } from '../agenda/tipos.mjs';
 import { correoResumenNoPagadas } from '../reservas/correos.mjs';
@@ -166,7 +167,7 @@ export function vista(r, deps, env, ultimo = null, pareja = null) {
     forma_pago: r.forma_pago ?? 'completo',
     pasarela: r.pasarela ?? 'mercadopago',
     // Culqi: hay un cobro sin resolver; la página no ofrece pagar de nuevo.
-    ...((pareja ?? [r]).some((x) => x.cobro_en) && !['confirmada', 'pagada_sin_hora', 'cancelada'].includes(r.estado) ? { cobro_en_curso: true } : {}),
+    ...(cobroPendiente(pareja ?? [r]) ? { cobro_en_curso: true } : {}),
     // Pago por transferencia: el código que el paciente manda con su comprobante y el equipo busca en el panel.
     ...(r.forma_pago === 'transferencia' ? { codigo: codigoReserva(r.pareja_id ?? r.id) } : {}),
     cobros: precio?.cobros ?? null,
@@ -330,9 +331,7 @@ export async function handleApartar(request, env, deps) {
 
 // ¿Hay un cobro de Culqi en curso o sin respuesta? Mientras no se sepa, no se paga de otra forma. En pareja, lo guarda la 1.
 async function cobroSinResolver(deps, r) {
-  if (r?.pasarela !== 'culqi') return false;
-  const filas = r.pareja_id ? await repo.reservasDePareja(deps.db, r.pareja_id) : [r];
-  return filas.some((x) => x.cobro_en && !['confirmada', 'pagada_sin_hora', 'cancelada'].includes(x.estado));
+  return esCulqi(r) && cobroPendiente(r.pareja_id ? await repo.reservasDePareja(deps.db, r.pareja_id) : [r]);
 }
 // No se guardaron los datos: o el cobro empezó mientras tanto, o la hora venció.
 const noGuardado = async (deps, r) => (await cobroSinResolver(deps, await repo.reservaPorId(deps.db, r.id)) ? enCurso() : bad(410, MSJ_VENCIDA, { motivo: 'vencida' }));
@@ -605,12 +604,11 @@ async function iniciarMensual(env, deps, { reserva: r, pagador, titulo, cobros, 
 
 // Pago único (Checkout Pro) a nombre de `reserva` (en parejas, la reserva 1).
 // Con Culqi no se crea nada todavía: se devuelve lo que necesita su ventana y cobra /cobrar-culqi.
-const TOPE_YAPE_CULQI = 200000; // Yape en Culqi: hasta S/2000 por pago (su guía)
 async function abrirPreferencia(env, deps, { reserva: r, titulo, montoCentimos, pagador, dispositivo, retencionHasta, ahora }) {
-  if (r.pasarela === 'culqi') {
+  if (esCulqi(r)) {
     if (!culqiAbierto(env)) return bad(503, 'El pago con este link no está disponible por ahora. Escríbenos por WhatsApp.');
     return json(200, { ok: true, culqi: { llave: env.CULQI_PUBLIC_KEY, monto_centimos: montoCentimos, titulo, email: pagador.email, nombres: pagador.nombres,
-      apellidos: [pagador.apellido_paterno, pagador.apellido_materno].filter(Boolean).join(' '), yape: montoCentimos <= TOPE_YAPE_CULQI } });
+      apellidos: [pagador.apellido_paterno, pagador.apellido_materno].filter(Boolean).join(' '), yape: culqiConYape(montoCentimos) } });
   }
   const pref = await deps.mp.crearPreferencia({
     reservaId: r.id, titulo, montoCentimos, dispositivo: idDispositivo(dispositivo),
@@ -683,7 +681,7 @@ export async function handleEstado(request, env, deps) {
     }
   }
   // Culqi no respondió al cobrar: la página de espera pide buscar el cobro.
-  if (r.cobro_en && q.get('sync') === '1' && !['confirmada', 'pagada_sin_hora'].includes(r.estado)) {
+  if (q.get('sync') === '1' && cobroPendiente([r])) {
     try {
       await revisarCobro(deps, env, r);
       r = await repo.reservaPorToken(deps.db, r.token);

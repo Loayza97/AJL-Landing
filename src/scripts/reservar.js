@@ -15,6 +15,7 @@ import { armarFecha } from '../data/fecha-nacimiento.js';
 import { mejorarFechas } from './fecha-nacimiento.js';
 import { datosParaQuien } from '../data/para-quien.js';
 import { pagarConCulqi } from './pago-culqi.js';
+import { culqiConYape, esCulqi, nombrePasarela } from '../data/pasarelas.js';
 import { OPCIONES_PAREJA } from '../data/pago-parejas.js';
 import { montarListaPlanes } from './lista-planes.js';
 import { mejorarDesplegables } from './desplegable.js';
@@ -196,7 +197,7 @@ function codigoLink() {
   const k = params.get('k');
   try {
     if (k) { sessionStorage.setItem(CLAVE_LINK, k); return k; }
-    return estado.reserva?.pasarela === 'culqi' ? sessionStorage.getItem(CLAVE_LINK) : null;
+    return esCulqi(estado.reserva) ? sessionStorage.getItem(CLAVE_LINK) : null;
   } catch { return k; }
 }
 
@@ -207,7 +208,7 @@ async function apartar(eleccion) {
     const r = await fetch('/api/reservas/apartar', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       // Sin forma de pago: se elige en el paso 4 y el servidor la fija al pagar (22-dic-2026).
-      body: JSON.stringify({ producto: estado.producto, duracion: estado.duracion, ...eleccion, liberar: horaApartada(), variante: varianteHero(), ...origenPestana(), ...(codigoLink() ? { k: codigoLink() } : {}) }),
+      body: JSON.stringify({ producto: estado.producto, duracion: estado.duracion, ...eleccion, liberar: horaApartada(), variante: varianteHero(), ...origenPestana(), k: codigoLink() ?? undefined }),
     });
     const d = await r.json();
     if (!r.ok) { $('#p3-error').textContent = d.error || 'Esa hora ya no está disponible.'; estado.selector.recargar(); return; }
@@ -296,8 +297,8 @@ function pintarPago() {
   $('#p4-resumen').append(nodoDonde(reserva.modalidad));
   // Pago mensual: solo tarjeta, así que la nota de Yape no va (en pareja la cuota es de los dos).
   // Con Culqi, si el monto pasa el límite de Yape ni se ofrece.
-  $('#p4-yape').hidden = mensual || reserva.monto_centimos <= 50000 || (reserva.pasarela === 'culqi' && reserva.monto_centimos > 200000);
-  document.querySelectorAll('[data-pasarela]').forEach((x) => { x.textContent = reserva.pasarela === 'culqi' ? 'Culqi' : 'Mercado Pago'; });
+  $('#p4-yape').hidden = mensual || reserva.monto_centimos <= 50000 || (esCulqi(reserva) && !culqiConYape(reserva.monto_centimos));
+  document.querySelectorAll('[data-pasarela]').forEach((x) => { x.textContent = nombrePasarela(reserva); });
   $('#l-acepto-sus').hidden = !mensual;
   // Pago mensual: solo tarjeta (Yape no permite cobros automáticos). Si arriba está «¿Cómo quieres pagar?», su
   // fila ya dice «solo con tarjeta» y el aviso sobra.

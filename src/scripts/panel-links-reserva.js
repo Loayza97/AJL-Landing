@@ -81,6 +81,16 @@ if (caja) {
     $('#gen-crear').disabled = (sinCita && !$('#gen-nombre').value.trim()) || Boolean(completa && !puedeMensual) || Boolean(p.pareja && !parejasAbiertas);
   }
 
+  // Pide un link al servidor. Avisa y devuelve null si no se pudo.
+  async function pedirLink(ruta, cuerpo) {
+    $('#gen-crear').disabled = true;
+    const r = await fetch(ruta, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) }).catch(() => null);
+    const j = await r?.json().catch(() => null);
+    revisar();
+    if (j?.ok) return j;
+    alert(j?.error || 'No se pudo crear el link. Intenta de nuevo.');
+    return null;
+  }
   function mostrar(url, texto, con = 'mercadopago') {
     $('#gen-url').value = url;
     $('#gen-wa').href = `https://wa.me/?text=${encodeURIComponent(`${texto} ${url}\n\n${consejoPago(con)}`)}`;
@@ -95,17 +105,12 @@ if (caja) {
 
   $('#gen-crear').addEventListener('click', async () => {
     const { p, d, mensual, sinCita, completa } = eleccion();
-    const b = $('#gen-crear');
     if (!sinCita) {
       let ruta = d ? (mensual ? d.rutaMensual : d.ruta) : p.ruta;
       const con = pasarela('culqi').checked ? 'culqi' : 'mercadopago';
       if (con === 'culqi') {
-        b.disabled = true;
-        const r = await fetch('/api/equipo/links-pago', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ producto: p.id, duracion: d?.meses ?? p.meses ?? 1 }) }).catch(() => null);
-        const j = await r?.json().catch(() => null);
-        revisar();
-        if (!j?.ok) { alert(j?.error || 'No se pudo crear el link. Intenta de nuevo.'); return; }
+        const j = await pedirLink('/api/equipo/links-pago', { producto: p.id, duracion: d?.meses ?? p.meses ?? 1 });
+        if (!j) return;
         // Si mientras tanto cambió la elección, este link ya no es el que pidió.
         const ahora = eleccion();
         if (ahora.p !== p || ahora.d !== d || !pasarela('culqi').checked) return;
@@ -116,12 +121,8 @@ if (caja) {
         : 'Aquí puedes elegir tu hora y pagar tu plan de AJL Nutrición:', con);
       return;
     }
-    b.disabled = true;
-    const r = await fetch('/api/equipo/suscripciones', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ nombre: $('#gen-nombre').value, producto: completa ? d.id : p.id, meses: d.meses }) }).catch(() => null);
-    const j = await r?.json().catch(() => null);
-    revisar();
-    if (!j?.ok) { alert(j?.error || 'No se pudo crear el link. Intenta de nuevo.'); return; }
+    const j = await pedirLink('/api/equipo/suscripciones', { nombre: $('#gen-nombre').value, producto: completa ? d.id : p.id, meses: d.meses });
+    if (!j) return;
     mostrar(j.url, completa ? 'Activa aquí tu renovación con AJL Nutrición para completar tus 6 meses (sirve una sola vez):' : 'Activa tu plan de AJL Nutrición aquí (sirve una sola vez):');
     $('#gen-nombre').value = '';
     revisar();
