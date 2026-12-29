@@ -1,0 +1,92 @@
+---
+// ─── Recursos gratis ────────────────────────────────────────────────────────
+// Lista las guías activas del panel (GET /api/guia?recursos=1) y la lista de la
+// clase. Cada tarjeta lleva a /guia/?g=<id> en la misma pestaña, así el origen
+// guardado en la pestaña ('ajl_origen') sigue con la persona. Con etiqueta de
+// video se entra por /v/<origen>/recursos/. Sin píxel ni Clarity: medicionMinima.
+import Layout from '../../layouts/Layout.astro';
+import { WA_FALLBACK_URL } from '../../config.js';
+import '../../styles/reservar.css';
+---
+<Layout medicionMinima title="Recursos gratis · AJL Nutrición" description="Guías gratis de AJL Nutrición para comer mejor sin dejar lo que te gusta.">
+  <main class="rs re">
+    <p class="rs-k">AJL Nutrición</p>
+    <h1 class="re-titulo">Recursos gratis</h1>
+    <p class="rs-nota">Elige uno. Te lo damos al momento, en esta misma pantalla.</p>
+
+    <p class="rs-nota" data-cargando aria-live="polite">Cargando…</p>
+    <ul class="re-lista" data-lista hidden></ul>
+
+    <section class="re-clase" data-clase hidden>
+      <p class="rs-k">Próximamente</p>
+      <h2 class="re-nombre" data-clase-titulo></h2>
+      <p data-clase-promesa></p>
+      <a class="rs-btn" data-clase-enlace href="#">Quiero que me avisen</a>
+    </section>
+
+    <section data-vacio hidden>
+      <p>Estamos preparando los recursos. Mientras tanto, escríbenos y te ayudamos.</p>
+      <a class="rs-btn rs-btn--wa" data-wa-section="recursos" href={WA_FALLBACK_URL}>Escribir por WhatsApp</a>
+    </section>
+  </main>
+</Layout>
+
+<style>
+  .re { max-width: 560px; margin: 0 auto; padding: 32px 20px 48px; min-height: 100svh; }
+  .re-titulo { font-family: var(--font-head); font-size: 2rem; line-height: 1.15; margin: 4px 0 8px; color: var(--ink); }
+  .re-lista { list-style: none; padding: 0; margin: 24px 0 0; display: grid; gap: 12px; }
+  .re-tarjeta { display: block; padding: 18px; border: 1.5px solid #E4E4E4; border-radius: var(--radius); background: #fff; color: var(--ink); text-decoration: none; }
+  .re-tarjeta:hover, .re-tarjeta:focus-visible { border-color: var(--gold); }
+  .re-tarjeta:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  .re-nombre { font-family: var(--font-head); font-size: 1.2rem; margin: 0 0 4px; font-weight: 600; }
+  .re-promesa { margin: 0; color: var(--gris); }
+  .re-ir { display: inline-block; margin-top: 10px; color: var(--gold-ink); font-weight: 600; }
+  .re-clase { margin-top: 32px; padding: 20px; border-radius: var(--radius); background: var(--crema); }
+  .re-clase p { margin: 0 0 12px; }
+</style>
+
+<script>
+  const $ = (s: string) => document.querySelector(s) as HTMLElement;
+  const ir = (id: string) => `/guia/?g=${encodeURIComponent(id)}`;
+  type Recurso = { id: string; tipo: string; titulo: string; promesa: string };
+
+  (async () => {
+    let lista: Recurso[] = [];
+    try {
+      const r = await fetch('/api/guia?recursos=1');
+      lista = (await r.json()).recursos || [];
+    } catch {}
+    $('[data-cargando]').hidden = true;
+    const archivos = lista.filter((x) => x.tipo === 'archivo');
+    const clase = lista.find((x) => x.tipo === 'lista');
+    if (!archivos.length && !clase) { $('[data-vacio]').hidden = false; return; }
+
+    const ul = $('[data-lista]');
+    for (const x of archivos) {
+      const li = document.createElement('li');
+      const a = document.createElement('a');
+      a.className = 're-tarjeta';
+      a.href = ir(x.id);
+      const h = document.createElement('h2');
+      h.className = 're-nombre';
+      h.textContent = x.titulo;
+      const p = document.createElement('p');
+      p.className = 're-promesa';
+      p.textContent = x.promesa;
+      const s = document.createElement('span');
+      s.className = 're-ir';
+      s.textContent = 'Recibirlo gratis →';
+      a.append(h, p, s);
+      li.append(a);
+      ul.append(li);
+    }
+    ul.hidden = !archivos.length;
+
+    if (clase) {
+      $('[data-clase-titulo]').textContent = clase.titulo;
+      $('[data-clase-promesa]').textContent = clase.promesa;
+      ($('[data-clase-enlace]') as HTMLAnchorElement).href = ir(clase.id);
+      $('[data-clase]').hidden = false;
+    }
+  })();
+</script>

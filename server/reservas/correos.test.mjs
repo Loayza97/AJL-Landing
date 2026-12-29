@@ -77,3 +77,13 @@ test('requisitos según modalidad en los correos al paciente (2026-10-23)', asyn
   assert.match(virt, /pesarte y tallarte/);
   assert.doesNotMatch(virt, /bra deportivo/);
 });
+
+test('sendEmail: replyTo va a Resend como reply_to; sin él no se manda', async () => {
+  const cuerpos = [];
+  const fetchFalso = async (_u, o) => { cuerpos.push(JSON.parse(o.body)); return { ok: true }; };
+  const send = crearSendEmail({ RESEND_API_KEY: 'x' }, fetchFalso);
+  await send({ from: 'a@b.c', to: 'd@e.f', subject: 's', html: 'h', replyTo: 'equipo@ajlnutricion.com' });
+  await send({ from: 'a@b.c', to: 'd@e.f', subject: 's', html: 'h' });
+  assert.equal(cuerpos[0].reply_to, 'equipo@ajlnutricion.com');
+  assert.equal('reply_to' in cuerpos[1], false);
+});

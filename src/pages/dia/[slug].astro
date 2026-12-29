@@ -1,0 +1,25 @@
+---
+// ─── Página del día de un paciente: /dia/<nombre>/ (lucia, frank, carolina, joseph, silvia, maria, carla) ───
+// Por nombre y no por número (24-dic-2026): el nombre no cambia si cambia el orden
+// de los correos, y un enlace ya enviado nunca abre a otra persona.
+// Lo que comía en un día cada paciente del testimonio, con su video arriba. Las enlazan los
+// correos del recurso «tu plan de 2 días» (la foto del correo lleva aquí). El contenido sale de
+// src/data/dias-ejemplo.js, que se genera desde los generadores de los días (no se edita a mano).
+// «Quiero mi plan» abre WhatsApp de ventas con un mensaje que dice de qué página viene (20-dic-2026).
+import Layout from '../../layouts/Layout.astro';
+import dias from '../../data/dias-ejemplo.js';
+import '../../styles/dia-ejemplo.css';
+
+export function getStaticPaths() {
+  return dias.map((d) => ({ params: { slug: d.slug }, props: { d } }));
+}
+const { d } = Astro.props;
+// El video y su portada están en esta misma web (public/testimonios/): dirección relativa, para que funcione
+// también en una vista previa.
+const html = d.html
+  .replaceAll('https://www.ajlnutricion.com/testimonios/', '/testimonios/')
+  .replace('<a class="boton"', `<a class="boton" target="_blank" rel="noopener" data-wa-section="dia-${d.slug}"`);
+---
+<Layout noindex medicionMinima title={`${d.titulo} · AJL Nutrición`} description={d.bajada}>
+  <main class="dj" set:html={html} />
+</Layout>

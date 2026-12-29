@@ -1,0 +1,90 @@
+---
+// Panel del equipo · Panel de leads (/panel/leads/). Personas que pidieron un recurso gratis. Solo lectura;
+// lo ve cualquiera del equipo con sesión. Sin el Layout del sitio (no carga analítica).
+---
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Panel de leads · AJL Nutrición</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&display=swap">
+  <style is:global>
+    [hidden] { display: none !important; }
+    :root { --ink: #111111; --muted: #6B6B6B; --hair: #E4E4E4; --gold: #C9A24B; --gold-ink: #7A5E20; --gold-pale: #F8F3E6; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Montserrat, Arial, sans-serif; color: var(--ink); background: #F6F4EF; }
+    .ld { max-width: 900px; margin: 0 auto; padding: 24px 16px 64px; display: flex; flex-direction: column; gap: 14px; }
+    .ld h1 { margin: 0; font-size: 1.6rem; font-weight: 800; }
+    .ld-cab { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .ld-nota { color: var(--muted); font-size: .85rem; margin: 0; }
+    .ld-enlace { background: none; border: 0; color: var(--gold-ink); font: inherit; font-weight: 600; cursor: pointer; padding: 0; text-decoration: underline; }
+    .gp-login { max-width: 380px; display: flex; flex-direction: column; gap: 10px; }
+    .gp-login input, .ld select { min-height: 44px; border: 1px solid #CFCFCF; border-radius: 10px; padding: 0 12px; font: inherit; background: #fff; }
+    .gp-btn { min-height: 44px; border: 0; border-radius: 10px; background: var(--gold); font: inherit; font-weight: 700; padding: 0 16px; cursor: pointer; }
+    .gp-enlace { background: none; border: 0; color: var(--gold-ink); font: inherit; font-weight: 600; cursor: pointer; padding: 0; text-decoration: underline; }
+    .gp-nota { color: var(--muted); font-size: .85rem; }
+    .ld-lead { background: #fff; border: 1px solid var(--hair); border-radius: 14px; }
+    .ld-lead summary { list-style: none; cursor: pointer; padding: 12px 14px; display: grid; gap: 4px; }
+    .ld-lead summary::-webkit-details-marker { display: none; }
+    .ld-arriba { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-weight: 700; }
+    .ld-chip { font-size: .75rem; font-weight: 700; border-radius: 99px; padding: 3px 10px; background: var(--gold-pale); }
+    .ld-chip--prueba { background: #111; color: #fff; }
+    .ld-chico { font-size: .8rem; color: var(--muted); overflow-wrap: anywhere; }
+    .ld-detalle { border-top: 1px solid var(--hair); padding: 12px 14px; }
+    .ld-detalle dl { display: grid; grid-template-columns: minmax(110px, 160px) 1fr; gap: 6px 12px; margin: 0 0 12px; font-size: .85rem; }
+    .ld-detalle dt { color: var(--muted); } .ld-detalle dd { margin: 0; overflow-wrap: anywhere; }
+    .ld-wsp { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 10px; background: #111; color: #fff; font-weight: 700; text-decoration: none; }
+    .ld-tabla { overflow-x: auto; border-top: 1px solid var(--hair); }
+    .ld-tabla table { width: 100%; border-collapse: collapse; font-size: var(--letra-apoyo); }
+    .ld-tabla th, .ld-tabla td { text-align: left; padding: 8px; border-bottom: 1px solid var(--hair); }
+    .ld-tabla th { font-size: var(--letra-legal); color: var(--muted); }
+    .ld-tabla .ld-n { text-align: right; }
+    .ld-video { overflow-wrap: anywhere; }
+    .ld-revisar { border-top: 1px solid var(--hair); margin: 0; padding: 12px 14px 12px 30px; font-size: .85rem; display: flex; flex-direction: column; gap: 8px; overflow-wrap: anywhere; }
+    #app { display: flex; flex-direction: column; gap: 10px; }
+  </style>
+</head>
+<body>
+  <main class="ld">
+    <div class="ld-cab">
+      <div><h1>Panel de leads</h1><span class="ld-nota" id="quien"></span> <button type="button" class="ld-enlace" id="salir" hidden>Salir</button></div>
+      <a class="ld-enlace" href="/panel/">‹ Panel del equipo</a>
+    </div>
+    <p class="ld-nota" id="msg" role="status"></p>
+    <form class="gp-login" id="login" hidden></form>
+    <div id="app" hidden>
+      <details class="ld-lead ld-resumen">
+        <summary><span class="ld-arriba">Visitas por día</span><span class="ld-chico" id="resumen-total"></span></summary>
+        <div class="ld-tabla">
+          <table>
+            <thead><tr><th>Día</th><th>Video</th><th class="ld-n">Visitas</th><th class="ld-n">Empezó</th><th class="ld-n">Plan</th></tr></thead>
+            <tbody id="resumen-filas"></tbody>
+          </table>
+        </div>
+      </details>
+      <details class="ld-lead" id="revisar" hidden>
+        <summary><span class="ld-arriba">Contactos de otra ficha</span><span class="ld-chico" id="revisar-total"></span></summary>
+        <ul class="ld-revisar" id="revisar-lista"></ul>
+      </details>
+      <label class="ld-nota">Paso
+        <select id="paso">
+          <option value="">Todos</option>
+          <option value="empezo">Empezó</option>
+          <option value="plan">Recibió plan</option>
+          <option value="presupuesto">Respondió presupuesto</option>
+          <option value="agendo">Agendó</option>
+          <option value="clase">Lista de clase</option>
+        </select>
+      </label>
+      <p class="ld-nota" id="cuenta"></p>
+      <div id="lista" style="display:flex;flex-direction:column;gap:10px"></div>
+    </div>
+  </main>
+  <script>
+    import '../../scripts/panel-leads.js';
+  </script>
+</body>
+</html>

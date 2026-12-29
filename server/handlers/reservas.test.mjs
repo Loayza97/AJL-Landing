@@ -241,6 +241,24 @@ test('apartar guarda la versión del botón de la portada solo si es válida', a
   assert.equal(await v(raro.token), null);
 });
 
+test('apartar guarda el origen del enlace y su hora; uno inválido queda vacío', async () => {
+  const d = deps();
+  const ok = await (await apartar(d, { origen: 'ig-reel-cena-261210', origen_en: '2026-10-05T14:50:00Z' })).json();
+  const raro = await (await apartar(d, { inicio: '2026-10-06T19:00:00Z', origen: '{{cuf_1}}', origen_en: 'ayer' })).json();
+  const o = async (token) => d.db.prepare('SELECT origen, origen_en FROM reservas WHERE token = ?1').bind(token).first();
+  assert.deepEqual(await o(ok.token), { origen: 'ig-reel-cena-261210', origen_en: '2026-10-05T14:50:00.000Z' });
+  assert.deepEqual(await o(raro.token), { origen: null, origen_en: null });
+});
+
+test('apartar: si guardar el origen falla, la hora queda apartada igual', async () => {
+  const d = deps();
+  const real = d.db.prepare.bind(d.db);
+  d.db.prepare = (sql) => (sql.includes('SET origen') ? { bind: () => ({ run: async () => { throw new Error('no such column: origen'); } }) } : real(sql));
+  const r = await apartar(d, { origen: 'ig-reel-cena-261210' });
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).ok, true);
+});
+
 test('ics: DTEND sale de fin_utc', async () => {
   const d = deps();
   await d.db.prepare(`INSERT INTO reservas (id, token, producto, duracion_meses, monto_centimos, peso_tope, nutricionista_id, inicio_utc, fecha_lima,

@@ -1,0 +1,234 @@
+---
+// ─── /videollamada/: página previa a la videollamada y agenda (PROTOTIPO, 25-dic-2026) ───────
+// Se llega desde «Quiero mi plan» (?e=<enlace>&desde=…) o por enlace directo (sin ?e).
+// Orden: video (si existe) → formulario corto → horario → confirmación con la tarea previa.
+// Quien ya respondió «Quiero mi plan» pasa del video al horario. Quien llega directo llena nombre, correo, WhatsApp,
+// edad y las 4 preguntas; según sus respuestas sigue a la agenda o a su camino. Menores, sin agenda.
+// Textos en src/data/llamada.js; horas y reglas
+// en src/data/videollamada.js. Servidor: /api/videollamada. Sin píxel ni Clarity.
+import Layout from '../../layouts/Layout.astro';
+import { AGENDA, TAREA_PREVIA } from '../../data/videollamada.js';
+import { monthlyPlans } from '../../data/plans.js';
+import { preciosAlMes } from '../../data/duraciones.js';
+import { VIDEO_LLAMADA, CONTENIDO_LLAMADA, TESTIMONIOS_LLAMADA, AVISO_LLAMADA, AVISO_AGENDA } from '../../data/llamada.js';
+import LlamadaParaQuien from '../../components/LlamadaParaQuien.astro';
+import { PREGUNTAS, PLANES_WEB } from '../../data/precalificacion.js';
+import { testimonios } from '../../data/testimonios.js';
+import { PAISES, PAIS_INICIAL } from '../../data/paises.js';
+import '../../styles/reservar.css';
+import '../../styles/plan-dos-dias.css';
+
+// F31 (28-dic-2026): los precios con las mismas cifras y el mismo plazo que abre la web (ListaPlanes.astro: precio al mes
+// de 6 meses), leídos de la misma fuente. Se leen aquí, nunca se copian las cifras.
+const MESES_WEB = 6;
+const preciosWeb = monthlyPlans.map((p) => ({ nombre: p.name, alMes: preciosAlMes(p.id)[MESES_WEB] }));
+const elegidos = TESTIMONIOS_LLAMADA.map((s) => testimonios.find((t) => t.slug === s)).filter(Boolean);
+const [avisoAntes, avisoDespues] = AVISO_LLAMADA.split('Política de Privacidad');
+---
+<Layout noindex medicionMinima title="Tu videollamada · AJL Nutrición" description="Una videollamada de 30 minutos con AJL Nutrición para ver tu caso.">
+  <header class="pd-cab">
+    <a class="pd-marca" href="/" aria-label="AJL Nutrición, inicio">AJL <span>NUTRICIÓN</span></a>
+  </header>
+
+  <main class="rs pd pd-vl" id="vl">
+    <div class="pd-prueba" id="vl-prueba" hidden>Prueba: no cuenta como registro real</div>
+    <p class="pd-cargando" data-estado="cargando" role="status">Un momento…</p>
+
+    <!-- 1. Antes de la llamada: qué es, el video, para quién es y testimonios -->
+    <section data-estado="previa" hidden>
+      <div class="pd-franja">
+        <p class="pd-ey">Videollamada gratuita de {AGENDA.duracionMin} minutos</p>
+        <h1 class="pd-titulo" tabindex="-1"><span data-saludo-previa>Conversemos</span> <em>sobre tu caso</em></h1>
+        <p class="pd-bajada">{CONTENIDO_LLAMADA.que}</p>
+      </div>
+
+      {/* Sin video (VIDEO_LLAMADA = null) no se muestra nada: ni hueco ni aviso. */}
+      {VIDEO_LLAMADA && (
+        <div class="vl-video">
+          <video data-video-llamada controls playsinline preload="none" poster={VIDEO_LLAMADA.poster} width="720" height="1280" src={VIDEO_LLAMADA.src}></video>
+        </div>
+      )}
+
+      <div class="pd-caja vl-info">
+        <LlamadaParaQuien />
+        <button class="rs-btn pd-btn" type="button" data-ir-horario>Elegir mi horario</button>
+      </div>
+
+      {elegidos.length > 0 && (
+        <div class="vl-testimonios">
+          <p class="pd-ey">Personas que ya trabajaron con nosotros</p>
+          <ul class="vl-testi">
+            {elegidos.map((t) => (
+              <li><a href="/testimonios/"><img src={t.poster} alt="" width="360" height="640" loading="lazy" decoding="async" /><span>{t.name}</span></a></li>
+            ))}
+          </ul>
+          <a class="pd-wsp-link" href="/testimonios/">Ver todos los testimonios</a>
+        </div>
+      )}
+    </section>
+
+    <!-- 2. Formulario corto, solo para quien llega directo -->
+    <section class="pd-caja" data-estado="formulario" hidden>
+      <p class="pd-ey">Antes de elegir tu horario</p>
+      <h1 class="pd-sub" tabindex="-1">Cuéntanos un poco de ti</h1>
+      <form data-form-datos novalidate>
+        <label class="pd-pregunta" for="vf-nombre">Tu nombre</label>
+        <div class="rs-campo"><span class="rs-in-caja"><input id="vf-nombre" type="text" autocomplete="given-name" maxlength="60" required /></span></div>
+        <label class="pd-pregunta" for="vf-email">Tu correo</label>
+        <div class="rs-campo"><span class="rs-in-caja"><input id="vf-email" type="email" inputmode="email" autocomplete="email" maxlength="120" required /></span></div>
+        <label class="pd-pregunta" for="vf-wsp">Tu WhatsApp</label>
+        <div class="rs-campo"><div class="rs-in">
+          <select data-desplegable="pais" id="vf-pais" aria-label="Código de país">
+            {PAISES.map(([bandera, nombre, codigo, iso]) => <option value={iso} selected={iso === PAIS_INICIAL} label={`${nombre} +${codigo}`}>{bandera} +{codigo}</option>)}
+          </select>
+          <span class="rs-in-caja"><input id="vf-wsp" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="20" placeholder="9__ ___ ___" required /></span></div></div>
+        <label class="pd-pregunta" for="vf-edad">Tu edad</label>
+        <div class="rs-campo vl-edad"><span class="rs-in-caja"><input id="vf-edad" type="text" inputmode="numeric" maxlength="3" placeholder="Años" required /></span></div>
+        {PREGUNTAS.map((p) => (
+          <fieldset class="pd-filas" data-vf-pregunta={p.id} hidden={p.soloSiIntento}>
+            <legend class="pd-pregunta">{p.texto}</legend>
+            {p.ayuda && <p class="pd-ayuda">{p.ayuda}</p>}
+            {p.opciones.map((o) => <label class="pd-fila"><input type="radio" name={`vf-${p.id}`} value={o.id} /><span>{o.texto}</span></label>)}
+          </fieldset>
+        ))}
+        <input class="pd-trampa" name="sitio" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" />
+        <p class="qp-aviso">{avisoAntes}<a href="/privacidad/" target="_blank" rel="noopener">Política de Privacidad</a>{avisoDespues}</p>
+        <p class="rs-error" role="alert" data-error-datos></p>
+        <button class="rs-btn pd-btn" type="submit">Continuar</button>
+      </form>
+    </section>
+
+    <!-- 3. Elegir horario -->
+    <!-- Una sola pantalla: foto, frase, el calendario como el de /reservar/ y «Confirmar mi llamada» a la vista apenas
+         se toca la fecha. -->
+    <section class="pd-caja vl-agenda" data-estado="elegir" hidden>
+      <!-- F14: «← Volver». Solo si llegó desde las preguntas en esta pestaña: lleva
+           a la pregunta 4 con su respuesta marcada (quiero-mi-plan.js). Al cambiar de horario no sale: ahí está «Mantener». -->
+      <a class="pd-atras vl-volver-preguntas" href="#" data-volver-preguntas hidden>← Volver</a>
+      <!-- F32. Al cambiar: otro título, la cita
+           actual a la vista y sin la parte que presenta la llamada. Lo pone videollamada.js. -->
+      <div class="vl-cambio" data-cambio-cab hidden>
+        <h1 class="pd-sub" tabindex="-1">Cambia tu videollamada</h1>
+        <p class="vl-quien-t">Ahora es el <b data-cuando-actual></b> (hora de Lima). Elige otro día y hora.</p>
+      </div>
+      <div class="vl-quien" data-presenta>
+        <img src="/equipo/alejandro-gosu.jpg" alt="Alejandro Loayza, nutricionista, sonriendo con los brazos cruzados" width="360" height="360" />
+        <div>
+          <!-- Primero el para qué; el cómo («Toca un día…») va en el calendario. -->
+          <h1 class="pd-sub" tabindex="-1">Agenda tu llamada de diagnóstico</h1>
+          <p class="vl-quien-t">30 minutos con Alejandro, gratis</p>
+        </div>
+      </div>
+      <form data-form-horario novalidate>
+        <div data-dias></div>
+        <!-- F27. Solo para lector de pantalla. -->
+        <p class="sr-only">Toca un día para ver sus horas.</p>
+        <p class="vl-zona">Horas de Lima · {AGENDA.duracionMin} minutos por videollamada</p>
+        <!-- La barra se queda pegada abajo de la pantalla y dice qué hora eligió. -->
+        <div class="vl-barra" data-barra>
+          <p class="vl-barra-t" data-elegido aria-live="polite">Elige una hora</p>
+          <p class="rs-error" role="alert" data-error-horario></p>
+          <button class="rs-btn pd-btn" type="submit" data-confirmar disabled>Confirmar mi llamada</button>
+          <p class="vl-aviso-wa">{AVISO_AGENDA}</p>
+          <!-- Ya hay una videollamada con el mismo correo o WhatsApp (en otra ficha): cambiarla o cancelarla. -->
+          <div class="vl-ya" data-ya-agendada hidden>
+            <button class="vl-boton" type="button" data-reenviar-llamada>Enviarme el enlace para cambiarla o cancelarla</button>
+            <a class="pd-wsp-link" href="#" data-wa target="_blank" rel="noopener">Prefiero escribir por WhatsApp</a>
+          </div>
+        </div>
+        <button class="pd-atras vl-volver" type="button" data-no-cambiar hidden>← Mantener mi horario</button>
+      </form>
+      <!-- 28-dic-2026: botón secundario con borde, debajo del calendario («Confirmar mi llamada» sigue siendo el principal).
+           A /reservar/. A quién se muestra: PLANES_EN_CALENDARIO (precalificacion.js). El toque se anota en la pasada de las
+           preguntas (salio_por = 'planes_calendario'), sin datos personales. -->
+      <a class="vl-boton vl-boton--suave vl-ver-planes" href={PLANES_WEB} data-ver-planes hidden>Prefiero ver los planes y sus precios</a>
+      <div class="vl-info vl-info--agenda" data-presenta><LlamadaParaQuien /></div>
+    </section>
+
+    <!-- 4. Agendada: confirmación con la tarea previa -->
+    <section class="pd-caja vl-agendada" data-estado="agendada" hidden>
+      <!-- F33. La pregunta y su fecha arriba de
+           todo; mientras se confirma, lo demás de esta pantalla se oculta (clase vl-cancelando, videollamada.js). -->
+      <div class="vl-seguro" data-seguro hidden>
+        <h2 class="pd-sub vl-seguro-t" tabindex="-1">¿Cancelar tu videollamada?</h2>
+        <p class="pd-bajada">Es el <b data-cuando-cancelar></b> (hora de Lima).</p>
+        <div class="vl-acciones">
+          <button class="vl-boton" type="button" data-si-cancelar>Sí, cancelar</button>
+          <button class="vl-boton vl-boton--suave" type="button" data-no-cancelar>No, mantenerla</button>
+        </div>
+      </div>
+      <span class="pd-listo">✓ Agendada</span>
+      <h1 class="pd-sub" tabindex="-1">Tu videollamada es el <span data-cuando></span></h1>
+      <p class="pd-bajada">Hora de Lima, {AGENDA.duracionMin} minutos. Te enviaremos a tu correo el enlace para entrar.</p>
+      <div class="vl-antes">
+        <p class="vl-antes-t">Antes de conversar (5 minutos)</p>
+        <ul>{TAREA_PREVIA.map((t) => <li>{t}</li>)}</ul>
+      </div>
+
+      <a class="pd-wsp-link" href="#" data-calendario target="_blank" rel="noopener">Agregar a mi calendario</a>
+      <div class="vl-acciones" data-acciones>
+        <button class="vl-boton vl-boton--resalte" type="button" data-cambiar>Cambiar horario</button>
+        <button class="vl-boton vl-boton--suave" type="button" data-cancelar>Cancelar videollamada</button>
+      </div>
+      {/* Tras agendar: fecha y enlace arriba, después el video de la portada (mismos archivos, sin reproducción
+          automática) y luego los testimonios. */}
+      <div class="vl-como">
+        <p class="pd-ey">Mientras tanto mira cómo funcionan nuestros asesoramientos</p>
+        <video class="vl-como-video" controls playsinline preload="none" poster="/video/como-trabajamos-poster.jpg" width="1280" height="720"
+          aria-label="Video: así es nuestro asesoramiento (1:24)" data-video-como>
+          <source src="/video/como-trabajamos.mp4" type="video/mp4" />
+          <track kind="captions" src="/video/como-trabajamos.es.vtt" srclang="es" label="Español" />
+        </video>
+      </div>
+      {/* F31. Precios en tarjeta propia, después del video y antes de los testimonios, con las cifras y el plazo que abre
+          la web. Se oculta al cambiar o cancelar. */}
+      <div class="vl-precios" data-precios>
+        <p class="pd-ey">Nuestros planes</p>
+        <ul class="vl-precios-l">
+          {preciosWeb.map((p) => <li><span>{p.nombre}</span><b>S/{p.alMes} <small>al mes</small></b></li>)}
+        </ul>
+        <p class="vl-precios-n">Precio al mes en el plan de {MESES_WEB} meses.</p>
+        <a class="pd-wsp-link" href={PLANES_WEB}>Ver los planes</a>
+      </div>
+      {elegidos.length > 0 && (
+        <div class="vl-testimonios">
+          <p class="pd-ey">Y cómo les fue a otras personas</p>
+          <ul class="vl-testi">
+            {elegidos.map((t) => (
+              <li><a href="/testimonios/"><img src={t.poster} alt="" width="360" height="640" loading="lazy" decoding="async" /><span>{t.name}</span></a></li>
+            ))}
+          </ul>
+          <a class="pd-wsp-link" href="/testimonios/">Ver todos los testimonios</a>
+        </div>
+      )}
+      <p class="rs-error" role="alert" data-error-agendada></p>
+    </section>
+
+    <!-- Cancelada -->
+    <section class="pd-caja" data-estado="cancelada" hidden>
+      <h1 class="pd-sub" tabindex="-1">Cancelaste tu videollamada</h1>
+      <p class="pd-bajada">El horario quedó libre. Si quieres, elige otro.</p>
+      <button class="rs-btn pd-btn" type="button" data-otra>Elegir otro horario</button>
+    </section>
+
+    <!-- Sin horarios -->
+    <section class="pd-caja" data-estado="sin-cupo" hidden>
+      <p class="pd-ey">Videollamada</p>
+      <h1 class="pd-sub" tabindex="-1" data-sin-cupo-titulo>Por ahora no quedan horarios</h1>
+      <p class="pd-bajada" data-sin-cupo-texto>Escríbenos por WhatsApp y te damos el primer horario que se libere.</p>
+      <a class="rs-btn rs-btn--wa pd-btn" href="#" data-wa target="_blank" rel="noopener" data-wa-section="videollamada-sin-cupo">Escribir por WhatsApp</a>
+      <a class="pd-wsp-link" href={PLANES_WEB}>Ver los planes</a>
+    </section>
+
+    <!-- Menor de 18, o enlace que ya no existe -->
+    <section class="pd-caja" data-estado="fuera" hidden>
+      <h1 class="pd-sub" tabindex="-1" data-fuera-titulo>Conversemos por WhatsApp</h1>
+      <p class="pd-bajada" data-fuera-texto>Las videollamadas son para mayores de 18 años. Escríbenos y vemos juntos cómo ayudarte.</p>
+      <a class="rs-btn rs-btn--wa pd-btn" href="#" data-wa target="_blank" rel="noopener" data-wa-section="videollamada-fuera">Escribir por WhatsApp</a>
+    </section>
+  </main>
+
+  <script>
+    import '../../scripts/videollamada.js';
+  </script>
+</Layout>

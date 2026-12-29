@@ -1,0 +1,145 @@
+---
+// ─── «Quiero mi plan»: precalificación (PROTOTIPO, 25-dic-2026) ─────────────
+// La abre el botón de /mis-2-dias/ con ?e=<enlace>&desde=mis-2-dias (y luego el correo 7).
+// Tres o cuatro preguntas para marcar, una por pantalla, y un camino según las respuestas.
+// No vuelve a pedir nombre, correo, WhatsApp ni reto.
+// La clase (sin fecha) se resuelve con una lista de interesados; la videollamada, con /videollamada/. Preguntas y caminos: src/data/precalificacion.js.
+// Servidor: /api/quiero-mi-plan. Sin píxel ni Clarity.
+import Layout from '../../layouts/Layout.astro';
+import { PREGUNTAS, PLANES_WEB } from '../../data/precalificacion.js';
+import dias from '../../data/dias-ejemplo.js';
+import { AVISO_CLASE, GUIAS_CLASE } from '../../data/llamada.js';
+import { testimonios } from '../../data/testimonios.js';
+import { PAISES, PAIS_INICIAL } from '../../data/paises.js';
+import '../../styles/reservar.css';
+import '../../styles/plan-dos-dias.css';
+
+const RECURSOS = GUIAS_CLASE.length > 0 ? GUIAS_CLASE
+  : [...dias].sort((a, b) => a.n - b.n).map((d) => ({ titulo: d.titulo, href: `/dia/${d.slug}/` }));
+// F16: tarjetas de pacientes con la foto, el nombre y el resultado que ya publica cada día de
+// ejemplo: la foto es la portada de su testimonio publicado en /testimonios/ (sin retoque) y el resultado sale de su bajada.
+const PUBLICADOS = Object.fromEntries(testimonios.map((t) => [t.poster.split('/').pop(), t.poster]));
+const resultadoDe = (bajada) => {
+  const m = bajada.match(/(bajó|lleva) (\d+(?:,\d+)?) kilos( de grasa| menos)?/);
+  return m ? `${m[1] === 'lleva' ? 'Lleva' : 'Bajó'} ${m[2]} kilos${m[3] || ''}` : '';
+};
+const PACIENTES = [...dias].sort((a, b) => a.n - b.n).map((d) => {
+  const foto = PUBLICADOS[(d.html.match(/poster=\"[^"]*\/testimonios\/([^"]+)\"/) || d.html.match(/poster="[^"]*\/testimonios\/([^"]+)"/) || [])[1]] || '';
+  return { nombre: d.nombre, resultado: resultadoDe(d.bajada), foto, href: `/dia/${d.slug}/` };
+});
+const A_LA_VISTA = 3;
+---
+<Layout noindex medicionMinima title="Quiero mi plan · AJL Nutrición" description="Cuéntanos un poco más y te mostramos el camino que va contigo.">
+  <header class="pd-cab">
+    <a class="pd-marca" href="/" aria-label="AJL Nutrición, inicio">AJL <span>NUTRICIÓN</span></a>
+  </header>
+
+  <main class="rs pd pd-qp" id="qp">
+    <div class="pd-prueba" id="qp-prueba" hidden>Prueba: no cuenta como registro real</div>
+
+    <section class="pd-franja" data-qp-cab>
+      <h1 class="pd-titulo"><span data-saludo>Armemos</span> <em>tu plan</em></h1>
+      <p class="pd-bajada">Antes, unas preguntas cortas para ver cómo podemos ayudarte.</p>
+    </section>
+
+    <section class="pd-caja" data-qp-preguntas aria-label="Preguntas">
+      <!-- Una bolita por pregunta, unida por una línea de avance. Solo números. Siempre las cuatro: si una respuesta salta
+           una pregunta, la línea salta de una bolita a otra. Los rótulos («Pregunta 3 de 4», «no aplica») quedan para
+           lector de pantalla y los pone el script. -->
+      <div class="qp-pasos-marco" style="--qp-n: 4; --qp-hecho: 0">
+        <span class="qp-linea" aria-hidden="true"><i></i></span>
+        <ol class="pd-pasos qp-pasos" aria-label="Avance de las preguntas">
+          {PREGUNTAS.map((p, i) => (
+            <li class="pd-paso" data-paso-de={p.id}><b aria-hidden="true">{i + 1}</b><span class="sr-only">Pregunta {i + 1} de {PREGUNTAS.length}</span></li>
+          ))}
+        </ol>
+      </div>
+      {PREGUNTAS.map((p) => (
+        <form class="pd-p" data-pregunta={p.id} hidden novalidate>
+          <fieldset class="pd-filas">
+            <legend class="pd-pregunta">{p.texto}</legend>
+            {p.ayuda && <p class="pd-ayuda">{p.ayuda}</p>}
+            {p.opciones.map((o) => <label class="pd-fila"><input type="radio" name={p.id} value={o.id} /><span>{o.texto}</span></label>)}
+          </fieldset>
+          <p class="rs-error" role="alert"></p>
+          <!-- Todas las preguntas del recorrido avanzan igual: se marca y se toca «Continuar». -->
+          <button class="rs-btn pd-btn" type="submit">Continuar</button>
+          <button class="pd-atras" type="button" data-atras>← Anterior</button>
+        </form>
+      ))}
+    </section>
+
+    <!-- Caminos según las respuestas (precalificacion.js). -->
+    <section class="pd-caja pd-camino" data-camino="clase" hidden>
+      <p class="pd-ey">Tu camino</p>
+      <h2 class="pd-sub">Empieza con la clase «Arma tu plan»</h2>
+      <!-- Descripción de la clase. Sin precio. -->
+      <p class="pd-bajada">Una clase en vivo enseñándote paso a paso cómo armar tu plan alimenticio para perder o ganar peso, aprendiendo a incorporar cualquier tipo de alimento: comidas de la calle, dulces o alcohol. Anótate en la lista de espera y te avisamos primero.</p>
+      <!-- Con enlace: un toque. El aviso va ANTES del botón y se guarda el que leyó. -->
+      <div data-clase-anotar hidden>
+        <p class="qp-aviso">{AVISO_CLASE}</p>
+        <button class="rs-btn pd-btn" type="button" data-anotar-clase>Anotarme en la lista de espera</button>
+        <p class="rs-error" role="alert" data-clase-error></p>
+      </div>
+      <!-- Sin enlace: sus datos. -->
+      <form class="qp-datos" data-clase-datos hidden novalidate>
+        <label class="pd-pregunta" for="qc-nombre">Tu nombre</label>
+        <div class="rs-campo"><span class="rs-in-caja"><input id="qc-nombre" type="text" autocomplete="given-name" maxlength="60" required /></span></div>
+        <label class="pd-pregunta" for="qc-email">Tu correo</label>
+        <div class="rs-campo"><span class="rs-in-caja"><input id="qc-email" type="email" inputmode="email" autocomplete="email" maxlength="120" required /></span></div>
+        <label class="pd-pregunta" for="qc-wsp">Tu WhatsApp</label>
+        <div class="rs-campo"><div class="rs-in">
+          <select data-desplegable="pais" id="qc-pais" aria-label="Código de país">
+            {PAISES.map(([bandera, nombre, codigo, iso]) => <option value={iso} selected={iso === PAIS_INICIAL} label={`${nombre} +${codigo}`}>{bandera} +{codigo}</option>)}
+          </select>
+          <span class="rs-in-caja"><input id="qc-wsp" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="20" placeholder="9__ ___ ___" required /></span></div></div>
+        <input class="pd-trampa" name="sitio" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" />
+        <p class="qp-aviso">{AVISO_CLASE} <a href="/privacidad/" target="_blank" rel="noopener">Al anotarte aceptas la Política de Privacidad</a>.</p>
+        <p class="rs-error" role="alert" data-clase-error-datos></p>
+        <button class="rs-btn pd-btn" type="submit">Anotarme en la lista de espera</button>
+      </form>
+      <!-- F17 (27-dic-2026): el check se dibuja dentro de un espacio ya reservado, así no empuja el texto. -->
+      <div class="qp-anotado" data-clase-listo hidden tabindex="-1">
+        <svg class="qp-check" viewBox="0 0 48 48" width="40" height="40" aria-hidden="true"><circle cx="24" cy="24" r="21" /><path d="M14 25l7 7 13-15" /></svg>
+        <p class="pd-sub">Listo, ya estás en la lista de espera.</p>
+        <p class="pd-bajada">{AVISO_CLASE}</p>
+      </div>
+      <!-- Recursos gratis, visibles sin anotarse. Si GUIAS_CLASE está vacío, van los 7 días de ejemplo de pacientes. -->
+      {GUIAS_CLASE.length > 0 ? (
+        <div class="qp-guias" data-clase-guias>
+          <p class="vl-antes-t">Mientras tanto, llévate estas guías gratis</p>
+          <ul>{RECURSOS.map((g) => <li><a href={g.href}>{g.titulo}</a></li>)}</ul>
+        </div>
+      ) : (
+        <div class="qp-pacientes" data-clase-guias>
+          <p class="pd-sub qp-pacientes-t">Mira los planes que siguieron algunos de nuestros pacientes</p>
+          <ul class="qp-tarjetas">
+            {PACIENTES.map((x, i) => (
+              <li class={i >= A_LA_VISTA ? 'qp-mas' : undefined} hidden={i >= A_LA_VISTA}>
+                <a class="qp-tarjeta" href={x.href}>
+                  {x.foto && <img src={x.foto} alt="" width="360" height="640" loading="lazy" decoding="async" />}
+                  <span class="qp-tarjeta-tx"><b>{x.nombre}</b>{x.resultado && <span>{x.resultado}</span>}<span class="qp-tarjeta-ir">Ver su día de comida ›</span></span>
+                </a>
+              </li>
+            ))}
+          </ul>
+          {PACIENTES.length > A_LA_VISTA && <button class="vl-boton vl-boton--suave qp-ver-mas" type="button" data-ver-mas>Ver más</button>}
+        </div>
+      )}
+    </section>
+
+    <!-- F80 · puente a los planes de la web. Una sola pieza: dice qué pasó y a dónde va, con un botón y sin salto
+         automático. El clic se anota en la pasada (salio_por = 'planes'), sin datos en la dirección. -->
+    <section class="pd-caja pd-camino" data-camino="web" hidden>
+      <!-- Sin «diagnóstico» (cuatro preguntas no diagnostican). -->
+      <h2 class="pd-sub">Podemos ayudarte con uno de nuestros planes</h2>
+      <p class="pd-bajada">Míralos con calma. Si necesitas ayuda para elegir, ¡consúltanos por WhatsApp!</p>
+      <a class="rs-btn pd-btn" href={PLANES_WEB} data-salir="planes">Ver los planes</a>
+    </section>
+    <button class="pd-atras" type="button" data-volver hidden>← Cambiar mis respuestas</button>
+  </main>
+</Layout>
+
+<script>
+  import '../../scripts/quiero-mi-plan.js';
+</script>

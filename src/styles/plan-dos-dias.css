@@ -1,0 +1,444 @@
+/* ─── Recurso «tu plan de 2 días» (/plan-2-dias/ y /mis-2-dias/) ─────────────────────────────────
+   Identidad oficial (tokens.css, 22-dic-2026): fondo claro y cálido, azul para títulos, amarillo para la
+   acción, Poppins 400/600, esquinas de 14 y 18, botones planos. Movimiento con los valores del catálogo
+   de UX: curva .2,.8,.2,1 para entradas y barras; .4,0,.2,1 para filas y selectores; nada de más de .5 s.
+   Con «menos movimiento» se quita el camino, nunca el resultado. */
+
+body:has(.pd) { background: var(--fondo); }
+.pd-cab { display: flex; justify-content: center; padding: 18px 16px 6px; background: var(--fondo); }
+.pd-marca { font-weight: var(--peso-titulo); letter-spacing: .04em; color: var(--azul); text-decoration: none; font-size: var(--letra-grupo); }
+.pd-marca span { color: var(--dorado-texto); font-weight: 500; font-size: var(--letra-apoyo); letter-spacing: .18em; margin-left: 2px; }
+
+.rs.pd { max-width: 560px; margin: 0 auto; padding: 8px 16px 64px; }
+.pd-prueba { display: table; margin: 0 auto 10px; background: var(--azul); color: #fff; font-size: var(--letra-legal); padding: 4px 12px; border-radius: var(--pildora); }
+.pd-prueba[hidden] { display: none; }   /* sin esto, «display: table» pisaba el hidden y la pastilla salía también en producción (25-dic-2026) */
+.pd-ia { background: var(--crema); color: var(--dorado-texto); font-size: var(--letra-apoyo); font-weight: var(--peso-fuerte); border-radius: var(--esquina); padding: 8px 12px; margin: 0 0 12px; }
+
+/* Portada */
+.pd-portada { text-align: center; padding-top: 8px; }
+.pd .pd-titulo { font-size: clamp(1.75rem, 7.4vw, 2.5rem); font-weight: var(--peso-titulo); line-height: 1.12; letter-spacing: -.02em; color: var(--azul); margin: 0 0 10px; text-wrap: balance; }
+.pd .pd-titulo em { font-style: normal; color: var(--dorado-texto); }
+.pd-bajada { font-size: var(--letra-bajada); color: var(--gris); line-height: 1.5; margin: 0 auto; max-width: 30em; text-wrap: balance; }
+.pd-bajada strong { color: var(--azul); font-weight: var(--peso-fuerte); }
+.pd-dibujo { display: block; width: 100%; max-width: 520px; height: auto; margin: 18px auto 22px; }
+
+/* Entrada de la primera pantalla (ficha 7): sube 14 px con fundido, escalonado 0 · .12 · .22 s. */
+.pd-entra { animation: pd-sube .5s cubic-bezier(.2,.8,.2,1) both; }
+.pd-portada .pd-entra:nth-child(2) { animation-delay: .12s; }
+.pd-portada .pd-entra:nth-child(3) { animation-delay: .22s; }
+@keyframes pd-sube { from { opacity: 0; transform: translateY(14px); } }
+
+/* La caja del formulario */
+.pd-caja { background: var(--white); border: 1px solid var(--linea); border-radius: var(--esquina-marco); box-shadow: var(--sombra-marco); padding: 22px clamp(14px, 4.5vw, 18px) 20px; }
+.pd-pasos { list-style: none; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.pd-paso { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; font-size: var(--letra-apoyo); line-height: 1.3; color: var(--gris); }
+.pd-paso b { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--linea-campo); color: var(--gris); font-weight: var(--peso-fuerte); font-size: var(--letra-apoyo); background: var(--white); }
+.pd-paso span { font-weight: var(--peso-fuerte); color: var(--azul); text-wrap: balance; }
+.pd-paso small { display: block; font-size: var(--letra-legal); font-weight: 400; color: var(--gris); margin-top: 3px; line-height: 1.35; }
+.pd-paso--on b { background: var(--azul); border-color: var(--azul); color: #fff; }
+.pd-paso--regalo strong { color: var(--dorado-texto); font-weight: var(--peso-fuerte); }
+/* En la primera pantalla los pasos van sin bajadas, para que el nombre quede a la vista; con ?pasos=b se ven las de 1 y 2. */
+.pd-paso small.pd-paso-b { display: none; }
+.pd-pasos-b .pd-paso small.pd-paso-b { display: block; }
+.pd-paso--regalo br { display: none; }
+@media (max-width: 559px) {
+  .pd-portada .pd-titulo { margin-bottom: 6px; }
+  .pd-portada .pd-dibujo { width: 100%; margin: 10px auto 14px; } /* a todo el ancho, como se eligió (26-dic-2026) */
+  .pd-form:has([data-paso="nombre"]:not([hidden])) { padding-top: 16px; }
+  .pd-form:has([data-paso="nombre"]:not([hidden])) .pd-pasos { margin-bottom: 10px; }
+  .pd-form:has([data-paso="nombre"]:not([hidden])) .pd-paso { gap: 4px; }
+  .pd-form:has([data-paso="nombre"]:not([hidden])) .pd-paso b { width: 24px; height: 24px; }
+  .pd-form:has([data-paso="nombre"]:not([hidden])) .pd-avance { margin-bottom: 14px; }
+}
+
+.pd-avance { height: 6px; background: var(--crema); border-radius: var(--pildora); overflow: hidden; margin: 0 0 18px; }
+.pd-avance i { display: block; height: 100%; background: var(--dorado); border-radius: inherit; transition: width .28s cubic-bezier(.2,.8,.2,1); }
+
+.pd .pd-pregunta { display: block; font-size: var(--letra-grupo); font-weight: var(--peso-titulo); color: var(--azul); line-height: 1.3; margin: 0 0 12px; text-wrap: balance; }
+.pd .pd-pregunta + .rs-campo { margin-top: 0; }
+.pd input[type=text], .pd input[type=email], .pd input[type=tel] { min-height: 52px; font-size: var(--letra-lectura); }
+.pd .pd-btn { min-height: var(--alto-boton); margin-top: 14px; }
+.pd-linea { font-size: var(--letra-apoyo); color: var(--gris); text-align: center; margin: 12px auto 0; text-wrap: balance; }
+.pd-atras { display: block; margin: 10px auto 0; background: none; border: 0; padding: 8px 12px; font: inherit; font-size: var(--letra-apoyo); color: var(--gris); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.pd-trampa { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+
+/* Filas con bolita (ficha 12): la bolita se rellena y la fila gana un borde azul doble. El radio real guarda el valor. */
+.pd-filas { border: 0; padding: 0; margin: 0 0 14px; min-width: 0; }
+.pd-filas legend { font-size: var(--letra-lectura); font-weight: var(--peso-fuerte); color: var(--azul); margin: 0 0 10px; padding: 0; line-height: 1.35; }
+.pd-filas legend small { font-weight: 400; color: var(--gris-suave); }
+.pd .pd-fila { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; padding: 11px 14px; border: 1.5px solid var(--linea-campo); border-radius: var(--esquina); background: var(--white); font-size: var(--letra-lectura); font-weight: 400; color: var(--azul); cursor: pointer; transition: border-color .28s cubic-bezier(.4,0,.2,1), box-shadow .28s cubic-bezier(.4,0,.2,1), background-color .28s cubic-bezier(.4,0,.2,1); }
+.pd-fila input { appearance: none; -webkit-appearance: none; flex: none; width: 20px; height: 20px; margin: 0; border-radius: 50%; border: 2px solid var(--linea-campo); background: var(--white); transition: border-width .2s cubic-bezier(.4,0,.2,1), border-color .2s; }
+.pd-fila input:checked { border: 6px solid var(--azul); }
+.pd-fila:has(input:checked) { border-color: var(--azul); box-shadow: 0 0 0 1px var(--azul); background: var(--dorado-claro); }
+.pd-fila input:focus-visible { outline: 3px solid var(--dorado-texto); outline-offset: 2px; }
+@media (hover: hover) { .pd .pd-fila:hover { border-color: var(--azul); } }
+
+.pd .pd-casilla { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; font-size: var(--letra-apoyo); color: var(--azul); margin: 4px 0 10px; cursor: pointer; line-height: 1.45; }
+.pd-casilla input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--azul); }
+.pd-aviso { font-size: var(--letra-legal); color: var(--gris); line-height: 1.5; margin: 0 0 4px; }
+.pd-casilla a { color: var(--azul); text-decoration: underline; font-weight: var(--peso-fuerte); }
+
+/* Calculadora */
+.pd-franja { text-align: center; background: var(--crema); border-radius: var(--esquina-marco); padding: 22px 16px 20px; margin: 0 0 14px; }
+.pd-listo { display: inline-block; background: var(--white); color: var(--verde-ok); font-weight: var(--peso-fuerte); font-size: var(--letra-apoyo); border-radius: var(--pildora); padding: 5px 14px; margin-bottom: 10px; }
+.pd-sub { font-size: var(--letra-grupo); font-weight: var(--peso-titulo); color: var(--azul); margin: 0 0 4px; }
+.pd-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pd .pd-dos label { margin-top: 12px; }
+.pd .rs-fn { margin-top: 4px; }
+
+/* Sexo biológico: dos filas con bolita lado a lado (cada una ~170 px a 390 de ancho). */
+.pd-sexo { margin-top: 16px; }
+.pd-par { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pd .pd-par .pd-fila { margin: 0; }
+
+.pd-salud { font-size: var(--letra-apoyo); color: var(--gris); line-height: 1.5; background: var(--crema); border-radius: var(--esquina); padding: 12px 14px; margin: 4px 0 0; }
+.pd-salud b { color: var(--azul); font-weight: var(--peso-fuerte); }
+
+/* Preparando: velo, tarjeta y tres checks que entran uno tras otro (ficha 9). */
+.pd-velo { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(var(--azul-rgb), .35); padding: 16px; }
+.pd-velo[hidden] { display: none; }
+.pd-modal { background: var(--white); border-radius: var(--esquina-marco); box-shadow: var(--sombra-marco); padding: 24px 22px; width: min(100%, 360px); text-align: left; animation: pd-sube .3s cubic-bezier(.2,.8,.2,1) both; }
+.pd-modal small { font-size: var(--letra-legal); font-weight: var(--peso-fuerte); letter-spacing: .1em; text-transform: uppercase; color: var(--dorado-texto); }
+.pd-modal h4 { font-size: var(--letra-grupo); font-weight: var(--peso-titulo); color: var(--azul); margin: 6px 0 14px; }
+.pd-checks { list-style: none; margin: 0; padding: 0; }
+.pd-checks li { position: relative; padding: 6px 0 6px 32px; color: var(--azul); font-size: var(--letra-lectura); opacity: .35; }
+.pd-checks li::before { content: ""; position: absolute; left: 0; top: 50%; width: 20px; height: 20px; margin-top: -10px; border-radius: 50%; border: 2px solid var(--linea-campo); box-sizing: border-box; }
+.pd-velo--on .pd-checks li { animation: pd-hecho .3s cubic-bezier(.3,1.4,.5,1) forwards; }
+.pd-velo--on .pd-checks li::before { animation: pd-bolita .3s cubic-bezier(.3,1.4,.5,1) forwards; }
+.pd-velo--on .pd-checks li:nth-child(1), .pd-velo--on .pd-checks li:nth-child(1)::before { animation-delay: .1s; }
+.pd-velo--on .pd-checks li:nth-child(2), .pd-velo--on .pd-checks li:nth-child(2)::before { animation-delay: .65s; }
+.pd-velo--on .pd-checks li:nth-child(3), .pd-velo--on .pd-checks li:nth-child(3)::before { animation-delay: 1.2s; }
+@keyframes pd-hecho { to { opacity: 1; } }
+@keyframes pd-bolita { from { transform: scale(.6); } to { transform: none; border-color: var(--verde-ok); background: var(--verde-ok) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'><path d='M5 10.5l3 3 7-7' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/></svg>") center / 16px no-repeat; } }
+
+.pd-menor { text-align: center; }
+
+@media (min-width: 720px) {
+  .rs.pd { max-width: 620px; padding-top: 16px; }
+  .pd-caja { padding: 28px 30px 26px; }
+  .pd-dibujo { margin: 22px auto 28px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pd-entra, .pd-modal { animation: none; }
+  .pd-avance i, .pd .pd-fila, .pd-fila input { transition: none; }
+  .pd-velo--on .pd-checks li, .pd-velo--on .pd-checks li::before { animation-duration: .01s; animation-delay: 0s !important; }
+}
+
+/* País del WhatsApp: el botón solo lleva bandera y código, así que no necesita casi la mitad del ancho. */
+.pd .rs-in > .rs-dd { flex: 0 0 auto; min-width: 108px; }
+
+/* ─── /mis-2-dias/ ─── */
+.pd-cargando { text-align: center; color: var(--gris); padding: 48px 0; }
+.pd-franja--azul { background: var(--azul); color: #fff; }
+.pd .pd-franja--azul .pd-titulo { color: #fff; }
+.pd .pd-franja--azul .pd-titulo em { color: var(--dorado); }
+.pd-franja--azul .pd-bajada { color: var(--texto-sobre-azul); }
+.pd-kcal { margin: 18px auto 0; font-size: var(--letra-apoyo); font-weight: var(--peso-fuerte); color: #fff; }
+.pd-macros { width: 100%; max-width: 400px; margin: 12px auto 0; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.pd-macros th, .pd-macros td { padding: 7px 4px; border-bottom: 1px solid rgba(255,255,255,.18); text-align: center; }
+.pd-macros thead th { font-size: var(--letra-legal); font-weight: var(--peso-normal, 400); color: var(--texto-sobre-azul); }
+.pd-macros tbody th { text-align: left; white-space: nowrap; font-size: var(--letra-legal); font-weight: var(--peso-fuerte); color: var(--texto-sobre-azul); }
+.pd-macros tbody th small { display: block; margin-top: 1px; font-size: var(--letra-apoyo); font-weight: var(--peso-precio); color: #fff; }
+.pd-macros td { font-weight: var(--peso-fuerte); color: #fff; }
+.pd-macros .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.pd-nota-kcal { font-size: var(--letra-apoyo); color: var(--texto-sobre-azul); margin: 8px 0 0; }
+.pd-ey { font-size: var(--letra-legal); font-weight: var(--peso-fuerte); letter-spacing: .1em; text-transform: uppercase; color: var(--dorado-texto); margin: 24px 0 10px; }
+.pd-dias { display: grid; gap: 14px; }
+.pd-dia { background: var(--white); border: 1px solid var(--linea); border-radius: var(--esquina-marco); box-shadow: var(--sombra-marco); overflow: hidden; }
+.pd-dia-cab { background: var(--crema); padding: 14px 18px; }
+.pd .pd-dia-t { font-size: 1.375rem; font-weight: var(--peso-titulo); color: var(--azul); margin: 0; }
+.pd-dia-cab small { font-size: var(--letra-apoyo); color: var(--gris); }
+.pd-comida { padding: 18px 18px 14px; }
+.pd-comida + .pd-comida { border-top: 1px solid var(--linea); }
+/* Jerarquía:
+   1) tiempo de comida, lo más grande; 2) el plato, debajo; 3) ingredientes con su cantidad, en una lista más chica. */
+.pd .pd-comida-hora { display: flex; align-items: center; gap: 10px; margin: 0; font-size: var(--letra-grupo); font-weight: var(--peso-titulo); color: var(--azul); line-height: 1.25; }
+.pd .pd-comida-hora::before { content: ""; flex: none; width: 4px; height: 1.1em; border-radius: 2px; background: var(--dorado); }
+.pd .pd-comida-plato { margin: 4px 0 12px 14px; font-size: var(--letra-lectura); font-weight: var(--peso-fuerte); color: var(--dorado-texto); line-height: 1.35; }
+.pd-ingr { list-style: none; margin: 0 0 0 14px; padding: 0; }
+.pd-ingr li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 7px 0; font-size: var(--letra-apoyo); color: var(--azul); border-bottom: 1px dashed var(--linea); }
+.pd-ingr li:last-child { border-bottom: 0; padding-bottom: 0; }
+.pd-ingr span { flex: 1 1 38%; min-width: 0; }
+.pd-ingr b { flex: 0 1 auto; max-width: 62%; font-weight: var(--peso-fuerte); color: var(--azul); text-align: right; text-wrap: balance; }
+.pd-prote { font-size: var(--letra-apoyo); color: var(--azul); line-height: 1.5; margin: 16px 0 10px; }
+.pd-ia-chip { display: inline-block; background: var(--crema); color: var(--dorado-texto); font-size: var(--letra-legal); font-weight: var(--peso-fuerte); border-radius: var(--pildora); padding: 2px 8px; }
+.pd-equipo { margin-top: 22px; display: grid; gap: 16px; }
+.pd-equipo img { width: 100%; height: auto; border-radius: var(--esquina); display: block; }
+.pd-equipo .pd-ey { margin-top: 0; }
+.pd-equipo .pd-bajada { margin: 0; }
+@media (min-width: 720px) {
+  .pd-mis.rs.pd { max-width: 920px; }
+  .pd-dias { grid-template-columns: 1fr 1fr; align-items: start; }
+  .pd-equipo { grid-template-columns: 1fr 1.2fr; align-items: center; }
+  .pd-mis .pd-franja, .pd-mis .pd-salud, .pd-mis .pd-prote { max-width: none; }
+}
+
+/* ─── /quiero-mi-plan/ (prototipo) ─── */
+.pd-ia--centro { text-align: center; }
+.pd-qp [hidden] { display: none !important; }
+.pd-ia-chip--bloque { display: block; border-radius: var(--esquina); padding: 6px 10px; margin: 0 0 12px; line-height: 1.45; }
+.pd-qp .pd-filas legend.pd-pregunta { font-size: var(--letra-grupo); margin-bottom: 12px; }
+.pd-ayuda { font-size: var(--letra-apoyo); color: var(--gris); margin: -4px 0 12px; line-height: 1.45; }
+.pd-qp .pd-p { animation: pd-sube .3s cubic-bezier(.2,.8,.2,1) both; }
+.pd-camino { animation: pd-sube .4s cubic-bezier(.2,.8,.2,1) both; margin-top: 14px; }
+.pd-camino .pd-ey { margin-top: 0; }
+.pd-camino .pd-bajada { margin: 6px 0 0; max-width: none; text-align: left; }
+.pd-camino h2:focus { outline: none; }
+.pd-wsp-link { display: block; text-align: center; margin: 12px auto 0; padding: 8px 12px; font-size: var(--letra-apoyo); font-weight: var(--peso-fuerte); color: var(--azul); text-decoration: underline; text-underline-offset: 3px; }
+.pd-planes { display: grid; gap: 10px; margin: 12px 0 14px; }
+.pd-plan { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; padding: 14px 16px; border: 1.5px solid var(--linea-campo); border-radius: var(--esquina); background: var(--white); color: var(--azul); text-decoration: none; transition: border-color .28s cubic-bezier(.4,0,.2,1), transform .2s cubic-bezier(.2,.8,.2,1); }
+.pd-plan b { font-weight: var(--peso-fuerte); font-size: var(--letra-lectura); }
+.pd-plan span { grid-column: 1; font-size: var(--letra-apoyo); color: var(--gris); }
+.pd-plan i { grid-column: 2; grid-row: 1 / span 2; font-style: normal; font-size: 1.25rem; color: var(--dorado-texto); }
+.pd-plan:active { transform: scale(.985); }
+.pd-plan:focus-visible { outline: 3px solid var(--dorado-texto); outline-offset: 2px; }
+@media (hover: hover) { .pd-plan:hover { border-color: var(--azul); transform: translateY(-1px); } }
+@media (prefers-reduced-motion: reduce) {
+  .pd-qp .pd-p, .pd-camino { animation: none; }
+  .pd-plan { transition: none; }
+  .pd-plan:active, .pd-plan:hover { transform: none; }
+}
+
+/* «Quiero mi plan»: anotado en la lista de la clase (25-dic-2026). */
+.qp-anotado { margin: 4px 0 6px; padding: 14px 16px; border-radius: var(--esquina); background: var(--crema, #F7F1E6); outline: none; }
+.qp-anotado .pd-sub { margin: 0 0 4px; }
+.qp-anotado .pd-bajada { margin: 0; }
+/* F17 (27-dic-2026): check que se dibuja al anotarse y carga en el botón mientras se guarda.
+   El check ocupa su lugar desde el principio (solo se anima el trazo) y la carga va dentro del botón,
+   que conserva su ancho y su alto: nada se mueve de sitio. Con «reducir movimiento», todo quieto. */
+.qp-check { display: block; width: 40px; height: 40px; margin: 0 0 8px; fill: none; stroke: var(--azul); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.qp-check circle { stroke-dasharray: 132; stroke-dashoffset: 132; animation: qp-trazo .45s ease-out forwards; }
+.qp-check path { stroke-dasharray: 34; stroke-dashoffset: 34; animation: qp-trazo .3s .35s ease-out forwards; }
+@keyframes qp-trazo { to { stroke-dashoffset: 0; } }
+.rs-btn.pd-btn[aria-busy="true"] { position: relative; color: transparent !important; opacity: 1; cursor: progress; }
+.rs-btn[aria-busy="true"]::after { content: ""; position: absolute; inset: 0; margin: auto; width: 20px; height: 20px; border-radius: 50%;
+  border: 2.5px solid var(--boton-tinta); border-right-color: transparent; animation: qp-gira .7s linear infinite; }
+@keyframes qp-gira { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .qp-check circle, .qp-check path { animation: none; stroke-dashoffset: 0; }
+  .rs-btn[aria-busy="true"]::after { animation: none; border-right-color: var(--boton-tinta); }
+}
+
+/* Agenda de videollamadas (/videollamada/, prototipo 25-dic-2026). */
+.pd-vl [hidden] { display: none !important; }
+.vl-dia { border: 0; margin: 16px 0 0; padding: 0; min-width: 0; }
+/* Agenda en una sola pantalla (prueba 2): foto, frase, calendario de /reservar/ y barra de confirmar. */
+.vl-quien { display: flex; gap: 14px; align-items: center; margin: 0 0 14px; }
+/* Foto entera, sin recortar. */
+.vl-quien img { flex: none; width: 112px; height: 112px; border-radius: var(--esquina); object-fit: cover; border: 2px solid var(--dorado-claro); }
+.vl-quien .pd-sub { margin: 0; }
+.vl-quien-t { margin: 2px 0 0; color: var(--gris); line-height: 1.35; font-size: var(--letra-apoyo); }
+.vl-agenda .sel-cal { margin: 4px 0 0; }
+.vl-agenda .sel-grilla { row-gap: 2px; }
+.vl-agenda .sel-d { max-height: 38px; }
+.vl-agenda .sel-dia { border-left: 0; padding-left: 0; margin-top: 12px; }
+.vl-agenda .sel-dia-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } /* el calendario ya marca el día */
+.vl-agenda .sel-etq { margin: 4px 0 6px; font-size: var(--letra-apoyo); color: var(--gris); font-weight: var(--peso-fuerte); }
+.vl-agenda .sel-horas { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.vl-zona { margin: 6px 0 0; font-size: var(--letra-legal); color: var(--gris); text-align: center; }
+.vl-ya { order: 4; flex-basis: 100%; display: grid; gap: 4px; margin-top: 6px; }
+/* .vl-info.vl-info--agenda: .vl-info (más abajo) le quitaba el margen de arriba y la línea quedaba pegada al botón de planes (28-dic). */
+.vl-info.vl-info--agenda { margin: 22px 0 0; padding-top: 18px; border-top: 1px solid var(--linea); }
+.vl-tramo { margin: 4px 0 6px; font-size: var(--letra-apoyo); color: var(--gris); font-weight: var(--peso-fuerte); }
+.vl-barra { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 16px calc(-1 * clamp(14px, 4.5vw, 18px)) -20px; padding: 10px clamp(14px, 4.5vw, 18px) calc(10px + env(safe-area-inset-bottom)); background: var(--white); border-top: 1px solid var(--linea); border-radius: 0 0 var(--esquina-marco) var(--esquina-marco); box-shadow: 0 -8px 18px -12px rgba(31, 42, 74, .25); }
+.vl-barra-t { flex: 1 1 0; min-width: 0; margin: 0; font-weight: var(--peso-fuerte); color: var(--azul); line-height: 1.3; font-size: var(--letra-apoyo); white-space: pre-line; }
+.vl-barra .rs-error { order: 3; flex-basis: 100%; margin: 0; }
+.vl-barra .rs-error:empty { display: none; }
+.vl-barra .pd-btn { flex: none; width: auto; margin: 0; padding-inline: 18px; min-height: 48px; }
+.vl-dia-t { font-weight: var(--peso-fuerte); color: var(--azul); margin-bottom: 8px; padding: 0; }
+.vl-horas { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.vl-hora { position: relative; display: block; }
+.vl-hora input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.vl-hora span { display: block; min-height: 44px; line-height: 44px; text-align: center; border: 1.5px solid var(--linea-campo); border-radius: var(--esquina); background: var(--white); color: var(--azul); font-variant-numeric: tabular-nums; transition: border-color .2s cubic-bezier(.4,0,.2,1), background-color .2s cubic-bezier(.4,0,.2,1); }
+.vl-hora input:checked + span { border-color: var(--azul); background: var(--azul); color: var(--white); font-weight: var(--peso-fuerte); }
+.vl-hora input:focus-visible + span { outline: 3px solid var(--dorado-texto); outline-offset: 2px; }
+@media (hover: hover) { .vl-hora:hover span { border-color: var(--azul); } }
+.pd-vl .pd-btn { margin-top: 18px; }
+.vl-volver { display: block; margin: 12px auto 0; }
+.vl-antes { margin: 16px 0; padding: 14px 16px; border-radius: var(--esquina); background: var(--crema); color: var(--azul); }
+.vl-antes-t { margin: 0 0 6px; font-weight: var(--peso-fuerte); }
+.vl-antes ul { margin: 0 0 8px; padding-left: 20px; }
+.vl-antes li { margin: 0 0 4px; }
+.vl-antes-p { margin: 0; }
+.vl-antes a { color: var(--azul); text-decoration: underline; font-weight: var(--peso-fuerte); }
+.vl-antes ul { list-style: disc; }
+.pd-vl [tabindex="-1"]:focus { outline: none; }
+.vl-acciones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+.vl-boton { min-height: 44px; padding: 10px 12px; border: 1.5px solid var(--azul); border-radius: var(--pildora); background: var(--white); color: var(--azul); font: inherit; font-weight: var(--peso-fuerte); cursor: pointer; }
+.vl-boton--suave { border-color: var(--linea-campo); font-weight: 400; }
+.vl-boton:focus-visible { outline: 3px solid var(--dorado-texto); outline-offset: 2px; }
+.vl-seguro { margin-top: 16px; }
+.vl-seguro-t { margin: 0; font-weight: var(--peso-fuerte); color: var(--azul); }
+@media (prefers-reduced-motion: reduce) { .vl-hora span { transition: none; } }
+
+/* «¿Quisiste decir…?» bajo el correo (25-dic-2026). */
+.pd-sugerencia { margin: 6px 0 0; font-size: var(--letra-apoyo); color: var(--gris); }
+.pd-sugerencia button { padding: 4px 2px; min-height: 32px; border: 0; background: none; color: var(--azul); font: inherit; font-weight: var(--peso-fuerte); text-decoration: underline; cursor: pointer; }
+.pd-sugerencia button:focus-visible { outline: 3px solid var(--dorado-texto); outline-offset: 2px; border-radius: 4px; }
+.pd-reenvio { margin-top: 14px; }
+.pd-reenvio-ok { margin: 14px 0 6px; padding: 14px 16px; border-radius: var(--esquina); background: var(--crema); color: var(--azul); }
+.pd-ya-pedi { display: block; margin-top: 10px; font-size: var(--letra-apoyo); }
+
+/* ─── Página previa a la videollamada y lista de espera (25-dic-2026) ─── */
+.vl-video { margin: 0 auto 14px; max-width: 360px; border-radius: var(--esquina-marco); overflow: hidden; background: var(--azul); }
+.vl-video video { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; }
+.vl-info { margin: 0 0 14px; color: var(--azul); }
+.vl-info p { margin: 0 0 4px; line-height: 1.5; }
+.vl-info-t { font-size: var(--letra-lectura); font-weight: var(--peso-fuerte); color: var(--azul); margin: 16px 0 6px; }
+.vl-info-t:first-of-type { margin-top: 4px; }
+.vl-info .pd-btn { margin-top: 20px; }
+/* «Para quién es». */
+.vl-noes { margin: 14px 0 0 !important; padding: 10px 12px; border-radius: var(--esquina); background: var(--crema); color: var(--gris); font-size: var(--letra-apoyo); line-height: 1.45; }
+.vl-noes b { color: var(--azul); }
+.vl-pasos { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.vl-pasos li { display: flex; gap: 12px; align-items: flex-start; line-height: 1.45; }
+.vl-pasos b { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--azul); color: var(--white); font-size: var(--letra-apoyo); font-weight: var(--peso-fuerte); }
+.vl-testimonios { margin: 8px 0 14px; }
+.vl-testimonios .pd-ey { text-align: center; }
+.vl-testi { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.vl-testi a { display: block; color: var(--azul); text-decoration: none; font-size: var(--letra-legal); font-weight: var(--peso-fuerte); text-align: center; }
+.vl-testi img { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; object-fit: cover; border-radius: var(--esquina); margin-bottom: 6px; }
+.vl-testi a:focus-visible { outline: 3px solid var(--dorado-texto); outline-offset: 2px; border-radius: var(--esquina); }
+.vl-edad .rs-in-caja { max-width: 140px; }
+[data-form-datos] .pd-filas { margin-top: 18px; }
+.qp-aviso { margin: 14px 0 12px; font-size: var(--letra-apoyo); color: var(--gris); line-height: 1.5; }
+.qp-aviso a { color: var(--azul); text-decoration: underline; }
+.qp-datos .pd-pregunta { margin-top: 12px; }
+.qp-planes { margin: 8px 0 0; }
+.qp-conversar { display: block; width: max-content; max-width: 100%; margin: 16px auto 0; padding: 12px; font-size: var(--letra-apoyo); color: var(--gris); text-decoration: underline; text-underline-offset: 3px; }
+.qp-planes summary { display: block; text-align: center; padding: 10px 12px; cursor: pointer; font-size: var(--letra-apoyo); font-weight: var(--peso-fuerte); color: var(--azul); text-decoration: underline; text-underline-offset: 3px; list-style: none; }
+.qp-planes summary::-webkit-details-marker { display: none; }
+.qp-planes summary:focus-visible { outline: 3px solid var(--dorado-texto); outline-offset: 2px; border-radius: 4px; }
+.qp-guias { margin-top: 14px; padding: 14px 16px; border-radius: var(--esquina); background: var(--crema); color: var(--azul); }
+.qp-guias ul { margin: 0; padding-left: 20px; }
+.qp-guias a { color: var(--azul); font-weight: var(--peso-fuerte); }
+
+
+/* Lo que es de revisión («(IA) Prototipo…», «(IA) Borrador…», «(IA) Por confirmar…») solo se ve en modo prueba
+   (fuera del dominio de producción o con la cookie del equipo); un visitante nunca lo ve (25-dic-2026). */
+html:not(.ver-revision) :is(.pd-ia, .pd-ia-chip) { display: none !important; }
+
+/* Hoja de horas en el celular (tras elegir el día, las horas a la vista y el mes completo). */
+.vl-hoja-cab, .vl-hoja-fondo, .vl-pista { display: none; }
+@media (max-width: 559px) {
+  .vl-pista { display: block; margin: 10px 0 0; text-align: center; font-size: var(--letra-apoyo); color: var(--gris); }
+  .vl-hoja { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; max-height: 82vh; max-height: 82dvh; overflow-y: auto; overscroll-behavior: contain;
+    background: var(--white); border-radius: 18px 18px 0 0; box-shadow: 0 -12px 30px -10px rgba(31, 42, 74, .35); padding: 0 clamp(14px, 4.5vw, 18px);
+    transform: translateY(105%); visibility: hidden; transition: transform .32s cubic-bezier(.2,.8,.2,1), visibility 0s linear .32s; }
+  .vl-hoja--abierta { transform: none; visibility: visible; transition: transform .32s cubic-bezier(.2,.8,.2,1); }
+  .vl-hoja-fondo { display: block; position: fixed; inset: 0; z-index: 29; background: rgba(20, 26, 48, .38); opacity: 0; pointer-events: none; transition: opacity .25s; }
+  html.vl-hoja-on { overflow: hidden; }
+  html.vl-hoja-on .vl-hoja-fondo { opacity: 1; pointer-events: auto; }
+  .vl-hoja-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; position: sticky; top: 0; z-index: 1; background: var(--white); padding: 16px 0 4px; }
+  .vl-hoja-cab::before { content: ''; position: absolute; top: 6px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 4px; background: var(--linea); }
+  .vl-hoja-t { font-size: 1.0625rem; color: var(--azul); }
+  .vl-hoja-x { flex: none; width: 44px; height: 44px; margin-right: -10px; border: 0; background: none; font-size: 1.75rem; line-height: 1; color: var(--azul); cursor: pointer; }
+  .vl-hoja .vl-agenda .sel-dia, .vl-hoja .sel-dia { margin-top: 0; }
+  .vl-hoja .vl-barra { margin: 12px calc(-1 * clamp(14px, 4.5vw, 18px)) 0; border-radius: 0; }
+}
+@media (max-width: 559px) and (prefers-reduced-motion: reduce) { .vl-hoja, .vl-hoja--abierta, .vl-hoja-fondo { transition: none; } }
+
+
+/* «Te enviamos tu plan a …» (26-dic-2026): se ve apenas abre, dentro de la franja azul. */
+.pd-enviado { margin: 14px auto 0; max-width: 34ch; padding: 10px 14px; border-radius: var(--esquina); background: rgba(255,255,255,.12); color: #fff; font-size: var(--letra-apoyo); line-height: 1.45; }
+.pd-enviado b { color: var(--dorado-claro); font-weight: var(--peso-fuerte); overflow-wrap: anywhere; }
+
+/* Aviso de los correos, pegado al campo (26-dic-2026). */
+.pd-aviso-correos { margin: 8px 0 14px; }
+
+/* «Quiero mi plan»: tres bolitas como las de la primera parte; las ya hechas quedan llenas (26-dic-2026). */
+.qp-pasos { margin-bottom: 16px; }
+
+/* El enlace «¿Ya pediste…?» tiene display propio: sin esto, hidden no lo ocultaría. */
+.pd-ya-pedi[hidden] { display: none; }
+
+/* Aviso de WhatsApp bajo «Confirmar mi llamada» (26-dic-2026). */
+.vl-aviso-wa { margin: 6px 0 0; font-size: var(--letra-legal); line-height: 1.35; color: var(--gris); text-align: center; }
+
+/* «Quiero mi plan»: una bolita por pregunta, unidas por una línea de avance a la altura de su centro y por detrás.
+   Lo recorrido va en dorado, como la barra de la primera parte; el resto, gris. */
+.qp-pasos-marco { position: relative; margin-bottom: 16px; }
+.qp-pasos-marco .qp-pasos { grid-template-columns: repeat(var(--qp-n), 1fr); margin-bottom: 0; position: relative; }
+.qp-linea { position: absolute; top: 13px; height: 2px; left: calc(50% / var(--qp-n)); right: calc(50% / var(--qp-n));
+  background: var(--linea-campo); border-radius: 2px; }
+.qp-linea i { display: block; height: 100%; width: calc(var(--qp-hecho) * 100%); background: var(--dorado); border-radius: inherit;
+  transition: width .36s cubic-bezier(.2,.8,.2,1); }
+@media (prefers-reduced-motion: reduce) { .qp-linea i { transition: none; } }
+
+/* «Cambiar horario» resaltado en el amarillo de los botones, como en el correo (26-dic-2026); mismo tamaño que «Cancelar». */
+.vl-boton--resalte { background: var(--boton); border-color: var(--boton); color: var(--boton-tinta); }
+
+/* F61 (27-dic-2026): «tu plan también está en tu correo», después del plan. Secundario frente a «Quiero mi plan»:
+   sin fondo de color, borde fino, botón de borde y más bajo que el dorado. */
+.pd-micorreo { display: flex; gap: 14px; align-items: flex-start; margin: 18px 0 0; padding: 16px; border: 1px solid var(--linea, #E4DCCB); border-radius: var(--esquina); }
+.pd-micorreo-i { flex: none; margin-top: 2px; fill: none; stroke: var(--azul); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.pd-micorreo-t { margin: 0 0 4px; font-weight: var(--peso-fuerte); color: var(--azul); }
+.pd-micorreo-b { margin: 0; font-size: var(--letra-apoyo); color: var(--gris); line-height: 1.5; }
+.pd-micorreo-b b { color: var(--azul); overflow-wrap: anywhere; }
+.pd-micorreo-btn { display: inline-block; margin-top: 12px; padding: 9px 18px; border: 1.5px solid var(--azul); border-radius: 999px; color: var(--azul); font-weight: var(--peso-fuerte); font-size: var(--letra-apoyo); text-decoration: none; }
+.pd-micorreo-btn:focus-visible { outline: 3px solid var(--gold-ink, var(--dorado-texto)); outline-offset: 2px; }
+@media (hover: hover) { .pd-micorreo-btn:hover { background: var(--azul); color: #fff; } }
+.pd-micorreo[hidden], .pd-micorreo-btn[hidden] { display: none; }
+
+/* F82 (27-dic-2026): aviso breve en la portada para quien llegó sin su enlace personal. */
+.pd-aviso-enlace { margin: 0 auto 14px; max-width: 34ch; padding: 10px 14px; border-radius: var(--esquina); background: var(--crema); color: var(--azul); font-size: var(--letra-apoyo); line-height: 1.45; text-align: center; }
+.pd-aviso-enlace[hidden] { display: none; }
+
+/* F31 (27-dic-2026): el video «cómo trabajamos» tras agendar, antes de los testimonios. 16:9, sin autoplay. */
+.vl-como { margin: 22px 0 0; }
+.vl-como-video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: var(--esquina); background: #000; }
+
+/* ─── Revisión del demo (28-dic-2026) ─── */
+/* F30. El día y la hora se centran en su mitad de la barra. */
+.vl-barra-t { text-align: center; font-size: 1rem; }
+/* F14: «← Volver» a la pregunta 4, arriba del calendario. */
+.vl-volver-preguntas { display: inline-flex; margin: 0 0 10px; text-decoration: none; }
+.vl-volver-preguntas[hidden] { display: none; }
+/* F32: al cambiar, título y cita actual en lugar de la presentación. */
+.vl-cambio { margin: 0 0 14px; }
+.vl-cambio .pd-sub { margin: 0 0 4px; }
+/* F31: precios en su propia tarjeta, entre el video y los testimonios. */
+.vl-precios { margin: 22px 0 0; padding: 14px 16px; border: 1px solid var(--linea); border-radius: var(--esquina); background: var(--white); }
+.vl-precios .pd-ey { margin: 0 0 8px; }
+.vl-precios-l { list-style: none; margin: 0; padding: 0; }
+.vl-precios-l li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--linea); color: var(--azul); }
+.vl-precios-l li:last-child { border-bottom: 0; }
+.vl-precios-l b { white-space: nowrap; }
+.vl-precios-l small { font-weight: 400; color: var(--gris); }
+.vl-precios-n { margin: 6px 0 4px; color: var(--gris); font-size: var(--letra-apoyo); }
+/* F33: mientras confirma, solo la pregunta, la fecha y los dos botones. */
+.vl-cancelando > :not([data-seguro]):not([data-error-agendada]) { display: none !important; }
+.vl-seguro .pd-sub { margin: 0 0 4px; }
+.vl-cancelando .vl-seguro { margin-top: 0; }
+/* F16: pacientes en tarjetas (foto, nombre y resultado); tres a la vista y «Ver más». */
+.qp-pacientes { margin-top: 18px; }
+.qp-pacientes-t { margin: 0 0 10px; }
+.qp-tarjetas { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.qp-tarjetas li[hidden] { display: none; }
+.qp-tarjeta { display: flex; align-items: center; gap: 14px; padding: 10px; border: 1px solid var(--linea); border-radius: var(--esquina); background: var(--white); color: var(--azul); text-decoration: none; }
+.qp-tarjeta:hover, .qp-tarjeta:focus-visible { border-color: var(--azul); }
+.qp-tarjeta img { flex: none; width: 64px; height: 86px; border-radius: calc(var(--esquina) - 4px); object-fit: cover; background: var(--crema); }
+.qp-tarjeta-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.qp-tarjeta-tx b { font-size: 1.0625rem; }
+.qp-tarjeta-tx span { color: var(--azul); }
+.qp-tarjeta-tx .qp-tarjeta-ir { color: var(--gris); font-size: var(--letra-apoyo); }
+.qp-ver-mas { margin-top: 10px; width: 100%; }
+/* «Prefiero ver los planes y sus precios»: botón secundario con borde, a lo ancho, debajo del calendario (28-dic). */
+.vl-ver-planes { display: flex; justify-content: center; width: 100%; margin: 14px 0 0; text-decoration: none; }
+.vl-ver-planes[hidden] { display: none; }
+/* F4. Más aire entre el correo y la primera casilla. */
+/* Entre los dos va la sugerencia «¿Quisiste decir…?» (oculta casi siempre): por eso la regla va en la casilla del permiso. */
+.pd .pd-casilla:has(#pd-consentimiento) { margin-top: 20px; }
+
+/* «Ya pediste tu plan» (28-dic-2026) */
+.pd-ya[hidden], .pd-ya [hidden] { display: none; }
+.pd .pd-ya h2 { outline: none; text-align: center; }
+.pd-ya-texto { margin: 0; text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+
+/* Lo que este navegador recuerda (28-dic-2026) */
+.pd-memoria[hidden], .pd-memoria [hidden] { display: none; }
+.pd-memoria { margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--linea); border-radius: 12px; text-align: center; font-size: var(--letra-apoyo); }
+.pd-memoria p { margin: 0; }
+.pd-memoria-acciones { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 20px; }
+.pd-memoria a, .pd-memoria button { min-height: 44px; display: inline-flex; align-items: center; background: none; border: 0; padding: 0 6px; font: inherit; font-weight: var(--peso-fuerte); color: var(--azul); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

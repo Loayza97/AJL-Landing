@@ -1,0 +1,39 @@
+/* Páginas del día de cada paciente (/dia/1/ a /dia/7/). Estilos tomados del generador de los días
+   (generar-dias-corregidos.py, identidad oficial del 24-dic-2026), limitados a .dj. Si cambian allá, se copian aquí. */
+body:has(.dj) { background: var(--fondo); }
+.dj { max-width:560px; margin:0 auto; padding:28px 20px 56px; }
+.dj .marca { font-size:var(--letra-legal); letter-spacing:.08em; text-transform:uppercase; color:var(--dorado-texto); font-weight:var(--peso-fuerte); }
+.dj h1 { font-size:var(--letra-titulo); line-height:1.15; font-weight:var(--peso-titulo); letter-spacing:-.01em; margin:10px 0 10px; text-wrap:balance; }
+.dj .bajada { color:var(--gris); font-size:var(--letra-bajada); margin:0 0 24px; }
+.dj .video { margin:0 0 24px; text-align:center; scroll-margin-top:14px; }
+.dj .video video { display:block; width:280px; max-width:100%; height:auto; aspect-ratio:9/16; margin:0 auto; border-radius:var(--esquina-marco); background:var(--azul); box-shadow:var(--sombra-marco); }
+.dj .video figcaption { font-size:var(--letra-apoyo); color:var(--gris); margin-top:10px; }
+.dj .quien { background:var(--crema); border-radius:var(--esquina); padding:16px 18px; margin-bottom:24px; font-size:var(--letra-apoyo); }
+.dj .quien div { display:grid; grid-template-columns:84px minmax(0,1fr); gap:0 10px; }
+.dj .quien div + div { margin-top:4px; }
+.dj .quien b { font-weight:var(--peso-fuerte); }
+.dj .comida { background:var(--white); border:1px solid var(--linea); border-radius:var(--esquina); padding:18px; margin-bottom:12px; }
+.dj .comida h2 { font-size:var(--letra-grupo); line-height:1.3; font-weight:var(--peso-titulo); margin:0 0 8px; }
+.dj .comida h2 span { color:var(--gris-suave); font-weight:400; font-size:var(--letra-apoyo); }
+.dj .comida ul { margin:0; padding-left:20px; }
+.dj .comida li { margin:4px 0; }
+.dj .comida li::marker { color:var(--dorado-texto); }
+.dj .plato { font-size:var(--letra-apoyo); color:var(--gris); margin-bottom:6px; }
+.dj .encasa { font-size:var(--letra-apoyo); color:var(--gris); margin-top:12px; }
+.dj .calle { background:var(--crema); border-radius:var(--esquina); padding:12px 14px; margin-top:12px; font-size:var(--letra-apoyo); color:var(--gris); }
+.dj .calle b { display:block; color:var(--azul); font-weight:var(--peso-fuerte); margin-bottom:2px; }
+.dj .calle.arriba { margin-top:0; }
+.dj .total { text-align:center; color:var(--gris); font-size:var(--letra-apoyo); margin:20px 0 28px; }
+.dj .cta { background:var(--azul); color:var(--white); border-radius:var(--esquina-marco); padding:30px 22px; text-align:center; margin:28px 0; }
+.dj .cta-t { font-size:1.5rem; line-height:1.25; font-weight:var(--peso-titulo); margin:0 0 8px; text-wrap:balance; }
+.dj .cta p { color:var(--white); margin:0 0 18px; }   /* blanco pleno (la identidad usa --texto-sobre-azul) */
+.dj .boton { display:block; background:var(--boton); color:var(--boton-tinta); text-decoration:none; font-weight:var(--peso-fuerte); font-size:var(--letra-lectura); padding:16px 24px; border-radius:var(--pildora); }
+.dj .boton:hover { background:var(--boton-osc); }
+.dj .boton:focus-visible { outline:3px solid var(--white); outline-offset:3px; }
+.dj .aviso { font-size:var(--letra-legal); line-height:1.5; color:var(--gris-suave); border-top:1px solid var(--linea); padding-top:16px; }
+
+/* Catálogo de UX: el botón sube 1 px con cursor y se encoge al presionar; quieto con «menos movimiento». */
+.dj .boton { transition: transform .18s ease, background-color .22s ease; }
+@media (hover: hover) { .dj .boton:hover { transform: translateY(-1px); } }
+.dj .boton:active { transform: scale(.985); }
+@media (prefers-reduced-motion: reduce) { .dj .boton { transition: none; transform: none !important; } }

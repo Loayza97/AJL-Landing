@@ -14,18 +14,22 @@ const PARTES = ['dia', 'mes', 'anio'];
 export const partesDe = (id) => PARTES.map((s) => document.getElementById(`${id}-${s}`)?.value ?? '');
 export const fechaDe = (id) => armarFecha(...partesDe(id));
 
-export function mejorarFechas(raiz = document) {
-  raiz.querySelectorAll('[data-fecha]').forEach(montar);
+// tecladoPropio: false → en el celular sale el teclado numérico del teléfono y nunca el propio. Lo usa
+// /plan-2-dias/ (con el teclado de la talla abierto, al tocar la fecha
+// se montaban los dos teclados). /reservar/ sigue con el propio.
+export function mejorarFechas(raiz = document, { tecladoPropio = true } = {}) {
+  raiz.querySelectorAll('[data-fecha]').forEach((c) => montar(c, tecladoPropio));
 }
 
-function montar(caja) {
+function montar(caja, tecladoPropio = true) {
   if (caja.dataset.montada) return;
   caja.dataset.montada = '1';
   const cs = PARTES.map((s) => caja.querySelector(`#${caja.id}-${s}`));
   const tec = caja.querySelector('.rs-fn-tec');
   const estado = caja.querySelector('.rs-fn-estado');
   let act = 0;
-  const modo = tactil() ? 'none' : 'numeric';
+  const propio = tecladoPropio && tactil();
+  const modo = propio ? 'none' : 'numeric';
   cs.forEach((i) => { i.inputMode = modo; });
 
   const pintar = () => {
@@ -37,7 +41,7 @@ function montar(caja) {
   const avisar = (i) => i.dispatchEvent(new Event('input', { bubbles: true }));
   const alFinal = (i) => { try { i.setSelectionRange(i.value.length, i.value.length); } catch {} };
   const ir = (k) => { act = k; cs[k].focus(); alFinal(cs[k]); };
-  const abrir = (punto) => { if (!estaAbierto(tec)) abrirPop(tec, punto, caja); };
+  const abrir = (punto) => { if (propio && !estaAbierto(tec)) abrirPop(tec, punto, caja); };
 
   cs.forEach((inp, k) => {
     inp.addEventListener('pointerdown', (e) => { act = k; abrir({ x: e.clientX, y: e.clientY }); });

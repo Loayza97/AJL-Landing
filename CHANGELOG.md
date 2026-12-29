@@ -2,6 +2,25 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## Pendiente de publicar · recurso gratis «tu plan de 2 días», guías y videollamadas (rama `alejandro/publicar-funnel`, 29-dic-2026)
+
+- **`/plan-2-dias/`:** portada, formulario de 4 pantallas y calculadora. Con origen: `/plan-2-dias/<origen>`. Solo para mayores de 18. Si ese contacto ya pidió su plan, se muestra el correo tapado y se ofrece reenviarlo. El navegador recuerda los datos 30 días, con «No soy yo» para borrarlos.
+- **`/mis-2-dias/<enlace>`:** los 2 días de cada persona (en casa y en la calle), con sus calorías y macros, y «Quiero mi plan».
+- **`/quiero-mi-plan/`:** hasta cuatro preguntas y, según las respuestas, la lista de espera de la clase, los planes de `/reservar/` o la agenda de videollamadas.
+- **`/videollamada/`:** agenda de las próximas 72 horas, con topes por día y por semana y media hora de descanso entre videollamadas. Se cambia y se cancela desde el enlace de la persona. Google Calendar la invita cuando el calendario está encendido.
+- **`/dia/<nombre>/`:** lo que comía en un día cada paciente de los testimonios, con su video.
+- **`/guia/`:** la persona deja nombre, correo y WhatsApp y recibe la guía en pantalla. Enlaces cortos con la etiqueta del video: `/guia/<guía>/<etiqueta>` y `/v/<etiqueta>`.
+- **`/baja/`:** dos bajas separadas, la de los correos del plan y la de novedades y ofertas. Abrir el enlace no da de baja: hay que tocar el botón.
+- **Correos, apagados en producción:** entrega del plan, 7 ejemplos (uno por día, a las 7:00 de Lima), recordatorio a quien no terminó, reenvío del enlace y avisos de la videollamada. Máximo 3 correos con enlace por dirección en 24 horas. Interruptores: `CORREOS_RECURSOS` y `CORREOS_VIDEOLLAMADA`.
+- **Panel:** «Panel de leads» y «Guías y videos», con el video del que vino cada persona y si compró en la web.
+- **Política de Privacidad 1.18:** secciones 2.8 (guías) y 2.9 (este recurso).
+- **Todo el sitio:** las páginas ya no publican los comentarios HTML de las plantillas.
+- **Borrado automático:** bloqueado en el código; se borra a pedido (`docs/legal/plantilla-respuesta-arco.md`).
+- **Demo local:** `npm run demo`, `npm run demo:reiniciar` y `npm run demo:recorrer`. En producción responde 404.
+- **Base D1:** migraciones 0031 a 0039. La 0039 borra y rehace las tablas del recurso.
+- **Pruebas:** la de «anulada mientras otra corrida crea su evento» ya no depende del reloj.
+- Pasos para publicar: `docs/PUBLICAR-RECURSO-PLAN-2-DIAS.md`.
+
 ## 2026-12-28 · panel: links del Plan Parejas y de la renovación de 3 a 6 meses (publicado el 28-dic-2026)
 
 Alejandro, 27-dic-2026: no tenía cómo enviar un link del Plan Parejas, y pidió agregar al panel la renovación de 3 a 6 meses.

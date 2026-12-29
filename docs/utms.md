@@ -12,6 +12,27 @@ Cuando agregues o cambies un link en cualquier canal, actualízalo aquí primero
 - `utm_content` = opcional, solo para A/B testing de creatividades o copies.
 - Mantener `utm_source=ig` (no `instagram`) para no partir las series históricas de GA4.
 
+## Etiqueta del video (desde dic-2026)
+
+Para saber **qué video** trajo a cada persona, los botones de ManyChat y los
+enlaces de cada publicación llevan una etiqueta propia, no UTM:
+
+- Formato: `canal-tipo-palabra-aammdd`, en minúsculas, sin tildes. Ej. `ig-reel-paneton-261207`.
+- Se arma en el panel: **Panel del equipo → Guías y videos → 1. Enlace para el botón de ManyChat**.
+- Enlaces: `/guia/<guía>/<etiqueta>` (página de guías), `/v/<etiqueta>` (portada),
+  `/v/<etiqueta>/reservar/<plan>[/<meses>[/mensual]]` y `/v/<etiqueta>/<página>`.
+  Las reglas están en `public/_redirects`.
+- **Un enlace por video.** Si dos videos usan la misma guía o la misma palabra,
+  cada uno lleva su propia etiqueta (otra fecha u otra palabra).
+- La etiqueta se guarda en la pestaña (`sessionStorage`, clave `ajl_origen`), se
+  borra de la barra de direcciones junto con el `mcp_token` de ManyChat, y llega a
+  la reserva (`reservas.origen`) y a la página de guías (`guia_registros.origen`).
+- Un enlace con UTM y sin etiqueta también cuenta: se traduce a una etiqueta
+  uniendo `utm_source`, `utm_medium` y `utm_campaign` (ej. `ig-bio-evergreen`).
+- Para probar un enlace sin ensuciar los números: agrégale `?equipo=1` (marca este
+  navegador como del equipo; `?equipo=0` lo desmarca). Las visitas de prueba salen
+  aparte en «Enlaces que recibieron visitas».
+
 ## Cómo viaja el UTM hasta la conversión
 
 Importa entenderlo para saber qué se puede medir y qué no:

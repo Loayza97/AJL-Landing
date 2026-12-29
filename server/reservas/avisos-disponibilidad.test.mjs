@@ -471,11 +471,14 @@ test('anulada mientras otra corrida crea su evento: no queda huérfano', async (
   const lote = await guardar(m, [paolaVideo]);
   const [p1] = await filasDe(m.db, SAB);
   // La corrida A reserva el id y se queda esperando a Google.
-  let soltar;
+  let soltar, llego;
   const espera = new Promise((r) => { soltar = r; });
-  m.cal.antes = async (metodo) => { if (metodo === 'POST') await espera; };
+  const enGoogle = new Promise((r) => { llego = r; });
+  m.cal.antes = async (metodo) => { if (metodo === 'POST') { llego(); await espera; } };
   const a = sincronizarAvisos(m.deps);
-  await new Promise((r) => setTimeout(r, 10));
+  // Se espera a que A llegue de verdad a Google (antes, 10 ms de reloj: con la máquina cargada no
+  // alcanzaban y la prueba fallaba a veces).
+  await enGoogle;
   // Se deshace y corre B: Google todavía no tiene el evento (404). Como el id se
   // reservó hace poco, B no lo suelta: puede estar creándose.
   await deshacer(m, lote);

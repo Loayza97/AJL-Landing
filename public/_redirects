@@ -1,4 +1,4 @@
-/checkout/:slug/ /reservar/?plan=:slug 301
-/checkout/:slug /reservar/?plan=:slug 301
+# Los enlaces con datos en la ruta (/checkout/, /guia/, /plan-2-dias/, /mis-2-dias/, /v/) van en
+# server/rastreo/saltos.mjs: aquí solo saltos fijos.
 /panel/links/ /panel/ 301
 /panel/links /panel/ 301

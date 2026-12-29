@@ -12,7 +12,10 @@
     "build": "astro build",
     "preview": "astro preview",
     "test": "node --test \"server/**/*.test.mjs\"",
-    "smoke": "node scripts/smoke-api.mjs"
+    "smoke": "node scripts/smoke-api.mjs",
+    "demo": "node scripts/demo-encender.mjs",
+    "demo:reiniciar": "node scripts/demo-reiniciar.mjs",
+    "demo:recorrer": "node scripts/demo-recorrer.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0"
