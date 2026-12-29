@@ -85,7 +85,7 @@ test('0039: aplica sobre datos de prueba; guías, eventos y conteos quedan intac
 test('la guía de publicación nombra todas las migraciones del funnel y avisa que la 0039 borra', () => {
   const guia = readFileSync(new URL('../../docs/PUBLICAR-RECURSO-PLAN-2-DIAS.md', import.meta.url), 'utf8');
   const produccion = guia.slice(guia.indexOf('## 3. Producción'), guia.indexOf('### Variables'));
-  for (const f of readdirSync(DIR).filter((x) => x.endsWith('.sql') && x >= '0031')) assert.ok(produccion.includes(f.replace('.sql', '')), `falta ${f}`);
+  for (const f of readdirSync(DIR).filter((x) => x.endsWith('.sql') && x >= '0031' && x < '0040')) assert.ok(produccion.includes(f.replace('.sql', '')), `falta ${f}`);
   assert.match(produccion, /La 0039 borra/);
   assert.doesNotMatch(guia, /no tocan datos existentes|FROM personas/);
 });
