@@ -97,6 +97,19 @@ Con llaves de prueba. Si algo sale distinto, se corrige este documento antes de 
 - Tras una devolución total, `amount_refunded` es igual a `amount` y `net_amount` queda en 0.
 - Falta comprobar: el 3DS completo en el navegador y si los avisos traen firma. Los puntos 1, 2 y 3 son de la entrega 2.
 
+### Resultado con llaves de prueba (29-dic-2026, mensual)
+
+- Rutas: `POST /recurrent/plans/create`, `POST /recurrent/subscriptions/create`, `GET` y `DELETE /recurrent/subscriptions/{id}`. Mes = `interval_unit_time: 3`.
+- **Primer cobro: segundos después de crear la suscripción.** El siguiente queda a un mes (`next_billing_date`).
+- `interval_count: 3` aparece como `total_period: 3` en la lista. Que termine sola a los 3 cobros se comprueba con una suscripción diaria de prueba (`sxn_test_6nYwsltLTbe2rBdT`, creada el 29-dic). Aunque no terminara, la web la cancela tras el último cobro, como hoy.
+- Estados vistos: 1 creada sin cobro, 3 al día, 4 cancelada. En cada cobro, `charger_status` 1 es cobrado y 2 rechazado.
+- Tarjeta rechazada: la suscripción **se crea igual** (201) y queda viva para reintentar. Por eso la web la cancela en el momento.
+- El cobro no trae `metadata`; su descripción es `Subs <short_name del plan>`. El plan lleva ahí el id de nuestra suscripción.
+- Un correo repetido no crea otro cliente (400): se busca el que ya existe. La misma tarjeta en el mismo plan da 400.
+- Falta comprobar: cuántas veces reintenta un cobro mensual rechazado y qué responde el guardado de una tarjeta que exige 3DS.
+
+**Cambio sobre lo aprobado:** la cita se confirma con el primer cobro **hecho**, no al crear la suscripción. Con Culqi se sabe en segundos, así que nadie queda con cita sin haber pagado.
+
 ## Para quien construye
 
 - Cliente nuevo en `server/pagos/culqi.mjs`. Traduce las respuestas de Culqi a la forma que ya leen `confirmarConPago` y `procesar.mjs` (`status`, `transaction_amount`, `external_reference`, neto), para no duplicar la lógica de confirmación.
