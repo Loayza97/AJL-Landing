@@ -6,6 +6,7 @@ import { nutricionistas } from '../../src/data/nutricionistas.js';
 import { handleApartar, handleEstado, handlePagar, handleTransferencia } from './reservas.mjs';
 import { handleCobrarCulqi, handleWebhookCulqi, revisarCobrosPendientes } from './culqi.mjs';
 import { handleRevisionCobros } from './suscripciones.mjs';
+import { handleEquipoExcel, handleEquipoReservas } from './equipo.mjs';
 import { crearLinkPago } from '../pagos/links.mjs';
 import * as repo from '../reservas/repo.mjs';
 
@@ -324,4 +325,61 @@ test('la vista dice si hay un cobro sin resolver, para no ofrecer pagar de nuevo
   d.culqi.obtenerCargo = async () => pago(r.id, 108000);
   await aviso(d, evento());
   assert.equal((await ver()).cobro_en_curso, undefined);
+});
+
+// ─── Revisión final (29-dic-2026) ───────────────────────────────────────────
+test('si la persona pierde la conexión, el cobro y la confirmación siguen registrados con waitUntil', async () => {
+  let soltar;
+  const d = deps({ cobrar: (a) => new Promise((ok) => { soltar = () => ok({ tipo: 'aprobado', pago: pago(a.reservaId, a.montoCentimos) }); }) });
+  const { token } = await lista(d);
+  const tareas = [];
+  d.enSegundoPlano = (p) => { tareas.push(p); };
+  handleCobrarCulqi(post({ token, origen: ORIGEN }), env, d); // nadie espera la respuesta
+  while (!soltar) await new Promise((ok) => setTimeout(ok, 1));
+  assert.equal(tareas.length, 1, 'registrado antes de saber si se cobró');
+  soltar();
+  await tareas[0];
+  assert.deepEqual([(await reserva(d, token)).estado, d.eventos], ['confirmada', 1]);
+  assert.ok(d.correos.some((c) => c.to === 'ana@x.pe'));
+});
+const alertas = (d) => d.correos.filter((c) => c.to === 'equipo@x.pe' && /por revisar/.test(c.subject)).length;
+test('cobro cortado sin aviso al equipo: el cron avisa una sola vez, aunque Culqi esté caído', async () => {
+  for (const buscarCargo of [async () => null, async () => { throw new Error('caído'); }]) {
+    const d = deps({ buscarCargo });
+    const { token } = await lista(d);
+    assert.ok(await repo.marcarCobro(d.db, (await reserva(d, token)).id, T0)); // el pedido murió aquí
+    for (const min of [5, 20, 35]) { d.hora = new Date(T0.getTime() + min * 60000); await revisarCobrosPendientes(d, env); }
+    assert.equal(alertas(d), 1);
+  }
+});
+test('cobro sin respuesta ya avisado al cobrar: el cron no repite el aviso', async () => {
+  const { d } = await enRevisionDe();
+  assert.equal(alertas(d), 1);
+  d.hora = new Date(T0.getTime() + 5 * 60000);
+  await revisarCobrosPendientes(d, env);
+  assert.equal(alertas(d), 1);
+});
+test('un cobro por revisar no sale en el correo de «no pagaron», y en el panel va marcado (también en parejas)', async () => {
+  for (const pareja of [false, true]) {
+    const { d, token } = await (async () => {
+      const x = deps({ cobrar: async () => ({ tipo: 'incierto' }) });
+      const l = await lista(x, { pareja });
+      await cobrar(x, l.token);
+      return { d: x, token: l.token };
+    })();
+    d.hora = new Date(T0.getTime() + 3 * 3600000);
+    d.acceso = async () => ({ ok: true, email: 'r@x.pe' });
+    const entre = () => repo.noPagadasEntre(d.db, T0.toISOString(), d.hora.toISOString());
+    const panel = async () => (await leer(await handleEquipoReservas(new Request('https://x.test/api'), {}, d))).no_pagadas;
+    const csv = async () => (await (await handleEquipoExcel(new Request('https://x.test/api'), {}, d)).text()).trim().split('\r\n').slice(2).map((l) => l.split(',')[0]);
+    const n = pareja ? 2 : 1;
+    assert.equal((await entre()).length, 0);
+    assert.deepEqual((await panel()).map((f) => f.cobro_por_revisar), Array(n).fill(1));
+    assert.deepEqual(await csv(), Array(n).fill('Cobro por revisar'));
+    await repo.soltarCobro(d.db, (await reserva(d, token)).id);
+    if (pareja) await d.db.prepare('UPDATE reservas SET cobro_en = NULL').run();
+    assert.equal((await entre()).length, n);
+    assert.deepEqual((await panel()).map((f) => f.cobro_por_revisar), Array(n).fill(0));
+    assert.deepEqual(await csv(), Array(n).fill('No pagó'));
+  }
 });

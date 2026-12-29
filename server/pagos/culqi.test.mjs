@@ -113,3 +113,8 @@ test('nombrePasarela', () => {
   assert.equal(nombrePasarela({ pasarela: 'mercadopago' }), 'Mercado Pago');
   assert.equal(nombrePasarela({}), 'Mercado Pago');
 });
+test('cobrar: un 201 con un resultado que no conocemos es incierto, no un rechazo', async () => {
+  const c = { object: 'charge', id: 'chr_test_abcdefgh12345678', amount: 9000, currency_code: 'PEN' };
+  assert.deepEqual(await conRespuesta(201, { ...c, outcome: { type: 'pendiente_de_algo' } }).c.cobrar(PEDIDO), { tipo: 'incierto' });
+  assert.equal((await conRespuesta(201, { ...c, outcome: { type: 'pendiente', decline_code: 'stolen_card' } }).c.cobrar(PEDIDO)).tipo, 'rechazado');
+});

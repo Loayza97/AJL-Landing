@@ -65,6 +65,11 @@ export function crearCulqi(env, fetchImpl = fetch) {
     if (status === 200 && d?.action_code === 'REVIEW') return { tipo: '3ds' };
     if (status === 201 && d?.object === 'charge' && d.id && resultadoDe(d)) {
       if (resultadoDe(d) === EXITOSA) return { tipo: 'aprobado', pago: comoPago(d) };
+      // Solo es rechazo si lo dice con todas sus letras: con un resultado desconocido pudo haber cobrado.
+      if (!d.outcome?.decline_code && !/denegad|rechazad/i.test(resultadoDe(d))) {
+        console.error('culqi cobrar: resultado desconocido', resultadoDe(d));
+        return { tipo: 'incierto' };
+      }
       return { tipo: 'rechazado', cargoId: d.id, codigo: comoPago(d).status_detail, mensaje: d.outcome?.user_message || MSJ_RECHAZO };
     }
     if (status >= 400 && status < 500 && status !== 429 && d?.object === 'error') {

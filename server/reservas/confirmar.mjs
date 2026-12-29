@@ -22,7 +22,7 @@ import { urlCancelar } from '../suscripciones/procesar.mjs';
 const remitente = (env) => env.NEWSLETTER_FROM || 'AJL Nutrición <hola@ajlnutricion.com>';
 
 export async function alertaEquipo(deps, env, asunto, detalle) {
-  await deps.sendEmail({ from: remitente(env), to: env.NOTIFICATION_EMAIL, ...correoEquipoAlerta({ asunto, detalle }) });
+  return deps.sendEmail({ from: remitente(env), to: env.NOTIFICATION_EMAIL, ...correoEquipoAlerta({ asunto, detalle }) });
 }
 
 async function sinHora(deps, env, r) {

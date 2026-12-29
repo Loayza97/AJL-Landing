@@ -306,13 +306,18 @@ export async function guardarDatosPareja(db, { a, b, pacientes, pagador, quienPa
 // cobrando, si la hora venció o si ya no se paga así. En una pareja se marca la reserva 1.
 export async function marcarCobro(db, id, ahora) {
   const r = await db.prepare(
-    `UPDATE reservas SET cobro_en = ?2, actualizado_en = ?2 WHERE id = ?1 AND pasarela = 'culqi' AND estado = 'pagando'
+    `UPDATE reservas SET cobro_en = ?2, cobro_avisado_en = NULL, actualizado_en = ?2 WHERE id = ?1 AND pasarela = 'culqi' AND estado = 'pagando'
        AND forma_pago = 'completo' AND retencion_hasta >= ?2 AND cobro_en IS NULL`,
   ).bind(id, ahora.toISOString()).run();
   return r.meta.changes === 1;
 }
 // Solo cuando Culqi dijo que no cobró (rechazo o falta el 3DS).
 export const soltarCobro = (db, id) => db.prepare('UPDATE reservas SET cobro_en = NULL WHERE id = ?1').bind(id).run();
+
+export const marcarCobroAvisado = (db, id, ahora) => db.prepare('UPDATE reservas SET cobro_avisado_en = ?2 WHERE id = ?1').bind(id, ahora.toISOString()).run();
+// ¿La reserva r tiene un cobro de Culqi sin resolver? 1 o 0. En una pareja la marca está en la reserva 1 y vale para las dos.
+export const COBRO_POR_REVISAR = `EXISTS (SELECT 1 FROM reservas x WHERE x.cobro_en IS NOT NULL
+  AND x.estado IN ('pagando', 'expirada') AND (x.id = r.id OR x.pareja_id = r.pareja_id))`;
 
 // Cobros de Culqi marcados y sin confirmar (los usa la revisión periódica).
 export async function cobrosSinResolver(db, { antesDe, desde }) {
@@ -526,13 +531,14 @@ export const purgarNoPagadas = (db, ahora, dias = 30) => {
 };
 
 // Quienes dejaron sus datos y no pagaron: su plazo para pagar venció dentro de
-// la ventana y esa persona (por correo) no tiene ninguna reserva pagada.
+// la ventana y esa persona (por correo) no tiene ninguna reserva pagada. Con un cobro de Culqi por revisar no
+// sale: puede haber pagado, y este correo pide escribirle para que pague.
 export async function noPagadasEntre(db, desdeIso, hastaIso) {
   const { results } = await db.prepare(
     `SELECT r.id, r.producto, r.duracion_meses, r.inicio_utc, r.modalidad, r.nutricionista_id, c.nombre, c.whatsapp, c.email
      FROM reservas r JOIN clientes c ON c.id = r.cliente_id
      WHERE c.nombre IS NOT NULL AND r.estado IN ('apartada', 'pagando', 'expirada')
-       AND r.retencion_hasta >= ?1 AND r.retencion_hasta < ?2
+       AND r.retencion_hasta >= ?1 AND r.retencion_hasta < ?2 AND NOT ${COBRO_POR_REVISAR}
        AND NOT EXISTS (SELECT 1 FROM reservas r2 JOIN clientes c2 ON c2.id = r2.cliente_id
                        WHERE c2.email = c.email AND r2.estado IN ('confirmada', 'pagada_sin_hora'))
      ORDER BY r.retencion_hasta`,

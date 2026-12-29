@@ -6,6 +6,7 @@
 import { json, readJson } from '../http.mjs';
 import { cotizar } from '../reservas/catalogo.mjs';
 import { nombrePasarela } from '../pagos/culqi.mjs';
+import { COBRO_POR_REVISAR } from '../reservas/repo.mjs';
 import { etiquetaLima, fechaLima } from '../reservas/tiempo.mjs';
 
 const CAMPOS = `r.id, r.estado, r.producto, r.duracion_meses, r.monto_centimos, r.inicio_utc, r.modalidad, r.nutricionista_id, r.forma_pago,
@@ -33,7 +34,7 @@ async function listar(db, ahora) {
      ORDER BY p.creado_en DESC`,
   ).all();
   const { results: noPagadas } = await db.prepare(
-    `SELECT ${CAMPOS}, ${ULTIMO_INTENTO}
+    `SELECT ${CAMPOS}, ${ULTIMO_INTENTO}, ${COBRO_POR_REVISAR} AS cobro_por_revisar
      FROM reservas r JOIN clientes c ON c.id = r.cliente_id
      WHERE c.nombre IS NOT NULL AND r.estado IN ('apartada', 'pagando', 'expirada')
        AND r.retencion_hasta < ?1 AND r.retencion_hasta >= ?2
@@ -104,7 +105,7 @@ export async function handleEquipoExcel(request, env, deps) {
   const fila = (r, pago) => {
     const v = vistaEquipo(r, deps.nutricionistas);
     const otro = r.paciente_es_pagador === 0 && r.pagador_nombres; // si paga el paciente, las dos últimas columnas van vacías
-    return [pago ? 'Pagó' : 'No pagó', lima(pago ? r.pagado_en : r.retencion_hasta), r.nombres || r.nombre, r.apellido_paterno, r.apellido_materno,
+    return [pago ? 'Pagó' : r.cobro_por_revisar ? 'Cobro por revisar' : 'No pagó', lima(pago ? r.pagado_en : r.retencion_hasta), r.nombres || r.nombre, r.apellido_paterno, r.apellido_materno,
       DOCS[r.tipo_documento] ?? '', comoTexto(r.dni), r.fecha_nacimiento, comoTexto(r.whatsapp), r.email, v.titulo,
       (r.monto_centimos / 100).toFixed(2), pago ? r.metodo : '', lima(r.inicio_utc), r.modalidad === 'video' ? 'Videollamada' : 'Presencial',
       v.nutricionista, r.contactado_en ? lima(r.contactado_en) : '', r.contactado_por,

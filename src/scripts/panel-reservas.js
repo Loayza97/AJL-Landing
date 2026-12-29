@@ -231,6 +231,12 @@ async function copiar() {
 // escribirle a soporte de Mercado Pago (caso 494696561), con botón para copiarlo.
 function intento(f) {
   const celda = document.createElement('td');
+  // Culqi no respondió al cobrar: puede estar pagado (29-dic-2026).
+  if (f.cobro_por_revisar) {
+    celda.append(chip('Cobro de Culqi por revisar', 'lk-alerta'), Object.assign(document.createElement('small'), { className: 'lk-sub',
+      textContent: 'No pedirle otro pago. Buscar el cobro en CulqiPanel, en Ventas, por su correo.' }));
+    return celda;
+  }
   const m = motivoEquipo(f.intento_estado, f.intento_detalle);
   if (!m && f.forma_pago === 'transferencia') { celda.textContent = 'Eligió transferencia y no llegó el comprobante'; return celda; }
   if (!m) { celda.textContent = 'No llegó a pagar'; return celda; }

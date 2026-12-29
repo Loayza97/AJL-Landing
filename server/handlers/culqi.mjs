@@ -39,13 +39,18 @@ export async function revisarCobro(deps, env, reserva) {
   return PAGADA.includes((await procesarPago(deps, env, pago.id, { reservaId: r.id, pago })).estado);
 }
 
-async function enRevision(deps, env, r, motivo) {
+// Un solo correo por cobro; si el correo no sale, queda para la siguiente vuelta del cron.
+async function avisarPorRevisar(deps, env, r, motivo) {
   try {
-    await alertaEquipo(deps, env, 'Pago con Culqi por revisar',
+    const salio = await alertaEquipo(deps, env, 'Pago con Culqi por revisar',
       `Reserva ${r.id}: ${r.pagador_nombres ?? r.nombre} (${r.pagador_whatsapp ?? r.whatsapp}). ${motivo} Búscalo en CulqiPanel, en Ventas, por el correo ${r.pagador_email}. La web lo sigue buscando 24 horas y no deja pagar esa reserva de nuevo.`);
+    if (salio !== false) await repo.marcarCobroAvisado(deps.db, r.id, deps.ahora());
   } catch (e) {
     console.error('cobrar-culqi/alerta', e);
   }
+}
+async function enRevision(deps, env, r, motivo) {
+  await avisarPorRevisar(deps, env, r, motivo);
   return json(202, { ok: true, estado: 'revisando' });
 }
 
@@ -67,6 +72,14 @@ export async function handleCobrarCulqi(request, env, deps) {
     const actual = await repo.reservaPorId(deps.db, r.id);
     return actual.cobro_en ? enCurso() : bad(410, 'Se venció el tiempo para pagar. Elige tu hora de nuevo.', { motivo: 'vencida' });
   }
+  // Desde aquí puede haber plata de por medio: si la persona pierde la conexión, Cloudflare corta el pedido a la
+  // mitad salvo que el trabajo quede registrado con waitUntil.
+  const trabajo = cobrarYConfirmar(deps, env, { r, monto, d });
+  deps.enSegundoPlano?.(trabajo.catch((e) => console.error('cobrar-culqi', e)));
+  return trabajo;
+}
+
+async function cobrarYConfirmar(deps, env, { r, monto, d }) {
   const cuotas = Number(d.cuotas);
   const res = await deps.culqi.cobrar({
     reservaId: r.id, montoCentimos: monto, titulo: cotizar(r.producto, r.duracion_meses)?.titulo ?? 'AJL Nutrición',
@@ -132,10 +145,13 @@ export async function revisarCobrosPendientes(deps, env) {
   let confirmadas = 0;
   for (const f of filas) {
     try {
-      if (await revisarCobro(deps, env, await repo.reservaPorId(deps.db, f.id))) confirmadas++;
+      if (await revisarCobro(deps, env, await repo.reservaPorId(deps.db, f.id))) { confirmadas++; continue; }
     } catch (e) {
       console.error('revisar cobro de Culqi', f.id, e);
     }
+    // El pedido que cobraba pudo morir antes de avisar.
+    const r = await repo.reservaPorId(deps.db, f.id);
+    if (r.cobro_en && !r.cobro_avisado_en && !PAGADA.includes(r.estado)) await avisarPorRevisar(deps, env, r, 'El cobro quedó a medias y no sabemos si pasó.');
   }
   return confirmadas;
 }
