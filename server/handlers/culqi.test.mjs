@@ -5,6 +5,7 @@ import { d1DePrueba } from '../reservas/d1-prueba.mjs';
 import { nutricionistas } from '../../src/data/nutricionistas.js';
 import { handleApartar, handleEstado, handlePagar, handleTransferencia } from './reservas.mjs';
 import { handleCobrarCulqi, handleWebhookCulqi, revisarCobrosPendientes } from './culqi.mjs';
+import { handleRevisionCobros } from './suscripciones.mjs';
 import { crearLinkPago } from '../pagos/links.mjs';
 import * as repo from '../reservas/repo.mjs';
 
@@ -303,4 +304,24 @@ test('la revisión periódica: si la hora ya venció pero sigue libre, igual con
   d.culqi.buscarCargo = async () => pago(r.id, 108000);
   assert.equal(await revisarCobrosPendientes(d, env), 1);
   assert.equal((await reserva(d, token)).estado, 'confirmada');
+});
+test('el cron de cobros (cada 15 min) también busca los de Culqi, y uno caído no frena lo demás', async () => {
+  const { d, token, r } = await enRevisionDe();
+  d.hora = new Date(T0.getTime() + 5 * 60000);
+  d.mp.listarSuscripcionesVigentes = async () => [];
+  const e = { ...env, RESUMEN_TOKEN: 'tok' };
+  const correr = () => handleRevisionCobros(new Request('https://x.test/api', { method: 'POST', headers: { Authorization: 'Bearer tok' } }), e, d);
+  d.culqi.buscarCargo = async () => { throw new Error('caído'); };
+  assert.equal((await correr()).status, 200);
+  d.culqi.buscarCargo = async () => pago(r.id, 108000);
+  assert.equal((await correr()).status, 200);
+  assert.equal((await reserva(d, token)).estado, 'confirmada');
+});
+test('la vista dice si hay un cobro sin resolver, para no ofrecer pagar de nuevo', async () => {
+  const { d, token, r } = await enRevisionDe();
+  const ver = async () => (await handleEstado(new Request(`https://x.test/api?r=${token}`), env, d)).json();
+  assert.equal((await ver()).cobro_en_curso, true);
+  d.culqi.obtenerCargo = async () => pago(r.id, 108000);
+  await aviso(d, evento());
+  assert.equal((await ver()).cobro_en_curso, undefined);
 });

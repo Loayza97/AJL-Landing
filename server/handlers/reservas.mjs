@@ -19,7 +19,7 @@ import { cargarConfig } from '../reservas/repo-disponibilidad.mjs';
 import { cotizar } from '../reservas/catalogo.mjs';
 import { culqiAbierto } from '../pagos/culqi.mjs';
 import { leerLinkPago } from '../pagos/links.mjs';
-import { enCurso, revisarCobro, revisarCobrosPendientes } from './culqi.mjs';
+import { enCurso, revisarCobro } from './culqi.mjs';
 import { esPareja, inicioSegunda } from '../reservas/pareja.mjs';
 import { tipoDeReserva } from '../agenda/tipos.mjs';
 import { correoResumenNoPagadas } from '../reservas/correos.mjs';
@@ -165,6 +165,8 @@ export function vista(r, deps, env, ultimo = null, pareja = null) {
     whatsapp_equipo: contacto.whatsappNumber,
     forma_pago: r.forma_pago ?? 'completo',
     pasarela: r.pasarela ?? 'mercadopago',
+    // Culqi: hay un cobro sin resolver; la página no ofrece pagar de nuevo.
+    ...((pareja ?? [r]).some((x) => x.cobro_en) && !['confirmada', 'pagada_sin_hora', 'cancelada'].includes(r.estado) ? { cobro_en_curso: true } : {}),
     // Pago por transferencia: el código que el paciente manda con su comprobante y el equipo busca en el panel.
     ...(r.forma_pago === 'transferencia' ? { codigo: codigoReserva(r.pareja_id ?? r.id) } : {}),
     cobros: precio?.cobros ?? null,
@@ -914,8 +916,6 @@ export async function handleSaludAgenda(request, env, deps) {
   // pestaña «Disponibilidad», en segundo plano. Es lo único programado que los reintenta;
   // no cambia ni demora esta respuesta y nunca la hace fallar.
   programarAvisos(deps);
-  // Y los cobros de Culqi que quedaron sin respuesta, también sin demorar ni hacer fallar esto.
-  deps.enSegundoPlano?.(revisarCobrosPendientes(deps, env).catch((e) => console.error('cobros de Culqi pendientes', e)));
   // 200 aunque la agenda esté caída: el aviso ya salió por correo; el cron solo marca error si esto no responde.
   return json(200, r);
 }

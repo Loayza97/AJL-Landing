@@ -38,10 +38,12 @@ export function resumenReserva(r, { segundaHora = '', titulo = r.titulo } = {}) 
 }
 
 /**
- * Texto del botón de pago: «Pagar», el monto que cotizó el servidor y «con Mercado Pago».
+ * Texto del botón de pago: «Pagar», el monto que cotizó el servidor y «con Mercado Pago». Con Culqi, los medios:
+ * su Yape llega hasta S/2000 por pago (el servidor decide si lo ofrece; aquí es solo el texto).
  * @param {ReservaApartada} r
  */
 export function textoBotonPago(r) {
+  if (r.pasarela === 'culqi') return `Pagar ${soles(r.monto_centimos)} con tarjeta${r.monto_centimos <= 200000 ? ' o Yape' : ''}`;
   return `Pagar ${soles(r.monto_centimos)}${esMensual(r) ? ' al mes' : ''} con Mercado Pago`;
 }
 

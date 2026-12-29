@@ -11,6 +11,7 @@ import * as sus from '../suscripciones/repo.mjs';
 import { penalidadAlCancelar, detallePenalidad, condicionesSuscripcion } from '../suscripciones/calculo.mjs';
 import { avisarBaja, avisarPenalidadPendiente, barrerSuscripciones, MSJ_DEUDA, sincronizarSuscripcion } from '../suscripciones/procesar.mjs';
 import { revisarCobros } from '../suscripciones/revision.mjs';
+import { revisarCobrosPendientes } from './culqi.mjs';
 import { mismoToken } from './reservas.mjs';
 import { procesarPagoPenalidad, urlPagoPenalidad } from '../suscripciones/penalidad.mjs';
 import { sha256Hex } from '../tokens.mjs';
@@ -235,6 +236,12 @@ export async function handleRevisionCobros(request, env, deps) {
     vencidos = await vencerTraspasos(deps, env, deps.ahora());
   } catch (e) {
     console.error('vencer traspasos', e);
+  }
+  // Los cobros de Culqi que quedaron sin respuesta (pago único).
+  try {
+    await revisarCobrosPendientes(deps, env);
+  } catch (e) {
+    console.error('cobros de Culqi pendientes', e);
   }
   return json(200, { ok: true, ...(await revisarCobros(deps, env)), traspasos_vencidos: vencidos });
 }

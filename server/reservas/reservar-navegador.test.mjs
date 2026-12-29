@@ -795,3 +795,67 @@ test('transferencia: al volver con ?r= de una transferencia en curso, abre la pa
   assert.equal(tomar('#pt-codigo').textContent, 'ZZ99YY');
   assert.match(decodeURIComponent(tomar('#pt-wa').href), /A nombre de Ana\./);
 });
+
+// ─── Pago con Culqi (29-dic-2026) ───────────────────────────────────────────
+const reservaCulqi = (token) => ({ ...reservaApartada(token), pasarela: 'culqi' });
+async function pagarCulqi(cobro, alAbrir = (c) => { c.token = { id: 'tkn_test_abcdefgh12' }; c.culqi(); }) {
+  const r = await cargarReservar({ search: '?r=tok-c', responder: (url) => {
+    if (url.startsWith('/api/reservas/opciones')) return json(200, { suscripciones: true });
+    if (url.startsWith('/api/reservas/estado')) return json(200, reservaCulqi('tok-c'));
+    if (url.startsWith('/api/reservas/pagar')) return json(200, { ok: true, culqi: { llave: 'pk_test_x', monto_centimos: 25000, titulo: 'Plan', email: 'ana@example.com', nombres: 'Ana', apellidos: 'P', yape: true } });
+    if (url.startsWith('/api/reservas/cobrar-culqi')) return cobro;
+    if (url.startsWith('/api/reservas/horas')) return json(200, { dias: [], nutricionistas: [] });
+    throw new Error(`fetch inesperado: ${url}`);
+  } });
+  window.location = { origin: 'https://prueba.local', href: 'https://prueba.local/reservar/' };
+  window.removeEventListener = () => {};
+  window.Culqi3DS = { reset() {}, generateDevice: async () => 'huella' };
+  window.CulqiCheckout = class { open() { this.isOpen = true; setTimeout(() => alAbrir(this), 0); } close() { this.isOpen = false; } };
+  llenarDatos(r.tomar);
+  const antes = location.href;
+  await r.tomar('#p4-form').disparar('submit', { preventDefault() {} });
+  return { ...r, antes, cobros: r.llamadas.filter((l) => l.url.startsWith('/api/reservas/cobrar-culqi')) };
+}
+
+test('Culqi: el botón dice tarjeta o Yape; al cobrar va a la página final', async () => {
+  const { tomar, cobros } = await pagarCulqi(json(200, { ok: true, estado: 'confirmada' }));
+  assert.equal(tomar('#p4-pagar').textContent, 'Pagar S/250 con tarjeta o Yape');
+  assert.equal(location.href, '/reservar/listo/?r=tok-c');
+  assert.equal(JSON.parse(cobros[0].init.body).token, 'tok-c');
+});
+test('Culqi: rechazada muestra el motivo y deja intentar de nuevo', async () => {
+  const { tomar, antes } = await pagarCulqi(json(402, { error: 'Llama a tu banco.', motivo: 'rechazado' }));
+  assert.equal(tomar('#p4-error').textContent, 'Llama a tu banco.');
+  assert.equal(tomar('#p4-pagar').disabled, false);
+  assert.equal(location.href, antes);
+});
+test('Culqi: cerrar la ventana reactiva el botón y no cobra', async () => {
+  const { tomar, cobros } = await pagarCulqi(null, (c) => { c.closeCheckout(); c.close(); });
+  assert.equal(tomar('#p4-pagar').disabled, false);
+  assert.equal(cobros.length, 0);
+});
+test('Culqi: sin saber si se cobró, va a la espera y el botón sigue apagado', async () => {
+  const { tomar } = await pagarCulqi(json(500, {}));
+  assert.equal(location.href, '/reservar/listo/?r=tok-c');
+  assert.equal(tomar('#p4-pagar').disabled, true);
+});
+test('Culqi: hora vencida lleva a elegir otra', async () => {
+  const { tomar } = await pagarCulqi(json(410, { error: 'Se venció el tiempo para pagar. Elige tu hora de nuevo.', motivo: 'vencida' }));
+  assert.match(tomar('#p3-error').textContent, /Se venció/);
+});
+test('el código del link viaja al apartar; sin código no se manda', async () => {
+  for (const [search, k] of [['?plan=basico&k=codigo-de-prueba', 'codigo-de-prueba'], ['?plan=basico', undefined]]) {
+    const { tomar, llamadas } = await cargarReservar({ search, responder: (url) => {
+      if (url.startsWith('/api/reservas/opciones')) return json(200, { suscripciones: false });
+      if (url.startsWith('/api/reservas/horas')) return json(200, { dias: [], nutricionistas: [] });
+      return json(200, { ...reservaApartada('t'), estado: undefined });
+    } });
+    await elegirHora(tomar);
+    assert.equal(JSON.parse(llamadas.find((l) => l.url.startsWith('/api/reservas/apartar')).init.body).k, k);
+  }
+});
+test('retomar una reserva con un cobro sin resolver: va a la espera, no al formulario', async () => {
+  await cargarReservar({ search: '?r=tok-x', responder: (url) => (url.startsWith('/api/reservas/estado')
+    ? json(200, { ...reservaCulqi('tok-x'), estado: 'expirada', cobro_en_curso: true }) : json(200, { suscripciones: false })) });
+  assert.equal(location.href, '/reservar/listo/?r=tok-x');
+});

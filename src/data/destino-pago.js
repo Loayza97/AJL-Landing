@@ -27,7 +27,7 @@ const SIN_PAGAR = new Set(['apartada', 'pagando']);
 const EN_REVISION = new Set(['pending', 'in_process']);
 
 /**
- * @param {{ estado?: EstadoReserva, ultimo_pago?: EstadoPago | null, forma_pago?: 'mensual' | 'completo' } | null | undefined} d
+ * @param {{ cobro_en_curso?: boolean, estado?: EstadoReserva, ultimo_pago?: EstadoPago | null, forma_pago?: 'mensual' | 'completo' } | null | undefined} d
  *   respuesta de /api/reservas/estado (o nada, si no respondió)
  * @param {{ pagoReal: boolean, mensual: boolean }} contexto
  *   pagoReal: la dirección trae un número de pago o de suscripción (hay algo que esperar);
@@ -38,6 +38,8 @@ export function pantallaDePago(d, { pagoReal, mensual }) {
   if (!d || typeof d !== 'object') return 'espera';
   if (d.estado === 'confirmada') return 'aceptado';
   if (d.estado === 'pagada_sin_hora') return 'sin_hora';
+  // Culqi no respondió al cobrar y la web lo está buscando: puede estar cobrado. Nunca «paga de nuevo» ni «elige otra hora».
+  if (d.cobro_en_curso === true && d.estado !== 'cancelada') return 'en_revision';
   // Un pago en camino manda sobre el plazo vencido: si se aprueba, el servidor revive la reserva. Decirle
   // «se venció, elige otra hora» la llevaría a pagar dos veces.
   if (EN_REVISION.has(d.ultimo_pago)) return 'en_revision';
