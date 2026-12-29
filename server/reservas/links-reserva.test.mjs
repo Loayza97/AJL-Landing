@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { linkReserva, destinoLink, LINKS_RESERVA } from '../../src/data/links-reserva.js';
+import { linkReserva, linkParejas, conCodigo, consejoPago, destinoLink, LINKS_RESERVA } from '../../src/data/links-reserva.js';
 
 test('links de reserva: con meses va al calendario', () => {
   assert.equal(linkReserva('constancia', 3), '/reservar/?plan=constancia&meses=3');
@@ -60,4 +60,15 @@ test('?plan=parejas: con una opción va a su calendario; sin opción (o con una 
   assert.deepEqual(destinoLink('parejas', '3', 'mensual'), { paso: 'p1', parejas: true });
   assert.deepEqual(destinoLink('navidad'), { paso: 'p1', parejas: true }, 'la oferta de Navidad terminó: su link abre Parejas');
   assert.deepEqual(destinoLink('constancia', '3', null, 'pareja_mes'), { paso: 'p3', plan: 'constancia', meses: 3 });
+});
+
+test('link de Culqi: el de siempre más su código, y el consejo no habla de Mercado Pago', () => {
+  for (const ruta of [linkReserva('constancia', 3), linkReserva('evaluacion'), linkParejas('pareja_mes')]) {
+    const q = new URLSearchParams(conCodigo(ruta, 'aB_-1234567890').split('?')[1]);
+    assert.equal(q.get('k'), 'aB_-1234567890');
+    q.delete('k');
+    assert.equal(q.toString(), new URLSearchParams(ruta.split('?')[1]).toString());
+  }
+  assert.match(consejoPago('mercadopago'), /cuenta de Mercado Pago entra con ella\.$/);
+  assert.doesNotMatch(consejoPago('culqi'), /Mercado Pago/);
 });

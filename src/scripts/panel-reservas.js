@@ -64,13 +64,13 @@ function filtros() {
 }
 
 const sinCorte = (c) => { c.className = 'lk-sin-corte'; return c; };
-// Pago web: arriba lo que nos queda tras la comisión de Mercado Pago, debajo lo que pagó
+// Pago web: arriba lo que nos queda tras la comisión de la pasarela, debajo lo que pagó
 // el cliente (pedido de Alejandro, 2026-11-05). Los pagos de antes del 26-oct-2026 no
 // tienen neto guardado: se ve el bruto con el aviso.
 const pagoCelda = (f) => {
   if (f.procedencia !== 'web') return [f.pago, f.pago_detalle];
   if (f.neto) return [`Recibimos ${f.neto}`, `Cliente pagó ${f.pago}`, f.pago_detalle];
-  return [`Cliente pagó ${f.pago}`, 'Neto sin dato: ver en Mercado Pago', f.pago_detalle];
+  return [`Cliente pagó ${f.pago}`, `Neto sin dato: ver en ${f.pasarela ?? 'Mercado Pago'}`, f.pago_detalle];
 };
 
 function entro(d) {
@@ -241,8 +241,8 @@ function intento(f) {
     : m.accion;
   if (accion) celda.append(Object.assign(document.createElement('small'), { className: 'lk-sub', textContent: accion }));
   // El código tal cual lo da Mercado Pago (status_detail): es lo que pide su soporte.
-  if (f.intento_detalle) celda.append(Object.assign(document.createElement('small'), { className: 'lk-sub', textContent: `Código de Mercado Pago: ${f.intento_detalle}` }));
-  if (f.intento_id && /^\d+$/.test(f.intento_id)) {
+  if (f.intento_detalle) celda.append(Object.assign(document.createElement('small'), { className: 'lk-sub', textContent: `Código de ${f.pasarela === 'culqi' ? 'Culqi' : 'Mercado Pago'}: ${f.intento_detalle}` }));
+  if (f.intento_id && /^(\d+|chr_\w+)$/.test(f.intento_id)) {
     const b = Object.assign(document.createElement('button'), { type: 'button', className: 'lk-btn lk-btn--borde lk-btn--mini', textContent: `N.º ${f.intento_id} · Copiar` });
     b.addEventListener('click', async () => {
       try { await navigator.clipboard.writeText(f.intento_id); b.textContent = 'Copiado'; } catch { b.textContent = f.intento_id; }

@@ -5,10 +5,11 @@
 // Todas exigen sesión del equipo (server/equipo/acceso.mjs) antes de leer nada.
 import { json, readJson } from '../http.mjs';
 import { cotizar } from '../reservas/catalogo.mjs';
+import { nombrePasarela } from '../pagos/culqi.mjs';
 import { etiquetaLima, fechaLima } from '../reservas/tiempo.mjs';
 
 const CAMPOS = `r.id, r.estado, r.producto, r.duracion_meses, r.monto_centimos, r.inicio_utc, r.modalidad, r.nutricionista_id, r.forma_pago,
-  r.creado_en, r.retencion_hasta, r.contactado_en, r.contactado_por, r.pareja_id, r.pareja_orden,
+  r.creado_en, r.retencion_hasta, r.contactado_en, r.contactado_por, r.pareja_id, r.pareja_orden, r.pasarela,
   (SELECT COALESCE(c2.nombre, c2.nombres) FROM reservas r2 JOIN clientes c2 ON c2.id = r2.cliente_id
     WHERE r2.pareja_id = r.pareja_id AND r2.id <> r.id LIMIT 1) AS pareja_con,
   c.nombre, c.nombres, c.apellido_paterno, c.apellido_materno, c.tipo_documento, c.dni, c.fecha_nacimiento, c.whatsapp, c.email,
@@ -99,7 +100,7 @@ export async function handleEquipoExcel(request, env, deps) {
   const { pagadas, noPagadas } = await listar(deps.db, ahora);
   const cab = ['Estado', 'Pagado o venció (Lima)', 'Nombres', 'Apellido paterno', 'Apellido materno', 'Tipo de documento', 'Documento',
     'Fecha de nacimiento', 'WhatsApp', 'Correo', 'Plan', 'Monto (S/)', 'Medio de pago', 'Cita (Lima)', 'Modalidad', 'Nutricionista',
-    'Contactado', 'Contactado por', 'Paga otra persona', 'Fecha de nacimiento de quien paga'];
+    'Contactado', 'Contactado por', 'Paga otra persona', 'Fecha de nacimiento de quien paga', 'Pasarela'];
   const fila = (r, pago) => {
     const v = vistaEquipo(r, deps.nutricionistas);
     const otro = r.paciente_es_pagador === 0 && r.pagador_nombres; // si paga el paciente, las dos últimas columnas van vacías
@@ -108,7 +109,8 @@ export async function handleEquipoExcel(request, env, deps) {
       (r.monto_centimos / 100).toFixed(2), pago ? r.metodo : '', lima(r.inicio_utc), r.modalidad === 'video' ? 'Videollamada' : 'Presencial',
       v.nutricionista, r.contactado_en ? lima(r.contactado_en) : '', r.contactado_por,
       otro ? [r.pagador_nombres, r.pagador_apellido_paterno, r.pagador_apellido_materno].filter(Boolean).join(' ') : '',
-      otro ? r.pagador_fecha_nacimiento : ''].map(celda).join(',');
+      otro ? r.pagador_fecha_nacimiento : '',
+      (pago ? r.metodo : r.forma_pago) === 'transferencia' ? '' : nombrePasarela(r)].map(celda).join(',');
   };
   const csv = ['sep=,', cab.map(celda).join(','), ...pagadas.map((r) => fila(r, true)), ...noPagadas.map((r) => fila(r, false))].join('\r\n');
   return new Response(`﻿${csv}\r\n`, {

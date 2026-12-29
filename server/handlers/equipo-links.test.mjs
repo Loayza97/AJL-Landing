@@ -142,10 +142,10 @@ test('csv: solo los ids pedidos, con columnas en el orden del formulario y DNI c
   const texto = await res.text();
   const lineas = texto.replace(/^﻿/, '').trim().split('\r\n');
   // Sin la fila «sep=,» (Google Sheets la importaría como datos): la primera línea son los encabezados.
-  assert.equal(lineas[0], 'Apellidos,Nombres,DNI,Correo,Número,Nacimiento,País,Fecha (Lima),Evento,Plan,Cita,Pago,Neto,Detalle del pago,Paciente,Modalidad,Nutricionista,Procedencia,Agendó (Lima)');
+  assert.equal(lineas[0], 'Apellidos,Nombres,DNI,Correo,Número,Nacimiento,País,Fecha (Lima),Evento,Plan,Cita,Pago,Neto,Detalle del pago,Paciente,Modalidad,Nutricionista,Procedencia,Agendó (Lima),Pasarela');
   assert.equal(lineas.length, 2);
   // DNI y WhatsApp como fórmula de texto ="…": Sheets y Excel conservan el cero inicial y el +.
-  assert.equal(lineas[1], 'Ramos Quispe,Lucía,"=""70123456""",lucia@x.pe,"=""+51987654321""",1992-03-08,Perú,2026-10-14 10:00,Control de 30 min,"Constancia, 3 meses",2 de 7,Pagó por fuera,,Link de romi,Nuevo,Virtual,Nico,Link enviado,2026-10-10 10:00');
+  assert.equal(lineas[1], 'Ramos Quispe,Lucía,"=""70123456""",lucia@x.pe,"=""+51987654321""",1992-03-08,Perú,2026-10-14 10:00,Control de 30 min,"Constancia, 3 meses",2 de 7,Pagó por fuera,,Link de romi,Nuevo,Virtual,Nico,Link enviado,2026-10-10 10:00,');
   assert.equal((await handleAgendadosCsv(get('/api/equipo/agendados-csv?ids='), env, d)).status, 400);
 });
 
@@ -241,13 +241,28 @@ test('reservas: una sola lista con los links y la web, la última agendada prime
   assert.deepEqual([web.neto_soles, sh.neto_soles, lu.neto_soles], [1045.12, null, null], 'neto como número para la base maestra');
   assert.deepEqual([lu.pago, lu.pago_detalle, lu.agendado_en, lu.neto], ['Pagó por fuera', 'Link de Romi', '2026-10-10T15:00:00.000Z', null]);
   assert.deepEqual([sh.plan, sh.sin_hora, sh.pago, sh.pago_detalle], ['Evaluación', true, 'S/90', 'Pagó pero perdió la hora: elegir otra']);
+  assert.deepEqual([web.pasarela, lu.pasarela], ['Mercado Pago', null], 'los links de agenda pagan por fuera');
+  // La misma cita pagada con Culqi, y otra por transferencia aunque su link fuera de Culqi.
+  const conPago = async (metodo) => {
+    await d.db.prepare("UPDATE reservas SET pasarela = 'culqi' WHERE id = 'web'").run();
+    await d.db.prepare("UPDATE pagos SET metodo = ?1 WHERE reserva_id = 'web'").bind(metodo).run();
+    const f = (await (await handleAgendados(get('/api/equipo/agendados?id=web'), env, d)).json()).filas[0];
+    const linea = (await (await handleAgendadosCsv(get('/api/equipo/agendados-csv?ids=web'), env, d)).text()).trim().split('\r\n')[1];
+    return [f.pasarela, f.pago_detalle, linea.split(',').at(-1)];
+  };
+  assert.deepEqual(await conPago('visa'), ['Culqi', 'Culqi, VISA', 'Culqi']);
+  assert.deepEqual(await conPago('yape'), ['Culqi', 'Culqi, Yape', 'Culqi']);
+  assert.deepEqual(await conPago(null), ['Culqi', 'Culqi', 'Culqi']);
+  assert.deepEqual(await conPago('transferencia'), [null, 'Transferencia (confirmada en el panel)', '']);
+  await d.db.prepare("UPDATE reservas SET pasarela = 'mercadopago' WHERE id = 'web'").run();
+  await d.db.prepare("UPDATE pagos SET metodo = 'visa' WHERE reserva_id = 'web'").run();
   const pas = await (await handleAgendados(get('/api/equipo/agendados?tramo=pasadas'), env, d)).json();
   assert.deepEqual(pas.filas.map((f) => [f.id, f.plan]), [['webvieja', 'Básico']]);
   const ana = await (await handleAgendados(get('/api/equipo/agendados?q=perez'), env, d)).json();
   assert.deepEqual(ana.filas.map((f) => f.id), ['web', 'sinhora']);
   const csv = (await (await handleAgendadosCsv(get('/api/equipo/agendados-csv?ids=web,nopago'), env, d)).text()).trim().split('\r\n');
   assert.equal(csv.length, 2);
-  assert.equal(csv[1], 'Pérez,Ana,"=""01234567""",web@x.pe,"=""+51911222333""",1990-05-04,Perú,2026-10-20 15:00,Sesión de 1 hora,"Constancia, 3 meses",,S/1.080,"S/1045,12","Mercado Pago, VISA",,Presencial,Paola,Página web,2026-10-11 17:00');
+  assert.equal(csv[1], 'Pérez,Ana,"=""01234567""",web@x.pe,"=""+51911222333""",1990-05-04,Perú,2026-10-20 15:00,Sesión de 1 hora,"Constancia, 3 meses",,S/1.080,"S/1045,12","Mercado Pago, VISA",,Presencial,Paola,Página web,2026-10-11 17:00,Mercado Pago');
   assert.deepEqual([web.producto, web.soles, lu.producto, lu.soles], ['Constancia', 1080, 'Constancia', null]);
 });
 
@@ -454,7 +469,7 @@ test('las individuales no cambian en Agendados: sin clave pareja y con el mismo 
   assert.equal(Object.hasOwn(filas[0], 'pareja'), false);
   assert.deepEqual(Object.keys(filas[0]), ['id', 'procedencia', 'agendado_en', 'inicio_utc', 'etiqueta', 'tipo', 'modalidad', 'nutricionista', 'plan', 'cita',
     'apellido_paterno', 'apellido_materno', 'nombres', 'dni', 'email', 'whatsapp', 'pais', 'fecha_nacimiento', 'paciente_nuevo', 'pago', 'pago_detalle',
-    'sin_hora', 'producto', 'producto_id', 'sesiones', 'soles', 'neto', 'neto_soles', 'cancelada', 'nutricionista_id', 'duracion_min', 'editable',
+    'pasarela', 'sin_hora', 'producto', 'producto_id', 'sesiones', 'soles', 'neto', 'neto_soles', 'cancelada', 'nutricionista_id', 'duracion_min', 'editable',
     'cancelable', 'edicion', 'revisar', 'calendario']);
   assert.deepEqual([filas[0].pago, filas[0].neto, filas[0].neto_soles, filas[0].soles], ['S/1.080', 'S/1045,12', 1045.12, 1080]);
 });

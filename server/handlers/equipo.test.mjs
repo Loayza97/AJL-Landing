@@ -147,7 +147,7 @@ test('las individuales no cambian en la lista de pagadas ni en el Excel', async 
   assert.deepEqual(Object.keys(sin.pagadas[0]).sort(), ['id', 'estado', 'producto', 'duracion_meses', 'monto_centimos', 'inicio_utc', 'modalidad', 'nutricionista_id',
     'forma_pago', 'creado_en', 'retencion_hasta', 'contactado_en', 'contactado_por', 'nombre', 'nombres', 'apellido_paterno', 'apellido_materno', 'tipo_documento',
     'dni', 'fecha_nacimiento', 'whatsapp', 'email', 'paciente_es_pagador', 'pagador_nombres', 'pagador_apellido_paterno', 'pagador_apellido_materno',
-    'pagador_tipo_documento', 'pagador_documento', 'pagador_fecha_nacimiento', 'pagado_en', 'metodo', 'titulo', 'etiqueta', 'nutricionista'].sort());
+    'pagador_tipo_documento', 'pagador_documento', 'pagador_fecha_nacimiento', 'pagado_en', 'metodo', 'titulo', 'etiqueta', 'nutricionista', 'pasarela'].sort());
   const csv = await (await handleEquipoExcel(get('/api/equipo/excel'), {}, { db, ahora, nutricionistas, acceso: dentro })).text();
   assert.ok(csv.includes('Pagó,2026-10-11 17:00,Ana,Pérez,,DNI,\t01234567,1990-05-04,\t51987654321,ana@x.pe,2 sesiones al mes · 3 meses,1080.00,visa,'));
 });
@@ -157,8 +157,24 @@ test('paga otra persona: el Excel dice quién y su fecha de nacimiento; si paga 
   const cliente = await db.prepare("SELECT id FROM clientes WHERE nombres = 'Ana'").first();
   const lineas = async () => (await (await handleEquipoExcel(get('/api/equipo/excel'), {}, { db, ahora, nutricionistas, acceso: dentro })).text()).split('\r\n');
   const suya = (ls) => ls.find((l) => l.startsWith('Pagó,') && l.includes(',Ana,Pérez,'));
-  assert.ok((await lineas()).some((l) => l.endsWith('Contactado por,Paga otra persona,Fecha de nacimiento de quien paga')));
-  assert.ok(suya(await lineas()).endsWith(',,'));
+  assert.ok((await lineas()).some((l) => l.endsWith('Contactado por,Paga otra persona,Fecha de nacimiento de quien paga,Pasarela')));
+  assert.ok(suya(await lineas()).endsWith(',,,Mercado Pago'));
   await db.prepare("UPDATE clientes SET paciente_es_pagador = 0, pagador_nombres = 'Carmen', pagador_apellido_paterno = 'Rojas', pagador_fecha_nacimiento = '1985-02-03' WHERE id = ?1").bind(cliente.id).run();
-  assert.ok(suya(await lineas()).endsWith(',Carmen Rojas,1985-02-03'));
+  assert.ok(suya(await lineas()).endsWith(',Carmen Rojas,1985-02-03,Mercado Pago'));
+});
+
+test('equipo: las filas y el Excel dicen la pasarela; vacía si fue por transferencia', async () => {
+  const db = await base();
+  const deps = { db, ahora, nutricionistas, acceso: dentro };
+  const ver = async () => {
+    const d = await (await handleEquipoReservas(get('/api/equipo/reservas'), {}, deps)).json();
+    const csv = (await (await handleEquipoExcel(get('/api/equipo/excel'), {}, deps)).text()).trim().split('\r\n').slice(2);
+    return { filas: [d.pagadas[0].pasarela, d.no_pagadas[0].pasarela], csv: csv.map((l) => l.split(',').at(-1)) };
+  };
+  assert.deepEqual(await ver(), { filas: ['mercadopago', 'mercadopago'], csv: ['Mercado Pago', 'Mercado Pago'] });
+  await db.prepare("UPDATE reservas SET pasarela = 'culqi'").run();
+  assert.deepEqual(await ver(), { filas: ['culqi', 'culqi'], csv: ['Culqi', 'Culqi'] });
+  await db.prepare("UPDATE pagos SET metodo = 'transferencia'").run();
+  await db.prepare("UPDATE reservas SET forma_pago = 'transferencia' WHERE id = 'nopago'").run();
+  assert.deepEqual((await ver()).csv, ['', '']);
 });
