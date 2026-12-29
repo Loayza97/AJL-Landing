@@ -24,9 +24,12 @@ MP_CAMBIO_MONTO = "0"
 # Plan Parejas: venta en la web (/reservar/?plan=parejas con botones de compra). "0": se ve como antes, con el botón
 # de WhatsApp, y el servidor no aparta ni cobra parejas nuevas; lo ya comprado sigue igual. Se enciende al publicar.
 PAREJAS_ABIERTAS = "1"
-# Recursos gratis (25-dic-2026): sin definir = apagado. Se encienden una por una
-# (docs/PUBLICAR-RECURSO-PLAN-2-DIAS.md): CORREOS_RECURSOS = "encendido". El borrado (BORRADO_RECURSOS,
-# BORRAR_MENORES) está bloqueado en el código desde el 27-dic-2026: definirlos no borra nada.
+# Recursos gratis: encendidos en producción el 29-dic-2026. Para apagar uno, quitar su línea y publicar
+# (docs/PUBLICAR-RECURSO-PLAN-2-DIAS.md). El calendario necesita además el secreto VIDEOLLAMADA_CALENDAR_ID.
+# El borrado (BORRADO_RECURSOS, BORRAR_MENORES) está bloqueado en el código: definirlos no borra nada.
+CORREOS_RECURSOS = "encendido"
+CORREOS_VIDEOLLAMADA = "encendido"
+VIDEOLLAMADA_CALENDARIO = "google"
 
 # vars no se hereda entre entornos: el preview repite todas.
 [env.preview.vars]
@@ -38,7 +41,7 @@ PUBLIC_SITE_URL = "https://reservas-pago.ajl-landing.pages.dev"
 SUSCRIPCIONES_ABIERTAS = "1"
 MP_CAMBIO_MONTO = "0"
 PAREJAS_ABIERTAS = "1"
-# Correos de los recursos encendidos SOLO en la vista previa, para probar el flujo completo (25-dic-2026).
+# Correos de los recursos, también encendidos en la vista previa: ahí salen correos de verdad (25-dic-2026).
 CORREOS_RECURSOS = "encendido"
 CORREOS_VIDEOLLAMADA = "encendido"
 

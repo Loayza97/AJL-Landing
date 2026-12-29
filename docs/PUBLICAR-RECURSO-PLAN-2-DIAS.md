@@ -1,8 +1,8 @@
 # Publicar el recurso gratis «tu plan de 2 días»
 
-Puesto al día el 29-dic-2026, **sin ejecutar**. Nada de esto se corre sin autorización escrita (ver `DESARROLLO.md`). Subir la rama a la vista previa, publicar y encender cada envío se autorizan por separado.
+**Publicado el 29-dic-2026** (PR #30): migraciones 0031 a 0039 aplicadas en `ajl-reservas`. Los correos, el calendario y la tarea programada se encendieron el mismo día, en un cambio aparte. Lo que sigue queda como registro de los pasos y para volver atrás. Todo cambio en producción necesita autorización escrita (ver `DESARROLLO.md`).
 
-Rama: `alejandro/publicar-funnel`, un solo commit sobre `origin/main` `09f749b` (PR #28), **sin subir**.
+Justo después de un despliegue, durante uno o dos minutos algunos nodos de Cloudflare siguen sirviendo la versión anterior y un POST puede responder 404 o 405. Esperar a que `npm run smoke` dé todo OK antes de probar.
 
 ## La migración 0039: leer antes de aplicar nada
 
@@ -15,14 +15,7 @@ Las 0031 a 0038 solo crean tablas y columnas. La **0039 borra**: elimina `person
 
 ## Lo que falta
 
-Hecho: revisión del demo, textos, firmas de los correos y Política de Privacidad 1.18.
-
-- [ ] Autorización para la vista previa y la prueba real (paso 2).
-- [ ] Confirmar que las tablas de la 0039 bastan para publicar.
-- [ ] Decidir qué se enciende el primer día. **Con todo apagado, `/videollamada/` igual acepta citas:** no mira el calendario, no confirma a la persona y, sin `AVISO_VIDEOLLAMADA_PARA`, nadie del equipo se entera. Tampoco sale el correo con el enlace del plan. No compartir el enlace hasta tenerlo encendido.
-- [ ] Comprobar que `equipo@ajlnutricion.com` recibe correo y que el dominio está verificado en Resend.
-- [ ] Comprobar qué secretos existen ya en producción: `AVISO_VIDEOLLAMADA_PARA` y `HUELLA_SECRETO`.
-- [ ] Si se publica otro día, revisar la fecha «Última actualización» de la política.
+- [ ] Comprobar que `equipo@ajlnutricion.com` recibe respuestas.
 - [ ] Prueba en un iPhone y en un Android.
 
 ## 1. Comprobar la rama en local
@@ -79,7 +72,7 @@ En este orden. Las migraciones van **antes** del merge, porque si no, producció
 
 ### Variables (Cloudflare → `ajl-landing` → Configuración → Variables)
 
-Arrancan **sin definir**, es decir, apagadas. Las que no son secretas se agregan en `[vars]` de `wrangler.toml`, una por vez y cada una con su autorización.
+Sin definir = apagada. Las que no son secretas van en `[vars]` de `wrangler.toml`. Encendidas en producción: `CORREOS_RECURSOS`, `CORREOS_VIDEOLLAMADA` y `VIDEOLLAMADA_CALENDARIO`.
 
 | Variable | Valor para encender | Qué hace |
 |---|---|---|
@@ -91,7 +84,7 @@ Arrancan **sin definir**, es decir, apagadas. Las que no son secretas se agregan
 | `AVISO_VIDEOLLAMADA_PARA` | secreto con UN solo correo | Aviso interno al agendar, cambiar o cancelar. No depende de `CORREOS_VIDEOLLAMADA`. Con más de una dirección no se envía nada |
 | `VIDEOLLAMADA_ENLACE` | un enlace fijo de videollamada | Solo si no hay calendario: con él, manda el Meet de cada evento |
 | `VIDEOLLAMADA_CALENDARIO` | `google` | Crea, mueve y borra el evento de cada videollamada y no ofrece las horas ocupadas. `simulado`, solo local |
-| `VIDEOLLAMADA_CALENDAR_ID` | id del calendario de las videollamadas | Lo pide `VIDEOLLAMADA_CALENDARIO=google`. La cuenta de `GOOGLE_REFRESH_TOKEN` tiene que poder editarlo |
+| `VIDEOLLAMADA_CALENDAR_ID` | secreto: id del calendario de las videollamadas | Lo pide `VIDEOLLAMADA_CALENDARIO=google`. La cuenta de `GOOGLE_REFRESH_TOKEN` tiene que poder editarlo |
 | `VIDEOLLAMADA_CALENDARIOS_BLOQUEO` | ids separados por coma | Opcional: solo se consultan para no ofrecer horas ocupadas. Si uno no responde, no se ofrece ninguna hora |
 
 `RESEND_API_KEY` y `RESUMEN_TOKEN` ya existen, como secretos.
