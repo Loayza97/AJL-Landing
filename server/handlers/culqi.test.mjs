@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { d1DePrueba } from '../reservas/d1-prueba.mjs';
 import { nutricionistas } from '../../src/data/nutricionistas.js';
-import { handleApartar, handlePagar, handleTransferencia } from './reservas.mjs';
-import { handleCobrarCulqi } from './culqi.mjs';
+import { handleApartar, handleEstado, handlePagar, handleTransferencia } from './reservas.mjs';
+import { handleCobrarCulqi, handleWebhookCulqi, revisarCobrosPendientes } from './culqi.mjs';
 import { crearLinkPago } from '../pagos/links.mjs';
 import * as repo from '../reservas/repo.mjs';
 
@@ -205,4 +205,102 @@ test('cuotas: pasa un número razonable; cualquier otra cosa es sin cuotas', asy
     await cobrar(d, token, { cuotas: c });
     assert.equal(d.cobros[0].cuotas, esperado);
   }
+});
+
+// ─── Avisos, devoluciones y cobros sin respuesta ────────────────────────────
+const aviso = async (d, cuerpo, e = env) => leer(await handleWebhookCulqi(post(cuerpo), e, d));
+// Como lo manda Culqi: el cobro va como texto dentro de `data`.
+const evento = (id = CHR, tipo = 'charge.creation.succeeded') => ({ object: 'event', type: tipo, data: JSON.stringify({ object: 'charge', id }) });
+async function enRevisionDe(o = {}) {
+  const d = deps({ cobrar: async () => ({ tipo: 'incierto' }), ...o });
+  const { token } = await lista(d);
+  await cobrar(d, token);
+  const r = await reserva(d, token);
+  assert.equal(r.estado, 'pagando');
+  return { d, token, r };
+}
+
+test('aviso: consulta el cobro en Culqi y confirma la cita que estaba en revisión', async () => {
+  const { d, token, r } = await enRevisionDe();
+  const pedidos = [];
+  d.culqi.obtenerCargo = async (id) => { pedidos.push(id); return pago(r.id, 108000); };
+  assert.equal((await aviso(d, evento())).status, 200);
+  assert.deepEqual(pedidos, [CHR]);
+  assert.equal((await reserva(d, token)).estado, 'confirmada');
+});
+test('aviso falso: dice pagado, pero Culqi responde rechazado; no confirma nada', async () => {
+  const { d, token, r } = await enRevisionDe();
+  d.culqi.obtenerCargo = async () => pago(r.id, 108000, { status: 'rejected' });
+  assert.equal((await aviso(d, { ...evento(), outcome: { type: 'venta_exitosa' } })).status, 200);
+  assert.equal((await reserva(d, token)).estado, 'pagando');
+});
+test('aviso repetido: un pago, una cita, un juego de correos', async () => {
+  const { d, r } = await enRevisionDe();
+  d.culqi.obtenerCargo = async () => pago(r.id, 108000);
+  await aviso(d, evento());
+  const n = d.correos.length;
+  await aviso(d, evento());
+  assert.deepEqual([d.correos.length, d.eventos, (await pagos(d)).length], [n, 1, 1]);
+});
+test('aviso que no es de una reserva de Culqi: responde 200 y no cambia nada', async () => {
+  const d = deps({ obtenerCargo: async () => { throw new Error('no debía consultar'); } });
+  for (const c of [{}, evento('sxn_test_abcdefgh12345678'), evento('chr_test_')]) assert.equal((await aviso(d, c)).ignorado, true);
+  const token = (await lista(d, { conCulqi: false })).token;
+  const mp = await reserva(d, token);
+  for (const ref of [null, 'no-existe', mp.id]) {
+    d.culqi.obtenerCargo = async () => pago(ref, 108000);
+    assert.equal((await aviso(d, evento())).status, 200);
+  }
+  assert.equal((await reserva(d, token)).estado, 'pagando');
+  assert.equal((await pagos(d)).length, 0);
+});
+test('aviso: si no se pudo consultar a Culqi, 500 para que lo repita', async () => {
+  const d = deps({ obtenerCargo: async () => { throw new Error('Culqi 500'); } });
+  assert.equal((await aviso(d, evento())).status, 500);
+});
+test('devolución total: cancela la cita y dice que fue en Culqi; la parcial no', async () => {
+  const d = deps();
+  d.google.eliminarEvento = async () => {};
+  const { token } = await lista(d);
+  await cobrar(d, token);
+  const { id } = await reserva(d, token);
+  d.culqi.obtenerCargo = async () => pago(id, 108000);
+  await aviso(d, evento(CHR, 'refund.creation.succeeded'));
+  assert.equal((await reserva(d, token)).estado, 'confirmada');
+  d.culqi.obtenerCargo = async () => pago(id, 108000, { status: 'refunded' });
+  // El aviso de una devolución trae el cobro en charge_id.
+  await aviso(d, { type: 'refund.creation.succeeded', data: JSON.stringify({ object: 'refund', id: 'ref_test_1234567890', charge_id: CHR }) });
+  const r = await reserva(d, token);
+  assert.deepEqual([r.estado, r.editada_por], ['cancelada', 'Culqi (devolución)']);
+});
+test('la página de espera (sync=1) encuentra el cobro; sin sync no pregunta a Culqi', async () => {
+  const { d, token, r } = await enRevisionDe();
+  let n = 0;
+  d.culqi.buscarCargo = async () => { n++; return pago(r.id, 108000); };
+  const ver = async (q) => (await (await handleEstado(new Request(`https://x.test/api?r=${token}${q}`), env, d)).json()).estado;
+  assert.equal(await ver(''), 'pagando');
+  assert.equal(n, 0);
+  assert.equal(await ver('&sync=1'), 'confirmada');
+});
+test('la revisión periódica: de 2 minutos a 24 horas, también con Culqi apagado', async () => {
+  const { d, token, r } = await enRevisionDe();
+  d.culqi.buscarCargo = async () => pago(r.id, 108000);
+  const apagado = { ...env, CULQI_ABIERTO: '0' };
+  d.hora = new Date(T0.getTime() + 60000);
+  assert.equal(await revisarCobrosPendientes(d, apagado), 0);
+  d.hora = new Date(T0.getTime() + 25 * 3600000);
+  assert.equal(await revisarCobrosPendientes(d, apagado), 0);
+  d.hora = new Date(T0.getTime() + 5 * 60000);
+  assert.equal(await revisarCobrosPendientes(d, apagado), 1);
+  assert.equal((await reserva(d, token)).estado, 'confirmada');
+  assert.equal(await revisarCobrosPendientes(d, apagado), 0);
+});
+test('la revisión periódica: si la hora ya venció pero sigue libre, igual confirma; un fallo no la detiene', async () => {
+  const { d, token, r } = await enRevisionDe();
+  d.hora = new Date(T0.getTime() + 2 * 3600000);
+  d.culqi.buscarCargo = async () => { throw new Error('Culqi caído'); };
+  assert.equal(await revisarCobrosPendientes(d, env), 0);
+  d.culqi.buscarCargo = async () => pago(r.id, 108000);
+  assert.equal(await revisarCobrosPendientes(d, env), 1);
+  assert.equal((await reserva(d, token)).estado, 'confirmada');
 });

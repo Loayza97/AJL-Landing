@@ -314,6 +314,14 @@ export async function marcarCobro(db, id, ahora) {
 // Solo cuando Culqi dijo que no cobró (rechazo o falta el 3DS).
 export const soltarCobro = (db, id) => db.prepare('UPDATE reservas SET cobro_en = NULL WHERE id = ?1').bind(id).run();
 
+// Cobros de Culqi marcados y sin confirmar (los usa la revisión periódica).
+export async function cobrosSinResolver(db, { antesDe, desde }) {
+  const { results } = await db.prepare(
+    `SELECT id FROM reservas WHERE cobro_en < ?1 AND cobro_en >= ?2 AND estado IN ('pagando', 'expirada') ORDER BY cobro_en LIMIT 10`,
+  ).bind(antesDe.toISOString(), desde.toISOString()).all();
+  return results;
+}
+
 export const guardarPreferencia = (db, id, pref, ahora) => db.prepare(
   'UPDATE reservas SET mp_preference_id = ?2, actualizado_en = ?3 WHERE id = ?1',
 ).bind(id, pref, ahora.toISOString()).run();

@@ -1,5 +1,6 @@
 // ─── Pago con Culqi · AJL Nutrición ─────────────────────────────────────────
 // POST /api/reservas/cobrar-culqi   cobra una reserva con el token que dio la ventana de Culqi
+// POST /api/reservas/webhook-culqi  aviso de Culqi (cobros y devoluciones)
 // A diferencia de Mercado Pago, aquí cobra nuestro servidor. Para no cobrar dos veces, la reserva se marca
 // (`cobro_en`) en un solo paso antes de cobrar, y la marca solo se quita cuando Culqi dijo claramente que no
 // cobró. Si no se sabe, se queda: se busca el cobro y, si no aparece, lo ve el equipo.
@@ -100,4 +101,41 @@ export async function handleCobrarCulqi(request, env, deps) {
     if (res.tipo === 'aprobado') return enRevision(deps, env, r, `Culqi cobró (${res.pago.id}), pero falló la confirmación de la cita.`);
   }
   return enRevision(deps, env, r, 'Culqi no respondió y no sabemos si se cobró.');
+}
+
+// Culqi avisa un cobro o una devolución. Su guía no describe una firma, así que el aviso no se cree: solo se
+// toma el id del cobro y se le pregunta a Culqi qué pasó. Quien invente avisos solo logra que preguntemos.
+const CARGO = /\bchr_(?:test|live)_[A-Za-z0-9]{8,64}\b/;
+
+export async function handleWebhookCulqi(request, env, deps) {
+  if (request.method !== 'POST') return bad(405, 'Método no permitido');
+  const id = (await request.text().catch(() => '')).slice(0, 50000).match(CARGO)?.[0];
+  if (!id) return json(200, { ok: true, ignorado: true });
+  try {
+    const pago = await deps.culqi.obtenerCargo(id);
+    const r = pago.external_reference ? await repo.reservaPorId(deps.db, pago.external_reference) : null;
+    // La cuenta también cobra por otros lados (CulqiLink, a mano): eso no es de la web.
+    if (r?.pasarela !== 'culqi') return json(200, { ok: true, ignorado: true });
+    await procesarPago(deps, env, pago.id, { reservaId: r.id, pago });
+    return json(200, { ok: true });
+  } catch (e) {
+    console.error('webhook-culqi', e);
+    return bad(500, 'Error procesando el aviso');
+  }
+}
+
+// La corre el cron de cada 15 min: busca los cobros que quedaron sin respuesta, por si el aviso no llegó.
+// Devuelve cuántas citas confirmó. La marca no se quita sola: si el cobro nunca aparece, decide el equipo.
+export async function revisarCobrosPendientes(deps, env) {
+  const ahora = deps.ahora().getTime();
+  const filas = await repo.cobrosSinResolver(deps.db, { antesDe: new Date(ahora - 2 * 60000), desde: new Date(ahora - 24 * 3600000) });
+  let confirmadas = 0;
+  for (const f of filas) {
+    try {
+      if (await revisarCobro(deps, env, await repo.reservaPorId(deps.db, f.id))) confirmadas++;
+    } catch (e) {
+      console.error('revisar cobro de Culqi', f.id, e);
+    }
+  }
+  return confirmadas;
 }

@@ -19,7 +19,7 @@ import { cargarConfig } from '../reservas/repo-disponibilidad.mjs';
 import { cotizar } from '../reservas/catalogo.mjs';
 import { culqiAbierto } from '../pagos/culqi.mjs';
 import { leerLinkPago } from '../pagos/links.mjs';
-import { enCurso } from './culqi.mjs';
+import { enCurso, revisarCobro, revisarCobrosPendientes } from './culqi.mjs';
 import { esPareja, inicioSegunda } from '../reservas/pareja.mjs';
 import { tipoDeReserva } from '../agenda/tipos.mjs';
 import { correoResumenNoPagadas } from '../reservas/correos.mjs';
@@ -680,6 +680,15 @@ export async function handleEstado(request, env, deps) {
       console.error('estado/procesarPago', e);
     }
   }
+  // Culqi no respondió al cobrar: la página de espera pide buscar el cobro.
+  if (r.cobro_en && q.get('sync') === '1' && !['confirmada', 'pagada_sin_hora'].includes(r.estado)) {
+    try {
+      await revisarCobro(deps, env, r);
+      r = await repo.reservaPorToken(deps.db, r.token);
+    } catch (e) {
+      console.error('estado/culqi', e);
+    }
+  }
   // Pago mensual: el regreso del plan puede no traer preapproval_id, así que la página también pide
   // sincronizar con sync=1 (en el primer sondeo y cada 5) y se busca por el plan. Con el preapproval
   // autorizado la reserva se confirma sin esperar el primer cobro (spec 2026-12-16): si el regreso lo
@@ -905,6 +914,8 @@ export async function handleSaludAgenda(request, env, deps) {
   // pestaña «Disponibilidad», en segundo plano. Es lo único programado que los reintenta;
   // no cambia ni demora esta respuesta y nunca la hace fallar.
   programarAvisos(deps);
+  // Y los cobros de Culqi que quedaron sin respuesta, también sin demorar ni hacer fallar esto.
+  deps.enSegundoPlano?.(revisarCobrosPendientes(deps, env).catch((e) => console.error('cobros de Culqi pendientes', e)));
   // 200 aunque la agenda esté caída: el aviso ya salió por correo; el cron solo marca error si esto no responde.
   return json(200, r);
 }
