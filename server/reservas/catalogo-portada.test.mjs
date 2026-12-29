@@ -178,7 +178,7 @@ test('la evaluación: misma tarjeta que Parejas y la devolución de los S/80 dic
   const [consiste, devolucion] = plans.evaluacion.detalle;
   assert.equal(consiste.titulo, 'En qué consiste');
   assert.equal(devolucion.titulo, 'Si te suscribes al terminar');
-  assert.match(devolucion.detalle, /^Si te suscribes al terminar la evaluación por 3 o 6 meses, te devolvemos los S\/80\. Cuando acaban los 30 minutos/);
+  assert.match(devolucion.detalle, /^Si eliges cualquier suscripción de 3 o 6 meses al terminar la evaluación, se te devuelven los S\/80\. Cuando acaban los 30 minutos/);
   // Desde el 21-dic-2026 (opción C) va en una caja aparte, debajo de «Continuar», con su propio botón.
   assert.match(lista, /<aside class="lp-eval"[\s\S]{0,700}data-producto="evaluacion"/);
   assert.ok(lista.indexOf('data-lp-seguir') < lista.indexOf('<aside class="lp-eval"'), 'debajo del botón de los planes');

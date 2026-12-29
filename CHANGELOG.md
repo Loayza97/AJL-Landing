@@ -2,13 +2,20 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
-## Pendiente de publicar · panel: links del Plan Parejas y de la renovación de 3 a 6 meses
+## 2026-12-28 · panel: links del Plan Parejas y de la renovación de 3 a 6 meses (publicado el 28-dic-2026)
 
 Alejandro, 27-dic-2026: no tenía cómo enviar un link del Plan Parejas, y pidió agregar al panel la renovación de 3 a 6 meses.
 
 - **Plan Parejas** en «Generar link de reserva», con sus tres opciones. El link abre el calendario de bloques de 2 horas; ahí llenan los datos de los dos y pagan. La compra es la que ya estaba publicada.
 - **Renovación de 3 a 6 meses** en «Duración»: 3 cobros de S/230, S/290 o S/426 según el plan, para quien ya tiene una suscripción de 3 meses. Link de un solo uso, a nombre del paciente. El primer cobro es el día que la activa. /reservar/ no la ofrece.
 - En «Por agendar», la renovación cuenta solo las sesiones del mes: no repite la evaluación del primer mes.
+
+## 2026-12-28 · la devolución de los S/80 vale para cualquier suscripción de 3 o 6 meses (publicado el 28-dic-2026)
+
+Alejandro, 28-dic-2026, por escrito: «si te suscribes en cualquier suscripcion de 3 o 6 meses al terminar la evaluacion, se te devuelven los 80 soles», «ahi mismo puedes elegir la membresia que mas te acomode y confirmas tu reserva» y «en las politicas debe especificarse que eso se logra en cualquier suscripcion de 3 o 6 meses».
+
+- **Tarjeta de la evaluación** («Ver en qué consiste», en `/reservar/`): las dos primeras frases de «Si te suscribes al terminar».
+- **Condiciones, su resumen y la pregunta frecuente:** «cualquier suscripción de 3 o 6 meses». Los límites no cambian. Versión de condiciones `2026-12-28`.
 
 ## 2026-12-23 · portada: enlace «Mira sus testimonios» junto a la cifra de pacientes (publicado el 23-dic-2026)
 
