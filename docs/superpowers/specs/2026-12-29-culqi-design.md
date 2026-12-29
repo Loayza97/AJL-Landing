@@ -1,6 +1,6 @@
 # Cobrar también con Culqi
 
-Estado: **propuesta, falta la aprobación de Joaquín y Alejandro** · 29-dic-2026 · lo pidió Joaquín.
+Estado: **aprobado por Joaquín el 29-dic-2026; Alejandro todavía no lo ha visto** · 29-dic-2026 · lo pidió Joaquín.
 
 ## Qué se quiere
 
@@ -93,11 +93,11 @@ Con llaves de prueba. Si algo sale distinto, se corrige este documento antes de 
 
 - Cliente nuevo en `server/pagos/culqi.mjs`. Traduce las respuestas de Culqi a la forma que ya leen `confirmarConPago` y `procesar.mjs` (`status`, `transaction_amount`, `external_reference`, neto), para no duplicar la lógica de confirmación.
 - Todo uso de `deps.mp` sobre una reserva o suscripción existente pasa a elegir el cliente según su `pasarela`. Son `reservas`, `suscripciones`, `confirmar`, `procesar`, `revision`, `penalidad`, `pareja`, `sin-cobro` y `rechazos`.
-- Migración `0031`, que solo agrega: `reservas.pasarela` y `suscripciones.pasarela` (por defecto `mercadopago`), la marca de cobro en curso, los ids de cliente y tarjeta de Culqi, y la tabla `links_pago` (hash, pasarela, plan, quién y cuándo).
+- Migración `0040` (al escribir esto se pensó en `0031`, que `main` ya usa), que solo agrega: `reservas.pasarela` y `suscripciones.pasarela` (por defecto `mercadopago`), la marca de cobro en curso, los ids de cliente y tarjeta de Culqi, y la tabla `links_pago` (hash, pasarela, plan, quién y cuándo).
 - Los ids de Culqi (`chr_`, `sxn_`, `pln_`) se guardan en las columnas `mp_*` existentes, como ya se hace con `transf-…`. No chocan con los de Mercado Pago.
 - Ventana de pago: Checkout Custom. Culqi anuncia que la versión 4 dejará de estar disponible. Su script se carga solo si la reserva es de Culqi.
 - Llaves: `CULQI_PUBLIC_KEY` y `CULQI_SECRET_KEY`, cargadas con `wrangler pages secret put`. Prueba usa `test`; producción, `live`.
-- El PR #28 toca los mismos archivos del panel. Partir de `main` cuando se una, o resolver el cruce aquí.
+- El PR #28 ya está en `main` y esta rama parte de ahí. Desde el 22-dic-2026 el paciente elige «un solo pago» o «mensual» en el paso 4: hasta la entrega 2, una reserva de Culqi no ofrece el mensual.
 - Queda a criterio de quien construye: nombres internos, textos menores y estilos dentro del diseño actual.
 
 ## Entregas
