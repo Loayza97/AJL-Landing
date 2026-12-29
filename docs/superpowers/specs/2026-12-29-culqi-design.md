@@ -89,6 +89,14 @@ Con llaves de prueba. Si algo sale distinto, se corrige este documento antes de 
 5. Si se puede buscar un cobro por el id de la reserva, para la regla contra el cobro doble. Si no se puede, un cobro sin respuesta queda siempre en revisión del equipo.
 6. Si los avisos traen alguna firma. Si la traen, se valida además de consultar a Culqi.
 
+### Resultado con llaves de prueba (29-dic-2026, pago único)
+
+- Cobro aprobado: 201. Pide 3DS: 200 con `action_code: "REVIEW"`. Rechazado: 400 con `object: "error"`, `charge_id`, `decline_code` y `user_message`.
+- Los campos reales no son los de la guía: el resultado viene en `outcome.type` (`venta_exitosa`) y la moneda en `currency_code`.
+- El cobro aparece en la lista en menos de un segundo, filtrando por correo, monto y fecha, y trae `metadata.reserva_id`. La lista también trae los rechazados.
+- Tras una devolución total, `amount_refunded` es igual a `amount` y `net_amount` queda en 0.
+- Falta comprobar: el 3DS completo en el navegador y si los avisos traen firma. Los puntos 1, 2 y 3 son de la entrega 2.
+
 ## Para quien construye
 
 - Cliente nuevo en `server/pagos/culqi.mjs`. Traduce las respuestas de Culqi a la forma que ya leen `confirmarConPago` y `procesar.mjs` (`status`, `transaction_amount`, `external_reference`, neto), para no duplicar la lógica de confirmación.

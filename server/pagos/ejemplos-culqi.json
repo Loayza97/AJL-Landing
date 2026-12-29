@@ -1,0 +1,525 @@
+{
+ "aprobado": {
+  "status": 201,
+  "cuerpo": {
+   "object": "charge",
+   "id": "chr_test_vEbKRSPYny5htXOm",
+   "creation_date": 1798576139509,
+   "amount": 10766,
+   "amount_refunded": 0,
+   "current_amount": 10766,
+   "installments": 0,
+   "installments_amount": 0,
+   "currency_code": "PEN",
+   "description": "Prueba de integración",
+   "source": {
+    "object": "token",
+    "id": "tkn_test_oculto",
+    "type": "card",
+    "creation_date": 1798576138766,
+    "active": true,
+    "iin": {
+     "bin": "411111",
+     "issuer": {
+      "name": "Bank of Fiction",
+      "country": "United States",
+      "website": "https://www.rivervalleycu.org",
+      "country_code": "US"
+     },
+     "object": "iin",
+     "card_type": "Debito",
+     "card_brand": "Visa",
+     "card_category": "Gold",
+     "installments_allowed": [
+      3,
+      6,
+      12
+     ]
+    },
+    "metadata": null,
+    "token_charge_ref_id": "chr_test_vEbKRSPYny5htXOm"
+   },
+   "outcome": {
+    "type": "venta_exitosa",
+    "code": "AUT0000",
+    "merchant_message": "La operación de venta ha sido autorizada exitosamente",
+    "user_message": "Su compra ha sido exitosa"
+   },
+   "fraud_score": 0.5,
+   "dispute": false,
+   "capture": true,
+   "partial": false,
+   "capture_date": 1798576139509,
+   "reference_code": "700000038176",
+   "authorization_code": "046126",
+   "duplicated": false,
+   "metadata": {
+    "reserva_id": "prueba-89f40efb-aprobado"
+   },
+   "total_fee": 245,
+   "net_amount": 10521,
+   "fee_details": {
+    "fixed_fee": {
+     "amount": 100,
+     "currency_code": "PEN",
+     "exchange_rate": 1,
+     "exchange_rate_currency_code": "PEN",
+     "total": 118
+    },
+    "variable_fee": {
+     "currency_code": "PEN",
+     "commission": 100,
+     "total": 127
+    }
+   },
+   "total_fee_taxes": 0,
+   "transfer_amount": 0,
+   "paid": false,
+   "statement_descriptor": "ajl nutricion",
+   "transfer_id": null
+  }
+ },
+ "revision_3ds": {
+  "status": 200,
+  "cuerpo": {
+   "user_message": "El usuario necesita autenticarse",
+   "action_code": "REVIEW"
+  }
+ },
+ "rechazado": {
+  "status": 400,
+  "cuerpo": {
+   "object": "error",
+   "type": "operacion_denegada",
+   "charge_id": "chr_test_ueN7FdK55u8Y0ZFW",
+   "code": "DNGE0031",
+   "decline_code": "stolen_card",
+   "merchant_message": "Tarjeta robada.",
+   "user_message": "La compra no ha podido ser procesada. Contácte con la entidad emisora de su tarjeta."
+  }
+ },
+ "yape": {
+  "status": 201,
+  "cuerpo": {
+   "object": "charge",
+   "id": "chr_test_YstFlArrPeX5stRk",
+   "creation_date": 1798576148391,
+   "amount": 10766,
+   "amount_refunded": 0,
+   "current_amount": 10766,
+   "installments": 0,
+   "installments_amount": 0,
+   "currency_code": "PEN",
+   "description": "Prueba de integración",
+   "source": {
+    "object": "token",
+    "id": "ype_test_oculto",
+    "type": "card",
+    "creation_date": 1798576147872,
+    "active": true,
+    "iin": {
+     "bin": "411111",
+     "issuer": {
+      "name": "Bank of Fiction",
+      "country": "United States",
+      "website": "https://www.rivervalleycu.org",
+      "country_code": "US"
+     },
+     "object": "iin",
+     "card_type": "Debito",
+     "card_brand": "Visa",
+     "card_category": "Gold",
+     "installments_allowed": [
+      3,
+      6,
+      12
+     ]
+    },
+    "metadata": null,
+    "token_charge_ref_id": "chr_test_YstFlArrPeX5stRk"
+   },
+   "outcome": {
+    "type": "venta_exitosa",
+    "code": "AUT0000",
+    "merchant_message": "La operación de venta ha sido autorizada exitosamente",
+    "user_message": "Su compra ha sido exitosa"
+   },
+   "fraud_score": 0.5,
+   "dispute": false,
+   "capture": true,
+   "partial": false,
+   "capture_date": 1798576148391,
+   "reference_code": "700000038176",
+   "authorization_code": "046126",
+   "duplicated": false,
+   "metadata": {
+    "reserva_id": "prueba-89f40efb-yape"
+   },
+   "total_fee": 245,
+   "net_amount": 10521,
+   "fee_details": {
+    "fixed_fee": {
+     "amount": 100,
+     "currency_code": "PEN",
+     "exchange_rate": 1,
+     "exchange_rate_currency_code": "PEN",
+     "total": 118
+    },
+    "variable_fee": {
+     "currency_code": "PEN",
+     "commission": 100,
+     "total": 127
+    }
+   },
+   "total_fee_taxes": 0,
+   "transfer_amount": 0,
+   "paid": false,
+   "statement_descriptor": "ajl nutricion",
+   "transfer_id": null
+  }
+ },
+ "lista": {
+  "status": 200,
+  "cuerpo": {
+   "data": [
+    {
+     "object": "charge",
+     "id": "chr_test_ueN7FdK55u8Y0ZFW",
+     "creation_date": 1798576146703,
+     "amount": 10766,
+     "amount_refunded": 0,
+     "current_amount": 10766,
+     "installments": 0,
+     "installments_amount": 0,
+     "currency_code": "PEN",
+     "description": "Prueba de integración",
+     "source": {
+      "object": "token",
+      "id": "tkn_test_oculto",
+      "active": true,
+      "creation_date": 1798576146136,
+      "metadata": null,
+      "type": "card",
+      "iin": {
+       "object": "iin",
+       "bin": "400002",
+       "card_brand": "Visa",
+       "card_type": "Classic",
+       "card_category": "Gold",
+       "issuer": {
+        "name": "Bank of Fiction",
+        "country": "United States",
+        "country_code": "US",
+        "website": "https://www.rivervalleycu.org"
+       },
+       "installments_allowed": [
+        3,
+        6,
+        12
+       ]
+      }
+     },
+     "outcome": {
+      "type": "operacion_denegada",
+      "code": "DNGE0031",
+      "merchant_message": "Tarjeta robada.",
+      "user_message": "La compra no ha podido ser procesada. Contácte con la entidad emisora de su tarjeta.",
+      "decline_code": "stolen_card"
+     },
+     "dispute": false,
+     "capture": true,
+     "partial": null,
+     "capture_date": 1798576146703,
+     "reference_code": null,
+     "duplicated": false,
+     "metadata": {
+      "reserva_id": "prueba-89f40efb-rechazado"
+     },
+     "total_fee_taxes": 0,
+     "transfer_amount": 0,
+     "paid": false,
+     "statement_descriptor": "ajl nutricion",
+     "transfer_id": null,
+     "stur": null,
+     "originalStur": null,
+     "channel": "charge",
+     "payment_processor_id": "FIS"
+    },
+    {
+     "object": "charge",
+     "id": "chr_test_vEbKRSPYny5htXOm",
+     "creation_date": 1798576139509,
+     "amount": 10766,
+     "amount_refunded": 0,
+     "current_amount": 10766,
+     "installments": 0,
+     "installments_amount": 0,
+     "currency_code": "PEN",
+     "description": "Prueba de integración",
+     "source": {
+      "object": "token",
+      "id": "tkn_test_oculto",
+      "type": "card",
+      "creation_date": 1798576138766,
+      "active": true,
+      "iin": {
+       "bin": "411111",
+       "issuer": {
+        "name": "Bank of Fiction",
+        "country": "United States",
+        "website": "https://www.rivervalleycu.org",
+        "country_code": "US"
+       },
+       "object": "iin",
+       "card_type": "Debito",
+       "card_brand": "Visa",
+       "card_category": "Gold",
+       "installments_allowed": [
+        3,
+        6,
+        12
+       ]
+      },
+      "metadata": null,
+      "token_charge_ref_id": "chr_test_vEbKRSPYny5htXOm"
+     },
+     "outcome": {
+      "type": "venta_exitosa",
+      "code": "AUT0000",
+      "merchant_message": "La operación de venta ha sido autorizada exitosamente",
+      "user_message": "Su compra ha sido exitosa"
+     },
+     "fraud_score": 0.5,
+     "dispute": false,
+     "capture": true,
+     "partial": false,
+     "capture_date": 1798576139509,
+     "reference_code": "700000038176",
+     "authorization_code": "046126",
+     "duplicated": false,
+     "metadata": {
+      "reserva_id": "prueba-89f40efb-aprobado"
+     },
+     "total_fee": 245,
+     "net_amount": 10521,
+     "fee_details": {
+      "fixed_fee": {
+       "amount": 100,
+       "currency_code": "PEN",
+       "exchange_rate": 1,
+       "exchange_rate_currency_code": "PEN",
+       "total": 118
+      },
+      "variable_fee": {
+       "currency_code": "PEN",
+       "commission": 100,
+       "total": 127
+      }
+     },
+     "total_fee_taxes": 0,
+     "transfer_amount": 0,
+     "paid": false,
+     "statement_descriptor": "ajl nutricion",
+     "transfer_id": null,
+     "channel": "ONLINE",
+     "stur": "700000038176",
+     "originalStur": "700000038176",
+     "payment_processor_id": "FIS"
+    },
+    {
+     "object": "charge",
+     "id": "chr_test_YstFlArrPeX5stRk",
+     "creation_date": 1798576148391,
+     "amount": 10766,
+     "amount_refunded": 0,
+     "current_amount": 10766,
+     "installments": 0,
+     "installments_amount": 0,
+     "currency_code": "PEN",
+     "description": "Prueba de integración",
+     "source": {
+      "object": "token",
+      "id": "ype_test_oculto",
+      "type": "card",
+      "creation_date": 1798576147872,
+      "active": true,
+      "iin": {
+       "bin": "411111",
+       "issuer": {
+        "name": "Bank of Fiction",
+        "country": "United States",
+        "website": "https://www.rivervalleycu.org",
+        "country_code": "US"
+       },
+       "object": "iin",
+       "card_type": "Debito",
+       "card_brand": "Visa",
+       "card_category": "Gold",
+       "installments_allowed": [
+        3,
+        6,
+        12
+       ]
+      },
+      "metadata": null,
+      "token_charge_ref_id": "chr_test_YstFlArrPeX5stRk"
+     },
+     "outcome": {
+      "type": "venta_exitosa",
+      "code": "AUT0000",
+      "merchant_message": "La operación de venta ha sido autorizada exitosamente",
+      "user_message": "Su compra ha sido exitosa"
+     },
+     "fraud_score": 0.5,
+     "dispute": false,
+     "capture": true,
+     "partial": false,
+     "capture_date": 1798576148391,
+     "reference_code": "700000038176",
+     "authorization_code": "046126",
+     "duplicated": false,
+     "metadata": {
+      "reserva_id": "prueba-89f40efb-yape"
+     },
+     "total_fee": 245,
+     "net_amount": 10521,
+     "fee_details": {
+      "fixed_fee": {
+       "amount": 100,
+       "currency_code": "PEN",
+       "exchange_rate": 1,
+       "exchange_rate_currency_code": "PEN",
+       "total": 118
+      },
+      "variable_fee": {
+       "currency_code": "PEN",
+       "commission": 100,
+       "total": 127
+      }
+     },
+     "total_fee_taxes": 0,
+     "transfer_amount": 0,
+     "paid": false,
+     "statement_descriptor": "ajl nutricion",
+     "transfer_id": null,
+     "channel": "ONLINE",
+     "stur": "700000038176",
+     "originalStur": "700000038176",
+     "payment_processor_id": "FIS"
+    }
+   ],
+   "paging": {
+    "previous": "https://api.culqi.com/v2/charges?limit=50&before=chr_test_ueN7FdK55u8Y0ZFW",
+    "next": "https://api.culqi.com/v2/charges?limit=50&after=chr_test_YstFlArrPeX5stRk",
+    "cursors": {
+     "before": "chr_test_ueN7FdK55u8Y0ZFW",
+     "after": "chr_test_YstFlArrPeX5stRk"
+    }
+   }
+  }
+ },
+ "devolucion": {
+  "status": 201,
+  "cuerpo": {
+   "object": "refund",
+   "id": "ref_test_6IVHd2bybI3MnGof",
+   "charge_id": "chr_test_vEbKRSPYny5htXOm",
+   "creation_date": 1798576150283,
+   "amount": 10766,
+   "reason": "Devolución solicitada por el comercio",
+   "status": "completa",
+   "last_modified": 1798576150283
+  }
+ },
+ "devuelto": {
+  "status": 200,
+  "cuerpo": {
+   "object": "charge",
+   "id": "chr_test_vEbKRSPYny5htXOm",
+   "creation_date": 1798576139509,
+   "amount": 10766,
+   "amount_refunded": 10766,
+   "current_amount": 0,
+   "installments": 0,
+   "installments_amount": 0,
+   "currency_code": "PEN",
+   "description": "Prueba de integración",
+   "source": {
+    "object": "token",
+    "id": "tkn_test_oculto",
+    "type": "card",
+    "creation_date": 1798576138766,
+    "active": true,
+    "iin": {
+     "bin": "411111",
+     "issuer": {
+      "name": "Bank of Fiction",
+      "country": "United States",
+      "website": "https://www.rivervalleycu.org",
+      "country_code": "US"
+     },
+     "object": "iin",
+     "card_type": "Debito",
+     "card_brand": "Visa",
+     "card_category": "Gold",
+     "installments_allowed": [
+      3,
+      6,
+      12
+     ]
+    },
+    "metadata": null,
+    "token_charge_ref_id": "chr_test_vEbKRSPYny5htXOm"
+   },
+   "outcome": {
+    "type": "venta_exitosa",
+    "code": "AUT0000",
+    "merchant_message": "La operación de venta ha sido autorizada exitosamente",
+    "user_message": "Su compra ha sido exitosa"
+   },
+   "fraud_score": 0.5,
+   "dispute": false,
+   "capture": true,
+   "partial": false,
+   "capture_date": 1798576139509,
+   "reference_code": "700000038176",
+   "authorization_code": "046126",
+   "duplicated": false,
+   "metadata": {
+    "reserva_id": "prueba-89f40efb-aprobado"
+   },
+   "total_fee": 1270506,
+   "net_amount": 0,
+   "fee_details": {
+    "fixed_fee": {
+     "amount": 100,
+     "currency_code": "PEN",
+     "exchange_rate": 1,
+     "exchange_rate_currency_code": "PEN",
+     "total": 118
+    },
+    "variable_fee": {
+     "currency_code": "PEN",
+     "commission": 1000000,
+     "total": 1270388
+    }
+   },
+   "culqi": {
+    "fee": 1076700,
+    "fee_igv": 193806,
+    "total_fee": 1270506,
+    "igv_percent": 18,
+    "exchange_rate": 1
+   },
+   "total_fee_taxes": 0,
+   "transfer_amount": 0,
+   "paid": false,
+   "statement_descriptor": "ajl nutricion",
+   "transfer_id": null,
+   "channel": "ONLINE",
+   "stur": "700000038176",
+   "originalStur": "700000038176",
+   "payment_processor_id": "FIS"
+  }
+ }
+}
