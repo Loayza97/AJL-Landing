@@ -71,7 +71,7 @@ const BLOQUES_PAREJA = [
       <p class="rs-guardamos"><span id="p4-guardamos">Guardamos tu horario por</span> <b class="rs-reloj" id="p4-reloj"></b> minutos.</p>
       <form id="p4-form" novalidate>
         <div id="f-individual">
-        <p class="rs-nota rs-nota--arriba">Los datos de quien hace el pago. Así Mercado Pago lo reconoce y lo aprueba más fácil.</p>
+        <p class="rs-nota rs-nota--arriba">Los datos de quien hace el pago. Así <span data-pasarela>Mercado Pago</span> lo reconoce y lo aprueba más fácil.</p>
         <Campo id="f-nombres" etiqueta="Nombres" regla="nombre" type="text" autocomplete="given-name" maxlength="60" required />
         <div class="rs-dos">
           <Campo id="f-paterno" etiqueta="Apellido paterno" regla="nombre" type="text" autocomplete="family-name" maxlength="60" required />
@@ -218,7 +218,7 @@ const BLOQUES_PAREJA = [
         <button type="submit" class="rs-btn" id="p4-pagar">Pagar con Mercado Pago</button>
         <!-- Solo en pago completo (reservar.js): transfiere y manda el comprobante por WhatsApp (21-dic-2026). -->
         <button type="button" class="rs-btn" id="p4-transferir" hidden>Pagar por transferencia</button>
-        <p class="rs-priv">Mercado Pago recibe tu tarjeta; nosotros no vemos esos datos. Cómo usamos los tuyos está en la <button type="button" class="rs-link" data-ventana="privacidad">política de privacidad</button>.</p>
+        <p class="rs-priv"><span data-pasarela>Mercado Pago</span> recibe tu tarjeta; nosotros no vemos esos datos. Cómo usamos los tuyos está en la <button type="button" class="rs-link" data-ventana="privacidad">política de privacidad</button>.</p>
         </div>
       </form>
     </section>

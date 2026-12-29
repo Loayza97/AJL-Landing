@@ -8,6 +8,12 @@ const meses = (n) => (n === 1 ? 'Mes a mes' : `${n} meses`);
 
 export const linkReserva = (plan, n, forma) => `/reservar/?plan=${plan}${n ? `&meses=${n}` : ''}${forma === 'mensual' ? '&forma=mensual' : ''}`;
 
+// Un link que se paga con Culqi (29-dic-2026) es el de siempre más el código que da el panel.
+export const conCodigo = (ruta, k) => `${ruta}&k=${encodeURIComponent(k)}`;
+// Lo que acompaña al link en el mensaje de WhatsApp.
+export const consejoPago = (pasarela) => `Para que tu pago pase a la primera: hazlo desde tu celular, con tu wifi o tus datos${
+  pasarela === 'culqi' ? '.' : ', y si tienes cuenta de Mercado Pago entra con ella.'}`;
+
 const OPCIONES_PAREJAS = [...planParejas.paquetes, planParejas.mesSuelto].map((o) => o.id);
 export const linkParejas = (opcion) => `/reservar/?plan=${planParejas.id}&opcion=${opcion}`;
 

@@ -15,6 +15,7 @@ import { etiquetaPlan, etiquetaCita, planValido, citaValida, productoDeTipo, cit
 import { filaPorClave } from '../suscripciones/citas.mjs';
 import { etiquetaLima, fechaLima } from '../reservas/tiempo.mjs';
 import { celda, lima } from './equipo.mjs';
+import { nombrePasarela } from '../../src/data/pasarelas.js';
 import { cotizar } from '../reservas/catalogo.mjs';
 import { resolverRevision, reservasDePareja } from '../reservas/repo.mjs';
 import { paisDeTelefono } from '../../src/data/telefono.js';
@@ -173,7 +174,7 @@ const CAMPOS_AGENDADO = `r.id, r.estado, r.producto, r.duracion_meses, r.monto_c
   COALESCE(l.usado_en, p.creado_en, r.creado_en) AS agendado_en,
   c.apellido_paterno, c.apellido_materno, c.nombres, c.nombre, c.dni, c.email, c.whatsapp, c.fecha_nacimiento,
   r.calendario_editado_en, r.calendario_cambios, r.calendario_revisar, r.cancelada_en_panel,
-  r.editada_en, r.editada_por, r.edicion_cambios, r.pareja_id, r.pareja_orden,
+  r.editada_en, r.editada_por, r.edicion_cambios, r.pareja_id, r.pareja_orden, r.pasarela,
   (SELECT COALESCE(c2.nombre, c2.nombres) FROM reservas r2 JOIN clientes c2 ON c2.id = r2.cliente_id
     WHERE r2.pareja_id = r.pareja_id AND r2.id <> r.id LIMIT 1) AS pareja_con`;
 const FROM_AGENDADO = `FROM reservas r JOIN clientes c ON c.id = r.cliente_id
@@ -196,8 +197,8 @@ const soles = (c) => `S/${String(Math.round(c / 100)).replace(/\B(?=(\d{3})+(?!\
 const solesExactos = (c) => `S/${(c / 100).toFixed(2).replace('.', ',')}`;
 // metodo es el payment_method_id de Mercado Pago (visa, master, yape, account_money…).
 // 'transferencia' (21-dic-2026): no pasó por Mercado Pago; la confirmó el equipo en el panel.
-const metodoPago = (m) => (!m ? 'Mercado Pago' : m === 'transferencia' ? 'Transferencia (confirmada en el panel)'
-  : m === 'account_money' ? 'Saldo de Mercado Pago' : `Mercado Pago, ${m === 'yape' ? 'Yape' : m.toUpperCase()}`);
+const metodoPago = (r) => (!r.metodo ? nombrePasarela(r) : r.metodo === 'transferencia' ? 'Transferencia (confirmada en el panel)'
+  : r.metodo === 'account_money' ? 'Saldo de Mercado Pago' : `${nombrePasarela(r)}, ${r.metodo === 'yape' ? 'Yape' : r.metodo.toUpperCase()}`);
 const quienCreo = (r) => r.creado_por_nombre || String(r.creado_por || '').split('@')[0] || null;
 
 // El neto de la pareja es del pago entero: la reserva 1 se queda el céntimo impar y la 2 el resto (suman el neto).
@@ -218,7 +219,8 @@ const vistaAgendado = (r, deps, ahoraIso) => {
     whatsapp: r.whatsapp, pais: paisDeTelefono(r.whatsapp), fecha_nacimiento: r.fecha_nacimiento, paciente_nuevo: link ? r.paciente_nuevo : null,
     pago: link ? 'Pagó por fuera' : soles(r.monto_centimos),
     pago_detalle: link ? (quienCreo(r) ? `Link de ${quienCreo(r)}` : null)
-      : r.estado === 'pagada_sin_hora' ? 'Pagó pero perdió la hora: elegir otra' : metodoPago(r.metodo),
+      : r.estado === 'pagada_sin_hora' ? 'Pagó pero perdió la hora: elegir otra' : metodoPago(r),
+    pasarela: link || r.metodo === 'transferencia' ? null : nombrePasarela(r),
     sin_hora: r.estado === 'pagada_sin_hora',
     // Para pegar en la base maestra: el producto sin la duración y los soles como número.
     producto: PRODUCTOS.find((x) => x.id === String(link ? r.plan : r.producto).split(':')[0])?.etiqueta ?? null,
@@ -226,7 +228,7 @@ const vistaAgendado = (r, deps, ahoraIso) => {
     // Columna N de la base: qué cita es sobre el total («2/7»). La web es siempre la 1ra.
     sesiones: sesionesBase(link ? r.plan : planWeb(r), link ? r.cita : '1'),
     soles: link ? null : r.monto_centimos / 100,
-    // Neto de Mercado Pago (pagos web desde 2026-10-21). Los links pagan por fuera, sin descuento.
+    // Neto de Mercado Pago o Culqi (pagos web desde 2026-10-21). Los links pagan por fuera, sin descuento.
     neto: link || neto == null ? null : solesExactos(neto),
     // El mismo neto como número, para la columna P de la base maestra (Romi, 2026-10-22).
     neto_soles: link || neto == null ? null : neto / 100,
@@ -298,14 +300,14 @@ export async function handleAgendadosCsv(request, env, deps) {
   // Mismo orden que la tabla del panel, que sigue a la base maestra: APELLIDOS, NOMBRES, DNI, CORREO, NÚMERO,
   // NACIMIENTO, PAÍS, FECHA (pedido de Alejandro, 2026-10-16) y después el resto.
   const cab = ['Apellidos', 'Nombres', 'DNI', 'Correo', 'Número', 'Nacimiento', 'País', 'Fecha (Lima)', 'Evento', 'Plan', 'Cita', 'Pago', 'Neto',
-    'Detalle del pago', 'Paciente', 'Modalidad', 'Nutricionista', 'Procedencia', 'Agendó (Lima)'];
+    'Detalle del pago', 'Paciente', 'Modalidad', 'Nutricionista', 'Procedencia', 'Agendó (Lima)', 'Pasarela'];
   const filas = results.map((r) => {
     const v = vistaAgendado(r, deps, deps.ahora().toISOString());
     return [celda([v.apellido_paterno, v.apellido_materno].filter(Boolean).join(' ')), celda(v.nombres), textoFijo(v.dni), celda(v.email), textoFijo(v.whatsapp),
       celda(v.fecha_nacimiento), celda(v.pais), celda(v.sin_hora ? 'Sin hora' : lima(v.inicio_utc)), celda(v.tipo), celda(v.plan), celda(v.cita ?? ''), celda(v.pago),
       celda(v.neto ?? ''), celda(v.pago_detalle), celda(v.paciente_nuevo == null ? '' : v.paciente_nuevo ? 'Nuevo' : 'Ya paciente'),
       celda(v.modalidad === 'video' ? 'Virtual' : 'Presencial'), celda(v.nutricionista),
-      celda(v.procedencia === 'link' ? 'Link enviado' : 'Página web'), celda(lima(v.agendado_en))].join(',');
+      celda(v.procedencia === 'link' ? 'Link enviado' : 'Página web'), celda(lima(v.agendado_en)), celda(v.pasarela ?? '')].join(',');
   });
   // Sin «sep=,»: es una directiva de Excel y Google Sheets la importa como una fila más.
   const csv = [cab.map(celda).join(','), ...filas].join('\r\n');

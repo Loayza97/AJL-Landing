@@ -172,3 +172,10 @@ test('conteos: paso 1, calendario, hora tocada y los cuatro del paso 4 siguen di
   const pagina = leer('src/pages/reservar/index.astro');
   for (const id of ['f-nombres', 'f-whatsapp', 'f-pais']) assert.ok(pagina.includes(`id="${id}"`), id);
 });
+
+test('botón de pago con Culqi: dice los medios, y sin Yape por encima de S/2000', () => {
+  const r = { titulo: 'x', pasarela: 'culqi' };
+  assert.equal(textoBotonPago({ ...r, monto_centimos: 200000 }), 'Pagar S/2.000 con tarjeta o Yape');
+  assert.equal(textoBotonPago({ ...r, monto_centimos: 200100 }), 'Pagar S/2.001 con tarjeta');
+  assert.match(textoBotonPago({ ...r, pasarela: 'mercadopago', monto_centimos: 8000 }), /con Mercado Pago$/);
+});

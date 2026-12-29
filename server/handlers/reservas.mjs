@@ -17,6 +17,10 @@ import { horasLibres } from '../reservas/disponibilidad.mjs';
 import { resolverDia } from '../reservas/config-disponibilidad.mjs';
 import { cargarConfig } from '../reservas/repo-disponibilidad.mjs';
 import { cotizar } from '../reservas/catalogo.mjs';
+import { culqiAbierto } from '../pagos/culqi.mjs';
+import { leerLinkPago } from '../pagos/links.mjs';
+import { cobroPendiente, enCurso, revisarCobro } from './culqi.mjs';
+import { culqiConYape, esCulqi } from '../../src/data/pasarelas.js';
 import { esPareja, inicioSegunda } from '../reservas/pareja.mjs';
 import { tipoDeReserva } from '../agenda/tipos.mjs';
 import { correoResumenNoPagadas } from '../reservas/correos.mjs';
@@ -161,10 +165,13 @@ export function vista(r, deps, env, ultimo = null, pareja = null) {
     ultimo_pago_id: ultimo?.mp_payment_id && /^\d+$/.test(ultimo.mp_payment_id) ? ultimo.mp_payment_id : null,
     whatsapp_equipo: contacto.whatsappNumber,
     forma_pago: r.forma_pago ?? 'completo',
+    pasarela: r.pasarela ?? 'mercadopago',
+    // Culqi: hay un cobro sin resolver; la página no ofrece pagar de nuevo.
+    ...(cobroPendiente(pareja ?? [r]) ? { cobro_en_curso: true } : {}),
     // Pago por transferencia: el código que el paciente manda con su comprobante y el equipo busca en el panel.
     ...(r.forma_pago === 'transferencia' ? { codigo: codigoReserva(r.pareja_id ?? r.id) } : {}),
     cobros: precio?.cobros ?? null,
-    formas: formasDe(env, r.producto, r.duracion_meses),
+    formas: formasDe(env, r.producto, r.duracion_meses, r.pasarela),
     forma_fija: !(pareja ?? [r]).every(soloApartada),
     ...extra,
   };
@@ -217,7 +224,9 @@ export const suscripcionesAbiertas = (env) => env?.SUSCRIPCIONES_ABIERTAS === '1
 
 // Por qué una compra de esa duración no se puede pagar con un cobro cada mes (null si se puede).
 // Una sola regla para /apartar, /pagar y `formas`.
-function sinMensual(env, duracion) {
+function sinMensual(env, duracion, pasarela) {
+  // Con Culqi, por ahora, solo el pago único (spec 2026-12-29-culqi-design, entrega 1).
+  if (pasarela === 'culqi') return 'Este link es para un solo pago. Si prefieres pagar cada mes, escríbenos por WhatsApp.';
   if (!suscripcionesAbiertas(env)) return 'El pago mensual todavía no está disponible.';
   // El mes a mes se paga una sola vez: el cobro automático sin fin quedó fuera (Alejandro, 2026-11-06).
   if (Number(duracion) === 1) return 'El plan de 1 mes se paga una sola vez, sin cobro automático.';
@@ -228,10 +237,10 @@ function sinMensual(env, duracion) {
 // datos y pago pregunte «¿Cómo quieres pagar?» (Alejandro, 22-dic-2026). `mensual` es null si esa compra
 // no se puede pagar cada mes (1 mes, producto sin cobro mensual o pago mensual cerrado). null si el
 // producto no se vende en /reservar/.
-export function formasDe(env, producto, duracion) {
+export function formasDe(env, producto, duracion, pasarela = 'mercadopago') {
   const completo = cotizar(producto, duracion, 'completo');
   if (!completo) return null;
-  const m = sinMensual(env, duracion) ? null : cotizar(producto, duracion, 'mensual');
+  const m = sinMensual(env, duracion, pasarela) ? null : cotizar(producto, duracion, 'mensual');
   return {
     completo: { monto_centimos: completo.monto_centimos },
     mensual: m ? { monto_centimos: m.monto_centimos, cobros: m.cobros ?? null, precio_mes_centimos: m.precio_mes_centimos ?? null,
@@ -254,7 +263,7 @@ async function pagadaSinHoraDe(deps, token, producto) {
 // Qué ofrece /reservar/ hoy (el navegador no ve las variables del servidor).
 export function handleOpciones(request, env) {
   if (request.method !== 'GET') return bad(405, 'Método no permitido');
-  return json(200, { ok: true, suscripciones: suscripcionesAbiertas(env), parejas: parejasAbiertas(env) });
+  return json(200, { ok: true, suscripciones: suscripcionesAbiertas(env), parejas: parejasAbiertas(env), ...(culqiAbierto(env) ? { culqi: true } : {}) });
 }
 
 export async function handleApartar(request, env, deps) {
@@ -262,7 +271,15 @@ export async function handleApartar(request, env, deps) {
   const d = await readJson(request);
   const forma = d.forma === 'mensual' ? 'mensual' : 'completo';
   if (esPareja(d.producto) && !parejasAbiertas(env)) return bad(400, MSJ_PAREJAS_CERRADO);
-  const motivo = forma === 'mensual' ? sinMensual(env, d.duracion) : null;
+  // Un link de Culqi trae su código: si no vale, se dice; nunca se pasa en silencio a Mercado Pago.
+  let pasarela = 'mercadopago';
+  if (d.k != null) {
+    const link = await leerLinkPago(deps.db, d.k);
+    if (!link) return bad(400, 'Este link no es válido. Pídenos uno nuevo por WhatsApp.', { motivo: 'link' });
+    pasarela = link.pasarela;
+    if (!culqiAbierto(env)) return bad(400, 'Este link no está disponible por ahora. Escríbenos por WhatsApp.', { motivo: 'link' });
+  }
+  const motivo = forma === 'mensual' ? sinMensual(env, d.duracion, pasarela) : null;
   if (motivo) return bad(400, motivo);
   const precio = cotizar(d.producto, Number(d.duracion), forma);
   if (!precio || !MODALIDADES.has(d.modalidad) || !INICIO.test(d.inicio || '') || !nutriValida(deps, d.nutricionista)) return bad(400, 'Datos inválidos');
@@ -272,9 +289,13 @@ export async function handleApartar(request, env, deps) {
   const fecha = fechaLima(new Date(d.inicio));
   try {
     // Si eligió otra hora en la misma visita, primero se suelta la anterior.
-    if (typeof d.liberar === 'string' && d.liberar) await repo.liberarRetencion(deps.db, d.liberar, ahora);
+    if (typeof d.liberar === 'string' && d.liberar) {
+      // Con un cobro de Culqi sin resolver, otra hora sería pagar dos veces.
+      if (await cobroSinResolver(deps, await repo.reservaPorToken(deps.db, d.liberar))) return enCurso();
+      await repo.liberarRetencion(deps.db, d.liberar, ahora);
+    }
     const ctx = await contexto(deps, fecha, 1);
-    if (precio.pareja) return await apartarPareja(request, env, deps, { d, precio, forma, fecha, ctx, ahora });
+    if (precio.pareja) return await apartarPareja(request, env, deps, { d, precio, forma, pasarela, fecha, ctx, ahora });
     const hora = libresDelDia(deps, ctx, { fecha, modalidad: d.modalidad, filtro: d.nutricionista }).find((h) => h.inicio === d.inicio);
     if (!hora) return bad(409, MSJ_OCUPADA, { motivo: 'ocupada' });
     const token = randomToken();
@@ -282,7 +303,7 @@ export async function handleApartar(request, env, deps) {
     const res = await repo.crearRetencion(deps.db, {
       id: idReserva, token, producto: d.producto, duracion_meses: precio.duracion_meses, monto_centimos: precio.monto_centimos,
       peso_tope: precio.peso, nutricionista_id: hora.nutricionista_id, inicio_utc: hora.inicio, fecha_lima: fecha, modalidad: d.modalidad,
-      ...topesDe(diaDe(ctx, fecha)), ahora, forma_pago: forma,
+      ...topesDe(diaDe(ctx, fecha)), ahora, forma_pago: forma, pasarela,
       huella: await huellaDe(request, fechaLima(ahora)), maxRetenciones: MAX_RETENCIONES,
       // Versión del botón de la portada que vio (prueba A/B); cualquier otra cosa se descarta.
       variante: ['hero_a', 'hero_b'].includes(d.variante) ? d.variante.slice(-1) : null,
@@ -300,13 +321,20 @@ export async function handleApartar(request, env, deps) {
       nutricionista: { id: n.id, nombre: n.nombre },
       forma, precio_mes_centimos: precio.precio_mes_centimos ?? null, precio_3m_centimos: precio.precio_3m_centimos ?? null, cobros: precio.cobros ?? null,
       // La forma se elige al pagar (22-dic-2026): lo que cuesta cada una; recién apartada, todavía se puede cambiar.
-      formas: formasDe(env, d.producto, precio.duracion_meses), forma_fija: false,
+      pasarela, formas: formasDe(env, d.producto, precio.duracion_meses, pasarela), forma_fija: false,
     });
   } catch (e) {
     console.error('apartar', e);
     return bad(503, 'No pudimos apartar la hora. Intenta en un momento.');
   }
 }
+
+// ¿Hay un cobro de Culqi en curso o sin respuesta? Mientras no se sepa, no se paga de otra forma. En pareja, lo guarda la 1.
+async function cobroSinResolver(deps, r) {
+  return esCulqi(r) && cobroPendiente(r.pareja_id ? await repo.reservasDePareja(deps.db, r.pareja_id) : [r]);
+}
+// No se guardaron los datos: o el cobro empezó mientras tanto, o la hora venció.
+const noGuardado = async (deps, r) => (await cobroSinResolver(deps, await repo.reservaPorId(deps.db, r.id)) ? enCurso() : bad(410, MSJ_VENCIDA, { motivo: 'vencida' }));
 
 // Origen del enlace con el que llegó (rastreo, 2026-12-09). Inválido = vacío; nunca hace fallar la reserva.
 async function guardarOrigen(deps, d, ids, ahora) {
@@ -320,14 +348,14 @@ const MINUTOS_CADA_UNO_PAREJA = 60;
 // Plan Parejas: aparta las dos citas seguidas del bloque, enteras o ninguna
 // (repo.crearRetencionPareja). Cada fila guarda la mitad del monto; la
 // respuesta lleva el token de la reserva 1 y el monto de la pareja.
-async function apartarPareja(request, env, deps, { d, precio, forma, fecha, ctx, ahora }) {
+async function apartarPareja(request, env, deps, { d, precio, forma, pasarela, fecha, ctx, ahora }) {
   const minutosCadaUno = MINUTOS_CADA_UNO_PAREJA;
   const hora = libresDeBloque(deps, ctx, { fecha, modalidad: d.modalidad, filtro: d.nutricionista, minutosCadaUno }).find((h) => h.inicio === d.inicio);
   if (!hora) return bad(409, MSJ_OCUPADA, { motivo: 'ocupada' });
   const id = crypto.randomUUID();
   const comun = {
     producto: d.producto, duracion_meses: precio.duracion_meses, monto_centimos: precio.por_persona_centimos, peso_tope: precio.peso,
-    nutricionista_id: hora.nutricionista_id, fecha_lima: fecha, modalidad: d.modalidad, duracion_min: minutosCadaUno, forma_pago: forma,
+    nutricionista_id: hora.nutricionista_id, fecha_lima: fecha, modalidad: d.modalidad, duracion_min: minutosCadaUno, forma_pago: forma, pasarela,
     variante: ['hero_a', 'hero_b'].includes(d.variante) ? d.variante.slice(-1) : null, pareja_id: id,
   };
   const a = { ...comun, id, token: randomToken(), inicio_utc: hora.inicio, pareja_orden: 1 };
@@ -348,7 +376,7 @@ async function apartarPareja(request, env, deps, { d, precio, forma, fecha, ctx,
     por_persona_centimos: precio.por_persona_centimos, requiere_dni: precio.requiereDni, inicio: a.inicio_utc, inicio_segunda: b.inicio_utc,
     etiqueta: etiquetaLima(a.inicio_utc), modalidad: d.modalidad, nutricionista: { id: n.id, nombre: n.nombre },
     forma, precio_mes_centimos: precio.precio_mes_centimos ?? null, precio_3m_centimos: precio.precio_3m_centimos ?? null, cobros: precio.cobros ?? null,
-    formas: formasDe(env, d.producto, precio.duracion_meses), forma_fija: false,
+    pasarela, formas: formasDe(env, d.producto, precio.duracion_meses, pasarela), forma_fija: false,
   });
 }
 
@@ -376,7 +404,7 @@ const filasDe = async (deps, r) => (r.pareja_id ? repo.reservasDePareja(deps.db,
 
 // Si esa compra no se puede pagar con la forma pedida, el mismo 400 que daría /apartar; null si se puede.
 function rechazoDeForma(env, r, forma) {
-  const motivo = forma === 'mensual' ? sinMensual(env, r.duracion_meses) : null;
+  const motivo = forma === 'mensual' ? sinMensual(env, r.duracion_meses, r.pasarela) : null;
   if (motivo) return bad(400, motivo);
   return cotizar(r.producto, r.duracion_meses, forma) ? null : bad(400, 'Datos inválidos');
 }
@@ -392,6 +420,7 @@ export async function handlePagar(request, env, deps) {
   const r = await repo.reservaPorToken(deps.db, String(d.token || ''));
   if (!r) return bad(404, 'No encontramos tu reserva. Vuelve a elegir tu hora.');
   if (esPareja(r.producto) && !parejasAbiertas(env)) return bad(400, MSJ_PAREJAS_CERRADO);
+  if (await cobroSinResolver(deps, r)) return enCurso();
   if (r.pareja_id) return pagarPareja(env, deps, d, r);
   const forma = formaPedida(d.forma) ?? formaGuardada(r);
   const cambia = forma !== formaGuardada(r);
@@ -417,7 +446,7 @@ export async function handlePagar(request, env, deps) {
     reserva: r, cliente, pagador, paraMi,
     condicionesVersion: CONDICIONES_VERSION, novedades: d.novedades === true, ahora,
   });
-  if (!res.ok) return bad(410, MSJ_VENCIDA, { motivo: 'vencida' });
+  if (!res.ok) return noGuardado(deps, r);
   // Ya «pagando», la forma no cambia más: se cobra lo que quedó guardado. Si otro intento a la vez dejó
   // la otra forma, este no abre nada en Mercado Pago.
   const actual = await repo.reservaPorId(deps.db, r.id);
@@ -460,6 +489,7 @@ export async function handleTransferencia(request, env, deps) {
   const r = await repo.reservaPorToken(deps.db, String(d.token || ''));
   if (!r) return bad(404, 'No encontramos tu reserva. Vuelve a elegir tu hora.');
   if (esPareja(r.producto) && !parejasAbiertas(env)) return bad(400, MSJ_PAREJAS_CERRADO);
+  if (await cobroSinResolver(deps, r)) return enCurso();
   const aCompleto = r.forma_pago === 'mensual' && d.forma === 'completo' && r.estado === 'apartada';
   if ((r.forma_pago === 'mensual' && !aCompleto) || d.forma === 'mensual') return bad(400, MSJ_TRANSF_MENSUAL, { motivo: 'mensual' });
   if (r.pareja_id) return transferenciaPareja(env, deps, d, r, aCompleto);
@@ -475,7 +505,7 @@ export async function handleTransferencia(request, env, deps) {
     reserva: r, cliente, pagador, paraMi, transferencia: true,
     condicionesVersion: CONDICIONES_VERSION, novedades: d.novedades === true, ahora,
   });
-  if (!res.ok) return bad(410, MSJ_VENCIDA, { motivo: 'vencida' });
+  if (!res.ok) return noGuardado(deps, r);
   return json(200, await vistaDe(deps, env, await repo.reservaPorId(deps.db, r.id)));
 }
 
@@ -493,7 +523,7 @@ async function transferenciaPareja(env, deps, d, r, aCompleto) {
   if (rechazo) return rechazo;
   const guardado = await repo.guardarDatosPareja(deps.db, { a, b, pacientes, pagador, quienPaga, transferencia: true,
     condicionesVersion: CONDICIONES_VERSION, novedades: d.novedades === true, ahora });
-  if (!guardado) return bad(410, MSJ_VENCIDA, { motivo: 'vencida' });
+  if (!guardado) return noGuardado(deps, a);
   return json(200, await vistaDe(deps, env, await repo.reservaPorId(deps.db, a.id)));
 }
 
@@ -573,7 +603,13 @@ async function iniciarMensual(env, deps, { reserva: r, pagador, titulo, cobros, 
 }
 
 // Pago único (Checkout Pro) a nombre de `reserva` (en parejas, la reserva 1).
+// Con Culqi no se crea nada todavía: se devuelve lo que necesita su ventana y cobra /cobrar-culqi.
 async function abrirPreferencia(env, deps, { reserva: r, titulo, montoCentimos, pagador, dispositivo, retencionHasta, ahora }) {
+  if (esCulqi(r)) {
+    if (!culqiAbierto(env)) return bad(503, 'El pago con este link no está disponible por ahora. Escríbenos por WhatsApp.');
+    return json(200, { ok: true, culqi: { llave: env.CULQI_PUBLIC_KEY, monto_centimos: montoCentimos, titulo, email: pagador.email, nombres: pagador.nombres,
+      apellidos: [pagador.apellido_paterno, pagador.apellido_materno].filter(Boolean).join(' '), yape: culqiConYape(montoCentimos) } });
+  }
   const pref = await deps.mp.crearPreferencia({
     reservaId: r.id, titulo, montoCentimos, dispositivo: idDispositivo(dispositivo),
     pagador: pagadorMp({ nombres: pagador.nombres, apellidos: [pagador.apellido_paterno, pagador.apellido_materno].filter(Boolean).join(' '),
@@ -612,7 +648,7 @@ async function pagarPareja(env, deps, d, r) {
   }
   const guardado = await repo.guardarDatosPareja(deps.db, { a, b, pacientes, pagador, quienPaga,
     condicionesVersion: CONDICIONES_VERSION, novedades: d.novedades === true, ahora });
-  if (!guardado) return bad(410, MSJ_VENCIDA, { motivo: 'vencida' });
+  if (!guardado) return noGuardado(deps, a);
   // Ya «pagando», la forma no cambia más: se cobra lo que quedó guardado (ver handlePagar).
   const [a2, b2] = await repo.reservasDePareja(deps.db, a.id);
   if (formaGuardada(a2) !== forma || formaGuardada(b2) !== forma) return formaFija();
@@ -642,6 +678,15 @@ export async function handleEstado(request, env, deps) {
       r = await repo.reservaPorToken(deps.db, r.token);
     } catch (e) {
       console.error('estado/procesarPago', e);
+    }
+  }
+  // Culqi no respondió al cobrar: la página de espera pide buscar el cobro.
+  if (q.get('sync') === '1' && cobroPendiente([r])) {
+    try {
+      await revisarCobro(deps, env, r);
+      r = await repo.reservaPorToken(deps.db, r.token);
+    } catch (e) {
+      console.error('estado/culqi', e);
     }
   }
   // Pago mensual: el regreso del plan puede no traer preapproval_id, así que la página también pide

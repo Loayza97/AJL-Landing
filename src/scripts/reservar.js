@@ -14,6 +14,8 @@ import { vigilarCampos } from './campos.js';
 import { armarFecha } from '../data/fecha-nacimiento.js';
 import { mejorarFechas } from './fecha-nacimiento.js';
 import { datosParaQuien } from '../data/para-quien.js';
+import { pagarConCulqi } from './pago-culqi.js';
+import { culqiConYape, esCulqi, nombrePasarela } from '../data/pasarelas.js';
 import { OPCIONES_PAREJA } from '../data/pago-parejas.js';
 import { montarListaPlanes } from './lista-planes.js';
 import { mejorarDesplegables } from './desplegable.js';
@@ -188,6 +190,17 @@ function origenPestana() {
   try { const d = JSON.parse(sessionStorage.getItem('ajl_origen') || 'null'); return d?.o ? { origen: d.o, origen_en: d.en } : {}; } catch { return {}; }
 }
 
+// Un link de Culqi trae su código en la dirección. Se recuerda en la pestaña para cuando la persona vuelve a su
+// reserva (/reservar/?r=…) y elige otra hora: sigue pagando con Culqi.
+const CLAVE_LINK = 'ajl_link_k';
+function codigoLink() {
+  const k = params.get('k');
+  try {
+    if (k) { sessionStorage.setItem(CLAVE_LINK, k); return k; }
+    return esCulqi(estado.reserva) ? sessionStorage.getItem(CLAVE_LINK) : null;
+  } catch { return k; }
+}
+
 async function apartar(eleccion) {
   medirPaso('reservar_hora');
   $('#p3-error').textContent = 'Apartando tu hora…';
@@ -195,7 +208,7 @@ async function apartar(eleccion) {
     const r = await fetch('/api/reservas/apartar', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       // Sin forma de pago: se elige en el paso 4 y el servidor la fija al pagar (22-dic-2026).
-      body: JSON.stringify({ producto: estado.producto, duracion: estado.duracion, ...eleccion, liberar: horaApartada(), variante: varianteHero(), ...origenPestana() }),
+      body: JSON.stringify({ producto: estado.producto, duracion: estado.duracion, ...eleccion, liberar: horaApartada(), variante: varianteHero(), ...origenPestana(), k: codigoLink() ?? undefined }),
     });
     const d = await r.json();
     if (!r.ok) { $('#p3-error').textContent = d.error || 'Esa hora ya no está disponible.'; estado.selector.recargar(); return; }
@@ -251,6 +264,8 @@ function abrirP4(reserva) {
   clearInterval(estado.reloj);
   const tick = () => {
     const resta = Date.parse(reserva.retencion_hasta) - Date.now();
+    // Con la ventana de Culqi abierta o cobrando, decide el servidor (responde «vencida» sin cobrar).
+    if (resta <= 0 && estado.cobrando) return;
     if (resta <= 0) { clearInterval(estado.reloj); abrirP3('Se venció el tiempo para apartar tu hora. Elige otra.'); return; }
     const m = Math.floor(resta / 60000);
     const s = String(Math.floor((resta % 60000) / 1000)).padStart(2, '0');
@@ -281,7 +296,9 @@ function pintarPago() {
   if (estado.pareja && segunda) $('#p4-resumen').append(h('p', 'rs-nota', 'Primero va tu sesión y después la de tu pareja.'));
   $('#p4-resumen').append(nodoDonde(reserva.modalidad));
   // Pago mensual: solo tarjeta, así que la nota de Yape no va (en pareja la cuota es de los dos).
-  $('#p4-yape').hidden = mensual || reserva.monto_centimos <= 50000;
+  // Con Culqi, si el monto pasa el límite de Yape ni se ofrece.
+  $('#p4-yape').hidden = mensual || reserva.monto_centimos <= 50000 || (esCulqi(reserva) && !culqiConYape(reserva.monto_centimos));
+  document.querySelectorAll('[data-pasarela]').forEach((x) => { x.textContent = nombrePasarela(reserva); });
   $('#l-acepto-sus').hidden = !mensual;
   // Pago mensual: solo tarjeta (Yape no permite cobros automáticos). Si arriba está «¿Cómo quieres pagar?», su
   // fila ya dice «solo con tarjeta» y el aviso sobra.
@@ -600,12 +617,29 @@ async function enviarPago(datos, validar, { boton = $('#p4-pagar'), transferenci
       return;
     }
     medirPaso4('reservar_p4_enviado');
+    if (d.culqi) { await cobrarConCulqi(d.culqi, boton); return; }
     location.href = d.url;
   } catch {
     $('#p4-error').textContent = transferencia ? 'No pudimos guardar tus datos. Revisa tu conexión e intenta de nuevo.'
-      : 'No pudimos conectar con Mercado Pago. Intenta de nuevo.';
+      : 'No pudimos conectar con el pago. Intenta de nuevo.';
     boton.disabled = false;
   }
+}
+
+// Pago con Culqi, sin salir de la página. Pagado o sin saber si se cobró: a la página final, que confirma o espera;
+// el botón queda apagado para no pagar dos veces.
+async function cobrarConCulqi(datos, boton) {
+  const token = estado.reserva.token;
+  estado.cobrando = true;
+  const r = await pagarConCulqi({ reservaToken: token, datos });
+  estado.cobrando = false;
+  if (['confirmada', 'pagada_sin_hora', 'revisando'].includes(r.estado)) {
+    location.href = `/reservar/listo/?r=${encodeURIComponent(token)}`;
+    return;
+  }
+  if (r.estado === 'vencida') { abrirP3(r.mensaje || 'Se venció el tiempo para pagar. Elige tu hora de nuevo.'); return; }
+  boton.disabled = false;
+  if (r.estado !== 'cerrada') $('#p4-error').textContent = r.mensaje || 'No pudimos cobrar. Intenta de nuevo.';
 }
 
 // Nombre y apellido de quien paga, para el mensaje del comprobante. En pareja, el de quien paga.
@@ -683,6 +717,8 @@ async function retomar(token) {
   try {
     const r = await fetch(`/api/reservas/estado?r=${encodeURIComponent(token)}`);
     const d = await r.json();
+    // Un cobro de Culqi sin resolver: a la página que espera la respuesta, no a pagar de nuevo.
+    if (r.ok && d.cobro_en_curso) { location.href = `/reservar/listo/?r=${encodeURIComponent(token)}`; return true; }
     // Ya eligió transferencia: vuelve a la cuenta y al botón del comprobante.
     if (r.ok && d.estado === 'pagando' && d.forma_pago === 'transferencia') {
       estado.producto = d.producto;

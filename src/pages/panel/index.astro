@@ -31,7 +31,7 @@ const generador = [
   { id: 'basico', nombre: plans.basico.name, precio: `S/${plans.basico.price}`, ruta: linkReserva('basico') },
   { id: 'evaluacion', nombre: 'Evaluación', precio: `S/${plans.evaluacion.price}`, ruta: linkReserva('evaluacion') },
   // Plan Parejas (27-dic-2026): el link abre el calendario de bloques de 2 horas; los dos llenan sus datos y pagan ahí.
-  ...OPCIONES_PAREJA.map((o) => ({ id: o.id, nombre: `Plan Parejas · ${o.fila}`, ruta: linkParejas(o.id), pareja: true,
+  ...OPCIONES_PAREJA.map((o) => ({ id: o.id, nombre: `Plan Parejas · ${o.fila}`, ruta: linkParejas(o.id), pareja: true, meses: o.meses,
     precio: o.cuota ? `${soles(o.cuota * 100)} al mes entre los dos, o ${soles(o.total * 100)} en un solo pago` : `${soles(o.total * 100)} entre los dos, en un solo pago` })),
 ];
 import '../../styles/panel.css';
@@ -152,6 +152,14 @@ import '../../styles/panel.css';
                 <label class="lk-op"><input type="radio" name="gen-forma" value="mensual"> Mensual automático</label>
                 <label class="lk-op"><input type="radio" name="gen-forma" value="sin-cita"> Mensual, ya tiene cita (no agenda)</label>
               </div>
+            </div>
+            <!-- Con qué pasarela se cobra (29-dic-2026). Solo aparece con Culqi encendido; lo pinta panel-links-reserva.js. -->
+            <div id="gen-pasarela-campo" class="lk-campo" role="radiogroup" aria-labelledby="gen-pasarela-t" hidden><span id="gen-pasarela-t">Cobrar con</span>
+              <div class="lk-ops">
+                <label class="lk-op"><input type="radio" name="gen-pasarela" value="mercadopago" checked> Mercado Pago</label>
+                <label class="lk-op"><input type="radio" name="gen-pasarela" value="culqi"> Culqi</label>
+              </div>
+              <span class="lk-nota" id="gen-pasarela-nota" hidden>Culqi: por ahora solo un pago</span>
             </div>
           </div>
           <label class="lk-campo" id="gen-nombre-campo" hidden>Nombre del paciente<input class="lk-url" id="gen-nombre" maxlength="120" autocomplete="off"></label>

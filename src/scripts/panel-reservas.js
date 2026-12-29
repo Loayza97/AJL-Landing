@@ -7,6 +7,7 @@ import { filaMaestra } from './fila-maestra.js';
 import { mostrarLogin } from './panel-links.js';
 import { nutricionistas } from '../data/nutricionistas.js';
 import { motivoEquipo } from '../data/motivos-pago.js';
+import { nombrePasarela } from '../data/pasarelas.js';
 import { abrirLinkPareja } from './panel-link-pareja.js';
 import { chipPareja, planDeLinkPareja } from '../../server/suscripciones/vista-parejas.mjs';
 
@@ -64,13 +65,13 @@ function filtros() {
 }
 
 const sinCorte = (c) => { c.className = 'lk-sin-corte'; return c; };
-// Pago web: arriba lo que nos queda tras la comisión de Mercado Pago, debajo lo que pagó
+// Pago web: arriba lo que nos queda tras la comisión de la pasarela, debajo lo que pagó
 // el cliente (pedido de Alejandro, 2026-11-05). Los pagos de antes del 26-oct-2026 no
 // tienen neto guardado: se ve el bruto con el aviso.
 const pagoCelda = (f) => {
   if (f.procedencia !== 'web') return [f.pago, f.pago_detalle];
   if (f.neto) return [`Recibimos ${f.neto}`, `Cliente pagó ${f.pago}`, f.pago_detalle];
-  return [`Cliente pagó ${f.pago}`, 'Neto sin dato: ver en Mercado Pago', f.pago_detalle];
+  return [`Cliente pagó ${f.pago}`, `Neto sin dato: ver en ${f.pasarela ?? 'Mercado Pago'}`, f.pago_detalle];
 };
 
 function entro(d) {
@@ -231,6 +232,12 @@ async function copiar() {
 // escribirle a soporte de Mercado Pago (caso 494696561), con botón para copiarlo.
 function intento(f) {
   const celda = document.createElement('td');
+  // Culqi no respondió al cobrar: puede estar pagado (29-dic-2026).
+  if (f.cobro_por_revisar) {
+    celda.append(chip('Cobro de Culqi por revisar', 'lk-alerta'), Object.assign(document.createElement('small'), { className: 'lk-sub',
+      textContent: 'No pedirle otro pago. Buscar el cobro en CulqiPanel, en Ventas, por su correo.' }));
+    return celda;
+  }
   const m = motivoEquipo(f.intento_estado, f.intento_detalle);
   if (!m && f.forma_pago === 'transferencia') { celda.textContent = 'Eligió transferencia y no llegó el comprobante'; return celda; }
   if (!m) { celda.textContent = 'No llegó a pagar'; return celda; }
@@ -241,8 +248,8 @@ function intento(f) {
     : m.accion;
   if (accion) celda.append(Object.assign(document.createElement('small'), { className: 'lk-sub', textContent: accion }));
   // El código tal cual lo da Mercado Pago (status_detail): es lo que pide su soporte.
-  if (f.intento_detalle) celda.append(Object.assign(document.createElement('small'), { className: 'lk-sub', textContent: `Código de Mercado Pago: ${f.intento_detalle}` }));
-  if (f.intento_id && /^\d+$/.test(f.intento_id)) {
+  if (f.intento_detalle) celda.append(Object.assign(document.createElement('small'), { className: 'lk-sub', textContent: `Código de ${nombrePasarela(f)}: ${f.intento_detalle}` }));
+  if (f.intento_id && /^(\d+|chr_\w+)$/.test(f.intento_id)) {
     const b = Object.assign(document.createElement('button'), { type: 'button', className: 'lk-btn lk-btn--borde lk-btn--mini', textContent: `N.º ${f.intento_id} · Copiar` });
     b.addEventListener('click', async () => {
       try { await navigator.clipboard.writeText(f.intento_id); b.textContent = 'Copiado'; } catch { b.textContent = f.intento_id; }

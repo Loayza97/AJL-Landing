@@ -88,14 +88,14 @@ export async function crearRetencion(db, r) {
   const fin = finIso(r.inicio_utc, duracion);
   const insertar = db.prepare(
     `INSERT INTO reservas (id, token, producto, duracion_meses, monto_centimos, peso_tope, nutricionista_id,
-       inicio_utc, fecha_lima, modalidad, estado, retencion_hasta, huella, creado_en, actualizado_en, variante, fin_utc, duracion_min, forma_pago)
-     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'apartada', ?11, ?14, ?12, ?12, ?15, ?16, ?17, ?18
+       inicio_utc, fecha_lima, modalidad, estado, retencion_hasta, huella, creado_en, actualizado_en, variante, fin_utc, duracion_min, forma_pago, pasarela)
+     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'apartada', ?11, ?14, ?12, ?12, ?15, ?16, ?17, ?18, ?20
      WHERE ${MINUTOS_DIA('?9')} + ?17 <= ?13
        AND ${NUTRI_CON_CUPO({ fecha: '?9', nutri: '?7', dur: '?17', tope: '?19' })}
        AND NOT ${CRUCE({ ini: '?8', fin: '?16', nutri: '?7', modalidad: '?10', excluir: '?1' })}`,
   ).bind(r.id, r.token, r.producto, r.duracion_meses, r.monto_centimos, r.peso_tope, r.nutricionista_id,
     r.inicio_utc, r.fecha_lima, r.modalidad, hasta, ahoraIso, r.tope, huella, r.variante ?? null, fin, duracion, r.forma_pago ?? 'completo',
-    r.topeNutri);
+    r.topeNutri, r.pasarela ?? 'mercadopago');
   try {
     const [, res] = await db.batch([expirar(db, ahoraIso), insertar]);
     if (res.meta.changes === 0) {
@@ -125,25 +125,25 @@ export async function crearRetencionPareja(db, { a, b, huella = null, maxRetenci
   const finBloque = finIso(a.inicio_utc, minutosBloque);
   const COLS = `(id, token, producto, duracion_meses, monto_centimos, peso_tope, nutricionista_id,
        inicio_utc, fecha_lima, modalidad, estado, retencion_hasta, huella, creado_en, actualizado_en, variante, fin_utc, duracion_min, forma_pago,
-       pareja_id, pareja_orden)`;
-  const VALORES = `SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'apartada', ?11, ?12, ?13, ?13, ?14, ?15, ?16, ?17, ?18, ?19`;
+       pareja_id, pareja_orden, pasarela)`;
+  const VALORES = `SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'apartada', ?11, ?12, ?13, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20`;
   const valores = (r) => {
     const duracion = r.duracion_min ?? 60;
     return [r.id, r.token, r.producto, r.duracion_meses, r.monto_centimos, r.peso_tope, r.nutricionista_id,
       r.inicio_utc, r.fecha_lima, r.modalidad, hasta, huella, ahoraIso, r.variante ?? null, finIso(r.inicio_utc, duracion), duracion,
-      r.forma_pago ?? 'completo', r.pareja_id, r.pareja_orden];
+      r.forma_pago ?? 'completo', r.pareja_id, r.pareja_orden, r.pasarela ?? 'mercadopago'];
   };
   const insertarA = db.prepare(
     `INSERT INTO reservas ${COLS}
      ${VALORES}
-     WHERE ${MINUTOS_DIA('?9')} + ?20 <= ?21
-       AND ${NUTRI_CON_CUPO({ fecha: '?9', nutri: '?7', dur: '?20', tope: '?22' })}
-       AND NOT ${CRUCE({ ini: '?8', fin: '?23', nutri: '?7', modalidad: '?10', excluir: '?1' })}`,
+     WHERE ${MINUTOS_DIA('?9')} + ?21 <= ?22
+       AND ${NUTRI_CON_CUPO({ fecha: '?9', nutri: '?7', dur: '?21', tope: '?23' })}
+       AND NOT ${CRUCE({ ini: '?8', fin: '?24', nutri: '?7', modalidad: '?10', excluir: '?1' })}`,
   ).bind(...valores(a), minutosBloque, tope, topeNutri, finBloque);
   const insertarB = db.prepare(
     `INSERT INTO reservas ${COLS}
      ${VALORES}
-     WHERE EXISTS (SELECT 1 FROM reservas WHERE id = ?20)`,
+     WHERE EXISTS (SELECT 1 FROM reservas WHERE id = ?21)`,
   ).bind(...valores(b), a.id);
   try {
     const [, resA, resB] = await db.batch([expirar(db, ahoraIso), insertarA, insertarB]);
@@ -229,7 +229,7 @@ export async function guardarDatosYPagar(db, { reserva, cliente, pagador = null,
   // La ficha solo se escribe si la reserva todavía se puede pagar (la misma
   // condición que el UPDATE de abajo): con el token de una cita confirmada o
   // vencida no se reescriben los datos del paciente.
-  const pagable = `EXISTS (SELECT 1 FROM reservas WHERE id = ?12 AND estado IN ('apartada', 'pagando') AND retencion_hasta >= ?11)`;
+  const pagable = `EXISTS (SELECT 1 FROM reservas WHERE id = ?12 AND estado IN ('apartada', 'pagando') AND retencion_hasta >= ?11 AND cobro_en IS NULL)`;
   const guardarCliente = reserva.cliente_id
     ? db.prepare(`UPDATE clientes SET nombre = ?2, whatsapp = ?3, email = ?4, dni = ?5, nombres = ?6,
         apellido_paterno = ?7, apellido_materno = ?8, fecha_nacimiento = ?9, tipo_documento = ?10, paciente_es_pagador = ?13,
@@ -244,7 +244,7 @@ export async function guardarDatosYPagar(db, { reserva, cliente, pagador = null,
   const actualizar = db.prepare(
     `UPDATE reservas SET cliente_id = ?1, estado = 'pagando', retencion_hasta = ?2,
        acepto_condiciones_version = ?3, novedades_optin = ?4, actualizado_en = ?5, ${FORMA_AL_PAGAR('?7')}
-     WHERE id = ?6 AND estado IN ('apartada', 'pagando') AND retencion_hasta >= ?5 AND ${NO_MENSUAL_SI_TRANSF('?7')}`,
+     WHERE id = ?6 AND estado IN ('apartada', 'pagando') AND retencion_hasta >= ?5 AND cobro_en IS NULL AND ${NO_MENSUAL_SI_TRANSF('?7')}`,
   ).bind(clienteId, hasta, condicionesVersion, novedades ? 1 : 0, ahoraIso, reserva.id, transferencia ? 1 : 0);
   const [, res] = await db.batch([guardarCliente, actualizar]);
   if (res.meta.changes === 0) return { ok: false, motivo: 'vencida' };
@@ -270,7 +270,7 @@ export async function guardarDatosPareja(db, { a, b, pacientes, pagador, quienPa
   const g = pagador;
   const ids = [a.cliente_id || crypto.randomUUID(), b.cliente_id || crypto.randomUUID()];
   // ?1 a.id, ?2 b.id, ?3 ahora: las dos en ('apartada', 'pagando') y sin vencer.
-  const pagables = `(SELECT COUNT(*) FROM reservas WHERE id IN (?1, ?2) AND estado IN ('apartada', 'pagando') AND retencion_hasta >= ?3) = 2`;
+  const pagables = `(SELECT COUNT(*) FROM reservas WHERE id IN (?1, ?2) AND estado IN ('apartada', 'pagando') AND retencion_hasta >= ?3 AND cobro_en IS NULL) = 2`;
   const guardarCliente = (reserva, clienteId, c, esPagador) => {
     const valores = [a.id, b.id, ahoraIso, clienteId, c.nombre ?? null, c.whatsapp ?? null, c.email ?? null, c.dni ?? null, c.nombres ?? null,
       c.apellido_paterno ?? null, c.apellido_materno ?? null, c.fecha_nacimiento ?? null, c.tipo_documento ?? null, esPagador ? 1 : 0,
@@ -300,6 +300,31 @@ export async function guardarDatosPareja(db, { a, b, pacientes, pagador, quienPa
     actualizar,
   ]);
   return res.meta.changes === 2;
+}
+
+// Culqi: antes de cobrar, la reserva se marca en un solo paso. Solo un pedido se la lleva; false si otro ya está
+// cobrando, si la hora venció o si ya no se paga así. En una pareja se marca la reserva 1.
+export async function marcarCobro(db, id, ahora) {
+  const r = await db.prepare(
+    `UPDATE reservas SET cobro_en = ?2, cobro_avisado_en = NULL, actualizado_en = ?2 WHERE id = ?1 AND pasarela = 'culqi' AND estado = 'pagando'
+       AND forma_pago = 'completo' AND retencion_hasta >= ?2 AND cobro_en IS NULL`,
+  ).bind(id, ahora.toISOString()).run();
+  return r.meta.changes === 1;
+}
+// Solo cuando Culqi dijo que no cobró (rechazo o falta el 3DS).
+export const soltarCobro = (db, id) => db.prepare('UPDATE reservas SET cobro_en = NULL WHERE id = ?1').bind(id).run();
+
+export const marcarCobroAvisado = (db, id, ahora) => db.prepare('UPDATE reservas SET cobro_avisado_en = ?2 WHERE id = ?1').bind(id, ahora.toISOString()).run();
+// ¿La reserva r tiene un cobro de Culqi sin resolver? 1 o 0. En una pareja la marca está en la reserva 1 y vale para las dos.
+export const COBRO_POR_REVISAR = `EXISTS (SELECT 1 FROM reservas x WHERE x.cobro_en IS NOT NULL
+  AND x.estado IN ('pagando', 'expirada') AND (x.id = r.id OR x.pareja_id = r.pareja_id))`;
+
+// Cobros de Culqi marcados y sin confirmar (los usa la revisión periódica).
+export async function cobrosSinResolver(db, { antesDe, desde }) {
+  const { results } = await db.prepare(
+    `SELECT id FROM reservas WHERE cobro_en < ?1 AND cobro_en >= ?2 AND estado IN ('pagando', 'expirada') ORDER BY cobro_en LIMIT 10`,
+  ).bind(antesDe.toISOString(), desde.toISOString()).all();
+  return results;
 }
 
 export const guardarPreferencia = (db, id, pref, ahora) => db.prepare(
@@ -506,13 +531,14 @@ export const purgarNoPagadas = (db, ahora, dias = 30) => {
 };
 
 // Quienes dejaron sus datos y no pagaron: su plazo para pagar venció dentro de
-// la ventana y esa persona (por correo) no tiene ninguna reserva pagada.
+// la ventana y esa persona (por correo) no tiene ninguna reserva pagada. Con un cobro de Culqi por revisar no
+// sale: puede haber pagado, y este correo pide escribirle para que pague.
 export async function noPagadasEntre(db, desdeIso, hastaIso) {
   const { results } = await db.prepare(
     `SELECT r.id, r.producto, r.duracion_meses, r.inicio_utc, r.modalidad, r.nutricionista_id, c.nombre, c.whatsapp, c.email
      FROM reservas r JOIN clientes c ON c.id = r.cliente_id
      WHERE c.nombre IS NOT NULL AND r.estado IN ('apartada', 'pagando', 'expirada')
-       AND r.retencion_hasta >= ?1 AND r.retencion_hasta < ?2
+       AND r.retencion_hasta >= ?1 AND r.retencion_hasta < ?2 AND NOT ${COBRO_POR_REVISAR}
        AND NOT EXISTS (SELECT 1 FROM reservas r2 JOIN clientes c2 ON c2.id = r2.cliente_id
                        WHERE c2.email = c.email AND r2.estado IN ('confirmada', 'pagada_sin_hora'))
      ORDER BY r.retencion_hasta`,

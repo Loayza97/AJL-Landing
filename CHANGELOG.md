@@ -2,6 +2,15 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## Sin publicar · pago con Culqi, solo un pago (apagado en producción)
+
+- **Panel, «Generar link de reserva»:** con Culqi encendido aparece «Cobrar con: Mercado Pago / Culqi». Mercado Pago viene marcado siempre. Culqi, por ahora, solo en un pago (incluye Plan Parejas); lo mensual sigue en Mercado Pago.
+- **`/reservar/` con un link de Culqi:** se paga con tarjeta o Yape sin salir de la página, con la validación del banco si la pide. Yape no se ofrece por encima de S/2000. El precio, la cita, los correos y el calendario son los de siempre.
+- **Si Culqi no responde al cobrar:** la persona ve que su pago está en revisión y no puede pagar dos veces; la web busca el cobro y el equipo recibe un correo.
+- **Panel, «Reservas» y descargas:** dicen con qué pasarela se pagó. Los dos CSV suman la columna «Pasarela» al final.
+- **Política de Privacidad 1.19 y condiciones 2026-12-29:** el pago puede ser en Mercado Pago o en Culqi, según el link.
+- **Base D1:** migración 0040 (dos columnas en `reservas` y la tabla `links_pago`). Va antes del despliegue.
+
 ## 2026-12-29 · publicado · recurso gratis «tu plan de 2 días», guías y videollamadas (PR #30)
 
 - **`/plan-2-dias/`:** portada, formulario de 4 pantallas y calculadora. Con origen: `/plan-2-dias/<origen>`. Solo para mayores de 18. Si ese contacto ya pidió su plan, se muestra el correo tapado y se ofrece reenviarlo. El navegador recuerda los datos 30 días, con «No soy yo» para borrarlos.

@@ -143,3 +143,11 @@ test('mientras se espera, la persona lee qué pasa y cuánto puede tardar', () =
   assert.ok(s.includes('Estamos confirmando tu pago…'));
   assert.ok(s.includes('hasta 2 minutos'));
 });
+
+test('Culqi no respondió al cobrar: en revisión, aunque venza la hora; nunca «vuelve a pagar» ni «elige otra»', () => {
+  const sinPago = { pagoReal: false, mensual: false };
+  for (const estado of ['pagando', 'expirada']) {
+    for (const ultimo_pago of [null, 'rejected']) assert.equal(pantallaDePago({ estado, ultimo_pago, cobro_en_curso: true }, sinPago), 'en_revision');
+  }
+  assert.equal(pantallaDePago({ estado: 'confirmada', cobro_en_curso: true }, sinPago), 'aceptado');
+});
