@@ -1,0 +1,91 @@
+---
+// ─── «Mis 2 días»: la página de cada persona ────────────────────────────────
+// Dirección propia: /mis-2-dias/<enlace> (public/_redirects la pasa a ?e=<enlace>). La llena
+// src/scripts/mis-dos-dias.js con /api/plan-2-dias?e=<enlace>: primer nombre, nivel y los 2 días
+// del banco (casa y calle). No muestra correo ni WhatsApp. Contenido: pantalla 6 de la maqueta
+// (19-dic-2026); el video del regalo y la tarjeta del taller van ocultos.
+// «Quiero mi plan» abre la precalificación, /quiero-mi-plan/?e=<enlace> (prototipo del 25-dic-2026;
+// antes abría WhatsApp directo). El enlace lo pone src/scripts/mis-dos-dias.js.
+import Layout from '../../layouts/Layout.astro';
+import '../../styles/reservar.css';
+import '../../styles/plan-dos-dias.css';
+---
+<Layout noindex medicionMinima title="Tu plan de 2 días · AJL Nutrición" description="Tu plan de 2 días de comida, hecho a tu medida.">
+  <header class="pd-cab">
+    <a class="pd-marca" href="/" aria-label="AJL Nutrición, inicio">AJL <span>NUTRICIÓN</span></a>
+  </header>
+
+  <main class="rs pd pd-mis" id="mis">
+    <p class="pd-cargando" id="mis-cargando" role="status">Cargando tu plan…</p>
+
+    <section class="pd-caja pd-menor" id="mis-error" hidden>
+      <h1 class="pd-titulo" data-error-titulo>No encontramos tu plan</h1>
+      <p class="pd-bajada" data-error-texto>Revisa que el enlace esté completo, o te lo reenviamos a tu correo.</p>
+      <!-- «Te reenviamos el enlace» (25-dic-2026): la respuesta es igual exista o no el correo. -->
+      <form class="pd-reenvio" data-reenvio novalidate>
+        <label class="pd-pregunta" for="mis-email">¿A qué correo pediste tu plan?</label>
+        <div class="rs-campo"><span class="rs-in-caja">
+          <input id="mis-email" type="email" inputmode="email" autocomplete="email" maxlength="120" placeholder="Tu correo" required />
+        </span></div>
+        <p class="rs-error" role="alert"></p>
+        <button class="rs-btn pd-btn" type="submit">Reenviarme el enlace</button>
+      </form>
+      <p class="pd-reenvio-ok" data-reenvio-ok role="status" hidden></p>
+      <a class="pd-wsp-link" href="/plan-2-dias/">Pedir mi plan de nuevo</a>
+    </section>
+
+    <div id="mis-plan" hidden>
+      <section class="pd-franja pd-franja--azul">
+        <span class="pd-listo">✓ Listo, <span data-nombre></span></span>
+        <h1 class="pd-titulo">Tu <em>plan de 2 días</em> ya está aquí</h1>
+        <!-- Confirma que el plan va en su correo. Solo se afirma si el correo salió (correo != null); si no, se pide guardar la página. -->
+        <p class="pd-enviado" data-enviado hidden>Te enviamos tu plan a <b data-correo></b>. Si no lo ves, revisa spam o promociones.</p>
+        <p class="pd-enviado pd-enviado--no" data-no-enviado hidden>Guarda esta página en tus favoritos: es tu enlace para volver a tu plan.</p>
+        <!-- Macros y calorías cuadran: cada día muestra sus
+             calorías reales (la suma de sus platos) junto a sus macros; los macros × 4/4/9 dan esas calorías. -->
+        <p class="pd-kcal">Tus calorías y macros al día</p>
+        <!-- Suma simple de los macros del plan.
+             Una cifra por macro y por día: la suma de los platos de ese día, tal como sale del banco aprobado. -->
+        <table class="pd-macros">
+          <thead><tr><th scope="col"><span class="sr">Día</span></th><th scope="col">Carbohidratos</th><th scope="col">Proteína</th><th scope="col">Grasas</th></tr></thead>
+          <tbody>
+            <tr data-macros="casa"><th scope="row">En casa<small data-kcal-dia="casa"></small></th><td data-macro="cho"></td><td data-macro="pro"></td><td data-macro="gra"></td></tr>
+            <tr data-macros="calle"><th scope="row">En la calle<small data-kcal-dia="calle"></small></th><td data-macro="cho"></td><td data-macro="pro"></td><td data-macro="gra"></td></tr>
+          </tbody>
+        </table>
+        <p class="pd-nota-kcal">Estimado para bajar de peso, en un día sin ejercicio.</p>
+      </section>
+
+      <p class="pd-ey">Tu ejemplo</p>
+      <div class="pd-dias" id="mis-dias"></div>
+
+      <!-- La aclaración va en la calculadora (antes de dar sus datos) y en el correo del plan; aquí, al final, no se repite. -->
+
+      <!-- F61: acceso al correo. Va después del plan y antes de «Quiero mi plan», como bloque secundario: sin relleno de
+           color, botón de borde, más chico que el dorado. Solo si el correo 0 salió de verdad; el botón, solo si su
+           dominio tiene correo web conocido. -->
+      <section class="pd-micorreo" data-micorreo hidden>
+        <svg class="pd-micorreo-i" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M4 7l8 6 8-6" /></svg>
+        <div>
+          <p class="pd-micorreo-t">Tu plan también está en tu correo</p>
+          <p class="pd-micorreo-b">Te lo enviamos a <b data-correo></b>. Desde mañana te llegan ahí 7 ejemplos de comida de pacientes nuestros. Si no lo ves, revisa spam o promociones.</p>
+          <a class="pd-micorreo-btn" data-abrir-correo href="#" target="_blank" rel="noopener" hidden>Abrir mi correo</a>
+        </div>
+      </section>
+
+      <section class="pd-caja pd-equipo">
+        <img src="/equipo-portada-720.webp" width="720" height="439" loading="lazy" decoding="async" alt="El equipo de nutricionistas de AJL Nutrición" />
+        <div>
+          <p class="pd-ey">Con nuestro equipo</p>
+          <h2 class="pd-sub">¿Quieres que nuestro equipo de nutricionistas arme tu plan contigo, paso a paso?</h2>
+          <p class="pd-bajada">Un plan hecho para ti, según tu rutina y lo que te gusta comer.</p>
+          <a class="rs-btn pd-btn" href="/quiero-mi-plan/" data-quiero-plan>Quiero mi plan</a>
+        </div>
+      </section>
+    </div>
+  </main>
+</Layout>
+
+<script>
+  import '../../scripts/mis-dos-dias.js';
+</script>

@@ -16,6 +16,20 @@ export const dispararRespaldo = (env, fetchImpl = fetch) => disparar(env.BARRIDO
 export const dispararSalud = (env, fetchImpl = fetch) => disparar(env.SALUD_URL, env, fetchImpl);
 export const dispararRevision = (env, fetchImpl = fetch) => disparar(env.REVISION_URL, env, fetchImpl);
 
+// Recursos gratis (25-dic-2026): correos cada 15 min y borrado una vez al día, en /api/recursos/tareas.
+// Solo si RECURSOS_URL está definida: sin ella, este Worker sigue igual que antes. Los interruptores del
+// envío y del borrado viven en la web (CORREOS_RECURSOS, BORRADO_RECURSOS), no aquí.
+export async function dispararRecursos(tarea, env, fetchImpl = fetch) {
+  if (!env.RECURSOS_URL) return null;
+  const r = await fetchImpl(env.RECURSOS_URL, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.RESUMEN_TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ tarea }),
+  });
+  if (!r.ok) throw new Error(`${env.RECURSOS_URL} (${tarea}) respondió ${r.status}`);
+  return r.status;
+}
+
 export const CRON_DIARIO = '0 13 * * *';
 
 // Una falla no frena a la otra.
@@ -24,8 +38,8 @@ async function todas(tareas) {
   const fallas = r.filter((x) => x.status === 'rejected').map((x) => x.reason?.message ?? String(x.reason));
   if (fallas.length) throw new Error(fallas.join('; '));
 }
-export const dispararTodo = (env, fetchImpl = fetch) => todas([dispararResumen(env, fetchImpl), dispararRespaldo(env, fetchImpl)]);
-export const dispararFrecuentes = (env, fetchImpl = fetch) => todas([dispararSalud(env, fetchImpl), dispararRevision(env, fetchImpl)]);
+export const dispararTodo = (env, fetchImpl = fetch) => todas([dispararResumen(env, fetchImpl), dispararRespaldo(env, fetchImpl), dispararRecursos('borrado', env, fetchImpl)]);
+export const dispararFrecuentes = (env, fetchImpl = fetch) => todas([dispararSalud(env, fetchImpl), dispararRevision(env, fetchImpl), dispararRecursos('correos', env, fetchImpl), dispararRecursos('videollamadas', env, fetchImpl)]);
 
 // Cada cron dispara lo suyo: el diario, el resumen y el respaldo; el de cada 15 min, las dos revisiones.
 export function tareaDe(cron, env, fetchImpl = fetch) {

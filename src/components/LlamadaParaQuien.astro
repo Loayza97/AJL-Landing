@@ -1,0 +1,12 @@
+---
+// Bloque de la videollamada bajo el calendario y en la página previa: qué pasa en los 30 minutos.
+// Texto en src/data/llamada.js.
+import { DIAGNOSTICO_LLAMADA as D } from '../data/llamada.js';
+---
+<div>
+  <h2 class="vl-info-t">{D.titulo}</h2>
+  <ol class="vl-pasos">
+    {D.pasos.map((t, i) => <li><b>{i + 1}</b><span>{t}</span></li>)}
+  </ol>
+  <p class="vl-noes">{D.cierre}</p>
+</div>

@@ -24,6 +24,9 @@ MP_CAMBIO_MONTO = "0"
 # Plan Parejas: venta en la web (/reservar/?plan=parejas con botones de compra). "0": se ve como antes, con el botón
 # de WhatsApp, y el servidor no aparta ni cobra parejas nuevas; lo ya comprado sigue igual. Se enciende al publicar.
 PAREJAS_ABIERTAS = "1"
+# Recursos gratis (25-dic-2026): sin definir = apagado. Se encienden una por una
+# (docs/PUBLICAR-RECURSO-PLAN-2-DIAS.md): CORREOS_RECURSOS = "encendido". El borrado (BORRADO_RECURSOS,
+# BORRAR_MENORES) está bloqueado en el código desde el 27-dic-2026: definirlos no borra nada.
 
 # vars no se hereda entre entornos: el preview repite todas.
 [env.preview.vars]
@@ -35,6 +38,9 @@ PUBLIC_SITE_URL = "https://reservas-pago.ajl-landing.pages.dev"
 SUSCRIPCIONES_ABIERTAS = "1"
 MP_CAMBIO_MONTO = "0"
 PAREJAS_ABIERTAS = "1"
+# Correos de los recursos encendidos SOLO en la vista previa, para probar el flujo completo (25-dic-2026).
+CORREOS_RECURSOS = "encendido"
+CORREOS_VIDEOLLAMADA = "encendido"
 
 # Base de reservas (Cloudflare D1). El preview usa su propia base para que las
 # pruebas nunca toquen reservas reales. Los bindings no se heredan entre entornos.

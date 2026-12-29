@@ -1,0 +1,53 @@
+---
+// ─── /baja/?t=<código>: darse de baja de los correos de los recursos gratis (25-dic-2026) ──
+// Con &de=novedades es la otra baja, la de novedades y ofertas (29-dic-2026).
+// Pide tocar un botón: los lectores de correo abren los enlaces solos, y eso no debe dar de baja a nadie.
+// Servidor: /api/baja. Sin píxel ni Clarity.
+import Layout from '../../layouts/Layout.astro';
+import '../../styles/reservar.css';
+import '../../styles/plan-dos-dias.css';
+---
+<Layout noindex medicionMinima title="Darte de baja · AJL Nutrición" description="Deja de recibir los correos de AJL Nutrición.">
+  <header class="pd-cab">
+    <a class="pd-marca" href="/" aria-label="AJL Nutrición, inicio">AJL <span>NUTRICIÓN</span></a>
+  </header>
+  <main class="rs pd pd-baja" id="baja">
+    <p class="pd-cargando" data-estado="cargando" role="status">Un momento…</p>
+
+    <section class="pd-caja" data-estado="pregunta" hidden>
+      <h1 class="pd-sub">¿Ya no quieres recibir estos correos?</h1>
+      <p class="pd-bajada" data-de="novedades" hidden>Dejarás de recibir nuestras novedades y ofertas. Esto no cambia los correos de tu plan.</p>
+      <p class="pd-bajada" data-de="recursos">Dejarás de recibir los ejemplos de comida y los demás correos de nuestros recursos gratis. Tu plan sigue en su enlace.</p>
+      <p class="rs-error" role="alert"></p>
+      <button class="rs-btn pd-btn" type="button" data-baja>Darme de baja</button>
+    </section>
+
+    <section class="pd-caja" data-estado="listo" hidden>
+      <span class="pd-listo">✓ Listo</span>
+      <h1 class="pd-sub" data-de="recursos">Ya no te enviaremos estos correos</h1>
+      <h1 class="pd-sub" data-de="novedades" hidden>Ya no te enviaremos novedades ni ofertas</h1>
+      <p class="pd-bajada">Si fue un error, escríbenos por WhatsApp y te volvemos a sumar.</p>
+    </section>
+
+    <section class="pd-caja" data-estado="error" hidden>
+      <h1 class="pd-sub">Este enlace no funciona</h1>
+      <p class="pd-bajada">Abre el enlace completo desde el último correo que te enviamos.</p>
+    </section>
+  </main>
+</Layout>
+
+<script>
+  const q = new URLSearchParams(location.search);
+  const de = q.get('de');
+  if (de === 'novedades') document.querySelectorAll('[data-de]').forEach((e) => { (e as HTMLElement).hidden = (e as HTMLElement).dataset.de !== de; });
+  const ver = (e) => document.querySelectorAll('[data-estado]').forEach((s) => { (s as HTMLElement).hidden = (s as HTMLElement).dataset.estado !== e; });
+  const api = `/api/baja?${new URLSearchParams({ t: q.get('t') || '', ...(de === null ? {} : { de }) })}`;
+  fetch(api).then((r) => r.json()).catch(() => ({})).then((d: any) => ver(!d.ok ? 'error' : d.yaDeBaja ? 'listo' : 'pregunta'));
+  const boton = document.querySelector('[data-baja]') as HTMLButtonElement;
+  boton.addEventListener('click', async () => {
+    boton.disabled = true;
+    const d: any = await fetch(api, { method: 'POST' }).then((r) => r.json()).catch(() => ({}));
+    if (d.ok) ver('listo');
+    else { (document.querySelector('[data-estado="pregunta"] .rs-error') as HTMLElement).textContent = 'No pudimos darte de baja. Inténtalo de nuevo.'; boton.disabled = false; }
+  });
+</script>

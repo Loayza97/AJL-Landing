@@ -1,4 +1,5 @@
 import { defineConfig } from 'astro/config';
+import { integracionSinComentarios } from './server/build/quitar-comentarios.mjs';
 
 export default defineConfig({
   // Dominio canónico del sitio: debe coincidir con el dominio PRIMARIO en
@@ -8,4 +9,6 @@ export default defineConfig({
   // schema) se recalcula solo; el sitemap y robots.txt sí hay que editarlos.
   site: 'https://www.ajlnutricion.com',
   compressHTML: true,
+  // Los comentarios HTML no se publican: muchos eran notas internas (server/build/quitar-comentarios.mjs).
+  integrations: [integracionSinComentarios()],
 });

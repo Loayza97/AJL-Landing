@@ -14,3 +14,5 @@ RESUMEN_URL = "https://www.ajlnutricion.com/api/reservas/resumen-diario"
 BARRIDO_URL = "https://www.ajlnutricion.com/api/suscripciones/barrido"
 SALUD_URL = "https://www.ajlnutricion.com/api/reservas/salud-agenda"
 REVISION_URL = "https://www.ajlnutricion.com/api/suscripciones/revision"
+# Recursos gratis: correos y borrado (25-dic-2026). Descomentar AL PUBLICAR, después de las migraciones 0032 a 0034.
+# RECURSOS_URL = "https://www.ajlnutricion.com/api/recursos/tareas"

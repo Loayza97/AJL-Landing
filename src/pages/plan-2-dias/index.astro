@@ -1,0 +1,196 @@
+---
+// ─── Recurso gratis «tu plan de 2 días» ─────────────────────────────────────
+// Portada y formulario de 4 pantallas (nombre, correo, WhatsApp, reto), calculadora
+// y paso a /mis-2-dias/<enlace>. Contenido y orden: maqueta
+// (19 al 24-dic-2026). Visual: identidad oficial de la web (22-dic-2026) y piezas del
+// catálogo de UX (fecha con teclado propio, país con buscador, ✓ verde, filas con
+// bolita, selector de dos partes, checks que entran). Servidor: /api/plan-2-dias.
+// Con origen: /plan-2-dias/<origen> (server/rastreo/saltos.mjs). Sin píxel ni Clarity.
+import Layout from '../../layouts/Layout.astro';
+import { PAISES, PAIS_INICIAL } from '../../data/paises.js';
+import FechaNacimiento from '../../components/reserva/FechaNacimiento.astro';
+import { RETOS, ACTIVIDADES, NOVEDADES_TEXTO, AVISO_TEXTO, AVISO_ENLACE, VERBO, RAZON_DATOS, AVISO_YA_PIDIO, EN_ESTE_CELULAR, TUS_DATOS } from '../../data/plan-dos-dias.js';
+import { WA_FALLBACK_URL } from '../../config.js';
+import '../../styles/reservar.css';
+import '../../styles/plan-dos-dias.css';
+
+const linea = 'Gratis. Acceso inmediato, y te enviamos el enlace por correo.';
+---
+<Layout noindex medicionMinima title="Tu plan de 2 días, gratis · AJL Nutrición" description="Dos días de comida hechos a tu medida, gratis, para bajar de peso y hechos por nutricionistas.">
+  <header class="pd-cab">
+    <a class="pd-marca" href="/" aria-label="AJL Nutrición, inicio">AJL <span>NUTRICIÓN</span></a>
+  </header>
+
+  <main class="rs pd" id="pd">
+    <div class="pd-prueba" id="pd-prueba" hidden>Prueba: no cuenta como registro real</div>
+
+    <noscript>
+      <section class="pd-caja"><h1>Para diseñar tu plan necesitas activar JavaScript.</h1>
+        <a class="rs-btn rs-btn--wa" href={WA_FALLBACK_URL}>Escribir por WhatsApp</a></section>
+    </noscript>
+
+    <!-- Portada: título, bajada y dibujo. Solo en la primera pantalla. -->
+    <section class="pd-portada" data-solo="nombre">
+      <!-- F82 (27-dic-2026): quien abre /quiero-mi-plan/ o /videollamada/ sin su enlace personal llega aquí con
+           ?aviso=sin-enlace. La dirección no lleva datos personales. -->
+      <p class="pd-aviso-enlace" data-aviso-sin-enlace role="status" hidden>Para ver tus opciones, primero pide tu plan gratis. Con él te mostramos qué te conviene.</p>
+      <script is:inline>try { if (new URLSearchParams(location.search).get('aviso') === 'sin-enlace') document.querySelector('[data-aviso-sin-enlace]').hidden = false; } catch {}</script>
+      <h1 class="pd-titulo pd-entra">Dos días de comida, hechos a tu medida</h1>
+      <p class="pd-bajada pd-entra"><strong>Gratis</strong>, para bajar de peso y hechos por nutricionistas.</p>
+      <!-- Nube del «¿qué como?» a 1,3 veces, el mismo dibujo agrandado. -->
+      <img class="pd-dibujo pd-entra" src="/img/plan-2-dias/dibujo-portada-nube-13.webp" width="660" height="269"
+        alt="Una persona se pregunta «¿qué como?», elige entre comer en casa o en la calle, y los dos caminos llegan a su plan" />
+    </section>
+
+    <section class="pd-caja pd-form" aria-label="Pide tu plan">
+      <!-- Variante para comparar (prueba 2): ?pasos=b muestra las bajadas de 1 y 2. Se lee aquí, antes de que la
+           página limpie la dirección. Al decidir, se borra. -->
+      <script is:inline>if (new URLSearchParams(location.search).get('pasos') === 'b') document.documentElement.classList.add('pd-pasos-b');</script>
+      <ol class="pd-pasos">
+        <!-- Sin las bajadas de los pasos, para que el nombre suba, y el
+             regalo dice «de planes». Las bajadas de 1 y 2 siguen en el HTML solo para la variante ?pasos=b. -->
+        <li class="pd-paso pd-paso--on"><b>1</b><span>Cuéntanos de ti<small class="pd-paso-b">Menos de 1 minuto</small></span></li>
+        <li class="pd-paso"><b>2</b><span>Recibe tu plan de 2 días<small class="pd-paso-b">Según tu peso, talla y edad</small></span></li>
+        <li class="pd-paso pd-paso--regalo"><b>3</b><span><strong>Tu regalo:</strong> <br />7 ejemplos de planes</span></li>
+      </ol>
+      <div class="pd-avance" role="progressbar" aria-label="Avance" aria-valuemin="0" aria-valuemax="100" aria-valuenow="17"><i style="width:17%"></i></div>
+
+      <!-- Lo que este navegador recuerda de quien escribió aquí (30 días). -->
+      <div class="pd-memoria" data-memoria hidden>
+        <p data-memoria-texto></p>
+        <p class="pd-memoria-acciones">
+          <a data-memoria-ver hidden>{EN_ESTE_CELULAR.ver}</a>
+          <button type="button" data-no-soy-yo>{EN_ESTE_CELULAR.noSoyYo}</button>
+        </p>
+      </div>
+
+      <form class="pd-p" data-paso="nombre" novalidate>
+        <label class="pd-pregunta" for="pd-nombre">¿Cómo te llamas?</label>
+        <div class="rs-campo" data-regla="nombre"><span class="rs-in-caja">
+          <input id="pd-nombre" type="text" autocomplete="given-name" maxlength="60" placeholder="Tu nombre" required />
+          <i class="rs-ok" aria-hidden="true">✓</i></span></div>
+        <input class="pd-trampa" name="sitio" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" />
+        <p class="rs-error" role="alert"></p>
+        <button class="rs-btn pd-btn" type="submit">Empezar</button>
+        <p class="pd-linea">{linea}</p>
+        <!-- Solo donde ya se pidió el plan: lo marca /mis-2-dias/. -->
+        <a class="pd-wsp-link pd-ya-pedi" href="/mis-2-dias/" hidden>¿Ya pediste tu plan? Te reenviamos el enlace</a>
+        <script is:inline>try { if (localStorage.getItem('ajl-pidio-2dias') || sessionStorage.getItem('ajl-ver-reenvio')) document.querySelector('.pd-ya-pedi').hidden = false; } catch (e) {}</script>
+      </form>
+
+      <form class="pd-p" data-paso="email" hidden novalidate>
+        <label class="pd-pregunta" for="pd-email"><span data-nombre></span>, ¿a qué correo te enviamos tu plan y tu regalo?</label>
+        <div class="rs-campo" data-regla="correo"><span class="rs-in-caja">
+          <input id="pd-email" type="email" inputmode="email" autocomplete="email" maxlength="120" placeholder="Tu correo" required />
+          <i class="rs-ok" aria-hidden="true">✓</i></span></div>
+        <!-- Casilla en la pantalla del correo, sin marcar. Antes de marcarla no se envía nada. -->
+        <label class="pd-casilla"><input type="checkbox" id="pd-consentimiento" required /><span>{AVISO_TEXTO.split(AVISO_ENLACE)[0]}<a href="/privacidad/#plan-2-dias" target="_blank" rel="noopener">{AVISO_ENLACE}</a>{AVISO_TEXTO.split(AVISO_ENLACE)[1]}</span></label>
+        <label class="pd-casilla"><input type="checkbox" id="pd-novedades" /><span>{NOVEDADES_TEXTO}</span></label>
+        <p class="rs-error" role="alert"></p>
+        <button class="rs-btn pd-btn" type="submit">Continuar</button>
+        <button class="pd-atras" type="button" data-atras>← Anterior</button>
+        <p class="pd-linea">{linea}</p>
+      </form>
+
+      <form class="pd-p" data-paso="whatsapp" hidden novalidate>
+        <label class="pd-pregunta" for="pd-wsp">¿Cuál es tu número de WhatsApp?</label>
+        <div class="rs-campo" data-regla="whatsapp"><div class="rs-in">
+          <!-- Botón corto: bandera y código («🇵🇪 +51»); la lista con buscador muestra el nombre del país. -->
+          <select data-desplegable="pais" id="pd-pais" aria-label="Código de país">
+            {PAISES.map(([bandera, nombre, codigo, iso]) => <option value={iso} selected={iso === PAIS_INICIAL} label={`${nombre} +${codigo}`}>{bandera} +{codigo}</option>)}
+          </select>
+          <span class="rs-in-caja">
+            <input id="pd-wsp" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="20" placeholder="9__ ___ ___" required />
+            <i class="rs-ok" aria-hidden="true">✓</i></span></div></div>
+        <p class="rs-error" role="alert"></p>
+        <button class="rs-btn pd-btn" type="submit">Continuar</button>
+        <button class="pd-atras" type="button" data-atras>← Anterior</button>
+        <p class="pd-linea">{linea}</p>
+      </form>
+
+      <form class="pd-p" data-paso="reto" hidden novalidate>
+        <p class="pd-pregunta">Último paso, <span data-nombre></span></p>
+        <fieldset class="pd-filas">
+          <legend>¿Cuál es tu mayor reto con tu alimentación hoy? <small>Elige una</small></legend>
+          {RETOS.map((r) => <label class="pd-fila"><input type="radio" name="reto" value={r.id} /><span>{r.texto}</span></label>)}
+        </fieldset>
+        <p class="rs-error" role="alert"></p>
+        <button class="rs-btn pd-btn" type="submit">{VERBO.botonReto}</button>
+        <button class="pd-atras" type="button" data-atras>← Anterior</button>
+      </form>
+      <!-- «Ya pediste tu plan»: aparece tras el correo o el WhatsApp. El correo llega tapado del servidor. -->
+      <div class="pd-ya" data-ya hidden>
+        <h2 class="pd-pregunta" tabindex="-1">{AVISO_YA_PIDIO.titulo}</h2>
+        <p class="pd-ya-texto" data-ya-texto></p>
+        <p class="pd-ya-texto" data-ya-resultado role="status" hidden></p>
+        <p class="rs-error" role="alert"></p>
+        <button class="rs-btn pd-btn" type="button" data-ya-si>{AVISO_YA_PIDIO.si}</button>
+        <button class="pd-atras" type="button" data-ya-no>{AVISO_YA_PIDIO.no}</button>
+        <button class="rs-btn pd-btn" type="button" data-ya-seguir hidden>{AVISO_YA_PIDIO.seguir}</button>
+      </div>
+    </section>
+
+    <!-- Calculadora -->
+    <section class="pd-calc" data-pantalla="calculadora" hidden>
+      <div class="pd-franja">
+        <span class="pd-listo">✓ Listo, <span data-nombre></span></span>
+        <h2 class="pd-titulo">{VERBO.tituloCalculadora} <em>plan de 2 días</em></h2>
+        <!-- Para qué pedimos los datos. -->
+        <p class="pd-bajada">{RAZON_DATOS}</p>
+      </div>
+      <form class="pd-caja" id="pd-calcular" novalidate>
+        <h3 class="pd-sub">Tu calculadora</h3>
+        <!-- Solo al abrir el enlace personal del correo: sus datos llenos, con el contacto tapado. -->
+        <div class="pd-memoria" data-tus-datos hidden>
+          <p data-tus-datos-texto></p>
+          <p class="pd-memoria-acciones"><a data-tus-datos-ver>{TUS_DATOS.ver}</a></p>
+        </div>
+        <div class="pd-dos">
+          <div class="rs-campo"><label for="pd-peso">Peso <small>(kg)</small></label>
+            <input id="pd-peso" type="text" inputmode="decimal" autocomplete="off" maxlength="6" placeholder="Ej.: 68" /></div>
+          <div class="rs-campo"><label for="pd-talla">Talla <small>(cm)</small></label>
+            <input id="pd-talla" type="text" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="Ej.: 160" /></div>
+        </div>
+        <FechaNacimiento id="pd-nac" idEtiqueta="pd-nac-l" etiqueta="Fecha de nacimiento" autocompletar />
+        <!-- Sexo biológico: dos cajas con bolita, como las filas de actividad, para que se vea que son dos opciones (25-dic-2026). -->
+        <fieldset class="pd-filas pd-sexo">
+          <legend>Sexo biológico</legend>
+          <div class="pd-par">
+            <label class="pd-fila"><input type="radio" name="sexo" value="mujer" /><span>Mujer</span></label>
+            <label class="pd-fila"><input type="radio" name="sexo" value="hombre" /><span>Hombre</span></label>
+          </div>
+        </fieldset>
+        <fieldset class="pd-filas">
+          <legend>Sin contar el ejercicio, ¿cómo es tu día?</legend>
+          {ACTIVIDADES.map((a) => <label class="pd-fila"><input type="radio" name="actividad" value={a.id} /><span>{a.texto}</span></label>)}
+        </fieldset>
+        <p class="pd-salud"><b>Está hecho para bajar de peso y no reemplaza una asesoría nutricional.</b> Si estás embarazada o tienes una condición médica, consúltalo antes con un profesional.</p>
+        <p class="rs-error" role="alert"></p>
+        <button class="rs-btn pd-btn" type="submit">Ver mi plan</button>
+      </form>
+    </section>
+
+    <!-- Menor de 18: sin dieta ni correos. -->
+    <section class="pd-caja pd-menor" data-pantalla="menor" hidden>
+      <h2 class="pd-titulo">Gracias, <span data-nombre></span></h2>
+      <p class="pd-bajada">Este plan es para personas de 18 años o más, así que no te lo podemos enviar. Si quieres comer mejor, conversa con tu familia sobre una consulta con un profesional de la salud.</p>
+    </section>
+
+    <!-- Preparando: tres líneas que se marcan una tras otra -->
+    <div class="pd-velo" id="pd-velo" hidden>
+      <div class="pd-modal" role="status" aria-live="polite">
+        <small>Casi listo</small>
+        <h4>{VERBO.cargando}</h4>
+        <ul class="pd-checks">
+          <li>Datos recibidos</li>
+          <li>Calorías calculadas</li>
+          <li>Eligiendo tus comidas</li>
+        </ul>
+      </div>
+    </div>
+  </main>
+</Layout>
+
+<script>
+  import '../../scripts/plan-dos-dias.js';
+</script>

@@ -79,6 +79,65 @@ solicitud está completa, no desde el primer correo.
 1. Exportar datos del titular en formato JSON o CSV.
 2. Responder con plantilla #5 + adjuntar.
 
+### «Tu plan de 2 días» (base D1 de la web, 29-dic-2026)
+
+El borrado automático está **bloqueado**,
+pero borrar los datos de quien lo pide sigue siendo su derecho. Se hace a mano, persona por persona. Son las mismas
+instrucciones que `borrarLead` en `server/recursos/borrado.mjs`; si cambia una, cambia la otra.
+
+1. Verificar identidad (paso 2) y buscar el número de su ficha por su correo (en minúsculas) o su WhatsApp (con código
+   de país y sin espacios). Pueden salir varias: el correo de una y el WhatsApp de otra no se unen solos. Borrar
+   solo las que sean de esa persona. `fusionado_en` dice si el equipo ya unió esa ficha con otra:
+   ```sql
+   SELECT l.id, l.nombre, l.fusionado_en, l.es_prueba, i.tipo, i.valor FROM lead_identificadores i JOIN leads l ON l.id = i.lead_id
+   WHERE i.valor IN ('correo@pedido.com', '+51900000000');
+   ```
+2. Ver si dejó otra ficha suelta: pasa cuando corrigió un correo mal escrito al que ya le había salido un correo. La
+   dirección equivocada queda aparte, con su nombre, y no aparece buscando el correo bueno. Anotar los números que salgan
+   **antes** de borrar: a esas fichas también se les hacen los puntos 4 y 6 (cambiar `ID`):
+   ```sql
+   SELECT f.id, f.nombre, x.valor FROM leads f JOIN lead_identificadores x ON x.lead_id = f.id
+   WHERE f.id <> ID AND NOT EXISTS (SELECT 1 FROM capturas WHERE lead_id = f.id)
+     AND EXISTS (SELECT 1 FROM recurso_correos k JOIN lead_identificadores i ON i.id = k.identificador_id
+       WHERE i.lead_id = f.id AND k.captura_id IN (SELECT id FROM capturas WHERE lead_id = ID))
+     AND NOT EXISTS (SELECT 1 FROM recurso_correos k JOIN lead_identificadores i ON i.id = k.identificador_id
+       WHERE i.lead_id = f.id AND k.captura_id NOT IN (SELECT id FROM capturas WHERE lead_id = ID));
+   ```
+3. Ver si tiene videollamadas en el calendario y borrar antes esos eventos (cambiar `ID`). Salen las agendadas y las
+   canceladas cuyo evento no se pudo borrar; después del borrado ya no hay cómo saber cuál era:
+   ```sql
+   SELECT id, inicio_utc, estado, evento_id FROM videollamadas WHERE (estado = 'agendada' OR calendario_pendiente = 1)
+     AND (lead_id = ID OR captura_id IN (SELECT id FROM capturas WHERE lead_id = ID));
+   ```
+4. Sacar la huella de cada correo de la ficha, para borrar sus reenvíos: `printf %s 'correo@pedido.com' | shasum -a 256`.
+5. Probar primero en la vista previa (`--env preview`, base `ajl-reservas-preview`). En producción, solo con autorización.
+6. Borrar todo lo suyo. Van juntas, en un solo archivo y en este orden (cambiar `ID` y `HUELLA`; con varios correos,
+   repetir la línea de la huella; con varias fichas, repetir todo por cada una, primero la
+   de la persona y después las sueltas):
+   ```sql
+   DELETE FROM recurso_correos WHERE lead_id = ID OR captura_id IN (SELECT id FROM capturas WHERE lead_id = ID)
+     OR identificador_id IN (SELECT id FROM lead_identificadores WHERE lead_id = ID);
+   DELETE FROM recurso_secuencias WHERE lead_id = ID OR captura_id IN (SELECT id FROM capturas WHERE lead_id = ID);
+   DELETE FROM videollamadas WHERE lead_id = ID OR captura_id IN (SELECT id FROM capturas WHERE lead_id = ID);
+   DELETE FROM lead_permisos WHERE captura_id IN (SELECT id FROM capturas WHERE lead_id = ID);
+   DELETE FROM recurso_plan_dos_dias WHERE captura_id IN (SELECT id FROM capturas WHERE lead_id = ID);
+   DELETE FROM recurso_precalificacion WHERE captura_id IN (SELECT id FROM capturas WHERE lead_id = ID);
+   DELETE FROM capturas WHERE lead_id = ID;
+   DELETE FROM recurso_reenvios WHERE huella = 'HUELLA';
+   UPDATE lead_identificadores SET valor = 'borrado-' || id WHERE lead_id = ID
+     AND EXISTS (SELECT 1 FROM capturas c WHERE c.correo_id = lead_identificadores.id OR c.whatsapp_id = lead_identificadores.id);
+   DELETE FROM lead_identificadores WHERE lead_id = ID AND valor NOT LIKE 'borrado-%';
+   UPDATE leads SET nombre = NULL, baja_token = NULL, anonimizado_en = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+     actualizado_en = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ID
+     AND (EXISTS (SELECT 1 FROM lead_identificadores WHERE lead_id = ID) OR EXISTS (SELECT 1 FROM leads h WHERE h.fusionado_en = ID));
+   DELETE FROM leads WHERE id = ID
+     AND NOT (EXISTS (SELECT 1 FROM lead_identificadores WHERE lead_id = ID) OR EXISTS (SELECT 1 FROM leads h WHERE h.fusionado_en = ID));
+   ```
+   Si otra persona escribió ese mismo contacto en su formulario, la fila del contacto no se puede borrar: queda como
+   `borrado-<número>`, y la ficha, sin nombre. Los conteos de visitas quedan sin dueño.
+7. Si además compró en la web, sus datos de reservas y comprobantes siguen el plazo tributario (Política, sección 5).
+8. Repetir la búsqueda del punto 1, también con las direcciones del punto 2: no debe salir nada. Responder con la plantilla #3.
+
 ## Paso 4 — Documentar
 
 Guardar registro de cada solicitud ARCO atendida:

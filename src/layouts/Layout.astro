@@ -29,10 +29,14 @@ const ogImageURL = new URL(OG_IMAGE, SITE_ORIGIN);
 
 // Páginas de servicio (gracias, baja) no deben entrar al índice: son contenido
 // fino y duplicado que le baja la calidad media al dominio.
+// medicionMinima: páginas con un formulario público donde no se carga ni el
+// píxel de Meta ni Clarity, y por eso tampoco hace falta el aviso de cookies
+// (/guia/). Queda GA4 en su modo sin cookies.
 const {
   noindex = false,
   title = SITE_TITLE,
   description = SITE_DESCRIPTION,
+  medicionMinima = false,
 } = Astro.props;
 
 // Schema LocalBusiness (site-wide) — negocio, dirección, geo, horarios, catálogo.
@@ -87,6 +91,12 @@ const businessSchema = {
 <!DOCTYPE html>
 <html lang="es">
 <head>
+  <!-- «Como lo ve un visitante» (26-dic-2026): fuera de
+       producción, ?como=lead oculta las marcas de prueba y de (IA) en esta pestaña y en las que se abran después en
+       este navegador (localStorage); ?como=revision las vuelve a mostrar. Solo es visual: el registro sigue
+       anotándose como prueba. En ajlnutricion.com no hace nada. -->
+  <script is:inline>{try{const h=location.hostname;if(!/(^|\.)ajlnutricion\.com$/.test(h)){const c=new URLSearchParams(location.search).get('como');if(c==='lead')localStorage.setItem('ajl-como-lead','1');if(c==='revision')localStorage.removeItem('ajl-como-lead');if(localStorage.getItem('ajl-como-lead')==='1')document.documentElement.classList.add('como-lead');}}catch(e){}}</script>
+  <style is:inline>html.como-lead :is(.pd-prueba, .gu-prueba, .pd-ia, .pd-ia-chip, .priv .ia) { display: none !important; }</style>
   <!-- El token de reserva y el payment_id de Mercado Pago llegan por la URL de
        retorno; sacarlos de ahí antes que nada evita que queden en el historial
        o se los lleve cualquier script de analítica que lea location.href. -->
@@ -101,6 +111,45 @@ const businessSchema = {
         if (r || paymentId) history.replaceState(null, '', location.pathname);
       } catch {}
     }
+  </script>
+  <!-- Origen de la visita (de qué video o enlace llegó). Va aquí, antes que
+       nada, porque /reservar/ reescribe su dirección al cargar y la analítica lee
+       location.href. Guarda en la pestaña { o, en, v }: el origen, la hora en que
+       llegó y un código de visita al azar; un origen nuevo abre una visita nueva.
+       Quita de la dirección `o`, `equipo` y el `mcp_token` que agrega ManyChat
+       (lleva el id del contacto: no se guarda). La regla del origen es la de
+       src/data/origen.js; este script no puede importarla. -->
+  <script is:inline>
+    try {
+      const q = new URLSearchParams(location.search);
+      const RE = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+      const valido = (s) => (typeof s === 'string' && s.length >= 2 && s.length <= 64 && RE.test(s) ? s : null);
+      const limpio = (s) => (s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+      let o = valido(q.get('o'));
+      if (!o && q.get('utm_source')) {
+        o = valido(['utm_source', 'utm_medium', 'utm_campaign'].map((k) => limpio(q.get(k))).filter(Boolean).join('-'));
+      }
+      const equipo = q.get('equipo');
+      if (equipo === '1') document.cookie = 'ajl_equipo_guia=1; Max-Age=31536000; Path=/; Secure; SameSite=Lax';
+      if (equipo === '0') document.cookie = 'ajl_equipo_guia=; Max-Age=0; Path=/; Secure; SameSite=Lax';
+      const azar = () => Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => b.toString(36).padStart(2, '0')).join('').slice(0, 16);
+      let actual = null;
+      try { actual = JSON.parse(sessionStorage.getItem('ajl_origen') || 'null'); } catch {}
+      if (!actual || typeof actual.v !== 'string') actual = { o: null, en: null, v: azar() };
+      if (o && o !== actual.o) actual = { o, en: new Date().toISOString(), v: azar() };
+      sessionStorage.setItem('ajl_origen', JSON.stringify(actual));
+      let cambio = false;
+      // ID de contacto de ManyChat (solo dígitos): se guarda en la pestaña y sale de la dirección antes de la analítica.
+      if (/^\d{5,25}$/.test(q.get('mc') || '')) sessionStorage.setItem('ajl_mc', q.get('mc'));
+      // Las llaves personales de los correos de /plan-2-dias/ salen de la dirección antes de la analítica: abren datos de
+      // una persona. Quedan en memoria, solo para esta carga.
+      if (location.pathname.startsWith('/plan-2-dias')) {
+        window.ajlLlave = { r: q.get('r'), datos: q.get('datos') };
+        for (const k of ['r', 'datos']) if (q.has(k)) { q.delete(k); cambio = true; }
+      }
+      for (const k of ['o', 'mc', 'equipo', 'mcp_token']) if (q.has(k)) { q.delete(k); cambio = true; }
+      if (cambio) history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : '') + location.hash);
+    } catch {}
   </script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -160,10 +209,15 @@ const businessSchema = {
 
   <!-- El banner vive en el Layout, no en cada página: el tracking se carga en
        todas, así que la elección tiene que estar disponible en todas. -->
-  <CookieBanner />
+  {!medicionMinima && <CookieBanner />}
+
+  <!-- Llegada con origen y toques a WhatsApp, para saber qué video trae a quién. -->
+  <script>
+    import '../scripts/rastreo.js';
+  </script>
 
   <!-- ─── Client-side: UTM capture, WhatsApp links, scroll tracking, cookies ── -->
-  <script define:vars={{ WA_NUMBER, META_PIXEL_ID, GA4_ID, CLARITY_ID, WA_DEFAULT_MESSAGE, EVALUACION_NAME }}>
+  <script define:vars={{ WA_NUMBER, META_PIXEL_ID, GA4_ID, CLARITY_ID, WA_DEFAULT_MESSAGE, EVALUACION_NAME, MEDICION_MINIMA: medicionMinima }}>
     // ── Configuración ──────────────────────────────────────────────────────────
     const waNumber = WA_NUMBER;
     const params   = new URLSearchParams(window.location.search);
@@ -470,6 +524,7 @@ const businessSchema = {
         });
         window.gtag('set', 'ads_data_redaction', false);
       }
+      if (MEDICION_MINIMA) return;
       cargarMetaPixel();
       cargarClarity();
     }
