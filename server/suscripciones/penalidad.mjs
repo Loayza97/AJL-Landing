@@ -10,6 +10,23 @@ import { formatoSoles } from '../../src/data/duraciones.js';
 import { condicionesSuscripcion, penalidadAlCancelar } from './calculo.mjs';
 import { siteUrl } from '../http.mjs';
 import { pagadorMp } from '../reservas/mercadopago.mjs';
+import { culqiAbierto, ventanaCulqi } from '../pagos/culqi.mjs';
+import { esCulqi } from '../../src/data/pasarelas.js';
+
+// Con qué se paga la penalidad: con la pasarela del plan. Si Culqi está apagado, con Mercado Pago, para que nadie se
+// quede sin poder pagarla. → { url } o, para la ventana de Culqi, { culqi, s }.
+export async function abrirPagoPenalidad(env, deps, s) {
+  if (!esCulqi(s) || !culqiAbierto(env)) return { url: await urlPagoPenalidad(env, deps, s) };
+  const monto = await fijarMonto(deps, s);
+  const [nombres, ...apellidos] = String(s.nombre ?? '').split(' ');
+  return { s: s.token, culqi: ventanaCulqi(env, { titulo: `Penalidad por cancelar · ${titulo(s)}`, montoCentimos: monto, email: s.email, nombres, apellidos: apellidos.join(' ') }) };
+}
+async function fijarMonto(deps, s) {
+  const activa = ['pendiente', 'activa'].includes(s.estado);
+  const monto = activa ? penalidadAlCancelar(s) : s.penalidad_centimos;
+  if (activa) await sus.cotizarPenalidad(deps.db, s.id, monto, deps.ahora());
+  return monto;
+}
 
 const titulo = (s) => condicionesSuscripcion(s.producto, s.duracion_meses)?.titulo ?? s.producto;
 
@@ -17,9 +34,7 @@ const titulo = (s) => condicionesSuscripcion(s.producto, s.duracion_meses)?.titu
 // hoy y se guarda: el webhook valida el pago contra ese monto. En una cancelada, la que quedó guardada.
 export async function urlPagoPenalidad(env, deps, s) {
   const ahora = deps.ahora();
-  const activa = ['pendiente', 'activa'].includes(s.estado);
-  const monto = activa ? penalidadAlCancelar(s) : s.penalidad_centimos;
-  if (activa) await sus.cotizarPenalidad(deps.db, s.id, monto, ahora);
+  const monto = await fijarMonto(deps, s);
   const pref = await deps.mp.crearPreferencia({
     reservaId: `pen-${s.id}`, titulo: `Penalidad por cancelar · ${titulo(s)}`, montoCentimos: monto,
     pagador: pagadorMp({ nombres: s.nombre, email: s.email, whatsapp: s.whatsapp }),

@@ -1,4 +1,4 @@
-// Reservas que nacen de un link de Culqi: la pasarela queda en la reserva y no ofrece el pago mensual.
+// Reservas que nacen de un link de Culqi: la pasarela queda en la reserva y se puede pagar de una vez o cada mes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { d1DePrueba } from '../reservas/d1-prueba.mjs';
@@ -30,15 +30,15 @@ test('apartar sin código: Mercado Pago, con el mensual de siempre', async () =>
   assert.ok(j.formas.mensual);
   assert.deepEqual((await filas(d)).map((f) => f.pasarela), ['mercadopago']);
 });
-test('apartar con código: queda en Culqi, sin mensual, también al retomarla', async () => {
+test('apartar con código: queda en Culqi, también al retomarla, y ofrece el mensual', async () => {
   const d = deps();
   const j = await (await apartar(d, { k: await link(d) })).json();
   assert.equal(j.pasarela, 'culqi');
-  assert.equal(j.formas.mensual, null);
+  assert.ok(j.formas.mensual);
   assert.deepEqual((await filas(d)).map((f) => f.pasarela), ['culqi']);
   const v = await (await handleEstado(new Request(`https://x.test/api?r=${j.token}`), env, d)).json();
   assert.equal(v.pasarela, 'culqi');
-  assert.equal(v.formas.mensual, null);
+  assert.ok(v.formas.mensual);
 });
 test('pareja con código: las dos filas quedan en Culqi', async () => {
   const d = deps();
@@ -46,7 +46,7 @@ test('pareja con código: las dos filas quedan en Culqi', async () => {
   assert.equal(r.status, 200);
   const j = await r.json();
   assert.equal(j.pasarela, 'culqi');
-  assert.equal(j.formas.mensual, null);
+  assert.ok(j.formas.mensual);
   assert.deepEqual((await filas(d)).map((f) => f.pasarela), ['culqi', 'culqi']);
 });
 test('código inventado o Culqi apagado: 400 con su mensaje y ninguna reserva', async () => {
@@ -59,13 +59,21 @@ test('código inventado o Culqi apagado: 400 con su mensaje y ninguna reserva', 
   assert.equal((await b.json()).error, 'Este link no está disponible por ahora. Escríbenos por WhatsApp.');
   assert.equal((await filas(d)).length, 0);
 });
-test('mensual con Culqi: rechazado al apartar y al pagar, sin tocar Mercado Pago', async () => {
+test('mensual con Culqi: da la ventana solo con tarjeta y la cuota, sin tocar Mercado Pago', async () => {
   const d = deps();
-  const k = await link(d);
-  assert.equal((await apartar(d, { k, forma: 'mensual' })).status, 400);
-  const { token } = await (await apartar(d, { k })).json();
-  assert.equal((await handlePagar(post({ ...datos, token, forma: 'mensual', acepto_suscripcion: true }), env, d)).status, 400);
+  const { token } = await (await apartar(d, { k: await link(d) })).json();
+  const r = await handlePagar(post({ ...datos, token, forma: 'mensual', acepto_suscripcion: true }), env, d);
+  const j = await r.json();
+  assert.equal(r.status, 200, j.error);
+  assert.deepEqual([j.url, j.culqi.monto_centimos, j.culqi.yape, j.culqi.mensual], [undefined, 36000, false, true]);
   assert.deepEqual(d.llamadas, []);
+  assert.deepEqual((await d.db.prepare('SELECT pasarela, estado, cuota_centimos, mp_plan_id FROM suscripciones').all()).results.map((x) => ({ ...x })),
+    [{ pasarela: 'culqi', estado: 'pendiente', cuota_centimos: 36000, mp_plan_id: null }]);
+});
+test('mensual con Culqi: sin aceptar los cobros automáticos no abre la ventana', async () => {
+  const d = deps();
+  const { token } = await (await apartar(d, { k: await link(d) })).json();
+  assert.equal((await handlePagar(post({ ...datos, token, forma: 'mensual' }), env, d)).status, 400);
 });
 test('opciones dice si Culqi está encendido', async () => {
   const ver = async (e) => (await handleOpciones(new Request('https://x.test/api'), e).json()).culqi;

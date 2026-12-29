@@ -21,7 +21,9 @@ import { reservasDePareja } from '../reservas/repo.mjs';
 import { condicionesSuscripcion, penalidadAlCancelar, detallePenalidad } from './calculo.mjs';
 import { correoSalidaUno, correoEquipoSalidaUno, correoTraspaso, correoTraspasoVencido, correoEquipoSuscripcion, correoEquipoTraspaso } from './correos.mjs';
 import { alPaciente, urlCancelar, cancelarSiSigueVivo } from './procesar.mjs';
-import { urlPagoPenalidad } from './penalidad.mjs';
+import { abrirPagoPenalidad } from './penalidad.mjs';
+import { conPasarela } from '../pagos/pasarela.mjs';
+import { esCulqi, nombrePasarela } from '../../src/data/pasarelas.js';
 import { avisarFijas } from '../reservas/aviso-equipo.mjs';
 import { correoEquipoAlerta } from '../reservas/correos.mjs';
 import { randomToken } from '../tokens.mjs';
@@ -58,7 +60,7 @@ const MSJ_BASE = 'No pudimos registrar la salida. Intenta de nuevo en unos minut
 const MSJ_YA_SALIO = 'Esa persona ya dejó el plan.';
 const MSJ_PRIMER_COBRO = 'Antes del primer cobro solo se puede cancelar el plan de las dos personas.';
 const MSJ_SIN_DOS = 'En este plan ya no figuran las dos personas, así que solo se puede cancelar el plan completo. Si crees que es un error, escríbenos por WhatsApp.';
-const MSJ_SIN_COBRO = 'No encontramos el cobro mensual de este plan en Mercado Pago. Escríbenos por WhatsApp y lo vemos contigo.';
+const MSJ_SIN_COBRO = 'No encontramos el cobro mensual de este plan. Escríbenos por WhatsApp y lo vemos contigo.';
 const MSJ_TRASPASO = 'Esta opción es solo para quien paga el plan, cuando es quien se retira.';
 const MSJ_TARDE = 'Tu siguiente cobro es en menos de un día y no alcanza el tiempo para el cambio. Escríbenos por WhatsApp y lo vemos contigo.';
 
@@ -71,7 +73,7 @@ const menosUnDia = (ms) => new Date(ms - DIA).toISOString();
 export async function limiteTraspaso(deps, s) {
   if (s.mp_preapproval_id) {
     try {
-      const ms = Date.parse((await deps.mp.obtenerSuscripcion(s.mp_preapproval_id))?.next_payment_date);
+      const ms = Date.parse((await conPasarela(deps, s).mp.obtenerSuscripcion(s.mp_preapproval_id))?.next_payment_date);
       if (ms) return menosUnDia(ms);
     } catch (e) {
       console.error('siguiente cobro en Mercado Pago', s.id, e);
@@ -87,7 +89,8 @@ export async function limiteTraspaso(deps, s) {
 // Se puede sacar a una persona y que la otra siga (si no, solo se cancela el plan de las dos).
 export const salidaPorPersona = (s) => s.estado === 'activa' && s.personas === 2 && Boolean(s.mp_preapproval_id);
 // La salida de una persona va por traspaso: pedido explícito, o Mercado Pago no deja bajar el monto.
-export const porTraspaso = (env, traspaso) => traspaso || env.MP_CAMBIO_MONTO !== '1';
+// Con Culqi, siempre: no permite cambiar el monto de un plan.
+export const porTraspaso = (env, traspaso, s) => traspaso || esCulqi(s) || env.MP_CAMBIO_MONTO !== '1';
 
 // Sale la persona `orden` y la otra sigue. En este orden: (1) baja el monto en Mercado Pago, y si no se puede,
 // nada cambia (con traspaso no se toca: se calcula el límite); (2) en un batch, la hija y la madre a valores por
@@ -102,7 +105,7 @@ export async function salirUno(deps, env, s, { orden, pagar = false, traspaso = 
   if (s.estado !== 'activa' || s.personas !== 2) return { ok: false, status: 409, error: MSJ_SIN_DOS };
   if (!s.mp_preapproval_id) return { ok: false, status: 409, error: MSJ_SIN_COBRO };
   if (traspaso && personas.find((x) => x.paga)?.orden !== orden) return { ok: false, status: 409, error: MSJ_TRASPASO };
-  const conTraspaso = porTraspaso(env, traspaso);
+  const conTraspaso = porTraspaso(env, traspaso, s);
 
   let limite = null;
   if (conTraspaso) {
@@ -144,10 +147,10 @@ export async function salirUno(deps, env, s, { orden, pagar = false, traspaso = 
     return restaurarMonto(deps, env, s, orden);
   }
 
-  let url;
+  let pago = {};
   if (pagar && hija.penalidad_centimos > 0) {
     try {
-      url = await urlPagoPenalidad(env, deps, hija);
+      pago = await abrirPagoPenalidad(env, deps, hija);
     } catch (e) {
       // La salida ya vale; la penalidad queda pendiente y se puede pagar desde el link del correo.
       console.error('pago de la penalidad de la hija', hija.id, e);
@@ -167,7 +170,7 @@ export async function salirUno(deps, env, s, { orden, pagar = false, traspaso = 
         faltan: Math.max(0, nueva.duracion_meses - nueva.cobros_aprobados), limite, penalidad: hija.penalidad_centimos, explicito: Boolean(traspaso) }))]
     : [alPaciente(deps, env, nueva, correoSalidaUno({ ...datos, cuota: nueva.cuota_centimos })),
       avisarFijas(deps, env, correoEquipoSalidaUno(nueva, { sale, sigue, penalidad: hija.penalidad_centimos }))]);
-  return { ok: true, hija, ...(url ? { url } : {}), ...(conTraspaso ? { traspaso_limite: limite } : {}) };
+  return { ok: true, hija, pago, ...(conTraspaso ? { traspaso_limite: limite } : {}) };
 }
 
 // El batch falló después de bajar el monto. Mercado Pago vuelve al de las dos solo si la madre sigue con las dos
@@ -231,7 +234,7 @@ export async function vencerTraspasos(deps, env, ahora) {
         avisarFijas(deps, env, correoEquipoSuscripcion('traspaso_vencido', f, { sigue, penalidad: nueva,
           texto: `${sigue} no autorizó su membresía nueva antes del límite. La web canceló la suscripción original${nueva > 0
             ? ' y la penalidad de su salida quedó pendiente en el documento de quien paga'
-            : explicito ? '' : ', sin penalidad: el traspaso fue porque Mercado Pago no deja bajar el monto, no un pedido de quien paga'}.` })),
+            : explicito ? '' : `, sin penalidad: el traspaso fue porque ${nombrePasarela(f)} no deja bajar el monto, no un pedido de quien paga`}.` })),
       ]);
     } catch (e) {
       console.error('vencer traspaso', s.id, e);

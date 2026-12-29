@@ -44,6 +44,7 @@ export function resumenReserva(r, { segundaHora = '', titulo = r.titulo } = {}) 
  * @param {ReservaApartada} r
  */
 export function textoBotonPago(r) {
+  if (esCulqi(r) && esMensual(r)) return `Pagar ${soles(r.monto_centimos)} al mes con tarjeta`;
   if (esCulqi(r)) return `Pagar ${soles(r.monto_centimos)} con tarjeta${culqiConYape(r.monto_centimos) ? ' o Yape' : ''}`;
   return `Pagar ${soles(r.monto_centimos)}${esMensual(r) ? ' al mes' : ''} con Mercado Pago`;
 }

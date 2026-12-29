@@ -49,7 +49,7 @@ function filaDe({ fila: s, hija, suelta }) {
   }
   if (esAdmin && !hija) {
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'lk-btn lk-btn--borde lk-btn--mini'; b.textContent = 'Sincronizar con Mercado Pago';
+    b.type = 'button'; b.className = 'lk-btn lk-btn--borde lk-btn--mini'; b.textContent = `Sincronizar con ${s.pasarela}`;
     b.addEventListener('click', () => sincronizar(s, b));
     acciones.append(b);
   }
@@ -63,9 +63,9 @@ function filaDe({ fila: s, hija, suelta }) {
     quien,
     celda(s.titulo, s.personas === 2 ? 'Pareja · 2 personas' : s.pareja_de ? null : s.traspaso_estado ? 'Pareja · queda 1 persona' : null),
     celda(s.duracion_meses > 1 ? `${s.cobros_aprobados} de ${s.duracion_meses}` : String(s.cobros_aprobados)),
-    // Arriba lo que nos dejó Mercado Pago en el último cobro; debajo lo que se le cobra al cliente.
+    // Arriba lo que nos dejó la pasarela en el último cobro; debajo lo que se le cobra al cliente.
     s.neto_ultimo_centimos != null ? celda(`Recibimos ${solesExactos(s.neto_ultimo_centimos)}`, `Cliente paga ${soles(s.cuota_centimos)}`)
-      : s.con_cobro ? celda(`Cliente paga ${soles(s.cuota_centimos)}`, 'Neto sin dato: ver en Mercado Pago')
+      : s.con_cobro ? celda(`Cliente paga ${soles(s.cuota_centimos)}`, `Neto sin dato: ver en ${s.pasarela}`)
         : celda(`Cliente paga ${soles(s.cuota_centimos)}`, 'Aún sin cobro'),
     celda(s.estado === 'activa' ? fecha(s.proximo_cobro) : '—'),
     celda(est.texto, est.detalle, traspasoPendiente(s) ? textoLimite(s.traspaso_limite) : null, penalidad),

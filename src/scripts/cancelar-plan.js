@@ -1,6 +1,8 @@
 // /suscripcion/cancelar/?s=…: pagar la penalidad y cancelar, o seguir con el plan.
 // Darse de baja nunca depende de pagar (spec 2026-10-27).
 import { formatoSoles } from '../data/duraciones.js';
+import { nombrePasarela } from '../data/pasarelas.js';
+import { pagarConCulqi } from './pago-culqi.js';
 import { opcionesCancelarPareja, fechaLimite, introCancelarPareja } from '../data/cancelar-pareja.js';
 
 const $ = (s) => document.querySelector(s);
@@ -11,6 +13,22 @@ const raiz = $('#cp');
 const h = (tag, texto, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; if (texto != null) e.textContent = texto; return e; };
 const boton = (texto, cls, alClic) => { const b = h('button', texto, cls); b.type = 'button'; b.addEventListener('click', alClic); return b; };
 
+// La penalidad en la ventana de Culqi, sin salir de la página. En la salida de una persona de la pareja, la salida ya
+// quedó hecha: si no paga ahora, la penalidad queda pendiente y tiene el link en su correo.
+async function pagarPenalidad(d, b, alListo) {
+  const r = await pagarConCulqi({ cuerpo: { s: d.s, que: 'penalidad' }, datos: d.culqi, ruta: '/api/suscripciones/cobrar-culqi' });
+  if (r.estado === 'pagada' || r.estado === 'revisando') {
+    if (d.salio && alListo && r.estado === 'pagada') { alListo({ ...d, penalidad_centimos: 0 }); return; }
+    raiz.replaceChildren(...(r.estado === 'pagada'
+      ? [h('h1', 'Listo, recibimos tu pago'), h('p', 'Tu plan quedó cancelado y no tienes nada pendiente. Te enviamos la confirmación a tu correo.', 'rs-lead')]
+      : [h('h1', 'Estamos revisando tu pago'), h('p', 'No pagues de nuevo: te escribimos apenas se confirme.', 'rs-lead')]));
+    return;
+  }
+  if (d.salio && alListo) { alListo(d); return; }
+  b.disabled = false;
+  if (r.estado !== 'cerrada') $('#cp-error').textContent = r.mensaje || 'No pudimos cobrar. Intenta de nuevo.';
+}
+
 // extra (pareja): { quien, traspaso? }; alListo(respuesta) pinta la pantalla final de la salida de una persona.
 async function enviar(pagar, b, extra = {}, alListo = null) {
   b.disabled = true;
@@ -20,6 +38,7 @@ async function enviar(pagar, b, extra = {}, alListo = null) {
     const d = await r.json();
     if (!r.ok) { $('#cp-error').textContent = d.error || 'No pudimos procesarlo. Intenta de nuevo.'; b.disabled = false; return; }
     if (d.url) { location.href = d.url; return; }
+    if (d.culqi) { await pagarPenalidad(d, b, alListo); return; }
     if (d.salio && alListo) { alListo(d); return; }
     raiz.replaceChildren(h('h1', 'Tu plan quedó cancelado'), h('p', d.penalidad_centimos > 0
       ? `Ya no se te cobra nada más. Los ${soles(d.penalidad_centimos)} de la penalidad quedan pendientes y se pagan si vuelves a reservar.`
@@ -59,8 +78,8 @@ function pintarPareja(d, resumen) {
     const alListo = (r) => pintarSalida(dd, op, r);
     if (op.penalidad_centimos > 0) {
       hijos.push(boton(`Pagar ${soles(op.penalidad_centimos)} y confirmar`, 'rs-btn', (e) => enviar(true, e.currentTarget, extra, alListo)),
-        h('p', uno ? 'Pagas en Mercado Pago con tarjeta o Yape. La salida vale desde ahora; si no completas el pago, la penalidad queda pendiente.'
-          : 'Pagas en Mercado Pago con tarjeta o Yape. Al confirmarse, el plan queda cancelado.', 'rs-nota'));
+        h('p', uno ? `Pagas en ${nombrePasarela(dd)} con tarjeta o Yape. La salida vale desde ahora; si no completas el pago, la penalidad queda pendiente.`
+          : `Pagas en ${nombrePasarela(dd)} con tarjeta o Yape. Al confirmarse, el plan queda cancelado.`, 'rs-nota'));
     } else {
       hijos.push(boton('Confirmar', 'rs-btn', (e) => enviar(false, e.currentTarget, extra, alListo)));
     }
@@ -96,7 +115,7 @@ function pintar(d) {
   if (d.penalidad_centimos > 0) {
     hijos.push(h('p', `Cancelar antes del último cobro tiene una penalidad de ${soles(d.penalidad_centimos)}: la diferencia de los meses que usaste con el precio que les correspondía (${d.detalle}). Después ya no se te cobra nada más.`, 'rs-aviso'),
       boton(`Pagar ${soles(d.penalidad_centimos)} y cancelar`, 'rs-btn', (e) => enviar(true, e.currentTarget)),
-      h('p', 'Pagas en Mercado Pago con tarjeta o Yape. Al confirmarse, tu plan queda cancelado.', 'rs-nota'));
+      h('p', `Pagas en ${nombrePasarela(d)} con tarjeta o Yape. Al confirmarse, tu plan queda cancelado.`, 'rs-nota'));
     // «Cancelar sin pagar ahora» se quitó de la página (Joaquín, 2026-10-29) para ver cómo responden
     // los pacientes. La API lo sigue aceptando y la baja desde la cuenta de Mercado Pago deja la
     // penalidad pendiente como antes.

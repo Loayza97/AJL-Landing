@@ -2,6 +2,16 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## Sin publicar · pago mensual con Culqi (apagado en producción)
+
+- **Panel, «Generar link de reserva»:** Culqi se puede elegir también en «Mensual automático», «Mensual, ya tiene cita», la renovación de 3 a 6 meses y Plan Parejas. Mercado Pago sigue marcado siempre.
+- **Pago mensual con un link de Culqi:** solo con tarjeta, sin salir de la página. La cita se confirma con el primer cobro hecho. Si el banco lo rechaza, se le dice al momento, no se le cobra nada y puede probar otra tarjeta.
+- **Recibos, último cobro, «Cancelar mi plan» y penalidad:** iguales que con Mercado Pago. La penalidad se paga en la ventana de Culqi.
+- **Plan Parejas con Culqi:** si sale una persona, la otra sigue con una membresía nueva (traspaso), porque Culqi no permite bajar el monto de un plan.
+- **Panel, «Suscripciones»:** los textos dicen con qué pasarela se cobra cada una.
+- **Política de Privacidad 1.20 y condiciones 2026-12-29.2:** el pago mensual puede ser en Mercado Pago o en Culqi.
+- **Base D1:** migración 0041 (una columna en `suscripciones`). Va antes del despliegue.
+
 ## Sin publicar · pago con Culqi, solo un pago (apagado en producción)
 
 - **Panel, «Generar link de reserva»:** con Culqi encendido aparece «Cobrar con: Mercado Pago / Culqi». Mercado Pago viene marcado siempre. Culqi, por ahora, solo en un pago (incluye Plan Parejas); lo mensual sigue en Mercado Pago.

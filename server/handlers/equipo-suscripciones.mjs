@@ -11,6 +11,8 @@ import * as sus from '../suscripciones/repo.mjs';
 import { sincronizarSuscripcion } from '../suscripciones/procesar.mjs';
 import { traspasoHecho } from '../suscripciones/pareja.mjs';
 import { condicionesSuscripcion, PRODUCTO_PRUEBA } from '../suscripciones/calculo.mjs';
+import { culqiAbierto } from '../pagos/culqi.mjs';
+import { nombrePasarela } from '../../src/data/pasarelas.js';
 import { esPareja } from '../reservas/pareja.mjs';
 
 const VENCE_DIAS = 7;
@@ -19,7 +21,7 @@ const sinAcceso = () => json(401, { ok: false, error: 'Necesitas entrar con un c
 const bad = (status, error) => json(status, { ok: false, error });
 
 const fila = (s) => ({
-  id: s.id, nombre: s.nombre, dni: s.dni, whatsapp: s.whatsapp, producto: s.producto, duracion_meses: s.duracion_meses,
+  id: s.id, pasarela: nombrePasarela(s), nombre: s.nombre, dni: s.dni, whatsapp: s.whatsapp, producto: s.producto, duracion_meses: s.duracion_meses,
   titulo: condicionesSuscripcion(s.producto, s.duracion_meses)?.titulo ?? s.producto, cobros_aprobados: s.cobros_aprobados,
   cuota_centimos: s.cuota_centimos, neto_ultimo_centimos: s.neto_ultimo_centimos ?? null,
   con_cobro: s.cobrado_ultimo_centimos != null, estado: s.estado, penalidad_estado: s.penalidad_estado, penalidad_centimos: s.penalidad_centimos,
@@ -41,13 +43,15 @@ async function crearLink(request, env, deps, { email, admin }) {
   if (c.duracion_meses === 1) return bad(400, 'El mes a mes no se cobra con suscripción desde el panel: elige 3 o 6 meses.');
   // La prueba interna de S/5 terminó (Joaquín, 2026-10-29): ya no se crean links de prueba.
   if (d.producto === PRODUCTO_PRUEBA) return bad(400, 'Ese plan ya no está disponible.');
+  const pasarela = d.pasarela === 'culqi' ? 'culqi' : 'mercadopago';
+  if (pasarela === 'culqi' && !culqiAbierto(env)) return bad(409, 'El pago con Culqi está apagado. Usa Mercado Pago.');
   if (env.SUSCRIPCIONES_ABIERTAS !== '1') return bad(400, 'El pago mensual todavía no está disponible.');
   const token = randomToken();
   const ahora = deps.ahora();
   const vence = new Date(ahora.getTime() + VENCE_DIAS * 86400000).toISOString();
   await sus.crear(deps.db, { id: crypto.randomUUID(), token: randomToken(), link_token_hash: await sha256Hex(token), vence_en: vence, nombre,
     producto: d.producto, duracion_meses: c.duracion_meses, cuota_centimos: c.cuota_centimos, precio_mes_centimos: c.precio_mes_centimos,
-    precio_3m_centimos: c.precio_3m_centimos, estado: 'pendiente', creado_por: email, creado_en: ahora.toISOString() });
+    precio_3m_centimos: c.precio_3m_centimos, estado: 'pendiente', creado_por: email, creado_en: ahora.toISOString(), pasarela });
   return json(200, { ok: true, url: `${siteUrl(env)}/suscribirse/?l=${token}`, vence_en: vence, titulo: c.titulo,
     cuota_centimos: c.cuota_centimos, precio_mes_centimos: c.precio_mes_centimos });
 }
@@ -86,10 +90,10 @@ export async function handleEquipoSuscripcionSincronizar(request, env, deps) {
   const s = await sus.porId(deps.db, d.id);
   if (!s) return bad(404, 'No encontramos esa suscripción.');
   try {
-    if (!(await sincronizarSuscripcion(deps, env, s))) return bad(409, 'Mercado Pago todavía no tiene una suscripción autorizada para este plan.');
+    if (!(await sincronizarSuscripcion(deps, env, s))) return bad(409, `${nombrePasarela(s)} todavía no tiene una suscripción autorizada para este plan.`);
   } catch (e) {
     console.error('sincronizar suscripción', d.id, e);
-    return bad(502, 'No se pudo consultar Mercado Pago. Intenta de nuevo.');
+    return bad(502, `No se pudo consultar ${nombrePasarela(s)}. Intenta de nuevo.`);
   }
   const f = await sus.porId(deps.db, d.id);
   return json(200, { ok: true, estado: f.estado, cobros_aprobados: f.cobros_aprobados });
