@@ -88,14 +88,14 @@ export async function crearRetencion(db, r) {
   const fin = finIso(r.inicio_utc, duracion);
   const insertar = db.prepare(
     `INSERT INTO reservas (id, token, producto, duracion_meses, monto_centimos, peso_tope, nutricionista_id,
-       inicio_utc, fecha_lima, modalidad, estado, retencion_hasta, huella, creado_en, actualizado_en, variante, fin_utc, duracion_min, forma_pago)
-     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'apartada', ?11, ?14, ?12, ?12, ?15, ?16, ?17, ?18
+       inicio_utc, fecha_lima, modalidad, estado, retencion_hasta, huella, creado_en, actualizado_en, variante, fin_utc, duracion_min, forma_pago, pasarela)
+     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'apartada', ?11, ?14, ?12, ?12, ?15, ?16, ?17, ?18, ?20
      WHERE ${MINUTOS_DIA('?9')} + ?17 <= ?13
        AND ${NUTRI_CON_CUPO({ fecha: '?9', nutri: '?7', dur: '?17', tope: '?19' })}
        AND NOT ${CRUCE({ ini: '?8', fin: '?16', nutri: '?7', modalidad: '?10', excluir: '?1' })}`,
   ).bind(r.id, r.token, r.producto, r.duracion_meses, r.monto_centimos, r.peso_tope, r.nutricionista_id,
     r.inicio_utc, r.fecha_lima, r.modalidad, hasta, ahoraIso, r.tope, huella, r.variante ?? null, fin, duracion, r.forma_pago ?? 'completo',
-    r.topeNutri);
+    r.topeNutri, r.pasarela ?? 'mercadopago');
   try {
     const [, res] = await db.batch([expirar(db, ahoraIso), insertar]);
     if (res.meta.changes === 0) {
@@ -125,25 +125,25 @@ export async function crearRetencionPareja(db, { a, b, huella = null, maxRetenci
   const finBloque = finIso(a.inicio_utc, minutosBloque);
   const COLS = `(id, token, producto, duracion_meses, monto_centimos, peso_tope, nutricionista_id,
        inicio_utc, fecha_lima, modalidad, estado, retencion_hasta, huella, creado_en, actualizado_en, variante, fin_utc, duracion_min, forma_pago,
-       pareja_id, pareja_orden)`;
-  const VALORES = `SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'apartada', ?11, ?12, ?13, ?13, ?14, ?15, ?16, ?17, ?18, ?19`;
+       pareja_id, pareja_orden, pasarela)`;
+  const VALORES = `SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'apartada', ?11, ?12, ?13, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20`;
   const valores = (r) => {
     const duracion = r.duracion_min ?? 60;
     return [r.id, r.token, r.producto, r.duracion_meses, r.monto_centimos, r.peso_tope, r.nutricionista_id,
       r.inicio_utc, r.fecha_lima, r.modalidad, hasta, huella, ahoraIso, r.variante ?? null, finIso(r.inicio_utc, duracion), duracion,
-      r.forma_pago ?? 'completo', r.pareja_id, r.pareja_orden];
+      r.forma_pago ?? 'completo', r.pareja_id, r.pareja_orden, r.pasarela ?? 'mercadopago'];
   };
   const insertarA = db.prepare(
     `INSERT INTO reservas ${COLS}
      ${VALORES}
-     WHERE ${MINUTOS_DIA('?9')} + ?20 <= ?21
-       AND ${NUTRI_CON_CUPO({ fecha: '?9', nutri: '?7', dur: '?20', tope: '?22' })}
-       AND NOT ${CRUCE({ ini: '?8', fin: '?23', nutri: '?7', modalidad: '?10', excluir: '?1' })}`,
+     WHERE ${MINUTOS_DIA('?9')} + ?21 <= ?22
+       AND ${NUTRI_CON_CUPO({ fecha: '?9', nutri: '?7', dur: '?21', tope: '?23' })}
+       AND NOT ${CRUCE({ ini: '?8', fin: '?24', nutri: '?7', modalidad: '?10', excluir: '?1' })}`,
   ).bind(...valores(a), minutosBloque, tope, topeNutri, finBloque);
   const insertarB = db.prepare(
     `INSERT INTO reservas ${COLS}
      ${VALORES}
-     WHERE EXISTS (SELECT 1 FROM reservas WHERE id = ?20)`,
+     WHERE EXISTS (SELECT 1 FROM reservas WHERE id = ?21)`,
   ).bind(...valores(b), a.id);
   try {
     const [, resA, resB] = await db.batch([expirar(db, ahoraIso), insertarA, insertarB]);
