@@ -147,3 +147,10 @@ El selector solo ofrece Culqi en las formas ya publicadas.
 1. ¿Las dos pasarelas conviven, o Culqi va a reemplazar a Mercado Pago?
 2. ¿Quién puede elegir Culqi? Propuesta: todo el equipo con acceso al panel.
 3. Comisiones de Culqi en su contrato, para saber cuánto queda por venta. No están verificadas aquí y no frenan la construcción.
+
+## Visto al recorrer el mensual contra Culqi (29-dic-2026)
+
+- El nombre y la descripción del plan solo admiten letras, números y espacios, y **no puede haber dos planes con el mismo nombre**. El nombre termina con la suscripción y el intento.
+- Crear otra vez el mismo cliente enseguida responde 429 por un rato. Por eso se busca primero por correo.
+- Nombres de una letra o con «ª» se rechazan; se limpian antes de mandarlos.
+- La tarjeta de prueba con 3DS se guardó y cobró sin pedir código. El 3DS del pago mensual está escrito, pero no se vio en vivo.
