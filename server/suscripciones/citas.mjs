@@ -9,8 +9,8 @@ import { PRODUCTO_PRUEBA } from './calculo.mjs';
 const esWeb = (clave) => String(clave).startsWith('s:');
 const MES = 30 * 86400000;
 const UN_DIA = 86400000;
-// «Control Acompañamiento» funciona igual que Acompañamiento. «Renovación Constancia» es un pago aparte: no entra.
-const familia = (plan) => String(plan ?? '').split(':')[0].replace(/^control_/, '');
+// «Control Acompañamiento» funciona igual que Acompañamiento, y «Completa tus 6 meses» sigue el mismo plan. «Renovación Constancia» es un pago aparte: no entra.
+const familia = (plan) => String(plan ?? '').split(':')[0].replace(/^(control|completa6)_/, '');
 const palabras = (t) => String(t ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().split(/\s+/).filter(Boolean);
 // Cuando el mismo documento es paciente de una suscripción y quien paga otra: para la segunda, la ficha tiene que
 // llevar el primer nombre de esa suscripción.

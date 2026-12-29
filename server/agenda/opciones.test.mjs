@@ -13,16 +13,19 @@ test('productos: los 5 del catálogo con el nombre interno del equipo, más Reno
     ['evaluacion', 'Evaluación'], ['basico', 'Básico'], ['acompanamiento', 'Acompañamiento'],
     ['control_acompanamiento', 'Control Acompañamiento'],
     ['constancia', 'Constancia'], ['renovacion_constancia', 'Renovación Constancia'], ['transformacion', 'Transformación'],
+    ['completa6_acompanamiento', 'Completa 6 meses Acompañamiento'], ['completa6_constancia', 'Completa 6 meses Constancia'],
+    ['completa6_transformacion', 'Completa 6 meses Transformación'],
     ['pareja_acompanamiento', 'Pareja Acompañamiento'], ['pareja_constancia', 'Pareja Constancia'], ['pareja_mes', 'Pareja 1 mes'],
   ]);
 });
 
 test('productos por tarjeta (Joaquín, 2026-10-26): los controles de 30 min no ofrecen evaluación, básico ni acompañamiento', () => {
   const ids = (tipo) => productosDeTipo(tipo).map((p) => p.id);
+  const completa = ['completa6_constancia', 'completa6_transformacion'];
   const parejas = ['pareja_acompanamiento', 'pareja_constancia', 'pareja_mes'];
-  assert.deepEqual(ids('c30v'), ['constancia', 'renovacion_constancia', 'transformacion', ...parejas]);
-  assert.deepEqual(ids('c30p'), ['constancia', 'renovacion_constancia', 'transformacion', ...parejas]);
-  assert.deepEqual(ids('s60'), ['evaluacion', 'basico', 'acompanamiento', 'control_acompanamiento', 'constancia', 'renovacion_constancia', 'transformacion', ...parejas]);
+  assert.deepEqual(ids('c30v'), ['constancia', 'renovacion_constancia', 'transformacion', ...completa, ...parejas]);
+  assert.deepEqual(ids('c30p'), ['constancia', 'renovacion_constancia', 'transformacion', ...completa, ...parejas]);
+  assert.deepEqual(ids('s60'), ['evaluacion', 'basico', 'acompanamiento', 'control_acompanamiento', 'constancia', 'renovacion_constancia', 'transformacion', 'completa6_acompanamiento', ...completa, ...parejas]);
   assert.deepEqual(productosDeTipo('zzz'), []);
   assert.deepEqual(productosDeTipo('__proto__'), []);
 });

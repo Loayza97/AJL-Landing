@@ -6,6 +6,7 @@
 // los demás a mes a mes) y se paga la diferencia con lo pagado. Mes a mes: 0.
 import { plans, planParejas } from '../../src/data/plans.js';
 import { duracionesDe, formatoSoles } from '../../src/data/duraciones.js';
+import { completaDe } from '../../src/data/completa-seis.js';
 import { parejaDe } from '../reservas/pareja.mjs';
 
 const DIA = 86400000;
@@ -37,9 +38,22 @@ function condicionesPareja(producto, meses, personas) {
   };
 }
 
+// «Completa tus 6 meses»: 3 cobros más para quien ya tiene una suscripción de 3. Si cancela antes, los meses pagados
+// de la renovación se recalculan al mes a mes, como en cualquier paquete.
+function condicionesCompleta(c, meses) {
+  if (Number(meses) !== c.meses) return null;
+  const mes = plans[c.plan].price;
+  return {
+    producto: c.id, duracion_meses: c.meses, cuota_centimos: c.cuota * 100, precio_mes_centimos: mes * 100, precio_3m_centimos: null,
+    ahorro_mes_centimos: (mes - c.cuota) * 100, cobros: c.meses, titulo: `${c.nombre} · completa tus 6 meses · pago mensual`,
+  };
+}
+
 export function condicionesSuscripcion(producto, meses, personas = 2) {
   if (producto === PRODUCTO_PRUEBA) return Number(meses) === 3 ? { ...PRUEBA } : null;
   if (parejaDe(producto)) return condicionesPareja(producto, meses, personas);
+  const completa = completaDe(producto);
+  if (completa) return condicionesCompleta(completa, meses);
   if (!Object.hasOwn(plans, producto)) return null;
   const durs = duracionesDe(producto);
   if (!durs) return null;

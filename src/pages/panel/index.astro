@@ -8,7 +8,9 @@
 // «Disponibilidad» (#disp, se recuerda con #disponibilidad en la URL).
 import { TIPOS_LINK } from '../../../server/agenda/tipos.mjs';
 import { productosDeTipo } from '../../../server/agenda/opciones.mjs';
-import { linkReserva } from '../../data/links-reserva.js';
+import { linkReserva, linkParejas } from '../../data/links-reserva.js';
+import { COMPLETA_SEIS } from '../../data/completa-seis.js';
+import { OPCIONES_PAREJA } from '../../data/pago-parejas.js';
 import { plans } from '../../data/plans.js';
 import { cotizar } from '../../../server/reservas/catalogo.mjs';
 import { monthlyPlans } from '../../data/plans.js';
@@ -19,7 +21,8 @@ const tipos = Object.entries(TIPOS_LINK);
 // de siempre (/reservar/?plan=…&meses=…[&forma=mensual]); generarlo no crea nada en Mercado Pago.
 const soles = (c) => `S/${(c / 100).toLocaleString('es-PE').replace(/,/g, ' ')}`;
 const generador = [
-  ...monthlyPlans.map((p) => ({ id: p.id, nombre: p.name, duraciones: duracionesDe(p.id).map((d) => {
+  ...monthlyPlans.map((p) => ({ id: p.id, nombre: p.name, completa: COMPLETA_SEIS.filter((c) => c.plan === p.id)
+    .map((c) => ({ id: c.id, meses: c.meses, cuota: soles(c.cuota * 100) }))[0], duraciones: duracionesDe(p.id).map((d) => {
     const completo = cotizar(p.id, d.meses, 'completo');
     const mensual = d.meses > 1 ? cotizar(p.id, d.meses, 'mensual') : null;
     return { meses: d.meses, total: soles(completo.monto_centimos), cuota: mensual ? soles(mensual.monto_centimos) : null,
@@ -27,6 +30,9 @@ const generador = [
   }) })),
   { id: 'basico', nombre: plans.basico.name, precio: `S/${plans.basico.price}`, ruta: linkReserva('basico') },
   { id: 'evaluacion', nombre: 'Evaluación', precio: `S/${plans.evaluacion.price}`, ruta: linkReserva('evaluacion') },
+  // Plan Parejas (27-dic-2026): el link abre el calendario de bloques de 2 horas; los dos llenan sus datos y pagan ahí.
+  ...OPCIONES_PAREJA.map((o) => ({ id: o.id, nombre: `Plan Parejas · ${o.fila}`, ruta: linkParejas(o.id), pareja: true,
+    precio: o.cuota ? `${soles(o.cuota * 100)} al mes entre los dos, o ${soles(o.total * 100)} en un solo pago` : `${soles(o.total * 100)} entre los dos, en un solo pago` })),
 ];
 import '../../styles/panel.css';
 ---
@@ -131,7 +137,7 @@ import '../../styles/panel.css';
       <section>
         <details class="lk-plegable">
         <summary><h2>Generar link de reserva</h2><span class="lk-nota">pago en la web · toca para abrir</span></summary>
-        <p class="lk-nota">Elige el plan y la forma de pago. Con «Un solo pago» o «Mensual automático» el paciente entra directo a elegir nutri y hora, y paga en la web: el link sirve siempre, para cualquier paciente, y generarlo no crea nada en Mercado Pago. «Mensual, ya tiene cita» es para un paciente que ya tiene su cita (una renovación): no agenda, sirve una sola vez, va a su nombre y vence en 7 días.</p>
+        <p class="lk-nota">Elige el plan y la forma de pago. Con «Un solo pago» o «Mensual automático» el paciente entra directo a elegir nutri y hora, y paga en la web: el link sirve siempre, para cualquier paciente, y generarlo no crea nada en Mercado Pago. «Mensual, ya tiene cita» es para un paciente que ya tiene su cita (una renovación): no agenda, sirve una sola vez, va a su nombre y vence en 7 días. «Renovación de 3 a 6 meses» es solo para quien ya tiene una suscripción de 3 meses. En Plan Parejas, eligen juntos un bloque de 2 horas, una para cada uno, y pagan ahí mismo.</p>
         <div class="lk-tarjeta lk-gen" id="gen-link" data-planes={JSON.stringify(generador)}>
           <div class="lk-gen-campos">
             <label class="lk-campo">Plan
@@ -140,7 +146,7 @@ import '../../styles/panel.css';
             <label class="lk-campo">Duración
               <select id="gen-meses"></select>
             </label>
-            <div class="lk-campo" role="radiogroup" aria-labelledby="gen-forma-t"><span id="gen-forma-t">Forma de pago</span>
+            <div id="gen-forma-campo" class="lk-campo" role="radiogroup" aria-labelledby="gen-forma-t"><span id="gen-forma-t">Forma de pago</span>
               <div class="lk-ops">
                 <label class="lk-op"><input type="radio" name="gen-forma" value="completo" checked> Un solo pago</label>
                 <label class="lk-op"><input type="radio" name="gen-forma" value="mensual"> Mensual automático</label>
