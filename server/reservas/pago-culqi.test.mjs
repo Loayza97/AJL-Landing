@@ -24,8 +24,8 @@ function armar(respuestas, { alAbrir, datos = {}, ...extra } = {}) {
   };
   m.mensaje = (data, origin = ventana.location.origin) => [...oyentes].forEach((fn) => fn({ data, origin }));
   m.oyentes = oyentes;
-  const pedir = async (cuerpo) => { m.pedidos.push(cuerpo); const r = respuestas[m.pedidos.length - 1]; if (r instanceof Error) throw r; return r; };
-  m.fin = pagarConCulqi({ reservaToken: 'tok', datos: { ...DATOS, ...datos }, ventana, cargarScripts: async () => {}, pedir, cadaMs: 5, ...extra });
+  const pedir = async (cuerpo, ruta) => { m.pedidos.push(cuerpo); m.ruta = ruta; const r = respuestas[m.pedidos.length - 1]; if (r instanceof Error) throw r; return r; };
+  m.fin = pagarConCulqi({ cuerpo: { token: 'tok' }, datos: { ...DATOS, ...datos }, ventana, cargarScripts: async () => {}, pedir, cadaMs: 5, ...extra });
   return m;
 }
 const conToken = (c) => { c.token = { id: 'tkn_test_abcdefgh12', email: 'ana@x.pe', metadata: { installments: 6 } }; c.culqi(); };
@@ -39,6 +39,12 @@ test('token, cobro y confirmada', async () => {
   assert.deepEqual([m.config.settings.amount, m.config.settings.currency, m.config.client.email], [108000, 'PEN', 'ana@x.pe']);
   assert.deepEqual(m.config.options.paymentMethods, { tarjeta: true, yape: true });
   assert.ok(m.cerrada >= 1);
+});
+test('mensual: solo tarjeta, sin cuotas, por la ruta de suscripciones', async () => {
+  const m = armar([ok('activa')], { alAbrir: conToken, datos: { yape: false, mensual: true }, cuerpo: { s: 'ts', que: 'plan' }, ruta: '/api/suscripciones/cobrar-culqi' });
+  assert.equal((await m.fin).estado, 'activa');
+  assert.deepEqual([m.config.options.installments, m.config.options.paymentMethods], [false, { tarjeta: true, yape: false }]);
+  assert.deepEqual([m.ruta, m.pedidos[0].s, m.pedidos[0].que, m.pedidos[0].token], ['/api/suscripciones/cobrar-culqi', 'ts', 'plan', undefined]);
 });
 test('sin Yape cuando el monto lo pasa', async () => {
   const m = armar([ok('confirmada')], { alAbrir: conToken, datos: { yape: false } });

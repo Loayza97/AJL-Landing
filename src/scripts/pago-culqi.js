@@ -1,4 +1,4 @@
-// Pago con Culqi en /reservar/ (spec 2026-12-29-culqi-design): abre su ventana, recibe un token y se lo pasa a
+// Pago con Culqi (spec 2026-12-29-culqi-design), en /reservar/, /suscribirse/ y la penalidad de /suscripcion/cancelar/: abre su ventana, recibe un token y se lo pasa a
 // nuestro servidor, que es quien cobra. La tarjeta se escribe en la ventana de Culqi: aquí nunca se ve. Si el
 // banco pide validar (3DS), se muestra y se manda el segundo pedido.
 //
@@ -7,7 +7,7 @@
 const SCRIPTS = ['https://js.culqi.com/checkout-js', 'https://3ds.culqi.com'];
 const MSJ_ABRIR = 'No pudimos abrir la ventana de pago. Revisa tu conexión e intenta de nuevo.';
 const MSJ_3DS = 'Tu banco no terminó de validar el pago y no se cobró nada. Intenta de nuevo o usa otra tarjeta.';
-const PAGADA = ['confirmada', 'pagada_sin_hora'];
+const PAGADA = ['confirmada', 'pagada_sin_hora', 'activa', 'terminada', 'pagada']; // cita, plan mensual o penalidad
 
 const cargar = (src) => new Promise((ok, mal) => {
   const s = Object.assign(document.createElement('script'), { src, async: true, onload: ok, onerror: () => mal(new Error(src)) });
@@ -16,8 +16,8 @@ const cargar = (src) => new Promise((ok, mal) => {
 async function cargarDeCulqi() {
   await Promise.all([window.CulqiCheckout ? null : cargar(SCRIPTS[0]), window.Culqi3DS ? null : cargar(SCRIPTS[1])]);
 }
-async function pedirCobro(cuerpo) {
-  const r = await fetch('/api/reservas/cobrar-culqi', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
+async function pedirCobro(cuerpo, ruta) {
+  const r = await fetch(ruta, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
   return { status: r.status, cuerpo: await r.json().catch(() => null) };
 }
 
@@ -29,7 +29,7 @@ function pedirToken({ ventana, datos, cadaMs }) {
     const caja = new ventana.CulqiCheckout(datos.llave, {
       settings: { title: 'AJL Nutrición', currency: 'PEN', amount: datos.monto_centimos },
       client: { email: datos.email, firstName: datos.nombres, lastName: datos.apellidos },
-      options: { lang: 'es', installments: true, modal: true, paymentMethods: metodos, paymentMethodsSort: Object.keys(metodos) },
+      options: { lang: 'es', installments: !datos.mensual, modal: true, paymentMethods: metodos, paymentMethodsSort: Object.keys(metodos) },
       appearance: { theme: 'default', menuType: 'sliderTop', defaultStyle: { bannerColor: '#1a1a1a', buttonBackground: '#c9a227', buttonTextColor: '#1a1a1a' } },
     });
     let hecho = false;
@@ -84,7 +84,8 @@ const huellaDe = (lib, ms) => Promise.race([
   new Promise((ok) => setTimeout(() => ok(null), ms)),
 ]);
 
-export async function pagarConCulqi({ reservaToken, datos, ventana = window, cargarScripts = cargarDeCulqi, pedir = pedirCobro,
+// cuerpo: lo que identifica qué se paga, para la ruta que cobra.
+export async function pagarConCulqi({ cuerpo, datos, ruta = '/api/reservas/cobrar-culqi', ventana = window, cargarScripts = cargarDeCulqi, pedir = pedirCobro,
   cadaMs = 500, espera3dsMs = 10 * 60000, huellaMs = 4000 }) {
   let huella;
   let token;
@@ -103,7 +104,7 @@ export async function pagarConCulqi({ reservaToken, datos, ventana = window, car
   const cobrar = async (tds) => {
     let r;
     try {
-      r = await pedir({ token: reservaToken, origen: token.id, dispositivo: await huella, cuotas, ...(tds ? { tds } : {}) });
+      r = await pedir({ ...cuerpo, origen: token.id, dispositivo: await huella, cuotas, ...(tds ? { tds } : {}) }, ruta);
     } catch {
       return { estado: 'revisando' };
     }

@@ -4,7 +4,7 @@ import { penalidadAlCancelar } from './calculo.mjs';
 
 const COLUMNAS = ['id', 'token', 'link_token_hash', 'link_usado_en', 'vence_en', 'reserva_id', 'nombre', 'email', 'dni', 'whatsapp',
   'producto', 'duracion_meses', 'cuota_centimos', 'precio_mes_centimos', 'precio_3m_centimos', 'penalidad_centimos', 'mp_plan_id', 'mp_preapproval_id', 'estado', 'cobros_aprobados',
-  'penalidad_estado', 'creado_por', 'acepto_condiciones_version', 'creado_en', 'personas'];
+  'penalidad_estado', 'creado_por', 'acepto_condiciones_version', 'creado_en', 'personas', 'pasarela'];
 const normalDni = (d) => String(d ?? '').replace(/[\s.-]+/g, '').toUpperCase();
 
 export async function crear(db, s) {
@@ -67,9 +67,15 @@ export async function activasConPreapproval(db) {
   return r.results ?? [];
 }
 
-export async function cobroAprobado(db, mpPaymentId) {
-  return Boolean(await db.prepare("SELECT 1 FROM suscripcion_cobros WHERE mp_payment_id = ?1 AND estado = 'approved'").bind(mpPaymentId).first());
+export async function estadoDeCobro(db, mpPaymentId) {
+  return (await db.prepare('SELECT estado FROM suscripcion_cobros WHERE mp_payment_id = ?1').bind(mpPaymentId).first())?.estado ?? null;
 }
+export const cobroAprobado = async (db, mpPaymentId) => (await estadoDeCobro(db, mpPaymentId)) === 'approved';
+
+// Culqi: el intento no cobró y ya no puede cobrar. Lo que salga de su plan se sigue reconociendo por suscripcion_planes.
+export const soltarIntento = (db, id, ahora) => db.prepare(
+  `UPDATE suscripciones SET mp_plan_id = NULL, mp_preapproval_id = NULL, actualizado_en = ?2 WHERE id = ?1 AND estado = 'pendiente' AND cobros_aprobados = 0`,
+).bind(id, ahora.toISOString()).run();
 
 // Asocia el preapproval que salió del plan solo si la fila todavía no tiene uno: si llegan dos
 // preapprovals del mismo plan a la vez, gana uno y el otro queda como anómalo.
@@ -88,6 +94,42 @@ export async function usarLink(db, { hash, nombre, email, dni, whatsapp, condici
   ).bind(hash, a, nombre, email, dni ? normalDni(dni) : null, whatsapp, condicionesVersion).run();
   return r.meta.changes === 1;
 }
+
+// ─── Culqi mensual ───
+// Un link de Culqi se puede volver a abrir mientras no cobre: los datos se guardan sin gastarlo, y `link_usado_en` es la
+// marca del cobro (la toma un solo pedido; se suelta si se sabe que no cobró).
+export async function prepararLink(db, { id, email, dni, whatsapp, condicionesVersion, ahora }) {
+  const r = await db.prepare(
+    `UPDATE suscripciones SET email = ?2, dni = ?3, whatsapp = ?4, acepto_condiciones_version = ?5, actualizado_en = ?6
+     WHERE id = ?1 AND link_usado_en IS NULL AND vence_en > ?6 AND estado = 'pendiente'`,
+  ).bind(id, email, normalDni(dni), whatsapp, condicionesVersion, ahora.toISOString()).run();
+  return r.meta.changes === 1;
+}
+export async function tomarLink(db, id, ahora) {
+  const r = await db.prepare("UPDATE suscripciones SET link_usado_en = ?2, actualizado_en = ?2 WHERE id = ?1 AND link_usado_en IS NULL AND vence_en > ?2 AND estado = 'pendiente'")
+    .bind(id, ahora.toISOString()).run();
+  return r.meta.changes === 1;
+}
+export const soltarLink = (db, id) => db.prepare("UPDATE suscripciones SET link_usado_en = NULL WHERE id = ?1 AND estado = 'pendiente'").bind(id).run();
+
+// Marcas de un solo dueño, en sync_estado.
+export async function tomarMarca(db, clave, ahora) {
+  return (await db.prepare('INSERT INTO sync_estado (clave, valor) VALUES (?1, ?2) ON CONFLICT (clave) DO NOTHING').bind(clave, ahora.toISOString()).run()).meta.changes === 1;
+}
+export const soltarMarca = (db, clave) => db.prepare('DELETE FROM sync_estado WHERE clave = ?1').bind(clave).run();
+export const hayMarca = async (db, clave) => Boolean(await db.prepare('SELECT 1 FROM sync_estado WHERE clave = ?1').bind(clave).first());
+
+const lista = async (consulta) => (await consulta.all()).results;
+export const linksCulqiSinResolver = (db, antesDe, limite) => lista(db.prepare(
+  `SELECT * FROM suscripciones WHERE pasarela = 'culqi' AND estado = 'pendiente' AND reserva_id IS NULL AND link_usado_en < ?1 ORDER BY actualizado_en LIMIT ?2`,
+).bind(antesDe, limite));
+export const penalidadesCulqiSinResolver = (db, antesDe, limite) => lista(db.prepare(
+  `SELECT s.*, k.valor AS desde FROM sync_estado k JOIN suscripciones s ON k.clave = 'pen_cobro:' || s.id WHERE k.valor < ?1 ORDER BY k.valor DESC LIMIT ?2`,
+).bind(antesDe, limite));
+export const culqiPorCobrar = (db, ahora, limite) => lista(db.prepare(
+  `SELECT s.* FROM suscripciones s LEFT JOIN sus_proximo p ON p.clave = 's:' || s.id
+   WHERE s.pasarela = 'culqi' AND s.estado = 'activa' AND s.mp_preapproval_id IS NOT NULL AND (p.fecha IS NULL OR p.fecha <= ?1) ORDER BY p.actualizado_en LIMIT ?2`,
+).bind(ahora, limite));
 
 // Un cobro aprobado suma una sola vez aunque llegue repetido o por dos caminos a la vez:
 // el UPDATE solo pasa si ese pago todavía no figura como aprobado, en el mismo batch.
@@ -163,9 +205,9 @@ export async function cancelar(db, { id, motivo, ahora }) {
 export const crearHija = (db, { madreId, id, token, reservaId, cobros, cuota, precioMes, precio3m, penalidad, ahora }) => db.prepare(
   `INSERT INTO suscripciones (id, token, reserva_id, nombre, email, dni, whatsapp, producto, duracion_meses, cuota_centimos, precio_mes_centimos,
      precio_3m_centimos, penalidad_centimos, estado, cobros_aprobados, cancelada_en, motivo_cancelacion, penalidad_estado, creado_por,
-     acepto_condiciones_version, creado_en, actualizado_en, personas, pareja_de)
+     acepto_condiciones_version, creado_en, actualizado_en, personas, pareja_de, pasarela)
    SELECT ?1, ?2, ?3, nombre, email, dni, whatsapp, producto, duracion_meses, ?4, ?5, ?6, ?7, 'cancelada', cobros_aprobados, ?8, 'paciente_boton',
-     CASE WHEN ?7 > 0 THEN 'pendiente' ELSE 'no_aplica' END, creado_por, acepto_condiciones_version, ?8, ?8, 1, id
+     CASE WHEN ?7 > 0 THEN 'pendiente' ELSE 'no_aplica' END, creado_por, acepto_condiciones_version, ?8, ?8, 1, id, pasarela
    FROM suscripciones WHERE id = ?9 AND estado = 'activa' AND personas = 2 AND cobros_aprobados = ?10
      AND NOT EXISTS (SELECT 1 FROM suscripciones WHERE pareja_de = ?9 AND reserva_id = ?3)`,
 ).bind(id, token, reservaId, cuota, precioMes, precio3m, penalidad, ahora.toISOString(), madreId, cobros);

@@ -8,14 +8,15 @@ import { json, readJson } from '../http.mjs';
 import * as repo from '../reservas/repo.mjs';
 import { cotizar } from '../reservas/catalogo.mjs';
 import { alertaEquipo, procesarPago } from '../reservas/confirmar.mjs';
-import { culqiAbierto } from '../pagos/culqi.mjs';
+import { culqiAbierto, esOrigenCulqi, MARGEN_BUSQUEDA_MS, MSJ_CULQI_APAGADO } from '../pagos/culqi.mjs';
+import * as sus from '../suscripciones/repo.mjs';
+import { resolverIntento, suscribirConCulqi } from '../suscripciones/culqi.mjs';
+import { procesarPagoPenalidad } from '../suscripciones/penalidad.mjs';
+import { avisoDeSuscripcion, marcaPenalidad, MSJ_EN_CURSO } from './suscripciones-culqi.mjs';
 
 const bad = (status, error, extra = {}) => json(status, { ok: false, error, ...extra });
-// Lo que entrega la ventana de Culqi: token de tarjeta o de Yape. Nunca se guarda ni se registra.
-const ORIGEN = /^(tkn|ype)_(test|live)_[A-Za-z0-9]{8,64}$/;
 const PAGADA = ['confirmada', 'pagada_sin_hora'];
-const MARGEN_BUSQUEDA_MS = 5 * 60000; // el reloj de Culqi puede ir distinto al nuestro
-export const MSJ_EN_CURSO = 'Estamos revisando tu pago. No pagues de nuevo: te escribimos apenas se confirme.';
+const VIEJO_MS = 2 * 60000; // un pedido que cobra ya no sigue vivo
 // ¿Alguna de estas filas (la reserva, o las dos de una pareja) tiene un cobro sin resolver?
 export const cobroPendiente = (filas) => filas.some((x) => x.cobro_en && ![...PAGADA, 'cancelada'].includes(x.estado));
 export const enCurso = () => bad(409, MSJ_EN_CURSO, { motivo: 'en_curso' });
@@ -35,10 +36,18 @@ const pagadorDe = (r) => ({ nombres: r.pagador_nombres, whatsapp: r.pagador_what
 export async function revisarCobro(deps, env, reserva) {
   const { r, monto } = await reservaYMonto(deps, reserva);
   if (!r.cobro_en || PAGADA.includes(r.estado)) return PAGADA.includes(r.estado);
+  if (r.forma_pago === 'mensual') return revisarMensual(deps, env, r);
   const pago = await deps.culqi.buscarCargo({ reservaId: r.id, email: r.pagador_email, montoCentimos: monto,
     desde: new Date(Date.parse(r.cobro_en) - MARGEN_BUSQUEDA_MS) });
   if (!pago) return false;
   return PAGADA.includes((await procesarPago(deps, env, pago.id, { reservaId: r.id, pago })).estado);
+}
+
+async function revisarMensual(deps, env, r) {
+  const s = await sus.porReserva(deps.db, r.id);
+  const viejo = deps.ahora().getTime() - Date.parse(r.cobro_en) > VIEJO_MS;
+  if (s && await resolverIntento(deps, env, s, { viejo }) === 'libre') await repo.soltarCobro(deps.db, r.id);
+  return PAGADA.includes((await repo.reservaPorId(deps.db, r.id)).estado);
 }
 
 // Un solo correo por cobro; si el correo no sale, queda para la siguiente vuelta del cron.
@@ -61,12 +70,12 @@ export async function handleCobrarCulqi(request, env, deps) {
   const d = await readJson(request);
   const leida = await repo.reservaPorToken(deps.db, String(d.token || ''));
   if (!leida) return bad(404, 'No encontramos tu reserva. Vuelve a elegir tu hora.');
-  if (!culqiAbierto(env)) return bad(503, 'El pago con este link no está disponible por ahora. Escríbenos por WhatsApp.');
+  if (!culqiAbierto(env)) return bad(503, MSJ_CULQI_APAGADO);
   const { r, monto } = await reservaYMonto(deps, leida);
-  if (r.pasarela !== 'culqi' || typeof d.origen !== 'string' || !ORIGEN.test(d.origen)) return bad(400, 'Datos inválidos');
+  if (r.pasarela !== 'culqi' || !esOrigenCulqi(d.origen)) return bad(400, 'Datos inválidos');
   if (PAGADA.includes(r.estado)) return json(200, { ok: true, estado: r.estado });
   if (r.cobro_en) return enCurso();
-  if (r.estado === 'apartada' || r.forma_pago !== 'completo') return bad(400, 'Vuelve a tocar «Pagar» para continuar.');
+  if (r.estado === 'apartada' || !['completo', 'mensual'].includes(r.forma_pago)) return bad(400, 'Vuelve a tocar «Pagar» para continuar.');
 
   const ahora = deps.ahora();
   if (!(await repo.marcarCobro(deps.db, r.id, ahora))) {
@@ -76,9 +85,29 @@ export async function handleCobrarCulqi(request, env, deps) {
   }
   // Desde aquí puede haber plata de por medio: si la persona pierde la conexión, Cloudflare corta el pedido a la
   // mitad salvo que el trabajo quede registrado con waitUntil.
-  const trabajo = cobrarYConfirmar(deps, env, { r, monto, d });
+  const trabajo = r.forma_pago === 'mensual' ? suscribirYConfirmar(deps, env, { r, d }) : cobrarYConfirmar(deps, env, { r, monto, d });
   deps.enSegundoPlano?.(trabajo.catch((e) => console.error('cobrar-culqi', e)));
   return trabajo;
+}
+
+// Pago mensual: la cita se confirma con el primer cobro hecho (procesarCobro), que Culqi hace en segundos.
+async function suscribirYConfirmar(deps, env, { r, d }) {
+  const s = await sus.porReserva(deps.db, r.id);
+  if (s?.pasarela !== 'culqi' || s.estado !== 'pendiente') {
+    await repo.soltarCobro(deps.db, r.id);
+    return bad(400, 'Vuelve a tocar «Pagar» para continuar.');
+  }
+  const x = await suscribirConCulqi(deps, env, s, { origen: d.origen, tds: d.tds && typeof d.tds === 'object' ? d.tds : null });
+  if (x.tipo === 'cobrada') {
+    const { estado } = await repo.reservaPorId(deps.db, r.id);
+    if (PAGADA.includes(estado)) return json(200, { ok: true, estado });
+  }
+  if (['cobrada', 'incierto'].includes(x.tipo)) {
+    return enRevision(deps, env, r, x.tipo === 'cobrada' ? 'Culqi hizo el primer cobro mensual, pero la cita no quedó confirmada.' : 'Culqi no confirmó el primer cobro mensual y no sabemos si pasó.');
+  }
+  await repo.soltarCobro(deps.db, r.id);
+  if (x.tipo === '3ds') return json(200, { ok: true, requiere_3ds: true });
+  return x.tipo === 'rechazado' ? bad(402, x.mensaje, { motivo: 'rechazado' }) : bad(503, x.mensaje);
 }
 
 async function cobrarYConfirmar(deps, env, { r, monto, d }) {
@@ -121,13 +150,35 @@ async function cobrarYConfirmar(deps, env, { r, monto, d }) {
 // Culqi avisa un cobro o una devolución. Su guía no describe una firma, así que el aviso no se cree: solo se
 // toma el id del cobro y se le pregunta a Culqi qué pasó. Quien invente avisos solo logra que preguntemos.
 const CARGO = /\bchr_(?:test|live)_[A-Za-z0-9]{8,64}\b/;
+const SUSCRIPCION = /\bsxn_(?:test|live)_[A-Za-z0-9]{8,64}\b/;
+const deCulqi = (s) => s?.pasarela === 'culqi';
 
 export async function handleWebhookCulqi(request, env, deps) {
   if (request.method !== 'POST') return bad(405, 'Método no permitido');
-  const id = (await request.text().catch(() => '')).slice(0, 50000).match(CARGO)?.[0];
-  if (!id) return json(200, { ok: true, ignorado: true });
+  const texto = (await request.text().catch(() => '')).slice(0, 50000);
+  const id = texto.match(CARGO)?.[0];
+  const susId = texto.match(SUSCRIPCION)?.[0];
+  if (!id && !susId) return json(200, { ok: true, ignorado: true });
   try {
+    if (!id) {
+      const s = await sus.porPreapproval(deps.db, susId);
+      if (!deCulqi(s)) return json(200, { ok: true, ignorado: true });
+      await avisoDeSuscripcion(deps, env, s);
+      return json(200, { ok: true });
+    }
     const pago = await deps.culqi.obtenerCargo(id);
+    if (pago.suscripcion_id) {
+      const s = await sus.porId(deps.db, pago.suscripcion_id);
+      if (!deCulqi(s)) return json(200, { ok: true, ignorado: true });
+      await avisoDeSuscripcion(deps, env, s, pago);
+      return json(200, { ok: true });
+    }
+    if (pago.external_reference?.startsWith('pen-')) {
+      await procesarPagoPenalidad(deps, env, pago);
+      const s = await sus.porId(deps.db, pago.external_reference.slice(4));
+      if (s?.penalidad_estado === 'pagada') await sus.soltarMarca(deps.db, marcaPenalidad(s));
+      return json(200, { ok: true });
+    }
     const r = pago.external_reference ? await repo.reservaPorId(deps.db, pago.external_reference) : null;
     // La cuenta también cobra por otros lados (CulqiLink, a mano): eso no es de la web.
     if (r?.pasarela !== 'culqi') return json(200, { ok: true, ignorado: true });

@@ -17,10 +17,10 @@ import { horasLibres } from '../reservas/disponibilidad.mjs';
 import { resolverDia } from '../reservas/config-disponibilidad.mjs';
 import { cargarConfig } from '../reservas/repo-disponibilidad.mjs';
 import { cotizar } from '../reservas/catalogo.mjs';
-import { culqiAbierto } from '../pagos/culqi.mjs';
+import { culqiAbierto, MSJ_CULQI_APAGADO, ventanaCulqi } from '../pagos/culqi.mjs';
 import { leerLinkPago } from '../pagos/links.mjs';
 import { cobroPendiente, enCurso, revisarCobro } from './culqi.mjs';
-import { culqiConYape, esCulqi } from '../../src/data/pasarelas.js';
+import { esCulqi, nombrePasarela } from '../../src/data/pasarelas.js';
 import { esPareja, inicioSegunda } from '../reservas/pareja.mjs';
 import { tipoDeReserva } from '../agenda/tipos.mjs';
 import { correoResumenNoPagadas } from '../reservas/correos.mjs';
@@ -171,7 +171,7 @@ export function vista(r, deps, env, ultimo = null, pareja = null) {
     // Pago por transferencia: el código que el paciente manda con su comprobante y el equipo busca en el panel.
     ...(r.forma_pago === 'transferencia' ? { codigo: codigoReserva(r.pareja_id ?? r.id) } : {}),
     cobros: precio?.cobros ?? null,
-    formas: formasDe(env, r.producto, r.duracion_meses, r.pasarela),
+    formas: formasDe(env, r.producto, r.duracion_meses),
     forma_fija: !(pareja ?? [r]).every(soloApartada),
     ...extra,
   };
@@ -224,9 +224,7 @@ export const suscripcionesAbiertas = (env) => env?.SUSCRIPCIONES_ABIERTAS === '1
 
 // Por qué una compra de esa duración no se puede pagar con un cobro cada mes (null si se puede).
 // Una sola regla para /apartar, /pagar y `formas`.
-function sinMensual(env, duracion, pasarela) {
-  // Con Culqi, por ahora, solo el pago único (spec 2026-12-29-culqi-design, entrega 1).
-  if (pasarela === 'culqi') return 'Este link es para un solo pago. Si prefieres pagar cada mes, escríbenos por WhatsApp.';
+function sinMensual(env, duracion) {
   if (!suscripcionesAbiertas(env)) return 'El pago mensual todavía no está disponible.';
   // El mes a mes se paga una sola vez: el cobro automático sin fin quedó fuera (Alejandro, 2026-11-06).
   if (Number(duracion) === 1) return 'El plan de 1 mes se paga una sola vez, sin cobro automático.';
@@ -237,10 +235,10 @@ function sinMensual(env, duracion, pasarela) {
 // datos y pago pregunte «¿Cómo quieres pagar?» (Alejandro, 22-dic-2026). `mensual` es null si esa compra
 // no se puede pagar cada mes (1 mes, producto sin cobro mensual o pago mensual cerrado). null si el
 // producto no se vende en /reservar/.
-export function formasDe(env, producto, duracion, pasarela = 'mercadopago') {
+export function formasDe(env, producto, duracion) {
   const completo = cotizar(producto, duracion, 'completo');
   if (!completo) return null;
-  const m = sinMensual(env, duracion, pasarela) ? null : cotizar(producto, duracion, 'mensual');
+  const m = sinMensual(env, duracion) ? null : cotizar(producto, duracion, 'mensual');
   return {
     completo: { monto_centimos: completo.monto_centimos },
     mensual: m ? { monto_centimos: m.monto_centimos, cobros: m.cobros ?? null, precio_mes_centimos: m.precio_mes_centimos ?? null,
@@ -279,7 +277,7 @@ export async function handleApartar(request, env, deps) {
     pasarela = link.pasarela;
     if (!culqiAbierto(env)) return bad(400, 'Este link no está disponible por ahora. Escríbenos por WhatsApp.', { motivo: 'link' });
   }
-  const motivo = forma === 'mensual' ? sinMensual(env, d.duracion, pasarela) : null;
+  const motivo = forma === 'mensual' ? sinMensual(env, d.duracion) : null;
   if (motivo) return bad(400, motivo);
   const precio = cotizar(d.producto, Number(d.duracion), forma);
   if (!precio || !MODALIDADES.has(d.modalidad) || !INICIO.test(d.inicio || '') || !nutriValida(deps, d.nutricionista)) return bad(400, 'Datos inválidos');
@@ -321,7 +319,7 @@ export async function handleApartar(request, env, deps) {
       nutricionista: { id: n.id, nombre: n.nombre },
       forma, precio_mes_centimos: precio.precio_mes_centimos ?? null, precio_3m_centimos: precio.precio_3m_centimos ?? null, cobros: precio.cobros ?? null,
       // La forma se elige al pagar (22-dic-2026): lo que cuesta cada una; recién apartada, todavía se puede cambiar.
-      pasarela, formas: formasDe(env, d.producto, precio.duracion_meses, pasarela), forma_fija: false,
+      pasarela, formas: formasDe(env, d.producto, precio.duracion_meses), forma_fija: false,
     });
   } catch (e) {
     console.error('apartar', e);
@@ -376,7 +374,7 @@ async function apartarPareja(request, env, deps, { d, precio, forma, pasarela, f
     por_persona_centimos: precio.por_persona_centimos, requiere_dni: precio.requiereDni, inicio: a.inicio_utc, inicio_segunda: b.inicio_utc,
     etiqueta: etiquetaLima(a.inicio_utc), modalidad: d.modalidad, nutricionista: { id: n.id, nombre: n.nombre },
     forma, precio_mes_centimos: precio.precio_mes_centimos ?? null, precio_3m_centimos: precio.precio_3m_centimos ?? null, cobros: precio.cobros ?? null,
-    pasarela, formas: formasDe(env, d.producto, precio.duracion_meses, pasarela), forma_fija: false,
+    pasarela, formas: formasDe(env, d.producto, precio.duracion_meses), forma_fija: false,
   });
 }
 
@@ -404,7 +402,7 @@ const filasDe = async (deps, r) => (r.pareja_id ? repo.reservasDePareja(deps.db,
 
 // Si esa compra no se puede pagar con la forma pedida, el mismo 400 que daría /apartar; null si se puede.
 function rechazoDeForma(env, r, forma) {
-  const motivo = forma === 'mensual' ? sinMensual(env, r.duracion_meses, r.pasarela) : null;
+  const motivo = forma === 'mensual' ? sinMensual(env, r.duracion_meses) : null;
   if (motivo) return bad(400, motivo);
   return cotizar(r.producto, r.duracion_meses, forma) ? null : bad(400, 'Datos inválidos');
 }
@@ -460,7 +458,7 @@ export async function handlePagar(request, env, deps) {
       dispositivo: d.dispositivo, retencionHasta: res.retencion_hasta, ahora });
   } catch (e) {
     console.error('pagar', e);
-    return bad(503, 'No pudimos abrir Mercado Pago. Intenta de nuevo.');
+    return bad(503, `No pudimos abrir ${nombrePasarela(r)}. Intenta de nuevo.`);
   }
 }
 
@@ -542,6 +540,7 @@ async function bloqueoPorDeuda(deps, env, documentos) {
   return null;
 }
 
+const apellidosDe = (g) => [g.apellido_paterno, g.apellido_materno].filter(Boolean).join(' ');
 const nombreDe = (g) => [g.nombres, g.apellido_paterno, g.apellido_materno].filter(Boolean).join(' ');
 
 // Pago mensual: la suscripción (recibos, «Cancelar mi plan», penalidad) es de quien paga y apunta a
@@ -549,11 +548,15 @@ const nombreDe = (g) => [g.nombres, g.apellido_paterno, g.apellido_materno].filt
 async function iniciarMensual(env, deps, { reserva: r, pagador, titulo, cobros, fila, ahora }) {
   const nombrePagador = nombreDe(pagador);
   const existente = await sus.porReserva(deps.db, r.id);
+  const conCulqi = esCulqi(r);
+  if (conCulqi && !culqiAbierto(env)) return bad(503, MSJ_CULQI_APAGADO);
   const id = existente?.id ?? crypto.randomUUID();
   if (existente) {
     if (existente.estado !== 'pendiente') {
       return bad(409, 'Tu pago mensual ya está registrado. Escríbenos por WhatsApp si necesitas ayuda.', { motivo: 'suscripcion_existente' });
     }
+    // Con Culqi, un intento guardado es uno que todavía no se resolvió (suscripciones/culqi.mjs lo suelta si no cobró).
+    if (conCulqi && existente.mp_plan_id) return enCurso();
     // Ya autorizó en Mercado Pago y falta el primer cobro: un plan nuevo dejaría dos suscripciones cobrando.
     if (existente.mp_preapproval_id || existente.mp_plan_id) {
       let pre;
@@ -573,9 +576,10 @@ async function iniciarMensual(env, deps, { reserva: r, pagador, titulo, cobros, 
     await sus.actualizarContacto(deps.db, id, { nombre: nombrePagador, email: pagador.email, dni: pagador.documento, whatsapp: pagador.whatsapp, ahora });
   } else {
     await sus.crear(deps.db, { id, token: randomToken(), reserva_id: r.id, nombre: nombrePagador, email: pagador.email, dni: pagador.documento,
-      whatsapp: pagador.whatsapp, producto: r.producto, duracion_meses: r.duracion_meses, ...fila, estado: 'pendiente',
+      whatsapp: pagador.whatsapp, producto: r.producto, duracion_meses: r.duracion_meses, ...fila, estado: 'pendiente', pasarela: r.pasarela,
       acepto_condiciones_version: CONDICIONES_VERSION, creado_en: ahora.toISOString() });
   }
+  if (conCulqi) return json(200, { ok: true, culqi: ventanaCulqi(env, { titulo, montoCentimos: fila.cuota_centimos, email: pagador.email, nombres: pagador.nombres, apellidos: apellidosDe(pagador), mensual: true }) });
   // Un plan por suscripción y sin correo: Mercado Pago exige que payer_email sea el de la cuenta que paga.
   // Cada reintento crea un plan distinto (key con el número de plan): lo que salga de uno anterior
   // se reconoce como de un plan reemplazado.
@@ -606,13 +610,12 @@ async function iniciarMensual(env, deps, { reserva: r, pagador, titulo, cobros, 
 // Con Culqi no se crea nada todavía: se devuelve lo que necesita su ventana y cobra /cobrar-culqi.
 async function abrirPreferencia(env, deps, { reserva: r, titulo, montoCentimos, pagador, dispositivo, retencionHasta, ahora }) {
   if (esCulqi(r)) {
-    if (!culqiAbierto(env)) return bad(503, 'El pago con este link no está disponible por ahora. Escríbenos por WhatsApp.');
-    return json(200, { ok: true, culqi: { llave: env.CULQI_PUBLIC_KEY, monto_centimos: montoCentimos, titulo, email: pagador.email, nombres: pagador.nombres,
-      apellidos: [pagador.apellido_paterno, pagador.apellido_materno].filter(Boolean).join(' '), yape: culqiConYape(montoCentimos) } });
+    if (!culqiAbierto(env)) return bad(503, MSJ_CULQI_APAGADO);
+    return json(200, { ok: true, culqi: ventanaCulqi(env, { titulo, montoCentimos, email: pagador.email, nombres: pagador.nombres, apellidos: apellidosDe(pagador) }) });
   }
   const pref = await deps.mp.crearPreferencia({
     reservaId: r.id, titulo, montoCentimos, dispositivo: idDispositivo(dispositivo),
-    pagador: pagadorMp({ nombres: pagador.nombres, apellidos: [pagador.apellido_paterno, pagador.apellido_materno].filter(Boolean).join(' '),
+    pagador: pagadorMp({ nombres: pagador.nombres, apellidos: apellidosDe(pagador),
       email: pagador.email, tipoDocumento: pagador.tipo_documento, documento: pagador.documento, whatsapp: pagador.whatsapp }),
     venceEn: new Date(retencionHasta), ahora, urlRetorno: `${siteUrl(env)}/reservar/listo/?r=${r.token}`,
     urlNotificacion: `${siteUrl(env)}/api/reservas/webhook-mp`,
@@ -662,7 +665,7 @@ async function pagarPareja(env, deps, d, r) {
       dispositivo: d.dispositivo, retencionHasta: a2.retencion_hasta, ahora });
   } catch (e) {
     console.error('pagar pareja', e);
-    return bad(503, 'No pudimos abrir Mercado Pago. Intenta de nuevo.');
+    return bad(503, `No pudimos abrir ${nombrePasarela(r)}. Intenta de nuevo.`);
   }
 }
 

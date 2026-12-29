@@ -200,7 +200,7 @@ import '../../styles/reservar.css';
       h1.textContent = 'Gracias.';
       const p = document.createElement('p');
       p.className = 'rs-lead';
-      p.textContent = 'Mercado Pago todavía está confirmando tu autorización. Apenas lo haga, te llega un correo con tu cita.';
+      p.textContent = `${nombrePasarela(ultima)} todavía está confirmando tu pago. Apenas lo haga, te llega un correo con tu cita.`;
       raiz.replaceChildren(h1, p);
     } else pintarSinConfirmar();
   }

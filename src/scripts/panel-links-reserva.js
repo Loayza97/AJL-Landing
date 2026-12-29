@@ -4,7 +4,7 @@
 // (2026-11-11, antes el módulo «Cobrar con suscripción») crea un link de un solo uso a nombre del paciente
 // (/suscribirse/?l=…, vence en 7 días) que cobra mes a mes sin agendar: para quien ya tiene su cita.
 // Con Culqi encendido se elige con qué se cobra (29-dic-2026): ese link lleva además un código (&k=…) que da el
-// servidor. Mercado Pago viene marcado siempre; Culqi, por ahora, solo en un pago.
+// servidor. Mercado Pago viene marcado siempre.
 import { conCodigo, consejoPago } from '../data/links-reserva.js';
 
 const caja = document.getElementById('gen-link');
@@ -53,12 +53,7 @@ if (caja) {
     }
     if (!puedeMensual) radio('completo').checked = true;
     $('#gen-nombre-campo').hidden = !sinCita;
-    const puedeCulqi = culqiAbierto && !mensual && !sinCita;
     $('#gen-pasarela-campo').hidden = !culqiAbierto;
-    $('#gen-pasarela-nota').hidden = puedeCulqi;
-    pasarela('culqi').disabled = !puedeCulqi;
-    pasarela('culqi').closest('label').classList.toggle('lk-op--off', !puedeCulqi);
-    if (!puedeCulqi) pasarela('mercadopago').checked = true;
     $('#gen-resumen').textContent = completa ? `Solo si ya tiene una suscripción de 3 meses de ${p.nombre} · ${d.cuota} al mes × ${d.meses} (membresía, solo tarjeta) · el primer cobro es el día que la activa · no agenda cita · el link sirve una vez y vence en 7 días${puedeMensual ? '' : ' · el pago mensual está cerrado'}`
       : p.pareja ? `${p.nombre} · ${p.precio} · eligen un bloque de 2 horas, llenan los datos de los dos y pagan${parejasAbiertas ? '' : ' · la venta web de parejas está cerrada: el link no funcionará'}`
       : !d ? `${p.nombre} · ${p.precio} · un solo pago`
@@ -68,7 +63,7 @@ if (caja) {
             + (d.meses === 1 ? ' · el mes a mes no tiene pago mensual automático' : '');
     // Los medios que se leen arriba son los de Mercado Pago; con Culqi, las cuotas y Yape dependen de la tarjeta y del monto.
     if (pasarela('culqi').checked) $('#gen-resumen').textContent = $('#gen-resumen').textContent.replace(' (tarjeta hasta 12 cuotas o Yape)', '')
-      + (p.pareja && p.precio.includes('al mes') ? ' · con Culqi, solo en un pago' : ' · con Culqi') + ' (tarjeta, o Yape hasta S/2 000)';
+      + (mensual || sinCita ? ' · con Culqi' : ' · con Culqi (tarjeta, o Yape en un solo pago de hasta S/2 000)');
     $('#gen-crear').textContent = sinCita ? 'Crear link de un solo uso' : 'Generar link';
     revisar();
     $('#gen-creado').hidden = true;
@@ -105,9 +100,9 @@ if (caja) {
 
   $('#gen-crear').addEventListener('click', async () => {
     const { p, d, mensual, sinCita, completa } = eleccion();
+    const con = pasarela('culqi').checked ? 'culqi' : 'mercadopago';
     if (!sinCita) {
       let ruta = d ? (mensual ? d.rutaMensual : d.ruta) : p.ruta;
-      const con = pasarela('culqi').checked ? 'culqi' : 'mercadopago';
       if (con === 'culqi') {
         const j = await pedirLink('/api/equipo/links-pago', { producto: p.id, duracion: d?.meses ?? p.meses ?? 1 });
         if (!j) return;
@@ -121,9 +116,9 @@ if (caja) {
         : 'Aquí puedes elegir tu hora y pagar tu plan de AJL Nutrición:', con);
       return;
     }
-    const j = await pedirLink('/api/equipo/suscripciones', { nombre: $('#gen-nombre').value, producto: completa ? d.id : p.id, meses: d.meses });
+    const j = await pedirLink('/api/equipo/suscripciones', { nombre: $('#gen-nombre').value, producto: completa ? d.id : p.id, meses: d.meses, pasarela: con });
     if (!j) return;
-    mostrar(j.url, completa ? 'Activa aquí tu renovación con AJL Nutrición para completar tus 6 meses (sirve una sola vez):' : 'Activa tu plan de AJL Nutrición aquí (sirve una sola vez):');
+    mostrar(j.url, completa ? 'Activa aquí tu renovación con AJL Nutrición para completar tus 6 meses (sirve una sola vez):' : 'Activa tu plan de AJL Nutrición aquí (sirve una sola vez):', con);
     $('#gen-nombre').value = '';
     revisar();
   });

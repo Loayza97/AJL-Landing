@@ -817,9 +817,9 @@ async function pagarCulqi(cobro, alAbrir = (c) => { c.token = { id: 'tkn_test_ab
   return { ...r, antes, cobros: r.llamadas.filter((l) => l.url.startsWith('/api/reservas/cobrar-culqi')) };
 }
 
-test('Culqi: el botón dice tarjeta o Yape; al cobrar va a la página final', async () => {
+test('Culqi: al cobrar avisa que está procesando y va a la página final', async () => {
   const { tomar, cobros } = await pagarCulqi(json(200, { ok: true, estado: 'confirmada' }));
-  assert.equal(tomar('#p4-pagar').textContent, 'Pagar S/250 con tarjeta o Yape');
+  assert.equal(tomar('#p4-pagar').textContent, 'Procesando tu pago…');
   assert.equal(location.href, '/reservar/listo/?r=tok-c');
   assert.equal(JSON.parse(cobros[0].init.body).token, 'tok-c');
 });
@@ -832,6 +832,7 @@ test('Culqi: rechazada muestra el motivo y deja intentar de nuevo', async () => 
 test('Culqi: cerrar la ventana reactiva el botón y no cobra', async () => {
   const { tomar, cobros } = await pagarCulqi(null, (c) => { c.closeCheckout(); c.close(); });
   assert.equal(tomar('#p4-pagar').disabled, false);
+  assert.equal(tomar('#p4-pagar').textContent, 'Pagar S/250 con tarjeta o Yape');
   assert.equal(cobros.length, 0);
 });
 test('Culqi: sin saber si se cobró, va a la espera y el botón sigue apagado', async () => {

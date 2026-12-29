@@ -15,6 +15,9 @@ import { PREFIJO_PLAN } from '../reservas/mercadopago.mjs';
 import { esHechaAMano, registrarCobroExterno, avisarCobro } from './externas.mjs';
 import { conReintento, dormir, PAUSA_MS } from './reintento.mjs';
 import { marcarAutorizada, avisarSinCobro } from './sin-cobro.mjs';
+import { sincronizarCulqi } from './culqi.mjs';
+import { conPasarela } from '../pagos/pasarela.mjs';
+import { esCulqi, nombrePasarela } from '../../src/data/pasarelas.js';
 
 // authorized payment que Mercado Pago ya no reintentará.
 export const ESTADO_COBRO_FALLIDO = 'cancelled';
@@ -51,19 +54,20 @@ export async function alPaciente(deps, env, s, correo) {
 export async function avisarBaja(deps, env, id, { tipoEquipo, penalidad, penalidadPagada = false, porCobroFallido = false }) {
   const s = await sus.porId(deps.db, id);
   await Promise.all([
-    alPaciente(deps, env, s, correoBaja({ nombre: s.nombre?.split(' ')[0] ?? '', titulo: titulo(s), penalidad, penalidadPagada, porCobroFallido })),
+    alPaciente(deps, env, s, correoBaja({ nombre: s.nombre?.split(' ')[0] ?? '', titulo: titulo(s), penalidad, penalidadPagada, porCobroFallido, pasarela: nombrePasarela(s) })),
     avisarFijas(deps, env, correoEquipoSuscripcion(tipoEquipo, s, { penalidad })),
   ]);
 }
 
-// Si Mercado Pago no cancela, el plan sigue cobrando: se avisa al equipo para cancelarlo a mano.
+// Si la pasarela no cancela, el plan sigue cobrando: se avisa al equipo para cancelarlo a mano.
 export async function cancelarEnMp(deps, env, s) {
   try {
-    await deps.mp.cancelarSuscripcion(s.mp_preapproval_id);
+    await conPasarela(deps, s).mp.cancelarSuscripcion(s.mp_preapproval_id);
   } catch (e) {
-    console.error('cancelar en Mercado Pago', s.id, e);
-    await avisarFijas(deps, env, correoEquipoAlerta({ asunto: 'Cancelar a mano en Mercado Pago',
-      detalle: `${s.nombre}: no se pudo cancelar su suscripción ${s.mp_preapproval_id} en Mercado Pago. Cancélala a mano para que no se le siga cobrando.` }));
+    const donde = nombrePasarela(s);
+    console.error('cancelar en', donde, s.id, e);
+    await avisarFijas(deps, env, correoEquipoAlerta({ asunto: `Cancelar a mano en ${donde}`,
+      detalle: `${s.nombre}: no se pudo cancelar su suscripción ${s.mp_preapproval_id} en ${donde}. Cancélala a mano para que no se le siga cobrando.` }));
   }
 }
 
@@ -71,7 +75,7 @@ export async function cancelarEnMp(deps, env, s) {
 // y avisaría «Cancelar a mano» sin motivo (Mercado Pago cancela solo el preapproval cuyo primer cobro rechaza).
 export async function cancelarSiSigueVivo(deps, env, s) {
   try {
-    if ((await deps.mp.obtenerSuscripcion(s.mp_preapproval_id))?.status === 'cancelled') return;
+    if ((await conPasarela(deps, s).mp.obtenerSuscripcion(s.mp_preapproval_id))?.status === 'cancelled') return;
   } catch (e) {
     console.error('consultar antes de cancelar', s.id, s.mp_preapproval_id, e);
   }
@@ -162,14 +166,14 @@ const otraTarjeta = (s, preapprovalId, delPlan) => delPlan && s.mp_preapproval_i
 // puede saber, y se avisa como antes, para no perder una alerta real (spec 2026-11-09).
 const esPlanDeLaWeb = (reason) => reason == null || String(reason).startsWith(PREFIJO_PLAN);
 
-const ASUNTO_ANOMALO = 'Cobro tras baja o duplicado: devolver y cancelar en Mercado Pago';
+const asuntoAnomalo = (s) => `Cobro tras baja o duplicado: devolver y cancelar en ${nombrePasarela(s)}`;
 const ASUNTO_PLAN_VIEJO = 'Pago en un link viejo: asignarlo a mano';
 
 // Un cobro aprobado de un plan de la web que no conocemos se avisa (los planes hechos a mano se filtran antes).
 async function avisarPlanDesconocido(deps, env, ap, planId, preapprovalId) {
   const pago = ap.payment?.id ? await deps.mp.obtenerPago(String(ap.payment.id)) : null;
   if (pago?.status !== 'approved') return;
-  await avisarFijas(deps, env, correoEquipoAlerta({ asunto: ASUNTO_ANOMALO,
+  await avisarFijas(deps, env, correoEquipoAlerta({ asunto: asuntoAnomalo(null),
     detalle: `Mercado Pago cobró ${formatoSoles(Number(ap.transaction_amount))} en la suscripción ${preapprovalId} del plan ${planId}, que no es de ninguna suscripción del sitio. Revisa de quién es, devuelve ese pago si no corresponde y cancela la suscripción en Mercado Pago.` }));
 }
 
@@ -252,8 +256,8 @@ export async function procesarCobro(deps, env, authorizedId) {
       const motivo = reemplazado ? 'es de un link de pago que se reemplazó'
         : perdio ? 'el paciente ya pagó con otra suscripción del mismo plan'
           : `plan ${s.estado}${s.mp_preapproval_id && preapprovalId !== s.mp_preapproval_id ? `, la vigente es ${s.mp_preapproval_id}` : ''}`;
-      await avisarFijas(deps, env, correoEquipoAlerta({ asunto: ASUNTO_ANOMALO,
-        detalle: `${s.nombre}: Mercado Pago cobró ${formatoSoles(montoCentimos / 100)} en la suscripción ${preapprovalId}, que ya no corresponde (${motivo}). Devuelve ese pago y revisa que la suscripción quede cancelada en Mercado Pago.` }));
+      await avisarFijas(deps, env, correoEquipoAlerta({ asunto: asuntoAnomalo(s),
+        detalle: `${s.nombre}: ${nombrePasarela(s)} cobró ${formatoSoles(montoCentimos / 100)} en la suscripción ${preapprovalId}, que ya no corresponde (${motivo}). Devuelve ese pago y revisa que la suscripción quede cancelada en ${nombrePasarela(s)}.` }));
       await cancelarSiSigueVivo(deps, env, { ...s, mp_preapproval_id: preapprovalId });
     }
     return { estado: 'anomalo' };
@@ -383,6 +387,7 @@ export async function sincronizarPreapproval(deps, env, preapprovalId) {
 // pagó es otro. Primero los otros, al final el guardado: si uno nuevo cobró, se queda con la suscripción antes de
 // que un cobro viejo de la tarjeta rechazada pueda contar como baja. false: Mercado Pago no tiene ninguno todavía.
 export async function sincronizarSuscripcion(deps, env, s) {
+  if (esCulqi(s)) return (await sincronizarCulqi(deps, env, s)) !== 'sin_suscripcion';
   const pres = s.mp_plan_id ? (await deps.mp.buscarSuscripcionesDePlan(s.mp_plan_id)).filter((p) => p?.id) : [];
   // Sin preapproval guardado (el regreso no lo trajo): se guarda uno del plan, mejor uno que siga vivo.
   if (!s.mp_preapproval_id && pres.length) s = await asociar(deps, s, String((pres.find((p) => p.status !== 'cancelled') ?? pres[0]).id));
@@ -416,6 +421,12 @@ export async function barrerSuscripciones(deps, env) {
   for (const [i, s] of filas.entries()) {
     if (i) await esperar(PAUSA_MS);
     try {
+      if (esCulqi(s)) {
+        await conReintento(() => sincronizarCulqi(deps, env, s), esperar);
+        const { cobros_aprobados: numero } = await sus.porId(deps.db, s.id);
+        if (numero > s.cobros_aprobados) recuperados.push({ nombre: s.nombre, numero, cobros: s.duracion_meses > 1 ? s.duracion_meses : null, monto: s.cuota_centimos });
+        continue;
+      }
       for (const ap of await conReintento(() => deps.mp.buscarCobrosSuscripcion(s.mp_preapproval_id), esperar)) {
         if (ap?.payment?.id && await sus.cobroAprobado(deps.db, String(ap.payment.id))) continue;
         revisados++;

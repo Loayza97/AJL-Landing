@@ -630,14 +630,18 @@ async function enviarPago(datos, validar, { boton = $('#p4-pagar'), transferenci
 // el botón queda apagado para no pagar dos veces.
 async function cobrarConCulqi(datos, boton) {
   const token = estado.reserva.token;
+  // El primer cobro mensual tarda unos segundos: que se note que sigue en camino.
+  const texto = boton.textContent;
+  boton.textContent = 'Procesando tu pago…';
   estado.cobrando = true;
-  const r = await pagarConCulqi({ reservaToken: token, datos });
+  const r = await pagarConCulqi({ cuerpo: { token }, datos });
   estado.cobrando = false;
   if (['confirmada', 'pagada_sin_hora', 'revisando'].includes(r.estado)) {
     location.href = `/reservar/listo/?r=${encodeURIComponent(token)}`;
     return;
   }
-  if (r.estado === 'vencida') { abrirP3(r.mensaje || 'Se venció el tiempo para pagar. Elige tu hora de nuevo.'); return; }
+  if (r.estado === 'vencida') { boton.textContent = texto; abrirP3(r.mensaje || 'Se venció el tiempo para pagar. Elige tu hora de nuevo.'); return; }
+  boton.textContent = texto;
   boton.disabled = false;
   if (r.estado !== 'cerrada') $('#p4-error').textContent = r.mensaje || 'No pudimos cobrar. Intenta de nuevo.';
 }

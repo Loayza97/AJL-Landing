@@ -14,7 +14,7 @@ Web de AJL Nutrición: **https://www.ajlnutricion.com**, con reserva y pago en l
 | Base secundaria | Supabase: newsletter, reclamos, códigos de descuento, conversiones | `db/*.sql` |
 | Calendario | Google Calendar API (OAuth) | `server/reservas/google.mjs`, `scripts/google-oauth.mjs` |
 | Pagos | Mercado Pago (pagos y suscripciones) | `server/reservas/mercadopago.mjs` |
-| Pagos | Culqi (solo pago único, con link del panel) | `server/pagos/culqi.mjs`, `server/handlers/culqi.mjs` |
+| Pagos | Culqi (con link del panel) | `server/pagos/culqi.mjs`, `server/handlers/culqi.mjs`; mensual: `server/pagos/culqi-mensual.mjs`, `server/suscripciones/culqi.mjs`, `server/handlers/suscripciones-culqi.mjs` |
 | Correos | Resend | `server/correo.mjs` |
 | Tareas programadas (resumen, respaldo, revisión de agenda y de cobros) | Worker con cron; se despliega aparte: `npx wrangler deploy --config workers/resumen-cron/wrangler.toml` | `workers/resumen-cron/` |
 
@@ -176,8 +176,9 @@ El repo es **público**: nada secreto en el código ni en `wrangler.toml`.
 
 - El equipo lo elige en «Generar link de reserva»; el link lleva un código (`&k=…`). Sin ese código, todo sigue en Mercado Pago. Diseño: `docs/superpowers/specs/2026-12-29-culqi-design.md`.
 - **Encender y apagar:** `CULQI_ABIERTO` en `wrangler.toml` (`"1"` encendido, cualquier otro valor apagado) y las dos llaves como secretos. En la versión de prueba van las llaves `test`; en producción, las `live`. Aplica en el siguiente despliegue. Apagado, el panel no lo ofrece y los links de Culqi ya enviados dicen que escriban por WhatsApp: no pasan solos a Mercado Pago. Los avisos y devoluciones de pagos ya hechos siguen entrando mientras las llaves estén cargadas: no borrarlas al apagar.
-- **Aviso (webhook):** en CulqiPanel, `https://www.ajlnutricion.com/api/reservas/webhook-culqi` con los eventos de cargos y de devoluciones. El contenido no se cree: se toma el número del cargo y se le pregunta a Culqi.
+- **Aviso (webhook):** en CulqiPanel, `https://www.ajlnutricion.com/api/reservas/webhook-culqi` con los eventos de cargos, de devoluciones y de suscripciones. El contenido no se cree: se toma el número del cargo y se le pregunta a Culqi.
 - **«Pago con Culqi por revisar»** (correo al equipo): Culqi no respondió y no se sabe si cobró. La web lo busca cada 15 minutos por 24 horas y no deja pagar de nuevo esa reserva. Si en CulqiPanel el cobro no existe, el paciente tiene que recibir un link nuevo.
+- **Mensual:** Culqi guarda la tarjeta, cobra cada mes y corta al llegar a los cobros del plan. Los ids de Culqi (`pln_`, `sxn_`, `chr_`) van en las columnas `mp_*` de `suscripciones`; la columna `pasarela` dice de quién son. Todo lo que le hable a la pasarela sobre una suscripción que ya existe pasa por `conPasarela` (`server/pagos/pasarela.mjs`). Cada 15 minutos se revisan los intentos sin respuesta y las suscripciones cuya fecha de cobro ya pasó. Con una tarjeta rechazada, Culqi deja la suscripción viva para reintentar: la web la cancela antes de dejar probar otra.
 - **Probar la API con llaves de prueba:** `node --env-file=.dev.vars scripts/culqi-prueba.mjs`. Se niega a correr con llaves `live`.
 - Tarjetas de prueba: `4111 1111 1111 1111`, 09/30, 123 (aprobada); `4456 5300 0000 1096`, 07/30, 111 con el correo `review@culqi.com` (pide código del banco: 1234); `4000 0200 0000 0000`, 10/30, 354 (denegada); Yape `900 000 001` con cualquier código.
 

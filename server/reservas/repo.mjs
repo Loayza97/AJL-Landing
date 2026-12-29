@@ -307,7 +307,7 @@ export async function guardarDatosPareja(db, { a, b, pacientes, pagador, quienPa
 export async function marcarCobro(db, id, ahora) {
   const r = await db.prepare(
     `UPDATE reservas SET cobro_en = ?2, cobro_avisado_en = NULL, actualizado_en = ?2 WHERE id = ?1 AND pasarela = 'culqi' AND estado = 'pagando'
-       AND forma_pago = 'completo' AND retencion_hasta >= ?2 AND cobro_en IS NULL`,
+       AND forma_pago IN ('completo', 'mensual') AND retencion_hasta >= ?2 AND cobro_en IS NULL`,
   ).bind(id, ahora.toISOString()).run();
   return r.meta.changes === 1;
 }

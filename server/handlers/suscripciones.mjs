@@ -12,8 +12,12 @@ import { penalidadAlCancelar, detallePenalidad, condicionesSuscripcion } from '.
 import { avisarBaja, avisarPenalidadPendiente, barrerSuscripciones, MSJ_DEUDA, sincronizarSuscripcion } from '../suscripciones/procesar.mjs';
 import { revisarCobros } from '../suscripciones/revision.mjs';
 import { revisarCobrosPendientes } from './culqi.mjs';
+import { marcaPenalidad, MSJ_EN_CURSO, revisarMensualesCulqi } from './suscripciones-culqi.mjs';
+import { conPasarela } from '../pagos/pasarela.mjs';
+import { culqiAbierto, MSJ_CULQI_APAGADO, ventanaCulqi } from '../pagos/culqi.mjs';
+import { esCulqi, nombrePasarela } from '../../src/data/pasarelas.js';
 import { mismoToken } from './reservas.mjs';
-import { procesarPagoPenalidad, urlPagoPenalidad } from '../suscripciones/penalidad.mjs';
+import { abrirPagoPenalidad, procesarPagoPenalidad } from '../suscripciones/penalidad.mjs';
 import { sha256Hex } from '../tokens.mjs';
 import { CONDICIONES_VERSION } from '../../src/data/condiciones.js';
 import { esPareja } from '../reservas/pareja.mjs';
@@ -38,7 +42,7 @@ async function datosPareja(deps, env, s, m, penalidad) {
   const porPersona = dos && salidaPorPersona(s);
   // Retirarse y que la otra persona pague lo suyo: solo si quien se retira es quien paga (la pantalla lo
   // muestra en la fila de quien_paga_orden). Con MP_CAMBIO_MONTO apagado, toda salida de una persona es así.
-  const sinMonto = porPersona && porTraspaso(env, false);
+  const sinMonto = porPersona && porTraspaso(env, false, s);
   let limite = s.traspaso_estado === 'pendiente' ? s.traspaso_limite : null;
   let aTiempo = true;
   if (porPersona && (quienPaga !== null || sinMonto)) {
@@ -66,20 +70,23 @@ async function datosPareja(deps, env, s, m, penalidad) {
 const penalidadDe = (s) => (modo(s) === 'deuda' ? s.penalidad_centimos : modo(s) === 'activa' ? penalidadAlCancelar(s) : 0);
 
 async function cobrarPenalidad(env, deps, s) {
-  return json(200, { ok: true, url: await urlPagoPenalidad(env, deps, s) });
+  // Un pago de Culqi sin respuesta: no se ofrece otro.
+  if (esCulqi(s) && await sus.hayMarca(deps.db, marcaPenalidad(s))) return bad(409, MSJ_EN_CURSO, { motivo: 'en_curso' });
+  return json(200, { ok: true, ...(await abrirPagoPenalidad(env, deps, s)) });
 }
 
 async function cancelarYa(env, deps, s) {
+  const { mp } = conPasarela(deps, s);
   try {
-    if (s.mp_preapproval_id) await deps.mp.cancelarSuscripcion(s.mp_preapproval_id);
+    if (s.mp_preapproval_id) await mp.cancelarSuscripcion(s.mp_preapproval_id);
   } catch (e) {
-    console.error('cancelar en Mercado Pago', s.id, e);
+    console.error('cancelar en', nombrePasarela(s), s.id, e);
     // Si ya estaba cancelada en Mercado Pago (por ejemplo, desde la cuenta del paciente), la baja sigue.
     let pre = null;
     try {
-      pre = await deps.mp.obtenerSuscripcion(s.mp_preapproval_id);
+      pre = await mp.obtenerSuscripcion(s.mp_preapproval_id);
     } catch (e2) {
-      console.error('consultar suscripción en Mercado Pago', s.id, e2);
+      console.error('consultar suscripción', s.id, e2);
     }
     if (pre?.status !== 'cancelled') return bad(503, 'No pudimos cancelar en este momento. Intenta de nuevo en unos minutos o escríbenos por WhatsApp.');
   }
@@ -118,7 +125,7 @@ export async function handleSuscripcionCancelar(request, env, deps) {
   const penalidad = penalidadDe(s);
   if (request.method === 'GET') {
     return json(200, { ok: true, modo: m, titulo: titulo(s), cobros_aprobados: s.cobros_aprobados, duracion_meses: s.duracion_meses,
-      cuota_centimos: s.cuota_centimos, penalidad_centimos: penalidad, detalle: m === 'activa' ? detallePenalidad(s) : '',
+      pasarela: s.pasarela, cuota_centimos: s.cuota_centimos, penalidad_centimos: penalidad, detalle: m === 'activa' ? detallePenalidad(s) : '',
       ...(esMadrePareja(s) ? { pareja: await datosPareja(deps, env, s, m, penalidad) } : {}) });
   }
   try {
@@ -133,7 +140,7 @@ export async function handleSuscripcionCancelar(request, env, deps) {
           if (!r.ok) return bad(r.status, r.error);
           const madre = await sus.porId(deps.db, s.id);
           return json(200, { ok: true, salio: d.quien, cuota_centimos: madre.cuota_centimos, penalidad_centimos: r.hija.penalidad_centimos,
-            ...(r.url ? { url: r.url } : {}), ...(r.traspaso_limite ? { traspaso: true, traspaso_limite: r.traspaso_limite } : {}) });
+            ...r.pago, ...(r.traspaso_limite ? { traspaso: true, traspaso_limite: r.traspaso_limite } : {}) });
         }
       }
     }
@@ -143,7 +150,7 @@ export async function handleSuscripcionCancelar(request, env, deps) {
     return await cancelarYa(env, deps, s);
   } catch (e) {
     console.error('cancelar plan', e);
-    return bad(503, 'No pudimos abrir Mercado Pago. Intenta de nuevo.');
+    return bad(503, `No pudimos abrir ${nombrePasarela(s)}. Intenta de nuevo.`);
   }
 }
 
@@ -164,7 +171,7 @@ export async function handleSuscripcionLink(request, env, deps) {
     if (!s) return bad(410, MSJ_LINK);
     const c = condicionesSuscripcion(s.producto, s.duracion_meses);
     return json(200, { ok: true, nombre: s.nombre.split(' ')[0], titulo: c.titulo, cuota_centimos: s.cuota_centimos,
-      precio_mes_centimos: s.precio_mes_centimos, cobros: c.cobros, ahorro_centimos: s.precio_mes_centimos - s.cuota_centimos });
+      pasarela: s.pasarela, precio_mes_centimos: s.precio_mes_centimos, cobros: c.cobros, ahorro_centimos: s.precio_mes_centimos - s.cuota_centimos });
   }
   const d = await readJson(request);
   const s = await linkVigente(deps, d.l);
@@ -183,6 +190,12 @@ export async function handleSuscripcionLink(request, env, deps) {
     return bad(409, MSJ_DEUDA, { motivo: 'penalidad' });
   }
   const ahora = deps.ahora();
+  if (esCulqi(s)) {
+    if (!culqiAbierto(env)) return bad(503, MSJ_CULQI_APAGADO);
+    if (!(await sus.prepararLink(deps.db, { id: s.id, email, dni: documento, whatsapp, condicionesVersion: CONDICIONES_VERSION, ahora }))) return bad(410, MSJ_LINK);
+    const [nombres, ...apellidos] = s.nombre.split(' ');
+    return json(200, { ok: true, s: s.token, culqi: ventanaCulqi(env, { titulo: titulo(s), montoCentimos: s.cuota_centimos, email, nombres, apellidos: apellidos.join(' '), mensual: true }) });
+  }
   if (!(await sus.usarLink(deps.db, { hash: await sha256Hex(d.l), nombre: s.nombre, email, dni: documento, whatsapp, condicionesVersion: CONDICIONES_VERSION, ahora }))) {
     return bad(410, MSJ_LINK);
   }
@@ -242,6 +255,11 @@ export async function handleRevisionCobros(request, env, deps) {
     await revisarCobrosPendientes(deps, env);
   } catch (e) {
     console.error('cobros de Culqi pendientes', e);
+  }
+  try {
+    await revisarMensualesCulqi(deps, env);
+  } catch (e) {
+    console.error('mensuales de Culqi', e);
   }
   return json(200, { ok: true, ...(await revisarCobros(deps, env)), traspasos_vencidos: vencidos });
 }
