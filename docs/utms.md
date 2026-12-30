@@ -27,6 +27,8 @@ enlaces de cada publicación llevan una etiqueta propia, no UTM:
 - La etiqueta se guarda en la pestaña (`sessionStorage`, clave `ajl_origen`), se
   borra de la barra de direcciones junto con el `mcp_token` de ManyChat, y llega a
   la reserva (`reservas.origen`) y a la página de guías (`guia_registros.origen`).
+  Excepción: en `/plan-2-dias/` la etiqueta se queda en la barra, con el contacto
+  de ManyChat cifrado (`k`, 24 horas), para no perderlos al cambiar de navegador.
 - Un enlace con UTM y sin etiqueta también cuenta: se traduce a una etiqueta
   uniendo `utm_source`, `utm_medium` y `utm_campaign` (ej. `ig-bio-evergreen`).
 - Para probar un enlace sin ensuciar los números: agrégale `?equipo=1` (marca este

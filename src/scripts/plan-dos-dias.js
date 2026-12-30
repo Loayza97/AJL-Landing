@@ -38,7 +38,10 @@ function origen() {
   try { const d = JSON.parse(sessionStorage.getItem('ajl_origen') || 'null'); return d?.o ? { o: d.o, oe: d.en } : {}; } catch { return {}; }
 }
 function manychat() {
-  try { const mc = sessionStorage.getItem('ajl_mc'); return mc ? { mc } : {}; } catch { return {}; }
+  try {
+    const mc = sessionStorage.getItem('ajl_mc'), k = sessionStorage.getItem('ajl_mck');
+    return { ...(mc ? { mc } : {}), ...(k ? { k } : {}) };
+  } catch { return {}; }
 }
 async function enviar(cuerpo) {
   const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(cuerpo) });

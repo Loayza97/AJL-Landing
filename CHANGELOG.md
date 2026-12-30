@@ -2,6 +2,12 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## Pendiente de publicar · la etiqueta sobrevive al cambiar de navegador
+
+- En `/plan-2-dias/` la dirección conserva la etiqueta del video y, cifrado (`k`), el contacto de ManyChat: quien pasa del navegador de Instagram a otro ya no llega sin origen. El número en claro sigue sin llegar a la analítica.
+- `k` usa `HUELLA_SECRETO` y deja de servir a las 24 horas. Sin el secreto, todo queda como antes. Sin migración.
+- **Política de Privacidad 1.22** (sección 2.8), texto aprobado por Alejandro el 29-dic-2026.
+
 ## Pendiente de publicar · registro de botones y correos del recurso gratis
 
 **Política de Privacidad 1.21** (secciones 2.9 y 9.1), texto aprobado por Alejandro el 29-dic-2026.
