@@ -14,7 +14,7 @@ const sinPruebas = (conPruebas, col = 'prueba') => (conPruebas ? '' : ` AND ${co
 export async function desdeCuando(db, { conPruebas = false, ahora = new Date() } = {}) {
   const hace = new Date(ahora.getTime() - DIAS * 86400000).toISOString();
   const r = await db.prepare(`SELECT MIN(creado_en) AS t FROM rastreo_eventos
-    WHERE creado_en >= ?1 AND (detalle LIKE 'correo:%' OR detalle LIKE 'boton:%')${sinPruebas(conPruebas)}`).bind(hace).first();
+    WHERE creado_en >= ?1 AND (detalle LIKE 'correo:%' OR detalle LIKE 'boton:%' OR detalle LIKE 'plan:%')${sinPruebas(conPruebas)}`).bind(hace).first();
   return r?.t ?? null;
 }
 
@@ -24,13 +24,19 @@ export async function pasosDelFunnel(db, { conPruebas = false, desde }) {
   // Pestañas distintas. En /dia/ solo se conocen las que llegaron desde un correo.
   const ev = await uno(`SELECT
       COUNT(DISTINCT CASE WHEN evento = 'visita' AND guia_id = ?2 THEN visita END) AS plan,
-      COUNT(DISTINCT CASE WHEN evento = 'guia_abierta' AND guia_id = ?2 THEN visita END) AS abrio,
       COUNT(DISTINCT CASE WHEN detalle = 'boton:empezar' THEN visita END) AS empezar,
-      COUNT(DISTINCT CASE WHEN detalle = 'boton:quiero-mi-plan' THEN visita END) AS quiero,
       COUNT(DISTINCT CASE WHEN detalle = 'boton:elegir-hora' THEN visita END) AS hora,
       COUNT(DISTINCT CASE WHEN detalle LIKE 'correo:%' AND pagina LIKE '/dia/%' THEN visita END) AS dia,
       COUNT(DISTINCT CASE WHEN evento = 'whatsapp' AND pagina LIKE '/dia/%' THEN visita END) AS wa
     FROM rastreo_eventos WHERE creado_en >= ?1${p}`, RECURSO_ID);
+  // Su plan: los cuatro pasos salen de las mismas visitas, las que anotaron la apertura. Así se pueden comparar.
+  const plan = await uno(`SELECT
+      COUNT(DISTINCT visita) AS abrio,
+      COUNT(DISTINCT CASE WHEN detalle = 'plan:dia2' THEN visita END) AS dia2,
+      COUNT(DISTINCT CASE WHEN detalle = 'plan:boton' THEN visita END) AS boton,
+      COUNT(DISTINCT CASE WHEN detalle = 'boton:quiero-mi-plan' THEN visita END) AS toco
+    FROM rastreo_eventos WHERE creado_en >= ?1${p}
+      AND visita IN (SELECT visita FROM rastreo_eventos WHERE creado_en >= ?1 AND detalle = 'plan:abrio'${p})`);
   const cap = await uno(`SELECT COUNT(DISTINCT visita) AS correo,
       COUNT(DISTINCT CASE WHEN whatsapp_id IS NOT NULL THEN visita END) AS whatsapp,
       COUNT(DISTINCT CASE WHEN estado = 'completa' THEN visita END) AS reto,
@@ -45,7 +51,8 @@ export async function pasosDelFunnel(db, { conPruebas = false, desde }) {
   return [
     grupo('Pedir el plan', ['Abrieron la página', ev.plan], ['Escribieron su nombre y tocaron «Empezar»', ev.empezar], ['Dejaron su correo', cap.correo],
       ['Dejaron su WhatsApp', cap.whatsapp], ['Dijeron su reto', cap.reto], ['Recibieron su plan', cap.plan]),
-    grupo('Su plan de 2 días', ['Lo abrieron por primera vez', ev.abrio], ['Tocaron «Quiero mi plan»', ev.quiero]),
+    grupo('Su plan de 2 días', ['Abrieron su plan', plan.abrio], ['Vieron el segundo día', plan.dia2],
+      ['Llegaron al botón «Quiero mi plan»', plan.boton], ['Tocaron «Quiero mi plan»', plan.toco]),
     grupo('Preguntas de «Quiero mi plan»', ['Respondieron si ya lo intentaron', pre.intento], ['Respondieron cuándo empezar', pre.urgencia],
       ['Respondieron el presupuesto', pre.presupuesto], ['Siguieron su camino', pre.salio]),
     grupo('Videollamada', ['Vieron la página', vl.vio], ['Marcaron una hora', ev.hora], ['Agendaron', vl.agendo]),

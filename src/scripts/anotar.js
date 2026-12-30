@@ -24,7 +24,14 @@ export function primeraVez(que) {
   }
 }
 
-// Un botón de BOTONES (src/data/medicion-funnel.js), una vez por pestaña. La página la pone el servidor.
+// Un botón de BOTONES (src/data/medicion-funnel.js), una vez por visita. La página la pone el servidor.
 export function anotarBoton(boton) {
-  if (primeraVez(`boton_${boton}`)) enviar({ visita: codigoDeVisita(), evento: 'boton', boton });
+  const visita = codigoDeVisita();
+  if (primeraVez(`boton_${boton}_${visita}`)) enviar({ visita, evento: 'boton', boton });
+}
+
+// Un paso de PASOS_PLAN, una vez por visita.
+export function anotarPasoPlan(paso) {
+  const visita = codigoDeVisita();
+  if (primeraVez(`plan_${paso}_${visita}`)) enviar({ visita, evento: 'paso', paso });
 }
