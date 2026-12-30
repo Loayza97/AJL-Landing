@@ -2,9 +2,9 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
-## Pendiente de publicar · hasta dónde llega cada visita en su plan de 2 días
+## 30-dic-2026 · hasta dónde llega cada visita en su plan de 2 días
 
-**Antes de publicar:** aprobar la frase de Privacidad propuesta (comentario en `src/pages/privacidad.astro`) y ponerla en la página.
+Privacidad 1.23, frase aprobada por Alejandro el 30-dic-2026.
 
 - En `/mis-2-dias/` se anota, una vez por visita: abrió el plan, vio el segundo día, llegó al botón «Quiero mi plan» (y el toque, que ya se anotaba). Sin cookies, sin grabación, sin nombres ni librerías.
 - **Panel de leads**, «Dónde se queda la gente» → «Su plan de 2 días»: cuatro cifras sobre las mismas visitas. Reemplaza a «Lo abrieron por primera vez».
