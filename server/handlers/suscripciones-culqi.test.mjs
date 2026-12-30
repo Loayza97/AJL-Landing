@@ -8,7 +8,7 @@ import { crearLinkPago } from '../pagos/links.mjs';
 import * as repo from '../reservas/repo.mjs';
 import * as sus from '../suscripciones/repo.mjs';
 import { handleApartar, handlePagar } from './reservas.mjs';
-import { handleCobrarCulqi, handleWebhookCulqi } from './culqi.mjs';
+import { handleCobrarCulqi, handleLiberarCobro, handleWebhookCulqi } from './culqi.mjs';
 import { handleSuscripcionCancelar, handleSuscripcionLink, handleRevisionCobros } from './suscripciones.mjs';
 import { handleCobrarSuscripcionCulqi, revisarMensualesCulqi } from './suscripciones-culqi.mjs';
 import { handleEquipoSuscripciones } from './equipo-suscripciones.mjs';
@@ -246,4 +246,15 @@ test('pareja: si sale una persona va por traspaso, porque Culqi no deja bajar el
   assert.equal(j.status, 200, j.error);
   assert.equal(j.traspaso, true);
   assert.equal(d.f.vivas().length, 1);
+});
+test('liberar una reserva mensual: solo si en Culqi no quedó una suscripción viva', async () => {
+  const pedir = async (d, id) => leer(await handleLiberarCobro(post({ id }), env, d));
+  for (const [o, status] of [[{ nuncaLlego: true }, 200], [{ tarda: 99 }, 409]]) {
+    const d = deps(o);
+    const { token } = await lista(d);
+    assert.equal((await cobrar(d, token)).estado, 'revisando');
+    mas(d, 11);
+    assert.equal((await pedir(d, (await repo.reservaPorToken(d.db, token)).id)).status, status);
+    assert.equal((await repo.reservaPorToken(d.db, token)).cobro_en === null, status === 200);
+  }
 });

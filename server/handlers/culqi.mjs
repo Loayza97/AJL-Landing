@@ -208,3 +208,30 @@ export async function revisarCobrosPendientes(deps, env) {
   }
   return confirmadas;
 }
+
+// POST /api/equipo/culqi-liberar { id }: el equipo no encontró el cobro en CulqiPanel y suelta la reserva para que el
+// paciente pueda pagar de nuevo. Antes se busca otra vez en Culqi: si sí se cobró, se confirma en vez de liberar.
+const ESPERA_LIBERAR_MS = 10 * 60000;
+export async function handleLiberarCobro(request, env, deps) {
+  if (request.method !== 'POST') return bad(405, 'Método no permitido');
+  const acceso = await deps.acceso(request, env);
+  if (!acceso.ok) return bad(401, 'Tu sesión venció. Entra de nuevo.');
+  const d = await readJson(request);
+  const pedida = typeof d.id === 'string' && d.id ? await repo.reservaPorId(deps.db, d.id) : null;
+  if (!pedida) return bad(404, 'No encontramos esa reserva.');
+  const { r } = await reservaYMonto(deps, pedida);
+  if (!r.cobro_en || !['pagando', 'expirada'].includes(r.estado)) return bad(409, 'Esa reserva ya no tiene un cobro por revisar. Recarga la página.');
+  if (deps.ahora().getTime() - Date.parse(r.cobro_en) < ESPERA_LIBERAR_MS) return bad(409, 'El cobro es muy reciente. Espera 10 minutos y prueba de nuevo.');
+  try {
+    if (await revisarCobro(deps, env, r)) return json(200, { ok: true, estado: 'confirmada' });
+  } catch (e) {
+    console.error('liberar cobro de Culqi', r.id, e);
+    return bad(502, 'Culqi no respondió y no liberamos nada. Prueba de nuevo en unos minutos.');
+  }
+  if (r.forma_pago === 'mensual') {
+    // En el mensual ya la soltó revisarCobro, salvo que en Culqi quede una suscripción viva que todavía puede cobrar.
+    if ((await repo.reservaPorId(deps.db, r.id)).cobro_en) return bad(409, 'En Culqi queda una suscripción de esta persona que todavía puede cobrar. Cancélala en CulqiPanel y prueba de nuevo.');
+  } else await repo.soltarCobro(deps.db, r.id);
+  console.log('cobro de Culqi liberado', r.id, acceso.email);
+  return json(200, { ok: true, estado: 'liberada' });
+}

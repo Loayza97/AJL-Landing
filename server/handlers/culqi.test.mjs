@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { d1DePrueba } from '../reservas/d1-prueba.mjs';
 import { nutricionistas } from '../../src/data/nutricionistas.js';
 import { handleApartar, handleEstado, handlePagar, handleTransferencia } from './reservas.mjs';
-import { handleCobrarCulqi, handleWebhookCulqi, revisarCobrosPendientes } from './culqi.mjs';
+import { handleCobrarCulqi, handleLiberarCobro, handleWebhookCulqi, revisarCobrosPendientes } from './culqi.mjs';
 import { handleRevisionCobros } from './suscripciones.mjs';
 import { handleEquipoExcel, handleEquipoReservas } from './equipo.mjs';
 import { crearLinkPago } from '../pagos/links.mjs';
@@ -382,4 +382,42 @@ test('un cobro por revisar no sale en el correo de «no pagaron», y en el panel
     assert.deepEqual((await panel()).map((f) => f.cobro_por_revisar), Array(n).fill(0));
     assert.deepEqual(await csv(), Array(n).fill('No pagó'));
   }
+});
+
+// ─── Botón del panel «No se cobró, liberar» ─────────────────────────────────
+const liberar = async (d, id, acceso = { ok: true, email: 'r@x.pe' }) => { d.acceso = async () => acceso; return leer(await handleLiberarCobro(post({ id }), env, d)); };
+test('liberar: busca el cobro y, si no existe, el paciente puede pagar otra vez', async () => {
+  const { d, token, r } = await enRevisionDe();
+  d.hora = new Date(T0.getTime() + 11 * 60000);
+  assert.deepEqual(await liberar(d, r.id), { status: 200, ok: true, estado: 'liberada' });
+  assert.equal((await reserva(d, token)).cobro_en, null);
+  d.culqi.cobrar = async (a) => aprobado(a);
+  assert.equal((await cobrar(d, token)).estado, 'confirmada');
+  assert.equal((await liberar(d, r.id)).status, 409);
+});
+test('liberar: si el cobro sí pasó, confirma la cita y no libera', async () => {
+  const { d, token, r } = await enRevisionDe();
+  d.hora = new Date(T0.getTime() + 11 * 60000);
+  d.culqi.buscarCargo = async () => pago(r.id, 108000);
+  assert.deepEqual(await liberar(d, r.id), { status: 200, ok: true, estado: 'confirmada' });
+  assert.equal((await reserva(d, token)).estado, 'confirmada');
+});
+test('liberar: no suelta nada sin sesión, antes de 10 minutos ni con Culqi caído', async () => {
+  const { d, token, r } = await enRevisionDe();
+  assert.equal((await liberar(d, r.id, { ok: false })).status, 401);
+  assert.equal((await liberar(d, r.id)).status, 409);
+  d.hora = new Date(T0.getTime() + 11 * 60000);
+  d.culqi.buscarCargo = async () => { throw new Error('caído'); };
+  assert.equal((await liberar(d, r.id)).status, 502);
+  assert.equal((await liberar(d, 'no-existe')).status, 404);
+  assert.ok((await reserva(d, token)).cobro_en);
+});
+test('liberar: en una pareja sirve desde cualquiera de las dos filas', async () => {
+  const d = deps({ cobrar: async () => ({ tipo: 'incierto' }) });
+  const { token } = await lista(d, { pareja: true });
+  await cobrar(d, token);
+  d.hora = new Date(T0.getTime() + 11 * 60000);
+  const filas = (await d.db.prepare('SELECT id FROM reservas WHERE cobro_en IS NULL').all()).results;
+  assert.equal((await liberar(d, filas[0].id)).estado, 'liberada');
+  assert.equal((await d.db.prepare('SELECT COUNT(*) AS n FROM reservas WHERE cobro_en IS NOT NULL').first()).n, 0);
 });

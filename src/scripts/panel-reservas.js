@@ -235,7 +235,10 @@ function intento(f) {
   // Culqi no respondió al cobrar: puede estar pagado (29-dic-2026).
   if (f.cobro_por_revisar) {
     celda.append(chip('Cobro de Culqi por revisar', 'lk-alerta'), Object.assign(document.createElement('small'), { className: 'lk-sub',
-      textContent: 'No pedirle otro pago. Buscar el cobro en CulqiPanel, en Ventas, por su correo.' }));
+      textContent: 'No pedirle otro pago. Buscar el cobro en CulqiPanel, en Ventas, por su correo. Si no está, liberarlo.' }));
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'lk-btn lk-btn--borde lk-btn--mini', textContent: 'No se cobró, liberar' });
+    b.addEventListener('click', () => liberarCobro(f, b));
+    celda.append(b);
     return celda;
   }
   const m = motivoEquipo(f.intento_estado, f.intento_detalle);
@@ -257,6 +260,18 @@ function intento(f) {
     celda.append(b);
   }
   return celda;
+}
+
+// El servidor lo busca otra vez en Culqi: si sí se cobró, confirma la cita en vez de liberar.
+async function liberarCobro(f, b) {
+  if (!confirm('¿Ya buscaste en CulqiPanel y el cobro no está? Al liberarlo, el paciente puede pagar de nuevo.')) return;
+  b.disabled = true;
+  const r = await fetch('/api/equipo/culqi-liberar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: f.id }) }).catch(() => null);
+  const j = await r?.json().catch(() => null);
+  b.disabled = false;
+  if (!j?.ok) { alert(j?.error || 'No se pudo liberar. Intenta de nuevo.'); return; }
+  alert(j.estado === 'confirmada' ? 'El cobro sí había pasado. La cita quedó confirmada.' : 'Liberado. El paciente puede pagar de nuevo con el mismo link.');
+  location.reload();
 }
 
 // No pagaron: la lista de /api/equipo/reservas (30 días), igual que antes en /panel/.
