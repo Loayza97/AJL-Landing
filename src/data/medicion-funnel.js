@@ -3,6 +3,7 @@
 // sin tabla nueva. La columna `evento` solo admite 5 valores, así que lo nuevo se distingue por `detalle`:
 //   llegada desde un correo   evento 'visita',   detalle 'correo:<marca>'
 //   toque a un botón          evento 'visita',   detalle 'boton:<id>'
+//   hasta dónde llega en su plan  evento 'visita', detalle 'plan:<paso>' (30-dic-2026)
 //   WhatsApp en /dia/         evento 'whatsapp', detalle 'dia-<nombre>'
 // Ninguna lleva origen ni guía: así no suman en las cuentas por video ni en las visitas del plan.
 // Lo demás del recorrido ya se guardaba: capturas (correo, WhatsApp, reto, plan), recurso_precalificacion (cada pregunta
@@ -14,6 +15,11 @@ export const BOTONES = {
   'quiero-mi-plan': '/mis-2-dias/',     // de su plan a las preguntas
   'elegir-hora': '/videollamada/',      // marcó una hora (confirmarla ya se anota: 'agendo')
 };
+
+// Hasta dónde llega cada visita en /mis-2-dias/ (30-dic-2026): abrió el plan, vio el segundo día y llegó a ver el botón
+// «Quiero mi plan». El cuarto paso, tocarlo, es el botón 'quiero-mi-plan' de arriba.
+export const PASOS_PLAN = ['abrio', 'dia2', 'boton'];
+export const pasoPlanValido = (p) => (PASOS_PLAN.includes(p) ? p : null);
 
 // La marca `correo` de los enlaces de cada correo: dice qué correo es, nunca de quién. El orden es el del panel.
 export const CORREOS = {

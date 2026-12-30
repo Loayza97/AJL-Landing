@@ -11,7 +11,8 @@ import { clientIp } from '../http.mjs';
 
 export const TOPE_EVENTOS = 10000;
 export const TOPE_REGISTROS = 1000;
-// Las llegadas desde un correo y los toques a botones (29-dic-2026) salen del mismo cupo de eventos, pero solo hasta aquí:
+// Las llegadas desde un correo y los toques a botones (29-dic-2026), y los pasos dentro del plan (30-dic-2026, hasta 3 por
+// visita), salen del mismo cupo de eventos, pero solo hasta aquí:
 // lo que queda se reserva para las visitas y para las respuestas de «Quiero mi plan», que sin cupo no se pueden guardar.
 // El peor día no cambia: el tope total de eventos es el mismo. Cada una escribe 4 filas.
 export const TOPE_MEDICION = 6000;

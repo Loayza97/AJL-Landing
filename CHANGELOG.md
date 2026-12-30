@@ -2,6 +2,14 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## Pendiente de publicar · hasta dónde llega cada visita en su plan de 2 días
+
+**Antes de publicar:** aprobar la frase de Privacidad propuesta (comentario en `src/pages/privacidad.astro`) y ponerla en la página.
+
+- En `/mis-2-dias/` se anota, una vez por visita: abrió el plan, vio el segundo día, llegó al botón «Quiero mi plan» (y el toque, que ya se anotaba). Sin cookies, sin grabación, sin nombres ni librerías.
+- **Panel de leads**, «Dónde se queda la gente» → «Su plan de 2 días»: cuatro cifras sobre las mismas visitas. Reemplaza a «Lo abrieron por primera vez».
+- **Base D1:** sin migración. Van a `rastreo_eventos` (`plan:abrio`, `plan:dia2`, `plan:boton`), dentro de `TOPE_MEDICION`; hasta 3 eventos de 4 filas por visita.
+
 ## Pendiente de publicar · la etiqueta sobrevive al cambiar de navegador
 
 - En `/plan-2-dias/` la dirección conserva la etiqueta del video y, cifrado (`k`), el contacto de ManyChat: quien pasa del navegador de Instagram a otro ya no llega sin origen. El número en claro sigue sin llegar a la analítica.
