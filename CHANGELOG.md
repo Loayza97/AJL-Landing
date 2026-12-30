@@ -28,7 +28,11 @@ Privacidad 1.23, frase aprobada por Alejandro el 30-dic-2026.
 - **Base D1:** sin migración. Van a `rastreo_eventos` y salen del mismo tope de 10.000 eventos por día, pero solo hasta 6.000 (`TOPE_MEDICION`). Cada uno escribe 4 filas.
 - La lista completa: `src/data/medicion-funnel.js`.
 
-## Sin publicar · panel, botón «No se cobró, liberar»
+## 30-dic-2026 · Culqi encendido en producción
+
+- En el panel, «Generar link de reserva» ofrece «Cobrar con: Mercado Pago / Culqi». Mercado Pago sigue marcado siempre y la reserva desde la web sigue con Mercado Pago. Se apaga con `CULQI_ABIERTO = "0"`.
+
+## 30-dic-2026 · publicado · panel, botón «No se cobró, liberar»
 
 - En «No pagaron», un cobro de Culqi por revisar se puede liberar cuando no está en CulqiPanel. La web lo busca otra vez: si sí se cobró, confirma la cita. Pide 10 minutos desde el intento.
 
