@@ -3,6 +3,8 @@
 // también en /checkout/. Los resuelve el código: functions/<familia>/[[ruta]].js.
 // Cada regla es [patrón de la ruta, destino, estado]; gana la primera que calza. La consulta que traiga
 // el enlace (mcp_token, fbclid) se descarta cuando el destino ya lleva la suya, menos la marca `correo` de /mis-2-dias/.
+import { cerrarMc } from './marca-mc.mjs';
+import { manychatValido } from '../../src/data/origen.js';
 import { correoValido } from '../../src/data/medicion-funnel.js';
 
 const T = '([^/]+)';
@@ -37,8 +39,20 @@ export function resolverSalto(direccion) {
   return null;
 }
 
-export function saltar(context) {
+// En /plan-2-dias/ el ID de contacto cambia a `k`, cifrado (marca-mc.mjs). Sin el secreto sigue como `mc`.
+async function sellar(destino, secreto) {
+  if (!secreto || !destino.startsWith('/plan-2-dias/?')) return destino;
+  const [ruta, consulta] = destino.split('?');
+  const q = new URLSearchParams(consulta);
+  if (!q.has('mc')) return destino;
+  const mc = manychatValido(q.get('mc'));
+  q.delete('mc');
+  if (mc) q.set('k', await cerrarMc(mc, secreto));
+  return `${ruta}?${q}`;
+}
+
+export async function saltar(context) {
   const salto = resolverSalto(context.request.url);
   if (!salto) return context.next();
-  return new Response(null, { status: salto.estado, headers: { Location: salto.destino } });
+  return new Response(null, { status: salto.estado, headers: { Location: await sellar(salto.destino, context.env?.HUELLA_SECRETO) } });
 }

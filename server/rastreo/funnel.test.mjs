@@ -119,6 +119,10 @@ test('Layout: la marca sale de la dirección antes de la analítica y no toca lo
   assert.deepEqual(abrir('/videollamada/?e=abc&accion=cambiar&correo=vl-recordatorio'), ['/videollamada/?e=abc&accion=cambiar', 'vl-recordatorio', null]);
   assert.deepEqual(abrir('/plan-2-dias/?r=abc&correo=pendiente'), ['/plan-2-dias/', 'pendiente', null]);
   assert.deepEqual(abrir('/baja/?t=abc'), ['/baja/?t=abc', null, null]);
+  // En /plan-2-dias/ la etiqueta y el contacto cifrado se quedan; el ID en claro y lo de ManyChat salen.
+  const k = 'a'.repeat(60);
+  assert.deepEqual(abrir(`/plan-2-dias/?o=ig-a-261229&k=${k}&mc=123456789&mcp_token=x&equipo=1`), [`/plan-2-dias/?o=ig-a-261229&k=${k}`, null, 'ig-a-261229']);
+  assert.deepEqual(abrir('/?o=ig-a-261229'), ['/', null, 'ig-a-261229']);
 });
 
 test('panel: cuenta desde el primer evento nuevo, por página y por correo, sin pruebas', async () => {

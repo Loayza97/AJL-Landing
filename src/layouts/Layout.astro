@@ -116,8 +116,9 @@ const businessSchema = {
        nada, porque /reservar/ reescribe su dirección al cargar y la analítica lee
        location.href. Guarda en la pestaña { o, en, v }: el origen, la hora en que
        llegó y un código de visita al azar; un origen nuevo abre una visita nueva.
-       Quita de la dirección `o`, `correo`, `equipo` y el `mcp_token` que agrega ManyChat
-       (lleva el id del contacto: no se guarda). La regla del origen es la de
+       Quita de la dirección `o`, `correo`, `equipo`, `mc` y el `mcp_token` que agrega ManyChat
+       (lleva el id del contacto: no se guarda). En /plan-2-dias/ se quedan `o` y `k` (el contacto cifrado):
+       quien pasa del navegador de Instagram a otro se lleva solo la dirección. La regla del origen es la de
        src/data/origen.js; este script no puede importarla. -->
   <script is:inline>
     try {
@@ -141,15 +142,18 @@ const businessSchema = {
       let cambio = false;
       // ID de contacto de ManyChat (solo dígitos): se guarda en la pestaña y sale de la dirección antes de la analítica.
       if (/^\d{5,25}$/.test(q.get('mc') || '')) sessionStorage.setItem('ajl_mc', q.get('mc'));
+      // El mismo ID, cifrado por el salto (server/rastreo/marca-mc.mjs): solo lo abre el servidor.
+      if (/^[A-Za-z0-9_-]{40,120}$/.test(q.get('k') || '')) sessionStorage.setItem('ajl_mck', q.get('k'));
       // De qué correo llegó (`correo=3`; src/data/medicion-funnel.js): queda en la pestaña y sale de la dirección.
       if (/^[a-z0-9-]{1,20}$/.test(q.get('correo') || '')) { sessionStorage.setItem('ajl_correo', q.get('correo')); q.delete('correo'); cambio = true; }
       // Las llaves personales de los correos de /plan-2-dias/ salen de la dirección antes de la analítica: abren datos de
       // una persona. Quedan en memoria, solo para esta carga.
-      if (location.pathname.startsWith('/plan-2-dias')) {
+      const enPlan = location.pathname.startsWith('/plan-2-dias');
+      if (enPlan) {
         window.ajlLlave = { r: q.get('r'), datos: q.get('datos') };
         for (const k of ['r', 'datos']) if (q.has(k)) { q.delete(k); cambio = true; }
       }
-      for (const k of ['o', 'mc', 'equipo', 'mcp_token']) if (q.has(k)) { q.delete(k); cambio = true; }
+      for (const k of [...(enPlan ? [] : ['o']), 'mc', 'equipo', 'mcp_token']) if (q.has(k)) { q.delete(k); cambio = true; }
       if (cambio) history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : '') + location.hash);
     } catch {}
   </script>

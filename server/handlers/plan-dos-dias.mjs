@@ -37,6 +37,7 @@ import { VERSION_MENU } from '../../src/data/menus-dos-dias.js';
 import {
   anotarEvento, diaUtc, esPrueba, horaOrigen, esRobot, huellaSecreta, limpiarTopes, reservarAviso, reservarCupo, visitaValida, TOPE_REGISTROS,
 } from '../rastreo/topes.mjs';
+import { abrirMc } from '../rastreo/marca-mc.mjs';
 import { escribirContacto, nombrarLead, aceptar, desmarcar, pedidoAnterior, taparCorreo, taparWhatsapp } from '../recursos/leads.mjs';
 import {
   abrirSerie, quitarSerieRepetida, pasarSerie, procesarCorreos, sitioDeCorreo, modoCorreos, armarReenvio,
@@ -133,11 +134,12 @@ async function paso(request, d, deps, visita, env) {
       if (!(await reservarCupo(db, diaUtc(ahora), 'registros', TOPE_REGISTROS))) return bad(503, 'Sin cupo hoy', { sinCupo: true });
       clave = randomToken(24);
       const origen = origenValido(d.o);
+      const contacto = (await abrirMc(d.k, env.HUELLA_SECRETO, ahora.getTime())) || manychatValido(d.mc);
       c = await db.prepare(
         `INSERT INTO capturas (recurso_id, clave, enlace_gestion, estado, paso, nombre, origen, origen_en, visita, manychat_id, prueba, creado_en, actualizado_en)
          VALUES (?1, ?2, ?3, 'parcial', 'email', ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10) RETURNING id`,
       ).bind(RECURSO_ID, await sha256Hex(clave), randomToken(18), nombre, origen, origen ? horaOrigen(d.oe, ahora) : null, visita,
-        manychatValido(d.mc), esPrueba(request) ? 1 : 0, iso).first();
+        contacto, esPrueba(request) ? 1 : 0, iso).first();
     }
     // Las dos casillas van juntas aquí (26-dic-2026): la obligatoria y, aparte y sin marcar, las novedades.
     // Una fila por aviso, y antes que el contacto: nunca queda un correo guardado sin el permiso que lo cubre.
