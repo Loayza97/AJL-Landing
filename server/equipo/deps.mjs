@@ -1,6 +1,7 @@
 // Dependencias reales del panel del equipo, desde context.env.
 import { verificarAcceso } from './acceso.mjs';
 import { crearSendEmail } from '../correo.mjs';
+import { crearCulqi } from '../pagos/culqi.mjs';
 import { crearGoogle } from '../reservas/google.mjs';
 import { calendarioDeEnv } from '../reservas/avisos-disponibilidad.mjs';
 import { nutricionistas } from '../../src/data/nutricionistas.js';
@@ -11,7 +12,7 @@ import { nutricionistas } from '../../src/data/nutricionistas.js';
 // También trae el pedido (ctx.request): solo uno que llegó al dominio de producción
 // puede escribir en el calendario (calendarioDeEnv). Sin ctx, nunca escribe.
 export function makeEquipoDeps(env, ctx) {
-  const deps = { db: env.DB, ahora: () => new Date(), nutricionistas, sendEmail: crearSendEmail(env), google: crearGoogle(env),
+  const deps = { db: env.DB, ahora: () => new Date(), nutricionistas, sendEmail: crearSendEmail(env), google: crearGoogle(env), culqi: crearCulqi(env),
     calendarioAvisos: calendarioDeEnv(env, ctx?.request) };
   if (ctx?.waitUntil) deps.enSegundoPlano = (p) => ctx.waitUntil(p);
   deps.acceso = (request) => verificarAcceso(request, env, deps);

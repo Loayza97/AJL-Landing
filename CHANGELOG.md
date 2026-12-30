@@ -28,7 +28,11 @@ Privacidad 1.23, frase aprobada por Alejandro el 30-dic-2026.
 - **Base D1:** sin migración. Van a `rastreo_eventos` y salen del mismo tope de 10.000 eventos por día, pero solo hasta 6.000 (`TOPE_MEDICION`). Cada uno escribe 4 filas.
 - La lista completa: `src/data/medicion-funnel.js`.
 
-## Sin publicar · pago mensual con Culqi (apagado en producción)
+## Sin publicar · panel, botón «No se cobró, liberar»
+
+- En «No pagaron», un cobro de Culqi por revisar se puede liberar cuando no está en CulqiPanel. La web lo busca otra vez: si sí se cobró, confirma la cita. Pide 10 minutos desde el intento.
+
+## 2026-12-29 · publicado · pago mensual con Culqi (apagado en producción)
 
 - **Panel, «Generar link de reserva»:** Culqi se puede elegir también en «Mensual automático», «Mensual, ya tiene cita», la renovación de 3 a 6 meses y Plan Parejas. Mercado Pago sigue marcado siempre.
 - **Pago mensual con un link de Culqi:** solo con tarjeta, sin salir de la página. La cita se confirma con el primer cobro hecho. Si el banco lo rechaza, se le dice al momento, no se le cobra nada y puede probar otra tarjeta.
@@ -38,7 +42,7 @@ Privacidad 1.23, frase aprobada por Alejandro el 30-dic-2026.
 - **Política de Privacidad 1.20 y condiciones 2026-12-29.2:** el pago mensual puede ser en Mercado Pago o en Culqi.
 - **Base D1:** migración 0041 (una columna en `suscripciones`). Va antes del despliegue.
 
-## Sin publicar · pago con Culqi, solo un pago (apagado en producción)
+## 2026-12-29 · publicado · pago con Culqi, solo un pago (apagado en producción)
 
 - **Panel, «Generar link de reserva»:** con Culqi encendido aparece «Cobrar con: Mercado Pago / Culqi». Mercado Pago viene marcado siempre. Culqi, por ahora, solo en un pago (incluye Plan Parejas); lo mensual sigue en Mercado Pago.
 - **`/reservar/` con un link de Culqi:** se paga con tarjeta o Yape sin salir de la página, con la validación del banco si la pide. Yape no se ofrece por encima de S/2000. El precio, la cita, los correos y el calendario son los de siempre.
