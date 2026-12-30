@@ -2,7 +2,9 @@
 // Cloudflare dejó de rellenar los comodines de la consulta (`/mis-2-dias/abc` mandaba a `?e=%3Aenlace`),
 // también en /checkout/. Los resuelve el código: functions/<familia>/[[ruta]].js.
 // Cada regla es [patrón de la ruta, destino, estado]; gana la primera que calza. La consulta que traiga
-// el enlace (mcp_token, fbclid) se descarta cuando el destino ya lleva la suya.
+// el enlace (mcp_token, fbclid) se descarta cuando el destino ya lleva la suya, menos la marca `correo` de /mis-2-dias/.
+import { correoValido } from '../../src/data/medicion-funnel.js';
+
 const T = '([^/]+)';
 const FIN = '/?$';
 const r = (patron, destino, estado = 302) => [new RegExp(`^${patron}${FIN}`), destino, estado];
@@ -28,7 +30,9 @@ export function resolverSalto(direccion) {
   if (/\.[a-z0-9]{2,5}$/i.test(u.pathname)) return null;
   for (const [patron, destino, estado] of REGLAS) {
     const m = u.pathname.match(patron);
-    if (m) return { destino: destino.replace(/\$(\d)/g, (_, n) => m[n]).replace(/^\/{2,}/, '/'), estado };
+    if (!m) continue;
+    const correo = destino.startsWith('/mis-2-dias/') ? correoValido(u.searchParams.get('correo')) : null;
+    return { destino: destino.replace(/\$(\d)/g, (_, n) => m[n]).replace(/^\/{2,}/, '/') + (correo ? `&correo=${correo}` : ''), estado };
   }
   return null;
 }

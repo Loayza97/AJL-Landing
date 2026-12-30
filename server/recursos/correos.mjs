@@ -23,6 +23,7 @@ import CORREOS from './plantillas-plan-2-dias.mjs';
 import { sha256Hex } from '../tokens.mjs';
 import { PERSONA, lote } from './leads.mjs';
 import { RECURSO_ID, primerNombre } from '../../src/data/plan-dos-dias.js';
+import { marcarEnlaces } from '../../src/data/medicion-funnel.js';
 
 // Remitente y respuestas: solo para los correos de los recursos.
 export const REMITENTE = 'Equipo AJL Nutrición <equipo@ajlnutricion.com>';
@@ -109,7 +110,7 @@ function armarPendiente({ nombre, enlace, bajaToken }, sitio) {
       + parrafo('Dejaste a medias tu plan de 2 días de comida. Te falta un paso para verlo: un día comiendo en casa y uno en la calle.')
       + parrafo('El botón te lleva a donde te quedaste.'),
     parrafo(`Si no quieres recibir más correos, <a href="${escaparHtml(baja)}" style="color:#20294D;text-decoration:underline;">date de baja aquí</a>.`));
-  return { n: -1, asunto, html, headers: cabecerasDeBaja(bajaToken, sitio) };
+  return { n: -1, asunto, html: marcarEnlaces(html, 'pendiente', sitio), headers: cabecerasDeBaja(bajaToken, sitio) };
 }
 
 // Invitación a la clase en los correos 3, 5 y 7 (27-dic-2026): PREPARADA Y APAGADA.
@@ -149,7 +150,7 @@ export function armarCorreo(n, { nombre, enlace, bajaToken, pendiente = false, r
   return {
     n,
     asunto: llenar(c.asunto, false).replace(/&amp;/g, '&'),
-    html: llenar(conClase(regalo ? c.html : c.html.replace(FRASE_REGALO, ''), n, clase), true),
+    html: marcarEnlaces(llenar(conClase(regalo ? c.html : c.html.replace(FRASE_REGALO, ''), n, clase), true), String(n), sitio),
     headers: cabecerasDeBaja(bajaToken, sitio),
   };
 }
@@ -164,7 +165,7 @@ export function armarReenvio({ nombre, enlace, gestion = null }, sitio = SITIO) 
     parrafo(`Hola${primer ? `, ${primer}` : ''}:`) + parrafo('Nos pediste el enlace a tu plan. Aquí lo tienes:'),
     (gestion ? parrafo(`También puedes <a href="${escaparHtml(enlaceDatos(gestion, sitio))}" style="color:#20294D;text-decoration:underline;">ver o cambiar los datos que nos diste</a>. Este enlace es personal: no lo compartas.`) : '')
       + parrafo('Si no lo pediste tú, puedes ignorar este correo.'));
-  return { asunto, html };
+  return { asunto, html: marcarEnlaces(html, 'reenvio', sitio) };
 }
 
 // Detiene la serie de una ficha.

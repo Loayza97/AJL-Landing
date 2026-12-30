@@ -461,8 +461,8 @@ test('correos de videollamada: dos botones, cada uno a lo suyo, y abrir el enlac
     assert.doesNotMatch(c.html, /Cambiar o cancelar/);
     const a = [...c.html.matchAll(/<a href="([^"]+)"[^>]*>(Cambiar horario|Cancelar)<\/a>/g)].map((m) => [m[2], m[1].replace(/&amp;/g, '&')]);
     assert.deepEqual(a.map((x) => x[0]), ['Cambiar horario', 'Cancelar'], tipo);
-    assert.match(a[0][1], /\/videollamada\/\?e=abcDEF&accion=cambiar$/);
-    assert.match(a[1][1], /\/videollamada\/\?e=abcDEF&accion=cancelar$/);
+    assert.match(a[0][1], /\/videollamada\/\?e=abcDEF&accion=cambiar&correo=vl-[a-z]+$/);
+    assert.match(a[1][1], /\/videollamada\/\?e=abcDEF&accion=cancelar&correo=vl-[a-z]+$/);
     // Mismo alto y ancho: los dos con el mismo relleno, borde y tabla a todo el ancho.
     const celdas = [...c.html.matchAll(/<td align="center" bgcolor="(#[0-9A-F]+)" style="[^"]*border:2px solid[^"]*">/g)].map((m) => m[1]);
     assert.deepEqual(celdas, ['#FFCC4D', '#FFFFFF']);
@@ -543,12 +543,12 @@ test('descanso en la misma sentencia que agenda: dos pedidos a la vez en horas v
 test('F73: la confirmación lleva un enlace de texto a los planes, después de la fecha; los otros correos no', () => {
   const datos = { nombre: 'Ana María', inicio: SAB[0], fin: '2026-12-26T16:30:00.000Z', enlace: 'enlace-de-prueba-0001' };
   const { html } = armarCorreoVideollamada('confirmacion', datos);
-  const i = html.indexOf('href="https://www.ajlnutricion.com/reservar/"');
+  const i = html.indexOf('href="https://www.ajlnutricion.com/reservar/?correo=vl-confirmacion"');
   assert.ok(i > 0, 'enlace a /reservar/');
   assert.match(html, />Si quieres, mira nuestros planes y sus precios<\/a>/);
   assert.ok(i > html.indexOf(cuandoLegible(SAB[0])), 'va después de la fecha');
   assert.ok(i < html.indexOf('Antes de conversar'), 'y antes de la tarea');
-  assert.ok(!/<td[^>]*><a href="https:\/\/www\.ajlnutricion\.com\/reservar\/"/.test(html), 'no es un botón');
+  assert.ok(!/<td[^>]*><a href="https:\/\/www\.ajlnutricion\.com\/reservar\//.test(html), 'no es un botón');
   for (const tipo of ['cambio', 'recordatorio', 'cancelacion']) assert.doesNotMatch(armarCorreoVideollamada(tipo, datos).html, /\/reservar\//, tipo);
 });
 

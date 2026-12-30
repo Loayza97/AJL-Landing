@@ -2,6 +2,18 @@
 
 Cambios visibles del sitio y de la reserva web, del más reciente al más antiguo. Detalle técnico en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
+## Pendiente de publicar · registro de botones y correos del recurso gratis
+
+**Política de Privacidad 1.21** (secciones 2.9 y 9.1), texto aprobado por Alejandro el 29-dic-2026.
+
+**Antes de publicar:** comprobar en Resend, solo mirando, que el dominio no tenga encendidos «click tracking» ni «open tracking»: el texto dice que no se usan.
+
+- **Botones que se anotan**, una vez por pestaña: «Empezar» en `/plan-2-dias/`, «Quiero mi plan» en `/mis-2-dias/`, marcar una hora en `/videollamada/` y el WhatsApp de `/dia/`. En `/quiero-mi-plan/` no se agrega nada: cada respuesta y la salida ya se guardaban.
+- **Correos:** cada enlace a la web lleva `correo=<cuál>` (0 a 7, `pendiente`, `reenvio`, `vl-…`). Sale de la dirección al abrir la página, antes de la analítica. La baja no lleva marca.
+- **Panel de leads:** «Dónde se queda la gente» y «Visitas desde los correos», desde el primer evento nuevo o los últimos 30 días.
+- **Base D1:** sin migración. Van a `rastreo_eventos` y salen del mismo tope de 10.000 eventos por día, pero solo hasta 6.000 (`TOPE_MEDICION`). Cada uno escribe 4 filas.
+- La lista completa: `src/data/medicion-funnel.js`.
+
 ## Sin publicar · pago mensual con Culqi (apagado en producción)
 
 - **Panel, «Generar link de reserva»:** Culqi se puede elegir también en «Mensual automático», «Mensual, ya tiene cita», la renovación de 3 a 6 meses y Plan Parejas. Mercado Pago sigue marcado siempre.
